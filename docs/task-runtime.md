@@ -1,6 +1,6 @@
 # Durable synthetic task runtime
 
-The `atomos-tasks` Rust library implements the persistence foundation for [MVP gates A05-A07](mvp-contract.md#acceptance-gates). The [worker/service](worker-service.md) now builds on it. It is not a planner, real executor, external approval system or LAN interface. The text CLI is unchanged.
+The `atomos-tasks` Rust library implements the persistence foundation for [MVP gates A05-A07](mvp-contract.md#acceptance-gates). The [worker/service](worker-service.md) now builds on it. It is not a planner, real executor, external approval system. The [web adapter](lan-web.md) adds the synthetic LAN control plane. The text CLI is unchanged.
 
 ## Interfaces and state
 
@@ -28,7 +28,7 @@ Linux canonical owner-private directory (0700), regular owner-private files (060
 
 Any SQL persistence/commit failure poisons the runtime: it will not report unconfirmed state or perform further actions. Reopening requires file/integrity checks and recovery. Same-UID/root modification, filesystem rollback, power-loss durability, backup deletion and privileged/network confinement are not solved by this library. No private AMG or inference journal is touched.
 
-`events` provides at most 64 metadata transitions after a durable cursor, rejects future/invalid cursors and never resubmits work. `actions` returns at most 32 statuses, including committed-effect presence after cancellation. The worker exposes bounded state inspection through a Rust handle and local stdio process. Browser sessions, streaming protocol, event expiry and action-progress subscriptions remain unimplemented.
+`events` provides at most 64 metadata transitions after a durable cursor, rejects future/invalid cursors and never resubmits work. `actions` returns at most 32 statuses, including committed-effect presence after cancellation. The worker exposes bounded state inspection through a Rust handle and local stdio process. The web adapter adds authenticated cookie sessions and cursor polling, plus bounded task/action inspection. Streaming, event expiry and bulk snapshots remain unimplemented.
 
 ## Validation and measurement
 
@@ -43,4 +43,4 @@ bash scripts/benchmark-tasks.sh
 
 The benchmark requires private persistent TMPDIR and reports 200 submissions/intents, 100 effects/verifications, 100 cancellations, one open/recovery sample, p50/p95/p99, process RSS, binary and apparent store bytes. Independent assertions require 100 completed, 100 cancelled, counter 100, 700 transition events and zero real calls. It is an initial measurement with no equivalent prior task engine or optimization claim. [Resource method](resource-budget.md).
 
-The bounded worker/service loop is implemented. Next: a thin authenticated LAN adapter around these APIs. Preserve synthetic testing until a separately reviewed real executor and permission boundary exist. Natural-language intelligence, external approvals, learning/retention and MVP gates remain pending beyond their tested persistence subsets.
+The bounded worker/service loop is implemented. A thin authenticated LAN adapter now uses these APIs. Preserve synthetic testing until a separately reviewed real executor and permission boundary exist. Natural-language intelligence, external approvals, learning/retention and MVP gates remain pending beyond their tested persistence subsets.

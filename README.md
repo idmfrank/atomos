@@ -9,12 +9,13 @@ AtomOS will learn from owner interactions, verified task results and scoped syst
 ## Current implementation
 
 - Local/mock text CLI and bounded sessions; the CLI remains a maintenance interface.
-- [Durable tasks and worker](docs/worker-service.md): persistent identities, bounded queue, intent/effect/verification, cancellation and recovery, with a synthetic actor and supervised local control process. No real tools or listener.
+- [Durable tasks and worker](docs/worker-service.md): persistent identities, bounded queue, intent/effect/verification, cancellation and recovery, with a synthetic actor and supervised local control process. No real tools.
+- [Authenticated LAN web](docs/lan-web.md): HTTPS, Linux owner login through PAM, protected sessions, task/activity/action inspection, cancellation and reconnect around the synthetic worker. No listener is installed or enabled by the source change.
 - SQLite/FTS5 memory graph with owner scope, typed facts/relationships, source IDs, correction, deletion, scoped retrieval, integrity checks and logical recovery.
 - Offline inference broker, strict/extended response decoding, durable request-bound admission, usage settlement and conservative handling of unknown usage.
 - Explicit [owner-run authentication utility](docs/owner-auth.md) with encrypted credentials and model discovery. No production inference connection.
 
-The task library/worker is separate from the text CLI. The LAN web interface, autonomous executor, learning pipeline, packet observation and local model are not yet implemented. The task service executes a fixed counter fixture, not natural-language goals. Mock responses are not evidence of intelligence. Source cleanup removes voice runtime/adapters and obsolete one-shot inference tools; voice communication is outside the project. Existing data formats remain readable without rewriting owner stores.
+The task library/worker is separate from the text CLI. The synthetic LAN web control plane is implemented; the autonomous executor, learning pipeline, packet observation and local model are not yet implemented. The task service executes a fixed counter fixture, not natural-language goals. Mock responses are not evidence of intelligence. Source cleanup removes voice runtime/adapters and obsolete one-shot inference tools; voice communication is outside the project. Existing data formats remain readable without rewriting owner stores.
 
 ## Product contract
 
@@ -30,7 +31,7 @@ Use the existing host. Determine capacity, free space and filesystem privately b
 
 ## Build and offline checks
 
-On prepared Linux with current Rust (new task library minimum 1.77), SQLite development libraries, pkg-config, Python and Node:
+On prepared Linux with Rust 1.95 for web/workspace builds (task library minimum 1.77), SQLite and PAM development libraries, libclang, pkg-config, Python and Node:
 
 ```bash
 cargo fetch --locked
@@ -40,6 +41,7 @@ node --test scripts/auth/protocol.test.mjs
 bash scripts/test-atomic-admission.sh
 bash scripts/test-session.sh
 bash scripts/test-task-service.sh
+bash scripts/test-web.sh
 ```
 
 Provisioning is explicit. Tests do not need real credentials, inference or capture privileges. See [resources](docs/resource-budget.md) and [operations](docs/linux-cli-deployment.md). Evidence for the final candidate belongs in PROJECT_STATE.
@@ -54,7 +56,7 @@ Use `/help`, `/status`, `/clear`, `/quit`. Default is local/mock. Explicit memor
 
 ## Delivery
 
-The [MVP contract](docs/mvp-contract.md) defines supported journeys, local/external authority, durable tasks, retention, initial work bounds and acceptance gates A01-A13. It is a specification; these agent capabilities and acceptance tests are not implemented. The first MVP must work locally without a provider connection.
+The [MVP contract](docs/mvp-contract.md) defines supported journeys, local/external authority, durable tasks, retention, initial work bounds and acceptance gates A01-A13. It is the specification; full local agency, learning and integrated acceptance remain incomplete. The first MVP must work locally without a provider connection.
 
 Follow the [roadmap](docs/agent-roadmap.md): cleanup, durable tasks and synthetic worker/service, LAN browser, verified local execution, continuous graph learning, measured local reasoning, optional external augmentation and sustained acceptance.
 
@@ -62,4 +64,4 @@ Voice, custom kernels, public hosting, multi-user operation, unbounded surveilla
 
 ## Current validation
 
-The worker/service implementation adds bounded-channel, worker lifecycle and process coverage; the expected distinct suite is 210 tests. Remote offline regression/process checks passed, including signal/EOF/forced-death recovery, output backpressure, duplicate prevention, 18,000 decoder samples and supervisor-template syntax. Candidate hosted CI, minimum-compiler gates and full graph scale/recovery are pending. Only hosted runner measurements may be published. No real-worker tool, model, LAN or deployment qualification is implied. [Current scope and progress](PROJECT_STATE.md).
+The merged worker/service baseline passed [main CI](https://github.com/idmfrank/atomos/actions/runs/46147860235) with 210 distinct tests. The HTTPS/PAM control plane adds synthetic security, browser-state and hosted disposable-account/browser coverage. Candidate evidence is tracked in [current state](PROJECT_STATE.md). Only hosted runner fixture measurements and screenshots may be published. Real tools, reasoning, learning, owner-browser trust and deployment qualification remain pending.

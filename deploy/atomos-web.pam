@@ -1,0 +1,4 @@
+# Install deliberately as /etc/pam.d/atomos-web, owned by root and not writable by others.
+# Local password/account checks only. No remote identity, session or password-change modules.
+auth requisite pam_unix.so nodelay
+account requisite pam_unix.so

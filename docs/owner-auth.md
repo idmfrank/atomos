@@ -12,7 +12,7 @@ node scripts/auth/atomos-auth.mjs models ABSOLUTE_PRIVATE_DIR --confirm-eligible
 node scripts/auth/atomos-auth.mjs sign-out ABSOLUTE_PRIVATE_DIR --confirm-eligible-auth-only
 ```
 
-These are owner-operated commands, not authorization for an agent to run them. Use only the reviewed existing store; a new host enrollment needs its own review. The absolute canonical Linux directory must already exist, be owned by the user and private (0700). Do not put tokens or passphrases in arguments, environment, screenshots or logs. The utility prompts through systemd-ask-password on an interactive terminal; passphrase length is at least 20 bytes. New vault creation requires confirmation. The browser authorization callback is loopback-only and separate from the planned LAN interface.
+These are owner-operated commands, not authorization for an agent to run them. Use only the reviewed existing store; a new host enrollment needs its own review. The absolute canonical Linux directory must already exist, be owned by the user and private (0700). Do not put tokens or passphrases in arguments, environment, screenshots or logs. The utility prompts through systemd-ask-password on an interactive terminal; passphrase length is at least 20 bytes. New vault creation requires confirmation. The browser authorization callback is loopback-only and separate from the LAN agent interface.
 
 One issued registration and stable host identity bind an encrypted profile. A missing host can be initialized only in an otherwise empty store; unknown files are preserved and block identity replacement. Read/write ownership, mode, symlink, size and writer-lock checks remain enforced. Do not delete locks or state to retry an ambiguous operation.
 

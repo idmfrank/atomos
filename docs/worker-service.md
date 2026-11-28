@@ -62,3 +62,7 @@ bash scripts/test-task-service.sh
 ```
 
 The existing task/store and other regressions remain required. Performance claims may use explicitly identified hosted-CI fixture results only; no target inventory or private-environment measurements are published. [Resource method](resource-budget.md).
+
+## Browser adapter
+
+The [HTTPS/PAM web process](lan-web.md) owns Worker directly; the stdio process is not required alongside it. The typed Actions request returns at most 32 durable synthetic action statuses. The maintenance protocol also supports ACTIONS id, ending with END count. This read adds no dispatch/authority. Existing process/recovery/cancellation behavior remains required.
