@@ -61,7 +61,7 @@ No default listener, automatic configuration, store initialization, certificate 
 
 Paths and concrete values are private deployment information. The optional delay field (0..30000 ms, default zero) delays only the synthetic fixture for cancellation tests. Initialize a fresh store explicitly through the maintenance task process; never reset an existing store. The parsed user [service template](../deploy/atomos-web.service.in) has bounded restarts and TERM/INT shutdown. It is a template, not an installed/boot-qualified unit. Existing SSH/recovery stays separate.
 
-Linux build dependencies include PAM development headers/library and libclang for the pinned PAM binding generator, in addition to existing Rust/SQLite tooling. Web declares Rust 1.95, the tested server compiler; tasks retain 1.77 and core retains its separately checked 1.75 gate. Do not run web/workspace builds on the desktop/WSL control client.
+Linux build dependencies include PAM development headers/library and libclang for the pinned PAM binding generator, in addition to existing Rust/SQLite tooling. Web declares Rust 1.95 and hosted CI pins that project build toolchain; tasks retain 1.77 and core retains its separately checked 1.75 gate. Do not run web/workspace builds on the desktop/WSL control client.
 
 PAM's OS helper may rely on setgid/setuid. Do not blindly apply NoNewPrivileges/RestrictSUIDSGID or run the web process as root to work around login failure. Review and qualify the chosen PAM/supervisor arrangement before enabling real privileged tools. Same-UID/root tampering and unrestricted egress are not confined by this web process.
 

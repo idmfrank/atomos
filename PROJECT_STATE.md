@@ -8,7 +8,7 @@ Updated 2026-11-28. Active work: MVP Step 3, authenticated LAN web control plane
 | --- | --- | --- |
 | 1 | MVP contract | Complete and merged |
 | 2 | Persistent task runtime and worker/service loop | Complete and merged |
-| 3 | Authenticated LAN web interface | Implementation complete; candidate validation/review pending |
+| 3 | Authenticated LAN web interface | Implementation/test complete; PR #46 awaiting owner review/merge |
 | 4 | Local tools and administrative authority | Next after web review; not started |
 | 5 | Local reasoning/model integration | Not started; private calibration required |
 | 6 | Continuous learning/graph consolidation | Not started; AMG foundations available |
@@ -22,15 +22,19 @@ The [HTTPS/PAM browser adapter](docs/lan-web.md) owns the existing bounded synth
 
 The browser preserves one unconfirmed key/goal in tab-scoped storage and retries only with that key. Reconnect/logout never resubmit/cancel accepted tasks. Goals remain private labels for a fixed counter recipe; completion is synthetic verification, not natural-language understanding. Tools, models, learning and external approvals are truthfully unavailable. The worker adds read-only Actions inspection without altering dispatch/recovery policy.
 
-AMG, text CLI, provider decoder/admission/accounting and owner auth are unchanged. Existing registry versions/checksums are preserved. Web adds locked HTTP/TLS/PAM support and declares tested compiler Rust 1.95; task/core minimum gates remain separate at 1.77/1.75.
+AMG, text CLI, provider decoder/admission/accounting and owner auth are unchanged. Existing registry versions/checksums are preserved. Web adds locked HTTP/TLS/PAM support and declares the project build requirement Rust 1.95; task/core minimum gates remain separate at 1.77/1.75.
 
-## Candidate validation
+## Validation
 
-Server-safe HTTPS/task/browser-state and full retained regression/scale checks passed. HTTPS authority normalization, actor-failure detection under traffic and both supervisor-template parsers passed focused regression. Hosted real-PAM checks passed seven disposable-account cases; The real Chromium journey and desktop/mobile visual review passed; older-compiler and final full-CI qualification remain pending. Browser assertions use native locators under the unchanged strict CSP. Completion fixtures wait for committed state within the existing service test window rather than assume fsync completion from a fixed sleep; isolated account fixtures own copies of the built binaries so no runner-home traversal is needed. New coverage targets 15 Rust cases and six Node cases, seven hosted-only disposable-account HTTPS/PAM tests and one real Chromium journey. Candidate distinct suite target: 238 test cases (178 Rust, 34 Python, 26 Node), plus one browser journey. Repeated compiler/feature runs, cancellation samples and subprocess-only fixtures are not additional tests.
+[Hosted CI 46156021983](https://github.com/idmfrank/atomos/actions/runs/46156021983) passed for runtime source bd3d0ac8b74f3625d2a986607f480ae1ad2805db. Distinct suite: 238 cases (178 Rust, 34 Python, 26 Node), plus one real Chromium journey. Repeated feature/compiler runs, cancellation samples and subprocess-only fixtures are not additional tests. The project web build uses Rust 1.95 in CI; separate core 1.75 and task 1.77 gates passed. Source-state evidence for later commits is recorded in PR metadata and reconciled at the next reviewed change.
 
-Checks include trusted/untrusted/mismatched certificates, peer-family restrictions, Host/Origin/CSRF, login/session/input limits, event reconnect/idempotency/conflicts, truthful action history, cancellation, expired/logout sessions, lost-response browser replay and text rendering. Hosted tests exercise real local PAM password/account validation against a disposable account, not owner credentials; generated localhost fixtures/screenshots contain no deployment information. Numerical private-environment measurements/logs remain unpublished.
+Fifteen web Rust cases cover verified/untrusted/mismatched certificates, peer restrictions, Host/Origin/CSRF, login/session/input limits, reconnect/idempotency/conflicts, truthful action history and cancellation. Completion checks wait for committed state within the bounded service fixture window. Six Node cases cover browser working-state replay, same-key retries, password exclusion from storage, logout, text rendering and input limits.
 
-Hosted CI/commit links for this candidate belong in review metadata and will be reconciled in the next reviewed change. The merged baseline suite was 210 distinct tests. Do not claim a passing conversational MVP, deployed owner login, firewall/IPv6 exposure, certificate trust, actual boot/isolation or soak from synthetic tests.
+Seven hosted real-PAM cases validate a disposable local account, wrong/locked/expired credentials, IPv4/IPv6 restrictions, restart/session invalidation and 30 HTTPS cancellation trials. No owner credentials are used. The Chromium journey passes login, submission, reload, task/action inspection, local-only page requests, mobile layout and logout under strict CSP. Hosted synthetic desktop/mobile screenshots were visually reviewed.
+
+Retained workspace, worker/process, decoder (18,000 samples), owner-auth/accounting/admission, frozen session/text-reference and benchmark regressions passed. Full 1K/10K/100K graph parity/quality/recovery also passed in the approved remote checkout; numerical private-environment measurements/logs remain unpublished. Active links, publication boundaries and staged/published tree identity were reviewed. No unsafe project code or existing registry version/checksum replacement is added.
+
+These are synthetic subsets of A05-A07/A11, not conversational MVP/device acceptance. Real owner login, trusted browser TLS, intended subnet/firewall/IPv6 exposure, PAM/supervisor privilege compatibility, actual boot/isolation and soak remain Step 9 gates.
 
 ## Operations and publication
 
