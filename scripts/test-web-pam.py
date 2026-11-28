@@ -265,7 +265,7 @@ def main():
 
 
 def browser_check():
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import sync_playwright, expect
     fixture = Fixture()
     try:
         with sync_playwright() as p:
@@ -280,18 +280,23 @@ def browser_check():
             page.wait_for_selector("#workspace:not([hidden])")
             page.get_by_label("What would you like to do?").fill("<script>fixture label</script>")
             page.get_by_role("button", name="Submit test task").click()
-            page.wait_for_function("document.querySelector('#message').textContent.includes('accepted and saved')")
+            expect(page.locator("#message")).to_contain_text("accepted and saved")
             page.reload()
             page.wait_for_selector(".task")
+            page.get_by_text("completed", exact=True).first.wait_for()
             page.get_by_role("button", name="Inspect", exact=True).first.click()
-            page.wait_for_function("document.querySelector('.task').textContent.includes('Fixture verified')")
+            expect(page.locator(".task").first).to_contain_text("Fixture verified")
             assert not page.locator("#tasks script").count()
             assert not external, "Browser made an unexpected external request"
             assert page.locator("#password").input_value() == ""
             page.screenshot(path="web-desktop.png", full_page=True)
             page.set_viewport_size({"width": 390, "height": 844})
             page.screenshot(path="web-mobile.png", full_page=True)
-            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            # Locator geometry avoids unsafe-eval and checks every visible box.
+            for element in page.locator("body *:visible").all():
+                box = element.bounding_box()
+                if box:
+                    assert box["x"] >= -1 and box["x"] + box["width"] <= 391, "Mobile content overflows viewport"
             page.get_by_role("button", name="Sign out", exact=True).click()
             page.wait_for_selector("#login-panel:not([hidden])")
             browser.close()
