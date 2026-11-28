@@ -85,6 +85,34 @@ impl Fixture {
         )
         .await
     }
+    async fn wait_complete(&self, id: i64, cookie: &str) -> Value {
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let r = self
+                    .request(
+                        "GET",
+                        &format!("/api/task/{id}"),
+                        json!({}),
+                        Some(cookie),
+                        None,
+                    )
+                    .await;
+                assert_eq!(r.status(), StatusCode::OK);
+                let task = data(r).await;
+                if task["state"] == "completed" {
+                    assert_eq!(task["dispatches"], 1);
+                    return task;
+                }
+                assert!(
+                    task["state"] == "queued" || task["state"] == "running",
+                    "unexpected terminal/interrupted state"
+                );
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("durable completion did not arrive within the service fixture deadline")
+    }
     async fn login(&self) -> (String, String) {
         let r = self
             .request(
@@ -274,7 +302,7 @@ async fn durable_identity_reconnect_redaction_and_conflict() {
         .status(),
         409
     );
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    f.wait_complete(1, &cookie).await;
     let (fresh, _) = f.login().await;
     let history = data(
         f.request("GET", "/api/events?after=0", json!({}), Some(&fresh), None)
@@ -450,8 +478,8 @@ async fn sessions_expire_logout_and_cap_without_task_cancellation() {
             .status(),
         401
     );
-    tokio::time::sleep(Duration::from_millis(550)).await;
     let (fresh, _) = f.login().await;
+    f.wait_complete(1, &fresh).await;
     let task = data(
         f.request("GET", "/api/task/1", json!({}), Some(&fresh), None)
             .await,
@@ -544,7 +572,7 @@ async fn bounded_action_history_is_authenticated_and_truthful() {
         .await,
     )
     .await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    f.wait_complete(1, &cookie).await;
     let id = t["id"].as_i64().unwrap();
     let history = data(
         f.request(
