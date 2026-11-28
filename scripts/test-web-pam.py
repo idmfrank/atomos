@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import secrets
 import select
+import shutil
 import signal
 import socket
 import ssl
@@ -34,6 +35,14 @@ class Fixture:
         self.temp = tempfile.TemporaryDirectory(prefix="atomos-web-fixture-")
         self.directory = Path(self.temp.name)
         self.directory.chmod(0o700)
+        # Exercise the release binaries from the disposable owner's directory,
+        # independent of runner-home traversal permissions.
+        self.bin = self.directory / "atomos-web"
+        self.taskd = self.directory / "atomos-taskd"
+        shutil.copyfile(BIN, self.bin)
+        shutil.copyfile(TASKD, self.taskd)
+        self.bin.chmod(0o700)
+        self.taskd.chmod(0o700)
         self.cert = self.directory / "cert.pem"
         self.key = self.directory / "key.pem"
         subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-sha256",
@@ -60,10 +69,15 @@ class Fixture:
         self.closed = False
         admin("chown", "-R", USER + ":" + USER, str(self.directory))
         if store is None:
-            result = subprocess.run(ADMIN + ["-u", USER, "--", str(TASKD), "--store", str(self.store),
+            result = subprocess.run(ADMIN + ["-u", USER, "--", str(self.taskd), "--store", str(self.store),
                 "--owner", USER, "--init-bytes", str(1024 * 1024)], input="", text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
-            assert result.returncode == 0, "fixture store init failed"
+            if result.returncode != 0:
+                category = "permission" if "permission" in result.stderr.lower() else "startup"
+                admin("chown", "-R", str(os.getuid()) + ":" + str(os.getgid()), str(self.directory))
+                self.temp.cleanup()
+                self.closed = True
+                raise AssertionError(f"fixture store init failed: exit={result.returncode} category={category}")
         self.process = None
         try:
             self.start()
@@ -72,7 +86,7 @@ class Fixture:
             raise
 
     def start(self):
-        self.process = subprocess.Popen(ADMIN + ["-u", USER, "--", str(BIN), "--config", str(self.config)],
+        self.process = subprocess.Popen(ADMIN + ["-u", USER, "--", str(self.bin), "--config", str(self.config)],
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             start_new_session=True, text=True)
         readable, _, _ = select.select([self.process.stdout], [], [], 8)

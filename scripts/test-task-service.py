@@ -157,6 +157,12 @@ class Service(unittest.TestCase):
         unit=self.root/'atomos-fixture.service';unit.write_text(rendered,encoding='utf-8')
         result=subprocess.run(['systemd-analyze','--man=no','verify',str(unit)],capture_output=True,text=True,timeout=10)
         self.assertEqual(result.returncode,0,result.stderr)
+        source=(ROOT/'deploy/atomos-web.service.in').read_text(encoding='utf-8')
+        rendered=source.replace('<ABSOLUTE_RELEASE>/atomos-web','/usr/bin/true').replace('<ABSOLUTE_PRIVATE_CONFIG>',str(self.root/'fixture.json')).replace('<ABSOLUTE_PRIVATE_TASK_DIRECTORY>',str(store))
+        self.assertNotIn('<ABSOLUTE_',rendered)
+        unit=self.root/'atomos-web-fixture.service';unit.write_text(rendered,encoding='utf-8')
+        result=subprocess.run(['systemd-analyze','--man=no','verify',str(unit)],capture_output=True,text=True,timeout=10)
+        self.assertEqual(result.returncode,0,result.stderr)
         # Parser verification with a dummy executable is not service installation,
         # boot testing, user-namespace support or real isolation qualification.
 

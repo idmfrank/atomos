@@ -89,6 +89,16 @@ fn contains(network: (IpAddr, u32), peer: IpAddr) -> bool {
         _ => false,
     }
 }
+fn valid_host(host: &str, port: u16) -> bool {
+    let Ok(authority) = host.parse::<hyper::http::uri::Authority>() else {
+        return false;
+    };
+    // Browsers omit the default HTTPS port from both Host and Origin.
+    authority.as_str() == host
+        && authority.port_u16() == if port == 443 { None } else { Some(port) }
+        && !host.bytes().any(|b| b.is_ascii_uppercase())
+        && !host.contains('@')
+}
 impl Config {
     pub fn load() -> Result<Self, ()> {
         let args: Vec<_> = std::env::args_os().skip(1).collect();
@@ -114,12 +124,7 @@ impl Config {
         {
             return Err(());
         }
-        // Canonical authority, no paths/userinfo, explicit listener port, bracketed IPv6.
-        let authority: hyper::http::uri::Authority = self.host.parse().map_err(|_| ())?;
-        if authority.as_str() != self.host
-            || authority.port_u16() != Some(self.bind.port())
-            || self.host.bytes().any(|b| b.is_ascii_uppercase())
-            || self.host.contains('@')
+        if !valid_host(&self.host, self.bind.port())
             || self.owner.is_empty()
             || self.owner.len() > 32
             || !self
@@ -161,6 +166,11 @@ mod tests {
     use super::*;
     #[test]
     fn network_boundaries() {
+        assert!(valid_host("local.example", 443));
+        assert!(!valid_host("local.example:443", 443));
+        assert!(valid_host("local.example:8443", 8443));
+        assert!(!valid_host("local.example", 8443));
+        assert!(!valid_host("owner@local.example:8443", 8443));
         let c = Config {
             bind: "127.0.0.1:8443".parse().unwrap(),
             host: "localhost:8443".into(),

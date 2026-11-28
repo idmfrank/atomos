@@ -14,7 +14,7 @@ The OS password is checked at login, followed by PAM account validation. Session
 
 No HTTP listener. Certificate/key, config and task store are private files outside the repository. Install/trust a locally generated host certificate before entering OS credentials; verify its fingerprint through the existing trusted SSH session. Certificate SAN must match the browser hostname. Protect the key and plan expiry/renewal. A self-signed host certificate is supported, but no automatic browser trust, public CA service or public DNS challenge is used. Mutual TLS is not enabled; adding per-device client certificates is a separate option.
 
-Configuration requires a numeric private/loopback bind address and port, one exact lowercase Host authority including the port, and at most 16 explicit private/loopback CIDRs. Wildcards, public addresses, link-local scopes, mapped IPv6 and subnets extending into public space are rejected. One listener uses one address family; IPv6 access must be explicitly configured/tested rather than relying on a dual-stack wildcard. Peer CIDR checks occur before TLS. Forwarding headers/proxies are rejected; no public tunnel, port forwarding or implicit forwarded-address trust.
+Configuration requires a numeric private/loopback bind address and port, one exact lowercase Host authority (including a nondefault port; omit port 443), and at most 16 explicit private/loopback CIDRs. Wildcards, public addresses, link-local scopes, mapped IPv6 and subnets extending into public space are rejected. One listener uses one address family; IPv6 access must be explicitly configured/tested rather than relying on a dual-stack wildcard. Peer CIDR checks occur before TLS. Forwarding headers/proxies are rejected; no public tunnel, port forwarding or implicit forwarded-address trust.
 
 PAM login and mutations require the exact configured HTTPS Origin. All requests require the exact Host; cross-site Fetch Metadata is rejected. Protected reads/events require a valid cookie; mutations additionally require a random session CSRF token. No CORS permission is returned. Sessions are kernel-random, in-memory, capped at four (oldest evicted), and sent as __Host-atomos cookies with Secure, HttpOnly, Path=/ and SameSite=Strict. Login is limited to five attempts per rolling minute across the instance. This bounded global throttle can delay the owner after abuse; it is not per-device lockout protection or a replacement for LAN access controls.
 
@@ -43,6 +43,8 @@ The activity view rebuilds by reading durable events from zero on login/reload, 
 
 ## Configuration and operations
 
+Use the port in host for nondefault HTTPS ports; for port 443 omit it from host, matching browser normalization.
+
 No default listener, automatic configuration, store initialization, certificate generation or system installation. The process accepts only --config pointing to an absolute canonical owner-private regular file (0600, no symlink/hardlink). Config JSON rejects unknown fields:
 
 ```json
@@ -57,7 +59,7 @@ No default listener, automatic configuration, store initialization, certificate 
 }
 ```
 
-Paths and concrete values are private deployment information. The optional delay field (0..30000 ms, default zero) delays only the synthetic fixture for cancellation tests. Initialize a fresh store explicitly through the maintenance task process; never reset an existing store. The user [service template](../deploy/atomos-web.service.in) has bounded restarts and TERM/INT shutdown. It is a template, not an installed/boot-qualified unit. Existing SSH/recovery stays separate.
+Paths and concrete values are private deployment information. The optional delay field (0..30000 ms, default zero) delays only the synthetic fixture for cancellation tests. Initialize a fresh store explicitly through the maintenance task process; never reset an existing store. The parsed user [service template](../deploy/atomos-web.service.in) has bounded restarts and TERM/INT shutdown. It is a template, not an installed/boot-qualified unit. Existing SSH/recovery stays separate.
 
 Linux build dependencies include PAM development headers/library and libclang for the pinned PAM binding generator, in addition to existing Rust/SQLite tooling. Web declares Rust 1.95, the tested server compiler; tasks retain 1.77 and core retains its separately checked 1.75 gate. Do not run web/workspace builds on the desktop/WSL control client.
 

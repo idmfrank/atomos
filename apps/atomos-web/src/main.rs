@@ -39,6 +39,14 @@ async fn run(c: Config) -> Result<(), ()> {
         .map_err(|_| ())?;
     println!("READY synthetic=1 https=1 pam=1");
     loop {
+        // Continuous client traffic must not starve detection of a failed actor.
+        if state
+            .handle
+            .stop_flag()
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            break;
+        }
         tokio::select! {
             _ = term.recv() => break,
             _ = int.recv() => break,
