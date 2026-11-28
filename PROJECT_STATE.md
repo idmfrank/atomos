@@ -24,7 +24,7 @@ The browser preserves one unconfirmed key/goal in tab-scoped storage and retries
 
 AMG, text CLI, provider decoder/admission/accounting and owner auth are unchanged. Existing registry versions/checksums are preserved. Web adds locked HTTP/TLS/PAM support and declares the project build requirement Rust 1.95; task/core minimum gates remain separate at 1.77/1.75.
 
-## Validation
+## Candidate validation
 
 [Hosted CI 46156021983](https://github.com/idmfrank/atomos/actions/runs/46156021983) passed for runtime source bd3d0ac8b74f3625d2a986607f480ae1ad2805db. Distinct suite: 238 cases (178 Rust, 34 Python, 26 Node), plus one real Chromium journey. Repeated feature/compiler runs, cancellation samples and subprocess-only fixtures are not additional tests. The project web build uses Rust 1.95 in CI; separate core 1.75 and task 1.77 gates passed. Source-state evidence for later commits is recorded in PR metadata and reconciled at the next reviewed change.
 
