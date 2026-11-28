@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cargo test --locked --offline -p atomos-web
+cargo build --locked --offline -p atomos-web -p atomos-tasks --bin atomos-web --bin atomos-taskd
+node --test scripts/test-web-ui.mjs
+python3 -m py_compile scripts/test-web-pam.py
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  export WEB_BIN="${CARGO_TARGET_DIR:-target}/debug/atomos-web"
+  export TASKD_BIN="${CARGO_TARGET_DIR:-target}/debug/atomos-taskd"
+  python3 -u scripts/test-web-pam.py
+else
+  echo 'PASS: web Rust/TLS and browser-state fixtures; real PAM account/browser tests require isolated hosted CI.'
+fi

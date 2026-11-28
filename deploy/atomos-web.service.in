@@ -1,0 +1,21 @@
+[Unit]
+Description=AtomOS private HTTPS task interface
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+ExecStart=<ABSOLUTE_RELEASE>/atomos-web --config <ABSOLUTE_PRIVATE_CONFIG>
+Restart=on-failure
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=5
+UMask=0077
+# Run as the configured owner through a user unit. Never run the web service as root.
+# NoNewPrivileges/RestrictSUIDSGID can break PAM's OS password helper.
+# Privilege/network isolation must be qualified with the chosen PAM arrangement before deployment.
+ProtectSystem=strict
+ReadWritePaths=<ABSOLUTE_PRIVATE_TASK_DIRECTORY>
+
+[Install]
+WantedBy=default.target

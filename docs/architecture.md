@@ -4,8 +4,8 @@ One always-running local agent on existing Linux, with one owner using authentic
 
 | Component | Responsibility | Status |
 | --- | --- | --- |
-| Task/service runtime | Durable goals, action IDs, bounded queue, cancellation, restart reconciliation | Synthetic persistence, bounded actor and local supervised process implemented; LAN adapter planned |
-| LAN web | Chat, progress, cancel, approvals, knowledge inspection, reconnect | Planned |
+| Task/service runtime | Durable goals, action IDs, bounded queue, cancellation, restart reconciliation | Synthetic persistence, bounded actor and local supervised process implemented; synthetic HTTPS/PAM LAN adapter implemented |
+| LAN web | Owner login, synthetic tasks/actions, cancel/resume, activity and reconnect | Implemented for synthetic work; approvals/knowledge controls unavailable |
 | Executor | Local policy checks, bounded tools, mediated administration, verification/recovery | Planned |
 | Learning | Scoped observations, consolidation, provenance, retention/derived deletion | Planned |
 | Memory | SQLite/FTS5 identity, typed facts/relationships, source/revisions, retrieval/recovery | Foundations implemented; automatic learning planned |
@@ -13,11 +13,11 @@ One always-running local agent on existing Linux, with one owner using authentic
 | External reasoning | Complete context binding, admission, approved transport, settlement | Offline foundations implemented; production integration planned |
 | CLI | Local/mock text, bounded session, memory administration | Implemented |
 
-The [MVP contract](mvp-contract.md) defines the required state machine, action/approval persistence, work limits, browser semantics and verification gates. Initial implementation uses synthetic actions before real tools or a listener.
+The [MVP contract](mvp-contract.md) defines the required state machine, action/approval persistence, work limits, browser semantics and verification gates. Initial implementation uses synthetic actions before real tools. The [HTTPS/PAM adapter](lan-web.md) owns the same actor directly; it adds no resident bridge.
 
 ## Task lifecycle
 
-Submitting work assigns a durable identity. Reconnect reads existing state without resubmission; browser closure does not cancel a task. Explicit cancel prevents stale delivery and requests bounded shutdown. Restart reconciles interrupted work before retrying ambiguous effects. The [task library](task-runtime.md) and [worker/service](worker-service.md) implement the synthetic persistence/lifecycle subset. Browser behavior, real tools and actual deployment remain pending.
+Submitting work assigns a durable identity. Reconnect reads existing state without resubmission; browser closure does not cancel a task. Explicit cancel prevents stale delivery and requests bounded shutdown. Restart reconciles interrupted work before retrying ambiguous effects. The [task library](task-runtime.md) and [worker/service](worker-service.md) implement the synthetic persistence/lifecycle subset. Synthetic browser behavior is implemented; real tools and actual deployment remain pending.
 
 Keep web handling unprivileged. Separate administrative execution and external authority: unrestricted root cannot be claimed as confined by application checks. Protect SSH and recovery resources. Test bypass/failure cases on disposable hosts before enabling administration.
 

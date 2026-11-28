@@ -73,6 +73,8 @@ class Service(unittest.TestCase):
         p=self.start();id=self.submit(p,'one');out=self.wait(p,id,'Completed')
         self.assertIn('dispatches=1',out);self.assertNotIn('private goal',out)
         self.assertEqual(self.submit(p,'one'),id)
+        self.assertEqual(self.send(p,f'ACTIONS {id}'),f'ACTION 1 verified effect_present=true passed=Some(true)')
+        self.assertEqual(self.line(p),'END 1')
         self.assertIn('Conflict',self.send(p,'SUBMIT one '+b'other'.hex()))
         self.stop(p);self.assertEqual(self.counter(),1)
 
@@ -153,6 +155,12 @@ class Service(unittest.TestCase):
         rendered=source.replace('@BINARY@','/usr/bin/true').replace('@STORE@',str(store)).replace('@OWNER@','fixture')
         self.assertNotIn('@',rendered)
         unit=self.root/'atomos-fixture.service';unit.write_text(rendered,encoding='utf-8')
+        result=subprocess.run(['systemd-analyze','--man=no','verify',str(unit)],capture_output=True,text=True,timeout=10)
+        self.assertEqual(result.returncode,0,result.stderr)
+        source=(ROOT/'deploy/atomos-web.service.in').read_text(encoding='utf-8')
+        rendered=source.replace('<ABSOLUTE_RELEASE>/atomos-web','/usr/bin/true').replace('<ABSOLUTE_PRIVATE_CONFIG>',str(self.root/'fixture.json')).replace('<ABSOLUTE_PRIVATE_TASK_DIRECTORY>',str(store))
+        self.assertNotIn('<ABSOLUTE_',rendered)
+        unit=self.root/'atomos-web-fixture.service';unit.write_text(rendered,encoding='utf-8')
         result=subprocess.run(['systemd-analyze','--man=no','verify',str(unit)],capture_output=True,text=True,timeout=10)
         self.assertEqual(result.returncode,0,result.stderr)
         # Parser verification with a dummy executable is not service installation,

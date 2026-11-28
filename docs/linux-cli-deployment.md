@@ -26,3 +26,7 @@ Identify backing filesystem before durability testing; `/tmp` may be tmpfs. Use 
 The worker/service implementation is ready for review, not installed. Use the generic user-service template and private values described in [worker/service operations](worker-service.md). Initialization must be explicit and is never included in automatic restart. Daemon mode ignores stdin EOF and quiesces on TERM/INT; stdio EOF stops its process. Successful process exit acknowledges quiescence. A forced supervisor kill retains interruption/ambiguity for the next start.
 
 Builds, tests and Git preparation use the approved remote development checkout or hosted CI. Keep the control client free of Cargo workloads. Do not publish connection profiles, rendered units, resource inventory, private logs or installed-version manifests. GitHub publication may use the connected account when server push authentication is unavailable; credentials need not be copied.
+
+## HTTPS/PAM control plane
+
+[Web operations and configuration](lan-web.md#configuration-and-operations) describes the generic unprivileged service/PAM templates, private configuration/certificates, owner OS login and explicit LAN restrictions. Source/tests do not install a service or edit system/SSH PAM policy. Trust the host certificate through the existing trusted recovery channel before entering a password. Keep actual owner/addresses/paths/certificate fingerprints and device measurements outside GitHub.

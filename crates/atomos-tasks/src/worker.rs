@@ -1,5 +1,5 @@
 //! One bounded actor owns the store. Fixed counter recipe, no real executor.
-use crate::{Error, Event, Result, Runtime, State, Synthetic, Task};
+use crate::{ActionStatus, Error, Event, Result, Runtime, State, Synthetic, Task};
 use std::path::{Path, PathBuf};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -31,6 +31,7 @@ type ServiceResult<T> = std::result::Result<T, ServiceError>;
 pub enum Command {
     Submit { key: String, goal: String },
     Status(i64),
+    Actions(i64),
     Cancel(i64),
     Resume(i64),
     Events { after: i64, limit: usize },
@@ -38,6 +39,7 @@ pub enum Command {
 pub enum Response {
     Task(Task),
     Events(Vec<Event>),
+    Actions(Vec<ActionStatus>),
 }
 struct Envelope {
     command: Command,
@@ -232,6 +234,7 @@ fn command(
     Ok(match c {
         Command::Submit { key, goal } => Response::Task(r.submit(&key, &goal, now)?),
         Command::Status(id) => Response::Task(r.get(id)?),
+        Command::Actions(id) => Response::Actions(r.actions(id, 0, 32)?),
         Command::Events { after, limit } => Response::Events(r.events(after, limit)?),
         Command::Resume(id) => {
             resume(r, id, now)?;

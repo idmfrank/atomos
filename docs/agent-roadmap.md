@@ -6,7 +6,7 @@ Owner-approved direction, 2026-11-27. Build an always-running personal agent on 
 
 ## MVP definition
 
-[The MVP contract](mvp-contract.md) is the implementation boundary and acceptance checklist A01-A13. Contract definition is complete as a reviewable document; runtime/service and its acceptance suite remain pending. Local agency and learning must work without external inference. Packet payload capture is outside the first acceptance release; own-host metadata follows configured observation controls.
+[The MVP contract](mvp-contract.md) is the implementation boundary and acceptance checklist A01-A13. Contract definition is complete as a reviewable document; the synthetic runtime/service and HTTPS/PAM browser slice are implemented. Full acceptance remains pending. Local agency and learning must work without external inference. Packet payload capture is outside the first acceptance release; own-host metadata follows configured observation controls.
 
 ## Delivery stages
 
@@ -21,7 +21,7 @@ Owner-approved direction, 2026-11-27. Build an always-running personal agent on 
 | 6. Optional external augmentation | Reviewed credential bridge, full request/context binding, account-bound admission, permitted disclosure, no paid fallback | Offline failure/accounting tests, then separately owner-authorized live procedure; preserve existing account identity and outstanding accounting |
 | 7. Integrated acceptance | Always-on agent accessible on LAN, executing local tasks and improving through useful retained knowledge | Reboot/reconnect continuity, preserved SSH, verified task outcomes, deletion, storage caps, rejected unauthorized egress and accurate model/usage status; sustained soak and recovery evidence |
 
-Stages describe implementation order, not completed work. Local model evaluation can inform early design without enabling network inference or tool autonomy. All new service, browser, executor, learning and inference acceptance results remain pending.
+Stages describe implementation order, not completed work. Local model evaluation can inform early design without enabling network inference or tool autonomy. Synthetic service/browser checks exist; actual device acceptance, executor, learning and inference remain pending.
 
 ## Observation and storage contract
 
@@ -47,4 +47,4 @@ Active docs contain current scope only. Git history holds prior code/evidence. E
 
 ## Immediate next step
 
-The durable synthetic task library implements idempotency, bounded queues, intent/effect/verification persistence, cancellation and explicit crash reconciliation. [Scope and tests](task-runtime.md). The bounded worker/service loop and process lifecycle are now implemented and tested using synthetic actions. Next add the thin authenticated LAN adapter, then a separately reviewed real executor. Only persistence subsets of A05-A07 are covered; no full MVP gate is claimed complete.
+The durable synthetic task library implements idempotency, bounded queues, intent/effect/verification persistence, cancellation and explicit crash reconciliation. [Scope and tests](task-runtime.md). The bounded worker/service loop and process lifecycle are now implemented and tested using synthetic actions. The authenticated HTTPS/PAM adapter is implemented for synthetic work. Next add a separately reviewed real executor. Only persistence subsets of A05-A07 are covered; no full MVP gate is claimed complete.

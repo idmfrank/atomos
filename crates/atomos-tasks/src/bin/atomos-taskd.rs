@@ -33,6 +33,7 @@ fn parse(s: &str) -> Option<Command> {
             goal: unhex(goal)?,
         }),
         ["STATUS", id] => Some(Command::Status(id.parse().ok()?)),
+        ["ACTIONS", id] => Some(Command::Actions(id.parse().ok()?)),
         ["CANCEL", id] => Some(Command::Cancel(id.parse().ok()?)),
         ["RESUME", id] => Some(Command::Resume(id.parse().ok()?)),
         ["EVENTS", after, limit] => Some(Command::Events {
@@ -83,6 +84,16 @@ fn input(handle: Handle) {
                         t.dispatches,
                         t.failure.as_deref().unwrap_or("none")
                     )?,
+                    Ok(Response::Actions(actions)) => {
+                        for a in &actions {
+                            writeln!(
+                                stdout,
+                                "ACTION {} {} effect_present={} passed={:?}",
+                                a.id, a.state, a.effect_present, a.passed
+                            )?;
+                        }
+                        writeln!(stdout, "END {}", actions.len())?;
+                    }
                     Ok(Response::Events(events)) => {
                         for e in &events {
                             writeln!(stdout, "EVENT {} {} {:?}", e.cursor, e.task_id, e.state)?;
