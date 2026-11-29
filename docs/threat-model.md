@@ -26,8 +26,14 @@ Deletion accounts for derived knowledge, indexes, caches and backups. Restore ca
 
 Bounded local/mock CLI; local-only history. The separate [synthetic task store](task-runtime.md) has owner/policy binding, an OS-released exclusive SQLite lease, bounded state inspection, explicit recovery before mutation and fail-closed persistence errors. It grants no real tool or external authority. The worker supplies monotonic-anchored time, bounded commands, quiescent shutdown and fixed-recipe continuation checks; underlying Runtime caller timestamps remain rollback-checked but not authenticated. AMG owner scope, typed queries, private directories, explicit writes and migration/integrity checks. Offline admission conservatively retains unknown usage. Private encrypted auth vault with owner interaction; no live adapter or obsolete one-shot command.
 
-Trusted filesystem/process ownership is assumed. Same-UID/root tampering, rollback and physical access are not solved. Private-memory encryption/key recovery and aggregate quota remain unqualified. Web has synthetic/hosted fixtures; real deployment, executor/isolation, learning/capture and provider controls remain unqualified. No credentials, private prompts/facts, payloads or raw provider errors in logs.
+Trusted filesystem/process ownership is assumed. Same-UID/root tampering, rollback and physical access are not solved. Private-memory encryption/key recovery and aggregate quota remain unqualified. Web has synthetic/hosted fixtures and private deployment confirmation; integrated execution, administration, learning/capture, provider controls and full deployment acceptance remain unqualified. No credentials, private prompts/facts, payloads or raw provider errors in logs.
 
 ## Tests
 
 Denied/duplicate/stale actions, poisoned observations, unsafe paths/mounts, egress/privilege bypass, browser protections, cancellation, crash reconciliation, disk pressure, corruption, deletion and recovery. Use disposable hosts/synthetic data; no private vault or live inference in CI.
+
+## Local tool candidate
+
+The [bounded executor](local-tools.md#kernel-boundary) enforces per-process filesystem and syscall authority. It rejects inherited capabilities/root, unsafe stdio/extra descriptors, remote filesystems, special files and scope-crossing paths. Hosted privileged fixtures use isolated mount namespaces and disposable data. Kernel enforcement is mandatory; no sandbox fallback exists. Its direct library is not a security boundary.
+
+Web/task integration is pending. Listener capabilities must be removed before launch; durable intent, cancellation supervision, uncertain-effect reconciliation and independent verification must precede activation. Tool replies are data and cannot authorize another action. Advisory leases and hashes do not solve same-UID/root tampering or concurrent external writers. Administrative and external approval enforcement remain unimplemented.

@@ -44,3 +44,7 @@ bash scripts/benchmark-tasks.sh
 The benchmark requires private persistent TMPDIR and reports 200 submissions/intents, 100 effects/verifications, 100 cancellations, one open/recovery sample, p50/p95/p99, process RSS, binary and apparent store bytes. Independent assertions require 100 completed, 100 cancelled, counter 100, 700 transition events and zero real calls. It is an initial measurement with no equivalent prior task engine or optimization claim. [Resource method](resource-budget.md).
 
 The bounded worker/service loop is implemented. A thin authenticated LAN adapter now uses these APIs. Preserve synthetic testing until a separately reviewed real executor and permission boundary exist. Natural-language intelligence, external approvals, learning/retention and MVP gates remain pending beyond their tested persistence subsets.
+
+## Real tool integration boundary
+
+The [standalone filesystem executor](local-tools.md) is separate from these synthetic task APIs. This runtime does not dispatch it. Durable intent, policy-bound tool requests, independent verification, cancellation supervision and crash reconciliation must be integrated before browser activation. A future launcher must clear listener capabilities and close inherited descriptors; no administrative or external authority is added here.

@@ -6,7 +6,7 @@ Design revision, 2026-11-27. The owner has requested a local agent with broad au
 
 ## Product and interface
 
-Keep Linux as the operating system. AtomOS is an agent runtime with memory, goals, tools and optional model reasoning. A CLI or browser is an adapter to that runtime, not the agent itself. Preserve the existing CLI for diagnostics and recovery; pause further CLI-only product work while the web contract is defined.
+Keep Linux as the operating system. AtomOS is an agent runtime with memory, goals, tools and optional model reasoning. A CLI or browser is an adapter to that runtime, not the agent itself. Preserve the existing CLI for diagnostics and recovery; keep product interaction in the LAN web adapter.
 
 Start with one owner and one active task. Serve a small browser interface from Rust on an explicitly selected LAN address, with firewall rules restricting access to the intended local subnet. Do not default to all interfaces. Validate IPv4 and IPv6 exposure, and require no router port forwarding, public reverse proxy or public tunnel. A private address alone is not an access-control boundary. The exact address and subnet must be verified before deployment.
 
@@ -28,7 +28,7 @@ An action is external when its effects or disclosures extend beyond the device, 
 
 External work requires owner approval of the concrete destination, effect, data and cost boundary. A bounded standing policy can authorize repeated inference or approved downloads without a prompt per request. No such new policy is activated by this design revision. The model cannot approve its own requests. Credential access and private-memory disclosure retain their separate gates; broad local autonomy must not become credential export authority.
 
-Enforcement needs an explicit design and adversarial tests: an unrestricted root shell can bypass an application-only egress check. Do not claim a hard external boundary while arbitrary commands or administrative tools can bypass it. Separate planning, execution privileges and network authority, document residual trust in the owner/host administrator, and fail closed where an action's boundary cannot be established. Exact isolation and privilege mechanisms remain to be selected and validated, not implemented here.
+Enforcement needs an explicit design and adversarial tests: an unrestricted root shell can bypass an application-only egress check. Do not claim a hard external boundary while arbitrary commands or administrative tools can bypass it. Separate planning, execution privileges and network authority, document residual trust in the owner/host administrator, and fail closed where an action's boundary cannot be established. The bounded filesystem process uses mandatory kernel isolation; administrative mechanisms remain to be implemented and validated, not implemented here.
 
 The [MVP contract](mvp-contract.md) supplies the concrete first-release scope and acceptance gates. Its default retention/work limits refine these architectural requirements without enabling any capability.
 
@@ -45,4 +45,4 @@ The authoritative stages and continuous-learning/storage acceptance criteria are
 
 ## Implementation and evidence boundary
 
-The installed release remains the verified local/mock CLI. No web server, autonomous tools, local model, observation pipeline, new privileges, network policy or provider connection is installed by this revision. The durable task library and synthetic worker/control process are shared foundations, not a deployed service or real executor. Voice-only source components are removed by the accompanying cleanup; legacy database compatibility remains. Current tests cover the implemented local/mock foundations; they do not qualify the planned agent service. Proposed acceptance checks above have not run. Preserve existing account identity, records and outstanding usage; no reset or re-registration bypass.
+Current source includes the maintenance CLI, durable synthetic task/worker and authenticated HTTPS/PAM web control plane. The [bounded filesystem executor](local-tools.md) is a separate source/test candidate, not yet connected to web tasks. Natural-language reasoning, mediated administration, learning, observation and provider integration remain pending. Actual installation and qualification evidence stay private; source changes do not deploy capabilities.

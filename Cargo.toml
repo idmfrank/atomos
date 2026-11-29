@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/atomos-core", "crates/atomos-memory", "crates/atomos-tasks", "apps/atomos-cli", "apps/atomos-web"]
+members = ["crates/atomos-core", "crates/atomos-memory", "crates/atomos-tasks", "apps/atomos-cli", "apps/atomos-web", "crates/atomos-tools"]
 resolver = "2"
 
 [workspace.package]

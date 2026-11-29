@@ -35,6 +35,10 @@ jobs:
         run: timeout --kill-after=5s 90s bash scripts/benchmark-tasks.sh
       - name: Bounded worker and service lifecycle
         run: timeout --kill-after=5s 120s bash scripts/test-task-service.sh
+      - name: Bounded local tool isolation and effects
+        run: timeout --kill-after=5s 90s bash scripts/test-tools.sh
+      - name: Equivalent isolated tool read measurement
+        run: timeout --kill-after=5s 120s bash scripts/benchmark-tools.sh
       - name: Isolated browser test tools
         run: |
           python3 -m venv "$RUNNER_TEMP/atomos-browser"
