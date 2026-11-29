@@ -486,6 +486,38 @@ impl Runtime {
    transition(c,id,State::Queued,now)?;task(c,id)
   })
     }
+    fn recorded_summary(&self, id: i64) -> Result<Value> {
+        if !self.is_local(id)? {
+            return Err(Error::State);
+        }
+        let wire: String = self.conn.query_row(
+            "SELECT request FROM local_plan WHERE task_id=?1",
+            [id],
+            |r| r.get(0),
+        )?;
+        let request: Value = serde_json::from_str(&wire).map_err(|_| Error::Invalid)?;
+        let op = request
+            .get("op")
+            .and_then(Value::as_str)
+            .ok_or(Error::Invalid)?;
+        if op.is_empty()
+            || op.len() > 32
+            || !op.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+        {
+            return Err(Error::Invalid);
+        }
+        let mut summary = json!({"op":op});
+        for (field, max) in [("path", 256), ("destination", 256), ("name_contains", 64)] {
+            if let Some(value) = request.get(field) {
+                let value = value.as_str().ok_or(Error::Invalid)?;
+                if value.len() > max {
+                    return Err(Error::Invalid);
+                }
+                summary[field] = Value::String(value.into());
+            }
+        }
+        Ok(summary)
+    }
     fn plan(&self, id: i64, scope: &Scope) -> Result<Request> {
         if !self.is_local(id)? {
             return Err(Error::State);
@@ -812,11 +844,18 @@ fn run(
                                 Response::Events(r.events(after, limit)?)
                             }
                             Command::Result(id) => {
-                                Response::LocalResult(if r.get(id)?.state == State::Completed {
-                                    r.receipt(id)?
+                                let result = if r.get(id)?.state == State::Completed {
+                                    let saved = r.receipt(id)?.ok_or(Error::Ambiguous)?;
+                                    let mut wire: Value =
+                                        serde_json::from_str(&saved).map_err(|_| Error::Invalid)?;
+                                    // Historical metadata is owner-readable without
+                                    // authorizing dispatch under a changed scope.
+                                    wire["action"] = r.recorded_summary(id)?;
+                                    Some(wire.to_string())
                                 } else {
                                     None
-                                })
+                                };
+                                Response::LocalResult(result)
                             }
                             Command::Cancel(id) => {
                                 r.cancel(id, now)?;

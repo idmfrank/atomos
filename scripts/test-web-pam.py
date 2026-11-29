@@ -340,7 +340,7 @@ def browser_check(local=False):
             page.get_by_role("button", name="Inspect", exact=True).first.click()
             expect(page.locator(".task").first).to_contain_text("Selected action independently verified" if local else "Fixture verified")
             if local:
-                expect(page.locator("#result")).to_contain_text("Action verified")
+                expect(page.locator("#result")).to_contain_text("Created file browser.txt")
             assert not page.locator("#tasks script").count()
             assert not external, "Browser made an unexpected external request"
             assert page.locator("#password").input_value() == ""

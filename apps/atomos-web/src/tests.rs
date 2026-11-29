@@ -675,15 +675,19 @@ async fn local_browser_real_create_idempotency_results_and_restart(){
  assert_eq!(f.request("POST","/api/tasks",changed,Some(&cookie),Some(&csrf)).await.status(),409);
  let result=data(f.request("GET",&format!("/api/task/{id}/result"),json!({}),Some(&cookie),None).await).await;
  assert_eq!(result["output"]["sha256"],atomos_tools::digest(b"<script>private text</script>"));
+ assert_eq!(result["action"],json!({"op":"create","path":"notes.txt"}));
+ assert!(result["action"].get("text").is_none());
  assert!(!result.to_string().contains(f.dir.to_str().unwrap()));
  let actions=data(f.request("GET",&format!("/api/task/{id}/actions"),json!({}),Some(&cookie),None).await).await;
  assert_eq!(actions["actions"][0]["passed"],true);
  // Restart the real worker and inspect saved identity/state, never submit a new key.
  let mut f=f;f.worker.take().unwrap().shutdown().unwrap();
- let tools=f.app.config.tools.clone().unwrap();
+ let mut tools=f.app.config.tools.clone().unwrap();
+ let replacement=f.dir.join("replacement-tools");fs::copy(&tools.binary,&replacement).unwrap();fs::set_permissions(&replacement,fs::Permissions::from_mode(0o700)).unwrap();tools.binary=replacement;
  let worker=Worker::start_local(&f.app.config.store,"fixture",tools).unwrap();
  let t=match worker.handle().request(atomos_tasks::worker::Command::Status(id)).unwrap(){atomos_tasks::worker::Response::Task(t)=>t,_=>panic!()};
  assert_eq!(t.state,atomos_tasks::State::Completed);assert_eq!(t.dispatches,1);
+ assert!(matches!(worker.handle().request(atomos_tasks::worker::Command::Result(id)).unwrap(),atomos_tasks::worker::Response::LocalResult(Some(_))));
  worker.shutdown().unwrap();
 }
 #[cfg(feature="local-tools-tests")]

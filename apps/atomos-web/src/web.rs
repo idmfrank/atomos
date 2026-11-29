@@ -158,8 +158,10 @@ impl App {
                 json!({"events":e.iter().map(|e|json!({"cursor":e.cursor,"id":e.task_id,"state":state(e.state)})).collect::<Vec<_>>(),"synthetic":self.config.tools.is_none()}),
             ),
             Ok(Ok(WorkerResponse::LocalResult(result))) => {
-                let output = result.and_then(|s|serde_json::from_str::<Value>(&s).ok()).and_then(|v|v.get("output").cloned());
-                reply(StatusCode::OK, json!({"output":output,"synthetic":false}))
+                let result = result.and_then(|s|serde_json::from_str::<Value>(&s).ok());
+                let output = result.as_ref().and_then(|v|v.get("output")).cloned();
+                let action = result.as_ref().and_then(|v|v.get("action")).cloned();
+                reply(StatusCode::OK, json!({"output":output,"action":action,"synthetic":false}))
             },
             Ok(Err(ServiceError::Runtime(Error::Conflict))) => {
                 error(StatusCode::CONFLICT, "key_conflict")

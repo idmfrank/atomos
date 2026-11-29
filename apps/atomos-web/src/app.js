@@ -11,10 +11,15 @@ try {
         typeof v.goal === 'string' && new TextEncoder().encode(v.goal).length <= 8192) pending = v;
   }
 } catch (_) {}
-function resultText(output) {
+function resultText(output, action = null) {
   if (!output) return 'No verified result is available yet.';
   if (output.result === 'text') return output.text + '\n\nContent verified.';
-  if (output.result === 'changed') return 'Action verified.' + (output.recovery ? '\nRecovery code: ' + output.recovery : '');
+  if (output.result === 'changed') {
+    const verbs = {create:'Created file',mkdir:'Created folder',replace:'Updated file',move:'Moved file',trash:'Moved file to recovery',restore:'Restored file'};
+    const name = action?.destination || action?.path || '';
+    const description = action?.op === 'move' ? 'Moved ' + action.path + ' to ' + action.destination : (verbs[action?.op] || 'Verified action') + (name ? ' ' + name : '');
+    return description + '.\nOutcome verified.' + (output.recovery ? '\nRecovery code: ' + output.recovery : '');
+  }
   if (output.result === 'listing') return (output.entries.map(e => e.kind + ': ' + e.path + (e.kind === 'file' ? ' (' + e.bytes + ' bytes)' : '')).join('\n') || 'No matching files.') + (output.truncated ? '\nMore results exist. Narrow the request.' : '');
   if (output.result === 'inspection') {
     const gib = bytes => (bytes / (1024 ** 3)).toFixed(2) + ' GiB';
@@ -91,7 +96,7 @@ function render() {
           const t = action === 'inspect' ? await api('/api/task/' + task.id) :
             await api('/api/task/' + task.id + '/' + action, { method: 'POST', body: '{}' });
           if (action === 'inspect') { t.actions = (await api('/api/task/' + task.id + '/actions')).actions;
-            if (localMode && t.state === 'completed') el('result').textContent = resultText((await api('/api/task/' + task.id + '/result')).output);
+            if (localMode && t.state === 'completed') { const result = await api('/api/task/' + task.id + '/result'); el('result').textContent = resultText(result.output, result.action); }
           }
           put(t); render(); message(action === 'cancel' ? 'Cancellation saved. Completed effects are preserved.' : 'Task state refreshed.');
         } catch (e) { message('Request not confirmed: ' + e.message + '. Inspect saved state before retrying.'); }

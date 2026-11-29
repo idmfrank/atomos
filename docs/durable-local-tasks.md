@@ -69,7 +69,7 @@ The authenticated POST /api/tasks body is:
 
 The typed API supports read, list, find, inspect, create, mkdir, replace, move, recoverable trash and restore. Initialize is maintenance-only and rejected as a task. Advanced mutations require explicit expected SHA-256/recovery tokens as defined by the tool contract; the simple browser form does not expose those controls yet. No natural-language parser guesses them.
 
-GET /api/task/ID/result returns recorded output only for completed verified tasks. Existing status/actions/events/cancel/resume protections apply, including owner session, CSRF, Host/Origin and peer restrictions. Result reads/reconnect never submit work. Unverified/cancelled receipts remain private durable evidence rather than a success result; metadata flags the uncertainty.
+GET /api/task/ID/result returns recorded output only for completed verified tasks, plus the stored operation/path/destination/search summary. It excludes request text and private root/executable/scope bindings from metadata; the owner can identify the saved effect after reconnect. The HTTP envelope adds bounded summary fields to the tool frame. Completed history remains owner-readable after a scope/release change; that read never rebinds or requeues old work. Existing status/actions/events/cancel/resume protections apply, including owner session, CSRF, Host/Origin and peer restrictions. Result reads/reconnect never submit work. Unverified/cancelled receipts remain private durable evidence rather than a success result; metadata flags the uncertainty.
 
 ## Storage, compatibility and limits
 
