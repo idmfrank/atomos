@@ -217,3 +217,59 @@ pub fn prepare_child(parent: u32) -> Result<()> {
     }
     Ok(())
 }
+
+/// A service client receives only its connected broker channel and stdio.
+/// Deny all later filesystem access and socket/process creation.
+pub fn restrict_channel() -> Result<()> {
+    let status = Ruleset::default()
+        .set_compatibility(CompatLevel::HardRequirement)
+        .handle_access(AccessFs::from_all(ABI::V3))
+        .map_err(|_| Error::Unsupported)?
+        .create()
+        .map_err(|_| Error::Unsupported)?
+        .restrict_self()
+        .map_err(|_| Error::Unsupported)?;
+    if status.ruleset != RulesetStatus::FullyEnforced || !status.no_new_privs {
+        return Err(Error::Unsupported);
+    }
+    let permitted = [
+        libc::SYS_read,
+        libc::SYS_write,
+        libc::SYS_writev,
+        libc::SYS_close,
+        libc::SYS_recvfrom,
+        libc::SYS_sendto,
+        libc::SYS_shutdown,
+        libc::SYS_poll,
+        libc::SYS_ppoll,
+        libc::SYS_fcntl,
+        libc::SYS_mmap,
+        libc::SYS_munmap,
+        libc::SYS_mprotect,
+        libc::SYS_mremap,
+        libc::SYS_madvise,
+        libc::SYS_brk,
+        libc::SYS_rt_sigreturn,
+        libc::SYS_restart_syscall,
+        libc::SYS_futex,
+        libc::SYS_clock_gettime,
+        libc::SYS_exit,
+        libc::SYS_exit_group,
+        libc::SYS_sigaltstack,
+    ];
+    let map: BTreeMap<i64, Vec<seccompiler::SeccompRule>> =
+        permitted.into_iter().map(|n| (n, vec![])).collect();
+    let filter: seccompiler::BpfProgram = seccompiler::SeccompFilter::new(
+        map,
+        seccompiler::SeccompAction::Errno(libc::EPERM as u32),
+        seccompiler::SeccompAction::Allow,
+        std::env::consts::ARCH
+            .try_into()
+            .map_err(|_| Error::Unsupported)?,
+    )
+    .map_err(|_| Error::Unsupported)?
+    .try_into()
+    .map_err(|_| Error::Unsupported)?;
+    seccompiler::apply_filter(&filter).map_err(|_| Error::Unsupported)?;
+    Ok(())
+}

@@ -61,6 +61,8 @@ jobs:
             web-mobile.png
             web-local-desktop.png
             web-local-mobile.png
+            web-service-desktop.png
+            web-service-mobile.png
           if-no-files-found: error
           retention-days: 7
       - name: Responses replay tests and parser benchmark

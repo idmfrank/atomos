@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 const source = readFileSync(new URL('../apps/atomos-web/src/app.js', import.meta.url), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
-async function fixture(storage = new Map(), local = false) {
+async function fixture(storage = new Map(), local = false, services = false) {
   const nodes = new Map(), calls = [], timers = [];
   const node = id => {
     if (!nodes.has(id)) nodes.set(id, { id, value: '', hidden: false, textContent: '', children: [], handlers: {},
@@ -15,7 +15,7 @@ async function fixture(storage = new Map(), local = false) {
       querySelector() { return node(id + '-button'); } });
     return nodes.get(id);
   };
-  let dispatch = path => path === '/api/session' ? { csrf: 'fixture-csrf', tools: local ? 'bounded files' : 'unavailable', scope:local ? 'a'.repeat(64) : null } : { events: [] };
+  let dispatch = path => path === '/api/session' ? { csrf: 'fixture-csrf', tools: local ? 'bounded files' : 'unavailable', scope:local ? 'a'.repeat(64) : null, services } : { events: [] };
   const context = vm.createContext({
     document: { hidden: false, getElementById: node, createElement: kind => ({ ...node('created-' + Math.random()), kind }),
       addEventListener() {} },
@@ -108,4 +108,26 @@ test('local form sends no authority fields and preserves unknown acceptance', as
  assert.deepEqual(Object.keys(posted).sort(),['goal','key','request','scope']);
  assert.deepEqual(posted.request,{op:'inspect'});
  assert.ok(f.storage.has('atomos-pending'));assert.equal(f.node('operation').disabled,true);
+});
+
+test('registered service form retains exact action and scope on a lost response', async () => {
+ const f=await fixture(new Map(),true,true);
+ f.node('goal').value='service label';f.node('operation').value='service_restart';f.node('file-path').value='fixture';
+ f.setDispatch(path=>path==='/api/tasks'?{error:'lost'}:{events:[]});
+ await f.event('submit');
+ const saved=JSON.parse(f.storage.get('atomos-pending'));
+ assert.deepEqual(saved.request,{op:'service',service:'fixture',action:'restart'});
+ assert.equal(saved.scope,'a'.repeat(64));
+ const reload=await fixture(f.storage,true,true);
+ assert.equal(reload.node('operation').value,'service_restart');
+ reload.node('file-path').value='different';
+ reload.setDispatch(()=>({id:9,state:'queued'}));await reload.event('submit');
+ assert.equal(reload.calls.find(c=>c.path==='/api/tasks').options.body,JSON.stringify(saved));
+});
+test('unconfigured service form cannot grant administrative authority', async () => {
+ const f=await fixture(new Map(),true,false);
+ f.node('goal').value='service label';f.node('operation').value='service_start';f.node('file-path').value='fixture';
+ await f.event('submit');
+ assert.equal(f.storage.size,0);assert.ok(!f.calls.some(c=>c.path==='/api/tasks'));
+ assert.equal(f.node('service-start').hidden,true);
 });

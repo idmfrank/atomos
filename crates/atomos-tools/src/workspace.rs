@@ -482,6 +482,7 @@ impl Workspace {
         }
         self.marker(budget)?;
         match request {
+            Request::Service { .. } => Err(Error::Denied),
             Request::Initialize {} => Err(Error::Conflict),
             Request::Inspect {} => self.info(budget),
             Request::Read { path } => {
