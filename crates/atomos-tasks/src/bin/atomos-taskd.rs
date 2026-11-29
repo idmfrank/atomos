@@ -100,6 +100,8 @@ fn input(handle: Handle) {
                         }
                         writeln!(stdout, "END {}", events.len())?;
                     }
+                    #[cfg(feature = "local-tools")]
+                    Ok(Response::LocalResult(_)) => writeln!(stdout, "ERROR Unavailable")?,
                     Err(e) => writeln!(stdout, "ERROR {e:?}")?,
                 }
             } else {

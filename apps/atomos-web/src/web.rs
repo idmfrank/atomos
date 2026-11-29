@@ -35,6 +35,7 @@ struct Security {
 pub struct App {
     pub config: Config,
     pub handle: Handle,
+    scope: Option<String>,
     security: Mutex<Security>,
     login_slot: Semaphore,
     commands: Arc<Semaphore>,
@@ -104,9 +105,13 @@ fn cookie(h: &hyper::HeaderMap) -> Option<&str> {
 impl App {
     pub fn new(config: Config, handle: Handle) -> Result<Self, ()> {
         random()?; // Refuse readiness without kernel randomness.
+        // Use the actor's admitted binding, never a second filesystem snapshot.
+        let scope = handle.local_scope().map(str::to_owned);
+        if config.tools.is_some() != scope.is_some() {return Err(());}
         Ok(Self {
             config,
             handle,
+            scope,
             security: Mutex::new(Security {
                 sessions: VecDeque::new(),
                 attempts: VecDeque::new(),
@@ -142,16 +147,22 @@ impl App {
         match result {
             Ok(Ok(WorkerResponse::Task(t))) => reply(
                 StatusCode::OK,
-                json!({"id":t.id,"state":state(t.state),"dispatches":t.dispatches,"failure":t.failure,"synthetic":true}),
+                json!({"id":t.id,"state":state(t.state),"dispatches":t.dispatches,"failure":t.failure,"synthetic":self.config.tools.is_none()}),
             ),
             Ok(Ok(WorkerResponse::Actions(actions))) => reply(
                 StatusCode::OK,
-                json!({"actions":actions.iter().map(|a|json!({"id":a.id,"state":a.state,"effect_present":a.effect_present,"passed":a.passed})).collect::<Vec<_>>(),"synthetic":true}),
+                json!({"actions":actions.iter().map(|a|json!({"id":a.id,"state":a.state,"effect_present":a.effect_present,"passed":a.passed,"outcome_uncertain":a.outcome_uncertain})).collect::<Vec<_>>(),"synthetic":self.config.tools.is_none()}),
             ),
             Ok(Ok(WorkerResponse::Events(e))) => reply(
                 StatusCode::OK,
-                json!({"events":e.iter().map(|e|json!({"cursor":e.cursor,"id":e.task_id,"state":state(e.state)})).collect::<Vec<_>>(),"synthetic":true}),
+                json!({"events":e.iter().map(|e|json!({"cursor":e.cursor,"id":e.task_id,"state":state(e.state)})).collect::<Vec<_>>(),"synthetic":self.config.tools.is_none()}),
             ),
+            Ok(Ok(WorkerResponse::LocalResult(result))) => {
+                let result = result.and_then(|s|serde_json::from_str::<Value>(&s).ok());
+                let output = result.as_ref().and_then(|v|v.get("output")).cloned();
+                let action = result.as_ref().and_then(|v|v.get("action")).cloned();
+                reply(StatusCode::OK, json!({"output":output,"action":action,"synthetic":false}))
+            },
             Ok(Err(ServiceError::Runtime(Error::Conflict))) => {
                 error(StatusCode::CONFLICT, "key_conflict")
             }
@@ -177,6 +188,10 @@ impl App {
 struct Submission {
     key: String,
     goal: String,
+    #[serde(default)]
+    request: Option<atomos_tools::Request>,
+    #[serde(default)]
+    scope: Option<String>,
 }
 
 pub async fn serve<B>(app: Arc<App>, req: Request<B>) -> Reply
@@ -249,7 +264,7 @@ where
         if path == "/api/session" && method == Method::GET {
             return reply(
                 StatusCode::OK,
-                json!({"csrf":csrf,"synthetic":true,"mode":"synthetic fixture","learning":"unavailable","tools":"unavailable","model":"unavailable","approvals":"unavailable"}),
+                json!({"csrf":csrf,"scope":app.scope,"synthetic":app.config.tools.is_none(),"mode":if app.config.tools.is_some() {"local workspace"} else {"synthetic fixture"},"learning":"unavailable","tools":if app.config.tools.is_some() {"bounded files"}else{"unavailable"},"model":"unavailable","approvals":"unavailable"}),
             );
         }
         if path == "/api/logout" && method == Method::POST {
@@ -277,6 +292,10 @@ where
                 return error(StatusCode::BAD_REQUEST, "cursor");
             };
             return app.command(Command::Events { after, limit: 64 }).await;
+        }
+        if let Some(id) = path.strip_prefix("/api/task/").and_then(|s|s.strip_suffix("/result")).and_then(|s|s.parse::<i64>().ok()).filter(|id|*id>0) {
+            if app.config.tools.is_none() { return error(StatusCode::NOT_FOUND,"route"); }
+            return app.command(Command::Result(id)).await;
         }
         if let Some(id) = path
             .strip_prefix("/api/task/")
@@ -357,7 +376,7 @@ where
             csrf: csrf.clone(),
             expires: Instant::now() + Duration::from_secs(900),
         });
-        let mut r = reply(StatusCode::OK, json!({"csrf":csrf,"synthetic":true}));
+        let mut r = reply(StatusCode::OK, json!({"csrf":csrf,"synthetic":app.config.tools.is_none()}));
         let Ok(cookie) = header::HeaderValue::from_str(&format!(
             "__Host-atomos={id}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=900"
         )) else {
@@ -370,12 +389,15 @@ where
         let Ok(v) = serde_json::from_slice::<Submission>(&bytes) else {
             return error(StatusCode::BAD_REQUEST, "submission");
         };
-        return app
-            .command(Command::Submit {
-                key: v.key,
-                goal: v.goal,
-            })
-            .await;
+        let command = if app.config.tools.is_some() {
+            if v.scope != app.scope { return error(StatusCode::CONFLICT,"workspace_changed"); }
+            let Some(request) = v.request else {return error(StatusCode::BAD_REQUEST,"tool_required");};
+            Command::LocalSubmit { key:v.key, goal:v.goal, request }
+        } else {
+            if v.request.is_some() || v.scope.is_some() {return error(StatusCode::BAD_REQUEST,"tools_unavailable");}
+            Command::Submit {key:v.key,goal:v.goal}
+        };
+        return app.command(command).await;
     }
     if bytes.as_slice() != b"{}" {
         return error(StatusCode::BAD_REQUEST, "empty_object_required");

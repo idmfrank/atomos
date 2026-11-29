@@ -7,3 +7,20 @@ rust-version = "1.77"
 [dependencies]
 rusqlite = { version = "=0.32.1", default-features = false }
 signal-hook = { version = "=0.3.18", default-features = false }
+
+atomos-tools = { path = "../atomos-tools", optional = true }
+serde = { version = "=1.0.228", features = ["derive"], optional = true }
+serde_json = { version = "=1.0.145", optional = true }
+rustix = { version = "=1.1.6", features = ["fs", "process"], optional = true }
+
+[features]
+local-tools = ["dep:atomos-tools", "dep:serde", "dep:serde_json", "dep:rustix"]
+local-tools-tests = ["local-tools"]
+
+[[example]]
+name = "local_transport_fixture"
+required-features = ["local-tools-tests"]
+
+[[example]]
+name = "local_task_bench"
+required-features = ["local-tools"]

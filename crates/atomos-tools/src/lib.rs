@@ -12,7 +12,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
-pub use workspace::{Limits, Workspace};
+pub use workspace::{check_local_filesystem, validate_path, Limits, Workspace};
 
 pub const MAX_FILE: usize = 8192;
 pub const MAX_WIRE: usize = 65536;
@@ -57,7 +57,7 @@ impl fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 
-#[derive(Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
     Initialize {},

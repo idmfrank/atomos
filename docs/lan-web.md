@@ -1,6 +1,6 @@
 # Authenticated LAN web interface
 
-The atomos-web Rust process serves local browser assets over HTTPS and owns the existing synthetic worker directly. It is a control plane, not a planner or privileged executor. It supports login/logout, durable submission, metadata activity, task/action inspection, cancel and conservative resume. Learning, external approvals, tools and models are explicitly unavailable. [Contract](mvp-contract.md) | [Worker](worker-service.md) | [Security](threat-model.md).
+The atomos-web Rust process serves local browser assets over HTTPS and owns the existing synthetic worker directly. It is a control plane, not a planner or privileged executor. It supports login/logout, durable submission, metadata activity, task/action inspection, cancel and conservative resume. Learning, external approvals and models remain unavailable. Explicitly configured local mode exposes bounded file actions; synthetic mode still grants no tool authority. [Contract](mvp-contract.md) | [Worker](worker-service.md) | [Security](threat-model.md).
 
 ## Linux owner authentication
 
@@ -79,4 +79,4 @@ These are synthetic subsets of A05-A07/A11, not completed conversational MVP/dev
 
 ## Real tool integration boundary
 
-The [standalone filesystem executor](local-tools.md) is separate from these synthetic task APIs. This runtime does not dispatch it. Durable intent, policy-bound tool requests, independent verification, cancellation supervision and crash reconciliation must be integrated before browser activation. A future launcher must clear listener capabilities and close inherited descriptors; no administrative or external authority is added here.
+The [opt-in durable local worker](durable-local-tasks.md) uses a distinct store policy and immutable scoped requests, durable intent/receipts, pinned isolated processes, independent file/recovery verification and conservative interruption. Synthetic mode is preserved. Local mode requires explicit setup and never resets or silently migrates the existing store. No natural-language planning, administration, external inference or learning is added.

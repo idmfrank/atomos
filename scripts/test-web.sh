@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# The hosted real-file browser journey uses the mandatory production tool.
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cargo build --locked --offline -p atomos-tools --bin atomos-tools
 cargo test --locked --offline -p atomos-web
 cargo build --locked --offline -p atomos-web -p atomos-tasks --bin atomos-web --bin atomos-taskd
 node --test scripts/test-web-ui.mjs

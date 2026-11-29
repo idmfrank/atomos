@@ -19,7 +19,7 @@ CREATE UNIQUE INDEX one_active ON task((1)) WHERE state IN ('running','cancellin
 CREATE TABLE action (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  task_id INTEGER NOT NULL REFERENCES task(id),
- kind TEXT NOT NULL CHECK(kind IN ('add','assert')),
+ kind TEXT NOT NULL CHECK(kind IN ('add','assert','tool')),
  item TEXT NOT NULL,
  argument INTEGER NOT NULL,
  expected INTEGER NOT NULL,
@@ -38,4 +38,14 @@ CREATE TABLE event (
  task_id INTEGER NOT NULL REFERENCES task(id),
  state TEXT NOT NULL,
  time INTEGER NOT NULL CHECK(time>=0)
+) STRICT;
+
+CREATE TABLE local_plan (
+ task_id INTEGER PRIMARY KEY REFERENCES task(id),
+ binding TEXT NOT NULL CHECK(length(CAST(binding AS BLOB)) BETWEEN 1 AND 8192),
+ request TEXT NOT NULL CHECK(length(CAST(request AS BLOB)) BETWEEN 1 AND 65536)
+) STRICT;
+CREATE TABLE local_receipt (
+ action_id INTEGER PRIMARY KEY REFERENCES action(id),
+ output TEXT NOT NULL CHECK(length(CAST(output AS BLOB)) BETWEEN 1 AND 65536)
 ) STRICT;

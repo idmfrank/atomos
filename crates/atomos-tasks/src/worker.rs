@@ -30,6 +30,10 @@ type ServiceResult<T> = std::result::Result<T, ServiceError>;
 
 pub enum Command {
     Submit { key: String, goal: String },
+    #[cfg(feature = "local-tools")]
+    LocalSubmit { key: String, goal: String, request: atomos_tools::Request },
+    #[cfg(feature = "local-tools")]
+    Result(i64),
     Status(i64),
     Actions(i64),
     Cancel(i64),
@@ -40,18 +44,25 @@ pub enum Response {
     Task(Task),
     Events(Vec<Event>),
     Actions(Vec<ActionStatus>),
+    #[cfg(feature = "local-tools")]
+    LocalResult(Option<String>),
 }
-struct Envelope {
-    command: Command,
-    reply: mpsc::SyncSender<ServiceResult<Response>>,
+pub(crate) struct Envelope {
+    pub(crate) command: Command,
+    pub(crate) reply: mpsc::SyncSender<ServiceResult<Response>>,
 }
 
 #[derive(Clone)]
 pub struct Handle {
-    tx: mpsc::SyncSender<Envelope>,
-    stop: Arc<AtomicBool>,
+    pub(crate) tx: mpsc::SyncSender<Envelope>,
+    pub(crate) stop: Arc<AtomicBool>,
+    #[cfg(feature = "local-tools")]
+    pub(crate) local_scope: Option<String>,
 }
 impl Handle {
+    #[cfg(feature = "local-tools")]
+    pub fn local_scope(&self) -> Option<&str> { self.local_scope.as_deref() }
+
     /// A full channel rejects before acceptance. An unconfirmed reply may have
     /// committed: query/retry the SAME submission key, never invent a new one.
     pub fn request(&self, command: Command) -> ServiceResult<Response> {
@@ -63,6 +74,10 @@ impl Handle {
             if key.len() > 128 || goal.len() > 8192 {
                 return Err(ServiceError::Invalid);
             }
+        }
+        #[cfg(feature = "local-tools")]
+        if let Command::LocalSubmit { key, goal, request } = &command {
+            if key.len()>128 || goal.len()>8192 || crate::local::request(request).is_err() { return Err(ServiceError::Invalid); }
         }
         let (tx, rx) = mpsc::sync_channel(1);
         self.tx
@@ -84,8 +99,8 @@ impl Handle {
 }
 
 pub struct Worker {
-    handle: Handle,
-    thread: Option<JoinHandle<Result<()>>>,
+    pub(crate) handle: Handle,
+    pub(crate) thread: Option<JoinHandle<Result<()>>>,
 }
 impl Worker {
     /// Store must already exist; create it explicitly before starting.
@@ -101,6 +116,8 @@ impl Worker {
         let handle = Handle {
             tx,
             stop: stop.clone(),
+            #[cfg(feature = "local-tools")]
+            local_scope: None,
         };
         let thread = thread::spawn(move || {
             let opened = (|| {
@@ -164,12 +181,12 @@ impl Drop for Worker {
     }
 }
 
-struct Clock {
+pub(crate) struct Clock {
     wall: i64,
     anchor: Instant,
 }
 impl Clock {
-    fn new() -> Result<Self> {
+    pub(crate) fn new() -> Result<Self> {
         let wall = i64::try_from(
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -182,7 +199,7 @@ impl Clock {
             anchor: Instant::now(),
         })
     }
-    fn now(&self) -> Result<i64> {
+    pub(crate) fn now(&self) -> Result<i64> {
         self.wall
             .checked_add(
                 i64::try_from(self.anchor.elapsed().as_millis()).map_err(|_| Error::Clock)?,
@@ -232,6 +249,8 @@ fn command(
     current: &mut Option<(i64, Phase)>,
 ) -> ServiceResult<Response> {
     Ok(match c {
+        #[cfg(feature = "local-tools")]
+        Command::LocalSubmit { .. } | Command::Result(_) => return Err(ServiceError::Invalid),
         Command::Submit { key, goal } => Response::Task(r.submit(&key, &goal, now)?),
         Command::Status(id) => Response::Task(r.get(id)?),
         Command::Actions(id) => Response::Actions(r.actions(id, 0, 32)?),
@@ -404,6 +423,8 @@ mod tests {
         let h = Handle {
             tx,
             stop: stop.clone(),
+            #[cfg(feature = "local-tools")]
+            local_scope: None,
         };
         for _ in 0..CHANNEL_CAP {
             let (reply, _) = mpsc::sync_channel(1);

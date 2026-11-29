@@ -2,6 +2,7 @@
 const el = id => document.getElementById(id);
 let csrf = '', cursor = 0, polling = false, signedIn = false, pending = null;
 const tasks = new Map();
+let localMode = false, scopeToken = null;
 try {
   const raw = sessionStorage.getItem('atomos-pending');
   if (raw && raw.length < 55000) {
@@ -10,12 +11,38 @@ try {
         typeof v.goal === 'string' && new TextEncoder().encode(v.goal).length <= 8192) pending = v;
   }
 } catch (_) {}
+function resultText(output, action = null) {
+  if (!output) return 'No verified result is available yet.';
+  if (output.result === 'text') return output.text + '\n\nContent verified.';
+  if (output.result === 'changed') {
+    const verbs = {create:'Created file',mkdir:'Created folder',replace:'Updated file',move:'Moved file',trash:'Moved file to recovery',restore:'Restored file'};
+    const name = action?.destination || action?.path || '';
+    const description = action?.op === 'move' ? 'Moved ' + action.path + ' to ' + action.destination : (verbs[action?.op] || 'Verified action') + (name ? ' ' + name : '');
+    return description + '.\nOutcome verified.' + (output.recovery ? '\nRecovery code: ' + output.recovery : '');
+  }
+  if (output.result === 'listing') return (output.entries.map(e => e.kind + ': ' + e.path + (e.kind === 'file' ? ' (' + e.bytes + ' bytes)' : '')).join('\n') || 'No matching files.') + (output.truncated ? '\nMore results exist. Narrow the request.' : '');
+  if (output.result === 'inspection') {
+    const gib = bytes => (bytes / (1024 ** 3)).toFixed(2) + ' GiB';
+    return 'Available workspace storage: ' + gib(output.workspace_available_bytes) + '\nAvailable memory: ' + gib(output.memory_available_kib * 1024) + '\nCPU counters sampled; this is not an instantaneous utilization reading.';
+  }
+  return 'Verified task result.';
+}
+function localFields() {
+  const op = el('operation').value;
+  el('path-field').hidden = !localMode || op === 'inspect';
+  el('text-field').hidden = !localMode || op !== 'create';
+  el('file-path').required = localMode && ['read','create','mkdir'].includes(op);
+}
 function message(text) { el('message').textContent = text; }
 function pendingView() {
   el('goal').readOnly = !!pending;
   if (pending) el('goal').value = pending.goal;
-  el('send').textContent = pending ? 'Retry same submission' : 'Submit test task';
-  el('pending').textContent = pending ? 'Acceptance is pending. Retry uses the saved key to prevent duplicate work.' : 'This is a synthetic task, not a natural-language command.';
+  el('send').textContent = pending ? 'Retry same submission' : localMode ? 'Run workspace action' : 'Submit test task';
+  el('local-fields').hidden = !localMode;
+  for (const id of ['operation','file-path','file-text']) el(id).disabled = !!pending;
+  if (pending?.request) { el('operation').value=pending.request.op; el('file-path').value=pending.request.path || ''; el('file-text').value=pending.request.text || ''; }
+  localFields();
+  el('pending').textContent = pending ? 'Acceptance is pending. Retry uses the saved key to prevent duplicate work.' : localMode ? 'Choose an action. The label is not interpreted as a command.' : 'This is a synthetic task, not a natural-language command.';
 }
 async function api(path, options = {}) {
   const requestSession = csrf;
@@ -30,12 +57,17 @@ async function api(path, options = {}) {
 }
 function showLogin() {
   signedIn = false; csrf = ''; tasks.clear(); cursor = 0;
-  el('tasks').replaceChildren(); el('workspace').hidden = true; el('login-panel').hidden = false; el('logout').hidden = true;
+  el('result').textContent = ''; el('tasks').replaceChildren(); el('workspace').hidden = true; el('login-panel').hidden = false; el('logout').hidden = true;
 }
-function showWorkspace(token) {
+function showWorkspace(token, local = false, scope = null) {
+  scopeToken = scope;
+  localMode = local;
+  el("mode-title").textContent = local ? "Local workspace actions" : "Synthetic execution mode";
+  el("mode-description").textContent = local ? "Selected actions run inside the registered workspace. There is no natural-language planner, service administration, model or external connection." : "Each submission runs one test counter action. Goals are labels only.";
+  el("execution-mode").textContent = local ? "Bounded local files" : "Synthetic fixture";
   csrf = token; signedIn = true; cursor = 0; tasks.clear(); render();
   el('login-panel').hidden = true; el('workspace').hidden = false; el('logout').hidden = false;
-  pendingView(); message('Signed in. Synthetic execution only.'); poll();
+  pendingView(); message(local ? 'Signed in. Bounded workspace actions are available.' : 'Signed in. Synthetic execution only.'); poll();
 }
 function render() {
   const target = el('tasks'); target.replaceChildren();
@@ -47,11 +79,11 @@ function render() {
     const title = document.createElement('strong'); title.textContent = 'Task #' + task.id;
     const state = document.createElement('span'); state.className = 'state'; state.textContent = task.state;
     const sub = document.createElement('p');
-    sub.textContent = task.dispatches === undefined ? 'Saved synthetic task · inspect for details' : task.dispatches + ' synthetic dispatch(es)' + (task.failure ? ' · ' + task.failure : '') + (task.state === 'completed' ? ' · Fixture verified; goal was not interpreted.' : '');
+    sub.textContent = task.dispatches === undefined ? 'Saved synthetic task · inspect for details' : task.dispatches + (localMode ? ' local dispatch(es)' : ' synthetic dispatch(es)') + (task.failure ? ' · ' + task.failure : '') + (task.state === 'completed' ? (localMode ? ' · Selected action independently verified.' : ' · Fixture verified; goal was not interpreted.') : '');
     detail.append(title, state, sub);
     if (task.actions) for (const action of task.actions) {
       const a = document.createElement('p');
-      a.textContent = 'Action #' + action.id + ' · ' + action.state + ' · committed fixture effect: ' + (action.effect_present ? 'yes' : 'no') + ' · verification: ' + (action.passed === null ? 'not recorded' : action.passed ? 'passed' : 'failed');
+      a.textContent = 'Action #' + action.id + ' · ' + action.state + ' · recorded result: ' + (action.effect_present ? 'yes' : 'no') + ' · verification: ' + (action.passed === null ? 'not recorded' : action.passed ? 'passed' : 'failed') + (action.outcome_uncertain ? ' · partial effects may remain; inspect before new work' : '');
       detail.append(a);
     } const controls = document.createElement('div'); controls.className = 'controls';
     for (const [label, action] of [['Inspect', 'inspect'], ['Cancel', 'cancel'], ['Resume', 'resume']]) {
@@ -63,7 +95,9 @@ function render() {
         try {
           const t = action === 'inspect' ? await api('/api/task/' + task.id) :
             await api('/api/task/' + task.id + '/' + action, { method: 'POST', body: '{}' });
-          if (action === 'inspect') t.actions = (await api('/api/task/' + task.id + '/actions')).actions;
+          if (action === 'inspect') { t.actions = (await api('/api/task/' + task.id + '/actions')).actions;
+            if (localMode && t.state === 'completed') { const result = await api('/api/task/' + task.id + '/result'); el('result').textContent = resultText(result.output, result.action); }
+          }
           put(t); render(); message(action === 'cancel' ? 'Cancellation saved. Completed effects are preserved.' : 'Task state refreshed.');
         } catch (e) { message('Request not confirmed: ' + e.message + '. Inspect saved state before retrying.'); }
         finally { b.disabled = false; }
@@ -95,11 +129,12 @@ async function poll() {
     if (signedIn) setTimeout(poll, 2000);
   }
 }
+el('operation').addEventListener('change', localFields);
 el('login').addEventListener('submit', async e => {
   e.preventDefault(); const button = el('login').querySelector('button'); button.disabled = true;
   let body = JSON.stringify({ username: el('username').value, password: el('password').value });
   el('password').value = '';
-  try { const session = await api('/api/login', { method: 'POST', body }); showWorkspace(session.csrf); }
+  try { const session = await api('/api/login', { method: 'POST', body }); const mode = await api('/api/session'); showWorkspace(session.csrf, mode.tools === 'bounded files', mode.scope); }
   catch (_) { message('Sign-in failed or temporarily limited. Check your account and try again later.'); }
   finally { body = ''; button.disabled = false; }
 });
@@ -111,6 +146,13 @@ el('submit').addEventListener('submit', async e => {
       if (!goal.trim() || new TextEncoder().encode(goal).length > 8192) throw new Error('Use a nonempty label up to 8 KiB.');
       const key = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
       const candidate = { key, goal };
+      if (localMode) {
+        const op = el('operation').value;
+        candidate.scope = scopeToken;
+        candidate.request = op === 'inspect' ? {op} : {op, path:el('file-path').value || (op === 'list' ? '.' : '')};
+        if (op === 'create') candidate.request.text = el('file-text').value;
+        if (new TextEncoder().encode(JSON.stringify(candidate)).length > 53248) throw new Error('The form is too large. Shorten the label or contents.');
+      }
       sessionStorage.setItem('atomos-pending', JSON.stringify(candidate));
       pending = candidate; pendingView();
     }
@@ -132,4 +174,4 @@ el('logout').addEventListener('click', async () => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 pendingView();
-api('/api/session').then(s => showWorkspace(s.csrf)).catch(() => { showLogin(); message('Sign in with the configured owner Linux account.'); });
+api('/api/session').then(s => showWorkspace(s.csrf, s.tools === 'bounded files', s.scope)).catch(() => { showLogin(); message('Sign in with the configured owner Linux account.'); });

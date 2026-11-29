@@ -19,6 +19,10 @@ pub struct Config {
     pub key: PathBuf,
     #[serde(default)]
     pub delay: u64,
+    #[serde(default)]
+    pub tools: Option<atomos_tasks::local::Config>,
+    #[serde(default)]
+    pub store_bytes: Option<u64>,
 }
 fn uid() -> Result<u32, ()> {
     Ok(fs::metadata("/proc/self").map_err(|_| ())?.uid())
@@ -101,14 +105,54 @@ fn valid_host(host: &str, port: u16) -> bool {
 }
 impl Config {
     pub fn load() -> Result<Self, ()> {
-        let args: Vec<_> = std::env::args_os().skip(1).collect();
+        let mut args: Vec<_> = std::env::args_os().skip(1).collect();
+        if args
+            .first()
+            .is_some_and(|v| v == "--initialize-local-store")
+        {
+            args.remove(0);
+        }
         if args.len() != 2 || args[0] != "--config" {
             return Err(());
         }
         let c: Self =
             serde_json::from_slice(&private_file(Path::new(&args[1]), 16384)?).map_err(|_| ())?;
+        c.local_paths(Path::new(&args[1]))?;
         c.validate()?;
         Ok(c)
+    }
+    fn local_paths(&self, config_path: &Path) -> Result<(), ()> {
+        let Some(tools) = &self.tools else {
+            return Ok(());
+        };
+        let root = &tools.workspace;
+        let executable = std::env::current_exe().map_err(|_| ())?;
+        if !root.is_absolute()
+            || root
+                .components()
+                .any(|p| matches!(p, std::path::Component::ParentDir))
+        {
+            return Err(());
+        }
+        for path in [
+            config_path,
+            self.store.as_path(),
+            self.cert.as_path(),
+            self.key.as_path(),
+            tools.binary.as_path(),
+            executable.as_path(),
+        ] {
+            if !path.is_absolute()
+                || path
+                    .components()
+                    .any(|p| matches!(p, std::path::Component::ParentDir))
+                || path.starts_with(root)
+                || root.starts_with(path)
+            {
+                return Err(());
+            }
+        }
+        Ok(())
     }
     pub fn validate(&self) -> Result<(), ()> {
         if uid()? == 0
@@ -165,6 +209,48 @@ impl Config {
 mod tests {
     use super::*;
     #[test]
+    fn local_workspace_excludes_web_configuration_keys_store_and_executables() {
+        let config_path = Path::new("/fixture/control/config.json");
+        let mut c = Config {
+            bind: "127.0.0.1:8443".parse().unwrap(),
+            host: "localhost:8443".into(),
+            allow: vec!["127.0.0.1/32".into()],
+            owner: "fixture".into(),
+            store: "/fixture/control/tasks".into(),
+            cert: "/fixture/control/cert".into(),
+            key: "/fixture/control/key".into(),
+            delay: 0,
+            store_bytes: Some(1048576),
+            tools: Some(atomos_tasks::local::Config {
+                workspace: "/fixture/workspace".into(),
+                binary: "/fixture/control/tools".into(),
+                max_bytes: 1048576,
+                max_entries: 256,
+                reserve_bytes: 65536,
+            }),
+        };
+        assert!(c.local_paths(config_path).is_ok());
+        for protected in [
+            config_path.to_path_buf(),
+            c.store.clone(),
+            c.cert.clone(),
+            c.key.clone(),
+            c.tools.as_ref().unwrap().binary.clone(),
+            std::env::current_exe().unwrap(),
+        ] {
+            c.tools.as_mut().unwrap().workspace = protected.parent().unwrap().to_path_buf();
+            assert!(c.local_paths(config_path).is_err());
+        }
+        c.tools.as_mut().unwrap().workspace = "/fixture/workspace".into();
+        c.store = "/fixture/workspace2/tasks".into();
+        assert!(
+            c.local_paths(config_path).is_ok(),
+            "sibling names are not ancestors"
+        );
+        c.store = "/fixture/workspace/tasks".into();
+        assert!(c.local_paths(config_path).is_err());
+    }
+    #[test]
     fn network_boundaries() {
         assert!(valid_host("local.example", 443));
         assert!(!valid_host("local.example:443", 443));
@@ -180,6 +266,8 @@ mod tests {
             cert: "/fixture".into(),
             key: "/fixture".into(),
             delay: 0,
+            tools: None,
+            store_bytes: None,
         };
         assert!(c.allows("127.0.0.1".parse().unwrap()));
         assert!(!c.allows("127.0.0.2".parse().unwrap()));

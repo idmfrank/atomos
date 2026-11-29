@@ -180,3 +180,40 @@ pub fn restrict(workspace: &Workspace) -> Result<()> {
     seccompiler::apply_filter(&filter).map_err(|_| Error::Unsupported)?;
     Ok(())
 }
+
+/// Opt-in child entry: remove authority, close inherited handles and die with
+/// the spawning process. This can only tighten the ordinary mandatory sandbox.
+pub fn prepare_child(parent: u32) -> Result<()> {
+    if fs::read_dir("/proc/self/task")?.count() != 1
+        || rustix::process::getuid().as_raw() == 0
+        || rustix::process::getuid() != rustix::process::geteuid()
+        || rustix::process::getppid().map(|p| p.as_raw_pid() as u32) != Some(parent)
+    {
+        return Err(Error::Denied);
+    }
+    rustix::process::set_parent_process_death_signal(Some(rustix::process::Signal::KILL))?;
+    rustix::thread::set_no_new_privs(true)?;
+    rustix::thread::clear_ambient_capability_set()?;
+    let empty = rustix::thread::CapabilitySet::empty();
+    rustix::thread::set_capabilities(
+        None,
+        rustix::thread::CapabilitySets {
+            effective: empty,
+            permitted: empty,
+            inheritable: empty,
+        },
+    )?;
+    if rustix::process::getppid().map(|p| p.as_raw_pid() as u32) != Some(parent) {
+        return Err(Error::Denied);
+    }
+    let extra: Vec<i32> = fs::read_dir("/proc/self/fd")?
+        .filter_map(|p| p.ok()?.file_name().to_str()?.parse().ok())
+        .filter(|n| *n > 2)
+        .collect();
+    // The directory iterator is dropped and the fresh child is single-threaded;
+    // no live Rust-owned resource references these inherited raw descriptors.
+    for fd in extra {
+        let _ = nix::unistd::close(fd);
+    }
+    Ok(())
+}

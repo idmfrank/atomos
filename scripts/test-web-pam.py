@@ -31,7 +31,8 @@ def admin(*args, data=None):
 
 
 class Fixture:
-    def __init__(self, allow=None, bind="127.0.0.1", store=None):
+    def __init__(self, allow=None, bind="127.0.0.1", store=None, local=False):
+        self.local = local
         self.temp = tempfile.TemporaryDirectory(prefix="atomos-web-fixture-")
         self.directory = Path(self.temp.name)
         self.directory.chmod(0o700)
@@ -64,13 +65,29 @@ class Fixture:
         self.config.write_text(json.dumps(dict(bind=(f"[{bind}]" if ":" in bind else bind) + ":" + str(self.port),
             host=self.host, allow=allow or ([bind + "/128"] if ":" in bind else [bind + "/32"]),
             owner=USER, store=str(self.store), cert=str(self.cert), key=str(self.key), delay=500)))
+        if local:
+            self.tools = self.directory / "atomos-tools"
+            shutil.copyfile(Path(os.environ.get("TOOLS_BIN", ROOT / "target/debug/atomos-tools")), self.tools)
+            self.tools.chmod(0o700)
+            self.workspace = self.directory / "workspace"
+            self.workspace.mkdir(mode=0o700)
+            c = json.loads(self.config.read_text())
+            c["tools"] = dict(workspace=str(self.workspace),binary=str(self.tools),max_bytes=1048576,max_entries=256,reserve_bytes=65536)
+            c["store_bytes"] = 1048576
+            self.config.write_text(json.dumps(c))
         self.config.chmod(0o600)
         self.context = ssl.create_default_context(cadata=self.cert.read_text())
         self.closed = False
         admin("chown", "-R", USER + ":" + USER, str(self.directory))
         if store is None:
-            result = subprocess.run(ADMIN + ["-u", USER, "--", str(self.taskd), "--store", str(self.store),
-                "--owner", USER, "--init-bytes", str(1024 * 1024)], input="", text=True,
+            if local:
+                tool_args = [str(self.tools),"--workspace",str(self.workspace),"--max-bytes","1048576","--max-entries","256","--reserve-bytes","65536"]
+                initialized = subprocess.run(ADMIN + ["-u",USER,"--",*tool_args],input='{"op":"initialize"}',text=True,capture_output=True,timeout=8)
+                assert initialized.returncode == 0, "workspace fixture initialization failed"
+                initialize = [str(self.bin),"--initialize-local-store","--config",str(self.config)]
+            else:
+                initialize = [str(self.taskd),"--store",str(self.store),"--owner",USER,"--init-bytes",str(1024 * 1024)]
+            result = subprocess.run(ADMIN + ["-u", USER, "--", *initialize], input="", text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
             if result.returncode != 0:
                 category = "permission" if "permission" in result.stderr.lower() else "startup"
@@ -90,7 +107,7 @@ class Fixture:
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             start_new_session=True, text=True)
         readable, _, _ = select.select([self.process.stdout], [], [], 8)
-        assert readable and self.process.stdout.readline().strip() == "READY synthetic=1 https=1 pam=1", "fixture readiness failed"
+        assert readable and self.process.stdout.readline().strip() == f"READY synthetic={0 if self.local else 1} https=1 pam=1", "fixture readiness failed"
 
     def stop(self, sig=signal.SIGTERM):
         if self.process and self.process.poll() is None:
@@ -240,6 +257,37 @@ class PamHttpsTests(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "0")
 
 
+
+    def test_real_local_file_task_with_pam_https_and_saved_identity(self):
+        self.f.close()
+        self.f = Fixture(local=True)
+        _, cookie, csrf = self.f.login()
+        code,_,body = self.f.request("GET","/api/session",cookie=cookie)
+        scope = json.loads(body)["scope"]
+        submission = dict(key="local-file",goal="fixture label",scope=scope,
+                          request=dict(op="create",path="notes.txt",text="verified local fixture"))
+        code,_,body = self.f.request("POST","/api/tasks",submission,cookie,csrf)
+        self.assertEqual(code,200)
+        id_ = json.loads(body)["id"]
+        due = time.monotonic()+5
+        while time.monotonic()<due:
+            _,_,body = self.f.request("GET",f"/api/task/{id_}",cookie=cookie)
+            state = json.loads(body)
+            if state["state"]=="completed":break
+            self.assertIn(state["state"],["queued","running"])
+            time.sleep(.02)
+        else:self.fail("local task did not complete")
+        code = "import sys;from pathlib import Path;assert Path(sys.argv[1]).read_bytes()==b'verified local fixture';print('PASS')"
+        result = subprocess.run(ADMIN+["-u",USER,"--","python3","-c",code,str(self.f.workspace/"notes.txt")],check=True,capture_output=True,text=True)
+        self.assertEqual(result.stdout.strip(),"PASS")
+        self.f.stop();self.f.start()
+        self.assertEqual(self.f.request("GET","/api/session",cookie=cookie)[0],401)
+        _,cookie,csrf=self.f.login()
+        code,_,body=self.f.request("POST","/api/tasks",submission,cookie,csrf)
+        self.assertEqual(code,200);self.assertEqual(json.loads(body)["id"],id_)
+        self.assertEqual(json.loads(body)["dispatches"],1)
+
+
 def main():
     if os.environ.get("GITHUB_ACTIONS") != "true" or os.getuid() == 0:
         raise SystemExit("Hosted disposable-account test only; do not run against owner accounts.")
@@ -256,6 +304,7 @@ def main():
         result = unittest.TextTestRunner(verbosity=2).run(suite)
         if result.wasSuccessful() and os.environ.get("WEB_BROWSER_TEST") == "1":
             browser_check()
+            browser_check(local=True)
         return 0 if result.wasSuccessful() else 1
     finally:
         if installed and POLICY.read_bytes() == (ROOT / "deploy/atomos-web.pam").read_bytes():
@@ -264,9 +313,9 @@ def main():
             admin("userdel", USER)
 
 
-def browser_check():
+def browser_check(local=False):
     from playwright.sync_api import sync_playwright, expect
-    fixture = Fixture()
+    fixture = Fixture(local=local)
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
@@ -279,19 +328,25 @@ def browser_check():
             page.get_by_role("button", name="Sign in", exact=True).click()
             page.wait_for_selector("#workspace:not([hidden])")
             page.get_by_label("What would you like to do?").fill("<script>fixture label</script>")
-            page.get_by_role("button", name="Submit test task").click()
+            if local:
+                page.locator("#operation").select_option("create")
+                page.locator("#file-path").fill("browser.txt")
+                page.locator("#file-text").fill("<script>literal fixture content</script>")
+            page.get_by_role("button", name="Run workspace action" if local else "Submit test task").click()
             expect(page.locator("#message")).to_contain_text("accepted and saved")
             page.reload()
             page.wait_for_selector(".task")
             page.get_by_text("completed", exact=True).first.wait_for()
             page.get_by_role("button", name="Inspect", exact=True).first.click()
-            expect(page.locator(".task").first).to_contain_text("Fixture verified")
+            expect(page.locator(".task").first).to_contain_text("Selected action independently verified" if local else "Fixture verified")
+            if local:
+                expect(page.locator("#result")).to_contain_text("Created file browser.txt")
             assert not page.locator("#tasks script").count()
             assert not external, "Browser made an unexpected external request"
             assert page.locator("#password").input_value() == ""
-            page.screenshot(path="web-desktop.png", full_page=True)
+            page.screenshot(path="web-local-desktop.png" if local else "web-desktop.png", full_page=True)
             page.set_viewport_size({"width": 390, "height": 844})
-            page.screenshot(path="web-mobile.png", full_page=True)
+            page.screenshot(path="web-local-mobile.png" if local else "web-mobile.png", full_page=True)
             # Locator geometry avoids unsafe-eval and checks every visible box.
             for element in page.locator("body *:visible").all():
                 box = element.bounding_box()
@@ -300,7 +355,7 @@ def browser_check():
             page.get_by_role("button", name="Sign out", exact=True).click()
             page.wait_for_selector("#login-panel:not([hidden])")
             browser.close()
-            print("PASS: real Chromium login, submit, reload, inspect, local assets, mobile layout and logout")
+            print("PASS: real Chromium "+("local-file" if local else "synthetic")+" login, submit, reload, inspect, local assets, mobile layout and logout")
     finally:
         fixture.close()
 

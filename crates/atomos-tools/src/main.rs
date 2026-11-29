@@ -9,8 +9,17 @@ use std::{
     time::Duration,
 };
 fn run() -> Result<Output, Error> {
+    let mut a: Vec<_> = std::env::args_os().skip(1).collect();
+    if a.first().is_some_and(|v| v == "--child-of") {
+        let parent = a
+            .get(1)
+            .and_then(|v| v.to_str())
+            .and_then(|v| v.parse().ok())
+            .ok_or(Error::Invalid)?;
+        isolation::prepare_child(parent)?;
+        a.drain(..2);
+    }
     isolation::startup()?;
-    let a: Vec<_> = std::env::args_os().skip(1).collect();
     if a.len() != 8
         || a[0] != "--workspace"
         || a[2] != "--max-bytes"

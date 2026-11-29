@@ -41,7 +41,7 @@ struct Usage {
     bytes: u64,
     entries: usize,
 }
-fn local_mount(path: &Path) -> Result<()> {
+pub fn check_local_filesystem(path: &Path) -> Result<()> {
     let mut s = String::new();
     File::open("/proc/self/mountinfo")?
         .take(262145)
@@ -127,7 +127,7 @@ impl Workspace {
         {
             return Err(Error::Invalid);
         }
-        local_mount(path)?;
+        check_local_filesystem(path)?;
         let root = f::openat2(
             f::CWD,
             path,
@@ -254,6 +254,21 @@ impl Workspace {
             return Err(Error::Conflict);
         }
         Ok(data)
+    }
+    /// Read-only recovery verification for the trusted durable coordinator.
+    /// The CLI does not grant arbitrary access to reserved metadata paths.
+    pub fn recovery_digest(self, recovery: &str, budget: &Budget) -> Result<String> {
+        let (name, extension) = recovery.split_once('.').ok_or(Error::Invalid)?;
+        if name.len() != 32
+            || !name.bytes().all(|b| b.is_ascii_hexdigit())
+            || !matches!(extension, "bak" | "trash")
+        {
+            return Err(Error::Invalid);
+        }
+        self.marker(budget)?;
+        Ok(digest(
+            &self.read_raw(&format!(".atomos/{recovery}"), budget)?,
+        ))
     }
     fn marker(&self, budget: &Budget) -> Result<()> {
         if self.read_raw(MARKER, budget)? != format!("{POLICY}\n").as_bytes() {

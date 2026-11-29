@@ -1,0 +1,88 @@
+# Durable local task execution
+
+Step 4b connects [isolated tools](local-tools.md) to persistent tasks and an opt-in authenticated browser mode. It adds real file effects, not natural-language reasoning or administration. [State](../PROJECT_STATE.md) | [Task store](task-runtime.md) | [Web](lan-web.md).
+
+## Authority and configuration
+
+The operator registers one empty private workspace and a protected installed copy of the production tool ELF executable. Explicit byte/entry/free-space limits remain mandatory. The local task store, workspace and executable must use supported local filesystems. The workspace cannot be the owner home, its ancestor or the standard SSH tree. It must be disjoint from the coordinator store, live configuration, certificates/keys and tool/web executables; registration rejects overlap rather than allowing file tasks to alter control state. No owner-home grant, arbitrary command, network API, credential adapter, model or service administrator is added.
+
+The durable worker binds requests to workspace path/device/inode, executable content digest, tool policy and limits. The browser uses an authenticated opaque scope identifier; it never supplies filesystem roots, executable paths or privilege grants. A stale form after a scope/policy/binary change is rejected. A submission key binds exact label, canonical typed request and scope in one FULL-synchronous transaction. Identical retries return the same task; conflicts do not dispatch.
+
+Private web configuration optionally adds:
+
+~~~json
+{
+  "tools": {
+    "workspace": "/PRIVATE/WORKSPACE",
+    "binary": "/PRIVATE/RELEASE/atomos-tools",
+    "max_bytes": 1048576,
+    "max_entries": 256,
+    "reserve_bytes": 65536
+  },
+  "store_bytes": 4194304
+}
+~~~
+
+These are generic fixture requirements/examples, not deployment inventory. Existing web fields still apply. Omit tools to retain synthetic mode. Configuring tools requires a separately initialized local-worker-v1 task store; never reset or silently convert the existing synthetic store. Preserve its history and owner memory/accounting.
+
+Initialize the tool workspace explicitly through its existing protocol, then initialize the new task store explicitly:
+
+~~~text
+atomos-web --initialize-local-store --config /PRIVATE/CONFIG.json
+atomos-web --config /PRIVATE/CONFIG.json
+~~~
+
+Initialization refuses existing nonempty stores. Starting/restarting the service never initializes, purges or repairs missing state. The executable must be regular, one-link, unprivileged ELF, owner/root-owned with no group/world write or set-ID bits. Install a protected copy; shared build artifacts are not release files. Deployment, service changes and actual resource calibration remain separately reviewed.
+
+## Dispatch, verification and interruption
+
+1. Atomically commit accepted task identity and immutable scoped request.
+2. Start the task and perform bounded read-only preflight. Reject stale hashes/existing destinations before intent; no write is dispatched.
+3. Durably prepare one action ID and increment dispatch count before process creation.
+4. Pin the admitted executable inode, use pipe-only bounded transport and clear its environment. The fresh child drops capabilities, sets no-new-privileges, closes extra descriptors and sets parent-death SIGKILL before the mandatory Landlock/seccomp/openat2 boundary.
+5. Require successful exit, complete bounded JSON, expected policy and a successful tool result; store the receipt durably before verification.
+6. Independently inspect actual files/directories/recovery artifacts using descriptor-safe read-only SDK operations. Check requested contents/hash, backup originals, source/destination presence and exact list/search results. Inspection checks bounded aggregates; CPU counters are samples, not instantaneous utilization.
+7. Commit verified action state before committing task completion. Exit status or a model claim alone cannot complete work.
+
+Only one action runs per task in this slice. No implicit retry, multi-step planner or arbitrary callback is exposed. The fixed synthetic recipe cannot apply/verify local actions. Both modes share durable task identity, queue, cancellation, clock/budget and event/action interfaces.
+
+Tool startup/receipt/ordinary verification must remain within five seconds of durable intent. Task active-time and dispatch caps remain enforced. The parent reads stdout/stderr nonblocking with a combined 64-KiB cap; the tool retains its own CPU/memory/filesize/alarm limits. Idle service waits are event-driven with bounded stop polling, not repeated database scans or inference. Uninterruptible kernel I/O is not a hard real-time guarantee; actual device-load cancellation remains a qualification gate.
+
+Cancel commits stop intent before killing/reaping an in-flight child and acknowledging quiescence. No new dispatch follows acknowledgement. Successful effects and recovery artifacts remain; cancellation is not rollback. Actions expose outcome_uncertain until verified, including cancelled actions whose effects may be partial.
+
+Crash/restart marks active work interrupted and never launches it automatically. Explicit Resume requires a durable successful receipt and fresh read-only state verification under the same scope. It can then finish a verified action without another dispatch. Missing receipts, mismatched state, changed scope, full/poisoned storage or exhausted budgets stay interrupted/refused. Even a matching file after a lost receipt is insufficient to invent a successful execution. Keep private artifacts for operator inspection; never blindly retry or delete them.
+
+## Browser and typed API
+
+In local mode the browser offers resource inspection, file listing/reading, new files and new folders. Labels remain labels; the chosen action determines execution. Inputs/results render as text, and a pending submission retains its exact key/request/scope across reload or lost acknowledgement. Passwords never enter browser storage. Result presentation is plain language; raw task payloads are not logs.
+
+The authenticated POST /api/tasks body is:
+
+~~~json
+{
+  "key": "unique-owner-submission",
+  "goal": "A private task label",
+  "scope": "OPAQUE_VALUE_FROM_AUTHENTICATED_SESSION",
+  "request": {"op": "create", "path": "notes.txt", "text": "example"}
+}
+~~~
+
+The typed API supports read, list, find, inspect, create, mkdir, replace, move, recoverable trash and restore. Initialize is maintenance-only and rejected as a task. Advanced mutations require explicit expected SHA-256/recovery tokens as defined by the tool contract; the simple browser form does not expose those controls yet. No natural-language parser guesses them.
+
+GET /api/task/ID/result returns recorded output only for completed verified tasks, plus the stored operation/path/destination/search summary. It excludes request text and private root/executable/scope bindings from metadata; the owner can identify the saved effect after reconnect. The HTTP envelope adds bounded summary fields to the tool frame. Completed history remains owner-readable after a scope/release change; that read never rebinds or requeues old work. Existing status/actions/events/cancel/resume protections apply, including owner session, CSRF, Host/Origin and peer restrictions. Result reads/reconnect never submit work. Unverified/cancelled receipts remain private durable evidence rather than a success result; metadata flags the uncertainty.
+
+## Storage, compatibility and limits
+
+Fresh task stores add optional local_plan and local_receipt tables with existing task/action IDs and the same database cap/SQLite durability. Existing version-1 synthetic stores without these extensions still open and operate; they are refused by the local worker, not migrated implicitly. New local stores use a distinct runtime policy, preventing an older synthetic worker from opening them. Counter APIs cannot mutate/verify a local intent. No AMG, provider journal, vault or identity marker is changed.
+
+Requests/receipts are private bounded application state required for exact retry/recovery, including file contents when applicable. They are not automatic learning or a transcript archive. No retention purge is added; the configured database cap fails closed rather than discarding accepted identities/ambiguous effects. The cap covers the main database, not all journals, filesystem blocks or task/workspace aggregate growth; reserve/control-plane limits require deployment calibration.
+
+Direct SDK verification is read-only but not a sandbox. Trusted operator configuration, protected filesystem/process ownership and the existing same-UID/root trust assumptions remain. Expected hashes/advisory workspace leases do not provide atomic compare-and-swap against uncooperative external writers. The process boundary does not confine the whole host or authorize external disclosure.
+
+## Tests and measurement
+
+bash scripts/test-local-tasks.sh builds real tool/fault-fixture binaries and runs durable local-action tests, authenticated API tests and child supervision proofs. Cases include full file/recovery effects, exact duplicate/conflict binding, stale scopes/versions, storage failure, default-store compatibility, unsupported authority, forged/malformed/oversized replies, late results, cancellation/stop, parent death and five actual process-kill boundaries. Fault transport fixtures are not production executors or evidence of kernel isolation.
+
+Retained tool tests prove kernel/path boundaries; hosted disposable-account fixtures prove inherited-capability dropping and real PAM/HTTPS file tasks. Hosted Chromium covers both synthetic and real-file journeys, reload/inspection, local-only assets, safe text, logout and mobile geometry. No owner passwords are used.
+
+bash scripts/benchmark-local-tasks.sh measures 20 durable 8-KiB create tasks: acceptance and verified completion percentiles, exact independent file contents, one dispatch/identity per task and state after restart. It requires persistent TMPDIR. It is a complete task measurement, not equivalent work to a standalone read, a speedup, inference/token quality or whole-device power measurement. Public numerical evidence must come only from hosted CI. Full existing regressions and graph scale/recovery remain required.

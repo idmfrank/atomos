@@ -18,6 +18,8 @@ pub const MAX_ACTIVE_MS: i64 = 600_000;
 pub const ACTION_MS: i64 = 60_000;
 const SCHEMA: &str = include_str!("schema.sql");
 pub mod worker;
+#[cfg(feature = "local-tools")]
+pub mod local;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
@@ -128,6 +130,8 @@ pub struct ActionStatus {
     /// A cancelled task can have a committed effect. Never imply rollback.
     pub effect_present: bool,
     pub passed: Option<bool>,
+    /// No durable verification: interruption/cancel may have left a partial effect.
+    pub outcome_uncertain: bool,
 }
 
 /// Only built-in fixture operations are supported. This is not a tool permission.
@@ -142,6 +146,7 @@ pub struct Runtime {
     _lease: Connection,
     healthy: bool,
     recovered: bool,
+    local_schema: bool,
 }
 
 fn token(s: &str, max: usize) -> Result<()> {
@@ -266,10 +271,16 @@ fn charge(c: &Connection, id: i64, now: i64) -> Result<bool> {
 }
 
 impl Runtime {
+    fn is_local(&self, id: i64) -> Result<bool> {
+        if !self.healthy { return Err(Error::Unhealthy); }
+        if !self.local_schema { return Ok(false); }
+        Ok(self.conn.query_row("SELECT EXISTS(SELECT 1 FROM local_plan WHERE task_id=?1)", [id], |r| r.get(0))?)
+    }
     pub(crate) fn fixture_matches(&self, id: i64, item: &str, delta: i64) -> Result<bool> {
         if !self.healthy {
             return Err(Error::Unhealthy);
         }
+        if self.is_local(id)? { return Ok(false); }
         Ok(self.conn.query_row("SELECT count(*)=0 FROM action WHERE task_id=?1 AND (kind!='add' OR item!=?2 OR argument!=?3)",params![id,item,delta],|r|r.get(0))?)
     }
     /// Scheduler discovery only: never claims, starts or retries a task.
@@ -330,6 +341,7 @@ impl Runtime {
             _lease: guard,
             healthy: true,
             recovered: true,
+            local_schema: true,
         })
     }
 
@@ -383,11 +395,16 @@ impl Runtime {
         {
             return Err(Error::Storage);
         }
+        let extension_tables: i64 = c.query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('local_plan','local_receipt')",
+            [], |r| r.get(0),
+        )?;
+        if extension_tables == 1 {
+            return Err(Error::Invalid);
+        }
         Ok(Self {
-            conn: c,
-            _lease: guard,
-            healthy: true,
-            recovered: false,
+            conn: c, _lease: guard, healthy: true, recovered: false,
+            local_schema: extension_tables == 2,
         })
     }
 
@@ -505,6 +522,7 @@ impl Runtime {
     }
 
     pub fn prepare(&mut self, id: i64, op: Synthetic<'_>, now: i64) -> Result<i64> {
+        if self.is_local(id)? { return Err(Error::State); }
         let (kind, item, arg) = match op {
             Synthetic::Add { item, delta } => {
                 if delta.unsigned_abs() > 1_000_000 {
@@ -533,6 +551,7 @@ impl Runtime {
 
     /// Commit the fixture effect separately from verification to expose crash windows.
     pub fn apply(&mut self, id: i64, aid: i64, now: i64) -> Result<()> {
+        if self.is_local(id)? { return Err(Error::State); }
         self.write(now,|c|{
             if task(c,id)?.state!=State::Running {return Err(Error::State);}
             let (kind,item,arg,expected,state,intent):(String,String,i64,i64,String,i64)=c.query_row("SELECT kind,item,argument,expected,state,intent_time FROM action WHERE id=?1 AND task_id=?2",params![aid,id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?))).optional()?.ok_or(Error::Missing)?;
@@ -555,6 +574,7 @@ impl Runtime {
     }
 
     pub fn verify(&mut self, id: i64, aid: i64, now: i64) -> Result<bool> {
+        if self.is_local(id)? { return Err(Error::State); }
         self.write(now, |c| {
             let t = task(c, id)?;
             if !matches!(
@@ -715,7 +735,11 @@ impl Runtime {
             return Err(Error::Invalid);
         }
         task(&self.conn, id)?;
-        let mut q=self.conn.prepare("SELECT a.id,a.state,e.action_id IS NOT NULL,e.passed FROM action a LEFT JOIN effect e ON e.action_id=a.id WHERE a.task_id=?1 AND a.id>?2 ORDER BY a.id LIMIT ?3")?;
+        let local = self.is_local(id)?;
+        let sql = if self.local_schema {
+ "SELECT a.id,a.state,(e.action_id IS NOT NULL OR lr.action_id IS NOT NULL),CASE WHEN lr.action_id IS NOT NULL THEN CASE WHEN a.state='verified' THEN 1 ELSE NULL END ELSE e.passed END FROM action a LEFT JOIN effect e ON e.action_id=a.id LEFT JOIN local_receipt lr ON lr.action_id=a.id WHERE a.task_id=?1 AND a.id>?2 ORDER BY a.id LIMIT ?3"
+} else { "SELECT a.id,a.state,e.action_id IS NOT NULL,e.passed FROM action a LEFT JOIN effect e ON e.action_id=a.id WHERE a.task_id=?1 AND a.id>?2 ORDER BY a.id LIMIT ?3" };
+        let mut q=self.conn.prepare(sql)?;
         let mut rows = q.query(params![id, after, limit as i64])?;
         let mut out = Vec::new();
         while let Some(r) = rows.next()? {
@@ -725,6 +749,7 @@ impl Runtime {
                 state: r.get(1)?,
                 effect_present: r.get(2)?,
                 passed: r.get(3)?,
+                outcome_uncertain: local && r.get::<_,String>(1)? != "verified",
             });
         }
         Ok(out)

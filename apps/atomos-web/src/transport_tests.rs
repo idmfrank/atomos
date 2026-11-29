@@ -66,6 +66,7 @@ impl Fixture {
             cert: cert.clone(),
             key,
             delay: 0,
+            tools: None, store_bytes: None,
         };
         let run = tokio::spawn(run(c));
         for _ in 0..100 {

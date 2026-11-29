@@ -44,6 +44,7 @@ impl Fixture {
                 cert: dir.join("cert"),
                 key: dir.join("key"),
                 delay,
+                tools: None, store_bytes: None,
             },
             worker.handle(),
         )
@@ -639,4 +640,70 @@ fn password_validation_has_no_empty_null_or_oversized_fallback() {
         password: "fixture-password".into(),
     };
     assert!(!auth::valid(&login, "fixture"));
+}
+
+#[cfg(feature="local-tools-tests")]
+fn local_fixture()->Fixture{
+ let mut f=Fixture::new(0);f.worker.take().unwrap().shutdown().unwrap();
+ let workspace=f.dir.join("workspace");fs::create_dir(&workspace).unwrap();fs::set_permissions(&workspace,fs::Permissions::from_mode(0o700)).unwrap();
+ atomos_tools::Workspace::open(&workspace,atomos_tools::Limits{bytes:1048576,entries:256,reserve_bytes:65536}).unwrap()
+  .execute(atomos_tools::Request::Initialize{},&atomos_tools::Budget::new(Arc::new(std::sync::atomic::AtomicBool::new(false)),Duration::from_secs(4)).unwrap()).unwrap();
+ let binary=f.dir.join("tools");fs::copy(std::env::var_os("ATOMOS_TOOLS_TEST_BINARY").unwrap(),&binary).unwrap();fs::set_permissions(&binary,fs::Permissions::from_mode(0o700)).unwrap();
+ let tools=atomos_tasks::local::Config{workspace,binary,max_bytes:1048576,max_entries:256,reserve_bytes:65536};
+ let store=f.dir.join("local-tasks");drop(Runtime::initialize(&store,"fixture",atomos_tasks::local::POLICY,1048576).unwrap());
+ let worker=Worker::start_local(&store,"fixture",tools.clone()).unwrap();
+ let mut app=App::new(Config{bind:"127.0.0.1:8443".parse().unwrap(),host:"localhost:8443".into(),allow:vec!["127.0.0.1/32".into()],owner:"fixture".into(),store,
+ cert:f.dir.join("cert"),key:f.dir.join("key"),delay:0,tools:Some(tools),store_bytes:Some(1048576)},worker.handle()).unwrap();
+ app.login_override=Some(|u,p|u=="fixture"&&p=="fixture-password");f.app=Arc::new(app);f.worker=Some(worker);f
+}
+#[cfg(feature="local-tools-tests")]
+#[tokio::test]
+async fn local_browser_real_create_idempotency_results_and_restart(){
+ let f=local_fixture();let (cookie,csrf)=f.login().await;
+ let session=data(f.request("GET","/api/session",json!({}),Some(&cookie),None).await).await;
+ assert_eq!(session["tools"],"bounded files");assert_eq!(session["synthetic"],false);
+ let body=json!({"key":"same","goal":"private label","scope":f.app.scope,"request":{"op":"create","path":"notes.txt","text":"<script>private text</script>"}});
+ let accepted=data(f.request("POST","/api/tasks",body.clone(),Some(&cookie),Some(&csrf)).await).await;
+ let id=accepted["id"].as_i64().unwrap();assert_eq!(accepted["synthetic"],false);
+ f.wait_complete(id,&cookie).await;
+ assert_eq!(fs::read(f.dir.join("workspace/notes.txt")).unwrap(),b"<script>private text</script>");
+ let duplicate=data(f.request("POST","/api/tasks",body.clone(),Some(&cookie),Some(&csrf)).await).await;
+ assert_eq!(duplicate["id"],id);assert_eq!(duplicate["dispatches"],1);
+ let mut stale=body.clone();stale["scope"]=json!("0".repeat(64));
+ assert_eq!(f.request("POST","/api/tasks",stale,Some(&cookie),Some(&csrf)).await.status(),409);
+ let mut changed=body.clone();changed["request"]["text"]=json!("changed");
+ assert_eq!(f.request("POST","/api/tasks",changed,Some(&cookie),Some(&csrf)).await.status(),409);
+ let result=data(f.request("GET",&format!("/api/task/{id}/result"),json!({}),Some(&cookie),None).await).await;
+ assert_eq!(result["output"]["sha256"],atomos_tools::digest(b"<script>private text</script>"));
+ assert_eq!(result["action"],json!({"op":"create","path":"notes.txt"}));
+ assert!(result["action"].get("text").is_none());
+ assert!(!result.to_string().contains(f.dir.to_str().unwrap()));
+ let actions=data(f.request("GET",&format!("/api/task/{id}/actions"),json!({}),Some(&cookie),None).await).await;
+ assert_eq!(actions["actions"][0]["passed"],true);
+ // Restart the real worker and inspect saved identity/state, never submit a new key.
+ let mut f=f;f.worker.take().unwrap().shutdown().unwrap();
+ let mut tools=f.app.config.tools.clone().unwrap();
+ let replacement=f.dir.join("replacement-tools");fs::copy(&tools.binary,&replacement).unwrap();fs::set_permissions(&replacement,fs::Permissions::from_mode(0o700)).unwrap();tools.binary=replacement;
+ let worker=Worker::start_local(&f.app.config.store,"fixture",tools).unwrap();
+ let t=match worker.handle().request(atomos_tasks::worker::Command::Status(id)).unwrap(){atomos_tasks::worker::Response::Task(t)=>t,_=>panic!()};
+ assert_eq!(t.state,atomos_tasks::State::Completed);assert_eq!(t.dispatches,1);
+ assert!(matches!(worker.handle().request(atomos_tasks::worker::Command::Result(id)).unwrap(),atomos_tasks::worker::Response::LocalResult(Some(_))));
+ worker.shutdown().unwrap();
+}
+#[cfg(feature="local-tools-tests")]
+#[tokio::test]
+async fn local_browser_authority_and_authentication_cannot_be_supplied_in_request(){
+ let f=local_fixture();
+ let valid=json!({"key":"key","goal":"label","scope":f.app.scope,"request":{"op":"create","path":"x","text":"y"}});
+ assert_eq!(f.request("POST","/api/tasks",valid.clone(),None,None).await.status(),401);
+ assert_eq!(f.request("GET","/api/task/1/result",json!({}),None,None).await.status(),401);
+ let (cookie,csrf)=f.login().await;
+ assert_eq!(f.request("POST","/api/tasks",valid.clone(),Some(&cookie),None).await.status(),403);
+ for req in [json!(null),json!({"op":"initialize"}),json!({"op":"read","path":"../outside"}),json!({"op":"read","path":"x","workspace":"/outside"}),json!({"op":"trash","path":"x","expected_sha256":"invalid"})]{
+  let b=json!({"key":"bad","goal":"label","scope":f.app.scope,"request":req});
+  assert_eq!(f.request("POST","/api/tasks",b,Some(&cookie),Some(&csrf)).await.status(),400);
+ }
+ let synthetic=Fixture::new(0);let(c,s)=synthetic.login().await;
+ assert_eq!(synthetic.request("POST","/api/tasks",valid,Some(&c),Some(&s)).await.status(),400);
+ assert!(!f.dir.join("workspace/x").exists());
 }
