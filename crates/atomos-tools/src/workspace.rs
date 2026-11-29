@@ -37,6 +37,14 @@ pub struct Workspace {
     mem: File,
     cpu: File,
 }
+impl Drop for Workspace {
+    fn drop(&mut self) {
+        // close-on-exec does not prevent a concurrent fork from temporarily
+        // retaining this open-file description. Release our lease before close
+        // so an inherited duplicate cannot outlive the owning operation.
+        let _ = f::flock(&self.root, f::FlockOperation::Unlock);
+    }
+}
 struct Usage {
     bytes: u64,
     entries: usize,
@@ -143,8 +151,6 @@ impl Workspace {
         if st.st_uid != uid || st.st_mode & 0o077 != 0 {
             return Err(Error::Denied);
         }
-        f::flock(&root, f::FlockOperation::NonBlockingLockExclusive)
-            .map_err(|_| Error::Conflict)?;
         // Probe the mandatory path-resolution flags before any workspace mutation.
         f::openat2(
             &root,
@@ -155,13 +161,19 @@ impl Workspace {
         )?;
         let mut nonce = [0u8; 16];
         File::open("/dev/urandom")?.read_exact(&mut nonce)?;
+        let mem = File::open("/proc/meminfo")?;
+        let cpu = File::open("/proc/stat")?;
+        // Acquire last: every successful acquisition immediately has an owner
+        // whose Drop explicitly unlocks, including on later operation errors.
+        f::flock(&root, f::FlockOperation::NonBlockingLockExclusive)
+            .map_err(|_| Error::Conflict)?;
         Ok(Self {
             root,
             uid,
             limits,
             nonce: nonce.iter().map(|b| format!("{b:02x}")).collect(),
-            mem: File::open("/proc/meminfo")?,
-            cpu: File::open("/proc/stat")?,
+            mem,
+            cpu,
         })
     }
     fn pin(&self, path: &str) -> Result<OwnedFd> {
@@ -734,5 +746,53 @@ impl Workspace {
                 })
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        fs,
+        os::unix::fs::PermissionsExt,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    #[test]
+    fn finished_owner_releases_lease_while_a_duplicate_descriptor_survives() {
+        let path = std::env::temp_dir().join(format!(
+            "atomos-workspace-lease-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&path).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+        let limits = Limits {
+            bytes: 65536,
+            entries: 8,
+            reserve_bytes: 65536,
+        };
+        let first = Workspace::open(&path, limits).unwrap();
+        // dup shares the open-file description, exactly as the transient copy
+        // made by a concurrent fork before close-on-exec takes effect.
+        let inherited = rustix::io::dup(&first.root).unwrap();
+        assert!(matches!(
+            Workspace::open(&path, limits),
+            Err(Error::Conflict)
+        ));
+        drop(first);
+        let second = Workspace::open(&path, limits);
+        assert!(second.is_ok(), "a finished owner must release its lease");
+        assert!(f::fstat(&inherited).is_ok());
+        assert!(matches!(
+            Workspace::open(&path, limits),
+            Err(Error::Conflict)
+        ));
+        drop(second);
+        drop(inherited);
+        fs::remove_dir(&path).unwrap();
     }
 }

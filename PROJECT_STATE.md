@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-Updated 2026-11-28. Active work: MVP Step 4b, durable scoped local-file execution and opt-in browser integration. Main base 36a863a2e3dbd621ee0d6791fd6b230c1934f37f (PR #47) passed [main CI](https://github.com/idmfrank/atomos/actions/runs/46213598235). Candidate source/tests/docs only; no merge, deployment activation, private vault access or live inference.
+Updated 2026-11-28. Active work: correct a workspace-lease lifetime bug found after merging Step 4b in PR #48. Current main is 04e38e4342ea947a3672231efb3ef3877f1878c8. Its [post-merge CI](https://github.com/idmfrank/atomos/actions/runs/46223304855) failed in the tools entry-cap test with an unexpected Conflict; later workflow gates were skipped. Local-tool deployment remains pending. No deployment activation, private vault access or live inference.
 
 ## Progress
 
@@ -10,7 +10,7 @@ Updated 2026-11-28. Active work: MVP Step 4b, durable scoped local-file executio
 | 2 | Persistent task runtime and worker/service loop | Complete and merged |
 | 3 | Authenticated LAN web interface | Complete and merged; private owner login/HTTPS confirmation received |
 | 4a | Isolated local tools | Complete and merged |
-| 4b | Durable local tasks/browser | Implemented; owner review/merge pending |
+| 4b | Durable local tasks/browser | Merged; post-merge lease fix and full CI validation pending |
 | 4c | Mediated service administration | Next; not implemented |
 | 5 | Local reasoning/model integration | Not started; private calibration required |
 | 6 | Continuous learning/graph consolidation | Not started; AMG foundations available |
@@ -28,15 +28,17 @@ Cancel saves stop intent before killing/reaping a running child and acknowledgin
 
 Synthetic mode and stores remain separate. Existing task stores without optional local tables still open; local mode requires an explicitly initialized fresh store with a distinct policy, not an automatic migration/reset. Optional local-tools builds require Rust 1.95; default task/core minimum gates remain 1.77/1.75. Existing memory/provider data and account identities/unknown usage are untouched. Existing registry versions/checksums remain preserved.
 
-## Candidate validation
+## Current validation
 
-[Hosted CI 46221758244](https://github.com/idmfrank/atomos/actions/runs/46221758244) passed for runtime source 0f5f6dd2fa3f625027aaeffc2d2615c9ef433b71: 286 distinct cases (208 Rust, 50 Python, 28 Node), plus two real Chromium journeys. Rust cases are grouped by completed test-harness blocks, not interleaved Cargo stderr headers; feature/compiler repetitions, ignored child helpers and benchmark samples are not additional cases. This includes both new registration cases and owner-readable saved action summaries. The final documentation-only count reconciliation follows this verified runtime; final-head CI is tracked in PR metadata.
+PR #48 final-head source d74ffa78298d8b6c4bf8e4d2febaacb29292f6b8 passed [candidate CI](https://github.com/idmfrank/atomos/actions/runs/46222732430): 286 distinct cases (208 Rust, 50 Python, 28 Node), plus two real Chromium journeys. Merged main failed afterward; candidate success does not supersede the failed main gate.
 
-The merged tool baseline passed 262 distinct cases (190 Rust, 46 Python, 26 Node), plus a real hosted Chromium journey. [Runtime CI](https://github.com/idmfrank/atomos/actions/runs/46212525810), [final candidate CI](https://github.com/idmfrank/atomos/actions/runs/46213236929) and main CI above are green. Repeated feature/compiler and benchmark samples are not additional cases.
+The intermittent failure was reproduced using the unchanged workspace integration tests. Temporary private diagnostics identified nonblocking flock acquisition returning WouldBlock. A concurrent fork can retain the shared open-file description until exec, despite close-on-exec, so closing the original descriptor alone does not deterministically release a finished owner's lock. The fix explicitly unlocks on Workspace drop and acquires the lock only after other fallible constructor setup. A deterministic regression retains a duplicate descriptor: a competing active owner must fail, the finished owner's lease must release while the duplicate survives, and the next active owner must still exclude competitors. It failed before the fix and passes afterward. The original 12-case parallel workspace suite passed 100 consecutive runs after the fix; these repetitions are not new distinct cases.
+
+Affected full offline regression, tool isolation/process fixtures, durable local task/API/child-supervision fixtures, web Rust/TLS/browser-state fixtures and both tool-read/durable-file benchmarks passed after the fix. No private numerical measurements are published. Hosted CI remains required for the final candidate, including PAM/Chromium, inherited-capability and compiler gates. Exact final source/run evidence belongs in PR metadata until the next reviewed state reconciliation. Public evidence must use hosted fixtures; private logs and measurements remain outside the repository.
 
 The new dedicated fixture suite covers full real file operations/recovery, duplicate/conflict binding, stale versions/scopes, isolated mode separation, forced storage failure, old-store compatibility, false/malformed/oversized replies, intent deadlines, stop/cancel and five actual process-kill boundaries. Authenticated API fixtures cover real file results/restart and authority/request protection. Three process tests cover inherited descriptor cleanup, wrong-parent refusal and parent-death termination; two new browser-state tests cover exact scoped replay. Hosted tests add real disposable-account PAM/HTTPS file execution, a second real Chromium journey and positive inherited-capability dropping. Owner passwords are never used.
 
-Targeted fixtures, full offline regressions, the 20-task durable file benchmark and graph 1K/10K/100K parity/quality/recovery passed in the approved remote checkout. Hosted real-account/browser, inherited-capability and minimum-compiler gates remain mandatory CI checks before review readiness. Current head results, exact tested source/run links and hosted numerical evidence are recorded in PR metadata, with source-tree identity verified. Private deployment measurements/logs are not public evidence.
+
 
 ## Operations and remaining gates
 
