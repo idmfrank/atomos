@@ -69,8 +69,38 @@ fn budget() -> Result<Budget> {
     Budget::new(Arc::new(AtomicBool::new(false)), Duration::from_secs(4))
         .map_err(|_| Error::Invalid)
 }
+fn workspace_role(root: &Path, home: &Path) -> Result<()> {
+    let ssh = home.join(".ssh");
+    if home.starts_with(root) || root.starts_with(&ssh) || ssh.starts_with(root) {
+        return Err(Error::Invalid);
+    }
+    Ok(())
+}
+fn owner_home() -> Result<PathBuf> {
+    let uid = rustix::process::getuid().as_raw();
+    let mut data = String::new();
+    fs::File::open("/etc/passwd")?
+        .take(1048577)
+        .read_to_string(&mut data)?;
+    if data.len() > 1048576 {
+        return Err(Error::Invalid);
+    }
+    for line in data.lines() {
+        let fields: Vec<_> = line.split(':').collect();
+        if fields.len() == 7 && fields[2].parse::<u32>().ok() == Some(uid) {
+            let home = PathBuf::from(fields[5]);
+            return if home.is_absolute() {
+                Ok(home)
+            } else {
+                Err(Error::Invalid)
+            };
+        }
+    }
+    Err(Error::Invalid)
+}
 impl Scope {
     fn open(config: Config) -> Result<Self> {
+        workspace_role(&config.workspace, &owner_home()?)?;
         let limits = Limits {
             bytes: config.max_bytes,
             entries: config.max_entries,
@@ -750,6 +780,13 @@ impl Worker {
         owner: &str,
         config: Config,
     ) -> std::result::Result<Self, ServiceError> {
+        // Registered work must never include the coordinator or its executable.
+        if path.starts_with(&config.workspace)
+            || config.workspace.starts_with(path)
+            || config.binary.starts_with(&config.workspace)
+        {
+            return Err(ServiceError::Invalid);
+        }
         let scope = Scope::open(config)?;
         atomos_tools::check_local_filesystem(path).map_err(|_| Error::Invalid)?;
         let path = path.to_owned();
@@ -1713,6 +1750,48 @@ mod tests {
         assert_eq!(r.local_verified(t.id, a, 5004).unwrap_err(), Error::Budget);
         assert_eq!(r.complete(t.id, 5004).unwrap_err(), Error::State);
         assert!(!f.config.workspace.join("late").exists());
+    }
+    #[test]
+    fn coordinator_and_executor_paths_cannot_overlap_the_workspace() {
+        for path in [
+            "/fixture",
+            "/fixture/account",
+            "/fixture/account/.ssh",
+            "/fixture/account/.ssh/nested",
+        ] {
+            assert!(workspace_role(Path::new(path), Path::new("/fixture/account")).is_err());
+        }
+        assert!(workspace_role(
+            Path::new("/fixture/account/workspace"),
+            Path::new("/fixture/account")
+        )
+        .is_ok());
+        let f = Fixture::new();
+        let inside = f.config.workspace.join("coordinator");
+        drop(Runtime::initialize(&inside, "fixture", POLICY, 1048576).unwrap());
+        assert!(Worker::start_local(&inside, "fixture", f.config.clone()).is_err());
+        let mut config = f.config.clone();
+        config.binary = config.workspace.join("executor");
+        fs::copy(&f.config.binary, &config.binary).unwrap();
+        fs::set_permissions(&config.binary, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(Worker::start_local(&f.store, "fixture", config).is_err());
+        // A workspace nested in the coordinator store is rejected as well.
+        let mut config = f.config.clone();
+        config.workspace = f.store.join("work");
+        fs::create_dir(&config.workspace).unwrap();
+        fs::set_permissions(&config.workspace, fs::Permissions::from_mode(0o700)).unwrap();
+        Workspace::open(
+            &config.workspace,
+            Limits {
+                bytes: 1048576,
+                entries: 256,
+                reserve_bytes: 65536,
+            },
+        )
+        .unwrap()
+        .execute(Request::Initialize {}, &budget().unwrap())
+        .unwrap();
+        assert!(Worker::start_local(&f.store, "fixture", config).is_err());
     }
     #[test]
     #[ignore = "subprocess-only fixture"]

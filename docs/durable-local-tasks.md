@@ -4,7 +4,7 @@ Step 4b connects [isolated tools](local-tools.md) to persistent tasks and an opt
 
 ## Authority and configuration
 
-The operator registers one empty private workspace and a protected installed copy of the production tool ELF executable. Explicit byte/entry/free-space limits remain mandatory. The local task store, workspace and executable must use supported local filesystems. No owner-home grant, arbitrary command, network API, credential adapter, model or service administrator is added.
+The operator registers one empty private workspace and a protected installed copy of the production tool ELF executable. Explicit byte/entry/free-space limits remain mandatory. The local task store, workspace and executable must use supported local filesystems. The workspace cannot be the owner home, its ancestor or the standard SSH tree. It must be disjoint from the coordinator store, live configuration, certificates/keys and tool/web executables; registration rejects overlap rather than allowing file tasks to alter control state. No owner-home grant, arbitrary command, network API, credential adapter, model or service administrator is added.
 
 The durable worker binds requests to workspace path/device/inode, executable content digest, tool policy and limits. The browser uses an authenticated opaque scope identifier; it never supplies filesystem roots, executable paths or privilege grants. A stale form after a scope/policy/binary change is rejected. A submission key binds exact label, canonical typed request and scope in one FULL-synchronous transaction. Identical retries return the same task; conflicts do not dispatch.
 

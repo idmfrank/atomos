@@ -20,7 +20,7 @@ Updated 2026-11-28. Active work: MVP Step 4b, durable scoped local-file executio
 
 ## Implemented scope
 
-The [durable local worker](docs/durable-local-tasks.md) binds a typed request/label/idempotency key to one registered workspace, executable digest, policy and explicit limits. It commits scoped task acceptance and action intent before launching a pinned production ELF over bounded pipes. Child entry drops capabilities/inherited descriptors, sets no-new-privileges/parent-death protection, then retains mandatory openat2, Landlock V3 and seccomp. There is no arbitrary command, administrative, model, credential or network adapter.
+The [durable local worker](docs/durable-local-tasks.md) binds a typed request/label/idempotency key to one registered workspace, executable digest, policy and explicit limits. It rejects owner-home/standard SSH scopes and any overlap with coordinator storage, live web configuration, certificates/keys or executor/control-plane executables. It commits scoped task acceptance and action intent before launching a pinned production ELF over bounded pipes. Child entry drops capabilities/inherited descriptors, sets no-new-privileges/parent-death protection, then retains mandatory openat2, Landlock V3 and seccomp. There is no arbitrary command, administrative, model, credential or network adapter.
 
 Successful bounded receipts are durably stored before independent read-only verification of real file/directory/recovery state. Verified action state precedes task completion. Versioned replacement, source/destination checks, recoverable trash/restore and backup verification are implemented for the typed catalog. Completed result reads include a bounded recorded operation/path summary without echoing file-creation payloads into metadata. The simple browser form exposes resource inspection, list/read, create and mkdir; advanced mutations are API operations, not guessed from labels.
 
@@ -30,7 +30,7 @@ Synthetic mode and stores remain separate. Existing task stores without optional
 
 ## Candidate validation
 
-[Hosted CI 46219467088](https://github.com/idmfrank/atomos/actions/runs/46219467088) passed for runtime source a98c87fd713e792851ed333a095d5174665d8d01: 286 distinct cases (208 Rust, 50 Python, 28 Node), plus two real Chromium journeys. Default/feature/compiler repetitions and benchmark samples are not additional cases. The final owner-facing result wording and recorded action summary follow this passing runtime; final-head CI is recorded in PR metadata.
+[Hosted CI 46219467088](https://github.com/idmfrank/atomos/actions/runs/46219467088) passed for runtime source a98c87fd713e792851ed333a095d5174665d8d01: 286 distinct cases (208 Rust, 50 Python, 28 Node), plus two real Chromium journeys. Default/feature/compiler repetitions and benchmark samples are not additional cases. Final owner-facing result/history clarity and registration hardening against control-state overlap follow this passing runtime. Two additional registration cases reject overlap; final-head suite totals and CI are recorded in PR metadata.
 
 The merged tool baseline passed 264 distinct cases (192 Rust, 46 Python, 26 Node), plus a real hosted Chromium journey. [Runtime CI](https://github.com/idmfrank/atomos/actions/runs/46212525810), [final candidate CI](https://github.com/idmfrank/atomos/actions/runs/46213236929) and main CI above are green. Repeated feature/compiler and benchmark samples are not additional cases.
 
