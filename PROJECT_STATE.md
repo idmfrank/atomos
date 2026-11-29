@@ -28,13 +28,13 @@ AMG, text CLI and provider decoder/admission/accounting are unchanged. Existing 
 
 ## Candidate validation
 
-The merged web baseline passed 238 distinct cases (178 Rust, 34 Python, 26 Node) plus one real hosted Chromium journey in [candidate CI](https://github.com/idmfrank/atomos/actions/runs/46156021983), followed by successful main CI above. These are synthetic subsets, not full conversational MVP acceptance.
+The merged web baseline passed [candidate CI](https://github.com/idmfrank/atomos/actions/runs/46156021983), followed by successful main CI above. These are synthetic subsets, not full conversational MVP acceptance.
 
-The tool candidate adds 12 Rust cases and ten unprivileged process cases, passed in the approved remote development checkout. Two additional isolated privileged cases for bind mounts and root/inherited capabilities are hosted-CI gates, pending at initial publication. Expected distinct complete suite: 262 cases (190 Rust, 46 Python, 26 Node), plus the retained browser journey; repeated feature/compiler and benchmark samples are not additional cases.
+[Hosted CI 46212525810](https://github.com/idmfrank/atomos/actions/runs/46212525810) passed for runtime source 9ccc3ad71798e1b075eb72e283b18bdc235cb101. The tool candidate adds 12 Rust cases, ten unprivileged process cases and two isolated privileged cases for bind mounts and root/inherited capabilities. The audited distinct full suite is 264 cases (192 Rust, 46 Python, 26 Node), plus the retained real Chromium journey. This corrects the initial projected count: two existing core unit cases occur only in the default feature configuration and must be included in the union. Repeated feature/compiler and benchmark samples are not additional cases.
 
 Tool fixtures independently check exact effects/recovery, registration, quotas, stale hashes, path/link/special-file rejection, strict input/redaction, cancellation/deadline, output backpressure, inherited descriptors, outside access, socket/exec denial and post-open directory reparenting. The read comparison requires 30 equivalent 8-KiB reads with exact bytes/hash/final-state checks through both SDK and isolated executable. Only hosted fixture measurements may be published.
 
-Candidate full regressions, graph 1K/10K/100K parity/quality/recovery and hosted CI are being checked before review readiness. Exact published source/run evidence belongs in PR metadata and will be reconciled at the next reviewed change; do not invent self-referential commit evidence. Private logs and numerical device measurements remain unpublished.
+Full regressions and graph 1K/10K/100K parity/quality/recovery passed in the approved remote checkout with the staged/published runtime tree verified identical. Hosted CI also passed the retained decoder, auth/accounting, admission/outcome/session comparisons, core 1.75/task 1.77 compiler gates, browser/PAM and tool fixtures. Private logs and numerical device measurements remain unpublished. Documentation-only reconciliation follows the tested runtime; final head/run evidence is recorded in PR metadata.
 
 ## Operations and remaining gates
 
