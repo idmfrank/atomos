@@ -20,6 +20,8 @@ Compare equivalent inputs/state/policy/durability with independent expected fact
 cargo test --locked --offline -p atomos-tasks --all-targets
 bash scripts/test-task-service.sh
 bash scripts/test-web.sh
+bash scripts/test-tools.sh
+bash scripts/benchmark-tools.sh
 bash scripts/benchmark-tasks.sh
 bash scripts/test.sh
 bash scripts/test-responses.sh
@@ -48,3 +50,7 @@ The service test reports 30 synthetic process cancellation samples, verifies ter
 ## Web control plane
 
 [HTTPS/PAM bounds](lan-web.md#bounds-and-validation) cap connections, headers/bodies, sessions, login attempts, helper duration and worker requests. Static assets are embedded with no frontend build/runtime or resident bridge. Real browser tests run on hosted CI, not on the device. PAM headers/libclang are build dependencies, not an added resident service. Device RSS/CPU/latency/firewall and soak limits require private calibration; do not treat fixture tests or dependency sizes as deployment measurements.
+
+## Bounded tool candidate
+
+[Tool bounds](local-tools.md#bounds-and-recovery) include explicit workspace byte/entry/reserve limits, 8-KiB text, 64-KiB frames, process CPU/address-space/descriptors and bounded runtime. Free-space prechecks are not reservations and logical bytes omit filesystem overhead. The fixture read comparison freezes 30 identical reads through SDK and isolated process, checking bytes/hash/final state. Report hosted errors/counts and percentiles separately; no inference, token, power or whole-device optimization claim. Task integration, mediated administration and device-load acceptance remain pending.

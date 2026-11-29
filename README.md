@@ -9,13 +9,14 @@ AtomOS will learn from owner interactions, verified task results and scoped syst
 ## Current implementation
 
 - Local/mock text CLI and bounded sessions; the CLI remains a maintenance interface.
-- [Durable tasks and worker](docs/worker-service.md): persistent identities, bounded queue, intent/effect/verification, cancellation and recovery, with a synthetic actor and supervised local control process. No real tools.
+- [Durable tasks and worker](docs/worker-service.md): persistent identities, bounded queue, intent/effect/verification, cancellation and recovery, with a synthetic actor and supervised local control process. Real tasks remain synthetic; the separate [bounded tool executor](docs/local-tools.md) is not connected yet.
 - [Authenticated LAN web](docs/lan-web.md): HTTPS, Linux owner login through PAM, protected sessions, task/activity/action inspection, cancellation and reconnect around the synthetic worker. No listener is installed or enabled by the source change.
+- [Bounded local tools](docs/local-tools.md): private workspace files and aggregate system inspection under mandatory Linux isolation; no web/task activation or administrative tools yet.
 - SQLite/FTS5 memory graph with owner scope, typed facts/relationships, source IDs, correction, deletion, scoped retrieval, integrity checks and logical recovery.
 - Offline inference broker, strict/extended response decoding, durable request-bound admission, usage settlement and conservative handling of unknown usage.
 - Explicit [owner-run authentication utility](docs/owner-auth.md) with encrypted credentials and model discovery. No production inference connection.
 
-The task library/worker is separate from the text CLI. The synthetic LAN web control plane is implemented; the autonomous executor, learning pipeline, packet observation and local model are not yet implemented. The task service executes a fixed counter fixture, not natural-language goals. Mock responses are not evidence of intelligence. Source cleanup removes voice runtime/adapters and obsolete one-shot inference tools; voice communication is outside the project. Existing data formats remain readable without rewriting owner stores.
+The task library/worker is separate from the text CLI. The synthetic LAN web control plane is implemented; the tool/task integration, administrative executor, learning pipeline, packet observation and local model are not yet implemented. The task service executes a fixed counter fixture, not natural-language goals. Mock responses are not evidence of intelligence. Source cleanup removes voice runtime/adapters and obsolete one-shot inference tools; voice communication is outside the project. Existing data formats remain readable without rewriting owner stores.
 
 ## Product contract
 
@@ -42,6 +43,8 @@ bash scripts/test-atomic-admission.sh
 bash scripts/test-session.sh
 bash scripts/test-task-service.sh
 bash scripts/test-web.sh
+bash scripts/test-tools.sh
+bash scripts/benchmark-tools.sh
 ```
 
 Provisioning is explicit. Tests do not need real credentials, inference or capture privileges. See [resources](docs/resource-budget.md) and [operations](docs/linux-cli-deployment.md). Evidence for the final candidate belongs in PROJECT_STATE.
@@ -64,4 +67,4 @@ Voice, custom kernels, public hosting, multi-user operation, unbounded surveilla
 
 ## Current validation
 
-The merged worker/service baseline passed [main CI](https://github.com/idmfrank/atomos/actions/runs/46147860235) with 210 distinct tests. The HTTPS/PAM control plane adds synthetic security, browser-state and hosted disposable-account/browser coverage. Candidate evidence is tracked in [current state](PROJECT_STATE.md). Only hosted runner fixture measurements and screenshots may be published. Real tools, reasoning, learning, owner-browser trust and deployment qualification remain pending.
+The merged HTTPS/PAM control plane passed [main CI](https://github.com/idmfrank/atomos/actions/runs/46157322930), including hosted disposable-account/browser coverage. The separate local-tool candidate adds filesystem and kernel-boundary fixtures. Candidate evidence is tracked in [current state](PROJECT_STATE.md). Only hosted runner fixture measurements and screenshots may be published. Real task execution, reasoning, learning and full deployment qualification remain pending. Private owner-browser qualification is tracked separately without deployment identifiers.

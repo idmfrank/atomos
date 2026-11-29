@@ -21,7 +21,7 @@ Owner-approved direction, 2026-11-27. Build an always-running personal agent on 
 | 6. Optional external augmentation | Reviewed credential bridge, full request/context binding, account-bound admission, permitted disclosure, no paid fallback | Offline failure/accounting tests, then separately owner-authorized live procedure; preserve existing account identity and outstanding accounting |
 | 7. Integrated acceptance | Always-on agent accessible on LAN, executing local tasks and improving through useful retained knowledge | Reboot/reconnect continuity, preserved SSH, verified task outcomes, deletion, storage caps, rejected unauthorized egress and accurate model/usage status; sustained soak and recovery evidence |
 
-Stages describe implementation order, not completed work. Local model evaluation can inform early design without enabling network inference or tool autonomy. Synthetic service/browser checks exist; actual device acceptance, executor, learning and inference remain pending.
+Stages describe implementation order, not completed work. Local model evaluation can inform early design without enabling network inference or tool autonomy. Synthetic service/browser checks exist; integrated device acceptance, real tool/task activation, administration, learning and inference remain pending.
 
 ## Observation and storage contract
 
@@ -41,10 +41,10 @@ The owner's requested local authority is a design requirement; this documentatio
 
 ## Current source and data compatibility
 
-The installed release remains the local/mock CLI; source cleanup is not deployed. Preserve existing AMG data, temporal revisions, provenance, retrieval, recovery, admission, decoder and auth foundations. Legacy SQLite voice-grant tables, retirement triggers and migration/integrity checks remain only to open, verify and migrate existing schema versions; the voice disclosure APIs and grant administration commands are removed. Do not drop tables or rewrite the owner's data during cleanup.
+Current source includes the maintenance CLI and synthetic HTTPS/PAM web service; actual installed releases and configuration remain private. Preserve existing AMG data, temporal revisions, provenance, retrieval, recovery, admission, decoder and auth foundations. Legacy SQLite voice-grant tables, retirement triggers and migration/integrity checks remain only to open, verify and migrate existing schema versions; the voice disclosure APIs and grant administration commands are removed. Do not drop tables or rewrite the owner's data during cleanup.
 
 Active docs contain current scope only. Git history holds prior code/evidence. Existing account identity, records and outstanding usage must not be reset or orphaned. Obsolete one-shot inference and ledger-writing interfaces are removed; new live transport requires a reviewed procedure.
 
 ## Immediate next step
 
-The durable synthetic task library implements idempotency, bounded queues, intent/effect/verification persistence, cancellation and explicit crash reconciliation. [Scope and tests](task-runtime.md). The bounded worker/service loop and process lifecycle are now implemented and tested using synthetic actions. The authenticated HTTPS/PAM adapter is implemented for synthetic work. Next add a separately reviewed real executor. Only persistence subsets of A05-A07 are covered; no full MVP gate is claimed complete.
+The durable synthetic task library implements idempotency, bounded queues, intent/effect/verification persistence, cancellation and explicit crash reconciliation. [Scope and tests](task-runtime.md). The bounded worker/service loop and process lifecycle are now implemented and tested using synthetic actions. The authenticated HTTPS/PAM adapter is implemented for synthetic work. The [bounded local executor](local-tools.md) now implements workspace filesystem operations and aggregate inspection in a mandatory sandbox, separate from task/browser dispatch. Next bind it to durable actions and crash reconciliation, then add mediated service administration. Only persistence subsets of A05-A07 are covered; no full MVP gate is claimed complete.

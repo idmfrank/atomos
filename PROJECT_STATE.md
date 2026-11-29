@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-Updated 2026-11-28. Active work: MVP Step 3, authenticated LAN web control plane. Main base 71da53ba5e25a57ded96a86733e94eda60137623 (PR #45) passed [post-merge CI](https://github.com/idmfrank/atomos/actions/runs/46147860235). Source/tests/docs only; no merge, service deployment, real tools, private vault access or live inference.
+Updated 2026-11-28. Active work: MVP Step 4a, bounded local filesystem tools and aggregate inspection. Main base c98e5861bb518566b44c86e3646dd3144ac7b479 (PR #46) passed [post-merge CI](https://github.com/idmfrank/atomos/actions/runs/46157322930). This candidate changes source/tests/docs only; no merge, executor activation, private vault access or live inference.
 
 ## Progress
 
@@ -8,36 +8,38 @@ Updated 2026-11-28. Active work: MVP Step 3, authenticated LAN web control plane
 | --- | --- | --- |
 | 1 | MVP contract | Complete and merged |
 | 2 | Persistent task runtime and worker/service loop | Complete and merged |
-| 3 | Authenticated LAN web interface | Implementation/test complete; PR #46 awaiting owner review/merge |
-| 4 | Local tools and administrative authority | Next after web review; not started |
+| 3 | Authenticated LAN web interface | Complete and merged; private owner login/HTTPS confirmation received |
+| 4 | Local tools and administrative authority | In progress: isolated tool foundation implemented; durable task/browser integration and mediated administration pending |
 | 5 | Local reasoning/model integration | Not started; private calibration required |
 | 6 | Continuous learning/graph consolidation | Not started; AMG foundations available |
 | 7 | Scoped system/network observation | Not started; payload capture remains later |
 | 8 | Optional external inference | Not integrated; auth/accounting foundations available |
-| 9 | Deployment and MVP qualification | Not started |
+| 9 | Deployment and MVP qualification | Synthetic web privately deployed/confirmed; integrated acceptance, reboot and soak remain pending |
 
 ## Implemented scope
 
-The [HTTPS/PAM browser adapter](docs/lan-web.md) owns the existing bounded synthetic worker directly. It adds local static assets, OS owner login, protected in-memory sessions, Host/Origin/CSRF and explicit peer CIDRs, idempotent submission, cursor activity, bounded action inspection, cancel and conservative resume. No HTTP/proxy/public listener or extra resident bridge. A dedicated PAM policy is required; login checks the service owner's local OS password/account through a bounded unprivileged child, never an AtomOS password database. Mutual TLS is not enabled.
+The [bounded local executor](docs/local-tools.md) supports private workspace create/read/replace/list/mkdir/find/move/trash/restore and aggregate filesystem/memory/CPU inspection. The one-request Rust executable requires openat2, fully enforced Landlock V3, seccomp and no-new-privileges; it rejects root, inherited capabilities, unsafe stdio/extra descriptors, remote mounts and special files. Explicit logical byte/entry/free-space bounds, expected hashes, recoverable originals, synchronized writes and final-state checks bound effects. Unsupported isolation fails closed.
 
-The browser preserves one unconfirmed key/goal in tab-scoped storage and retries only with that key. Reconnect/logout never resubmit/cancel accepted tasks. Goals remain private labels for a fixed counter recipe; completion is synthetic verification, not natural-language understanding. Tools, models, learning and external approvals are truthfully unavailable. The worker adds read-only Actions inspection without altering dispatch/recovery policy.
+The direct SDK is not sandboxed. The production executable is separate from the existing worker/web and has no shell, service administration, network, model or credential adapter. The web listener's bind capability must not be inherited by tools. Durable action intent, uncertain-effect reconciliation, cancellation supervision and independent task verification are required before connecting it. Same-UID/root tampering, hostile external writers and atomic disk reservation are not solved.
 
-AMG, text CLI, provider decoder/admission/accounting and owner auth are unchanged. Existing registry versions/checksums are preserved. Web adds locked HTTP/TLS/PAM support and declares the project build requirement Rust 1.95; task/core minimum gates remain separate at 1.77/1.75.
+The [HTTPS/PAM browser adapter](docs/lan-web.md) continues to own the bounded synthetic worker directly. It supports owner login, protected sessions, Host/Origin/CSRF/peer CIDRs, idempotency, task/activity/action inspection, cancellation and conservative resume. Browser goals are private labels for a fixed counter recipe, not natural-language execution. Mutual TLS is not enabled.
+
+AMG, text CLI and provider decoder/admission/accounting are unchanged. Existing owner stores/account identity/unknown usage remain intact. New registry packages are locked; existing registry versions/checksums are preserved. Workspace/web/tools build with Rust 1.95; separate task/core minimum gates remain 1.77/1.75.
 
 ## Candidate validation
 
-[Hosted CI 46156021983](https://github.com/idmfrank/atomos/actions/runs/46156021983) passed for runtime source bd3d0ac8b74f3625d2a986607f480ae1ad2805db. Distinct suite: 238 cases (178 Rust, 34 Python, 26 Node), plus one real Chromium journey. Repeated feature/compiler runs, cancellation samples and subprocess-only fixtures are not additional tests. The project web build uses Rust 1.95 in CI; separate core 1.75 and task 1.77 gates passed. Source-state evidence for later commits is recorded in PR metadata and reconciled at the next reviewed change.
+The merged web baseline passed 238 distinct cases (178 Rust, 34 Python, 26 Node) plus one real hosted Chromium journey in [candidate CI](https://github.com/idmfrank/atomos/actions/runs/46156021983), followed by successful main CI above. These are synthetic subsets, not full conversational MVP acceptance.
 
-Fifteen web Rust cases cover verified/untrusted/mismatched certificates, peer restrictions, Host/Origin/CSRF, login/session/input limits, reconnect/idempotency/conflicts, truthful action history and cancellation. Completion checks wait for committed state within the bounded service fixture window. Six Node cases cover browser working-state replay, same-key retries, password exclusion from storage, logout, text rendering and input limits.
+The tool candidate adds 12 Rust cases and ten unprivileged process cases, passed in the approved remote development checkout. Two additional isolated privileged cases for bind mounts and root/inherited capabilities are hosted-CI gates, pending at initial publication. Expected distinct complete suite: 262 cases (190 Rust, 46 Python, 26 Node), plus the retained browser journey; repeated feature/compiler and benchmark samples are not additional cases.
 
-Seven hosted real-PAM cases validate a disposable local account, wrong/locked/expired credentials, IPv4/IPv6 restrictions, restart/session invalidation and 30 HTTPS cancellation trials. No owner credentials are used. The Chromium journey passes login, submission, reload, task/action inspection, local-only page requests, mobile layout and logout under strict CSP. Hosted synthetic desktop/mobile screenshots were visually reviewed.
+Tool fixtures independently check exact effects/recovery, registration, quotas, stale hashes, path/link/special-file rejection, strict input/redaction, cancellation/deadline, output backpressure, inherited descriptors, outside access, socket/exec denial and post-open directory reparenting. The read comparison requires 30 equivalent 8-KiB reads with exact bytes/hash/final-state checks through both SDK and isolated executable. Only hosted fixture measurements may be published.
 
-Retained workspace, worker/process, decoder (18,000 samples), owner-auth/accounting/admission, frozen session/text-reference and benchmark regressions passed. Full 1K/10K/100K graph parity/quality/recovery also passed in the approved remote checkout; numerical private-environment measurements/logs remain unpublished. Active links, publication boundaries and staged/published tree identity were reviewed. No unsafe project code or existing registry version/checksum replacement is added.
+Candidate full regressions, graph 1K/10K/100K parity/quality/recovery and hosted CI are being checked before review readiness. Exact published source/run evidence belongs in PR metadata and will be reconciled at the next reviewed change; do not invent self-referential commit evidence. Private logs and numerical device measurements remain unpublished.
 
-These are synthetic subsets of A05-A07/A11, not conversational MVP/device acceptance. Real owner login, trusted browser TLS, intended subnet/firewall/IPv6 exposure, PAM/supervisor privilege compatibility, actual boot/isolation and soak remain Step 9 gates.
+## Operations and remaining gates
 
-## Operations and publication
+Development and installed release are separate. All builds/tests/Git preparation run in the approved remote checkout or hosted CI; no desktop/WSL Cargo workload. Public source contains requirements and synthetic hosted evidence only. Actual addresses, accounts, inventory, certificates, paths, limits, units and deployment logs remain private.
 
-All builds/tests and Git preparation run in the approved remote development checkout or hosted CI. No desktop/WSL Cargo workload. Actual certificates, keys, inventory, paths and configuration stay private outside the repository. No real PAM/SSH policy, service, firewall or browser trust change is installed by source tests. Private host certificate preparation is separate from public source; publish no fingerprint or host-specific material.
+The owner confirmed the synthetic browser deployment and standard HTTPS operation. This does not qualify real tools, conversational reasoning, reboot continuity, load or soak. Source tests never use owner passwords or change owner PAM/SSH policy; real PAM fixtures use disposable hosted accounts.
 
-The generic web user-unit/PAM templates need reviewed deployment and administrative installation. Do not run web as root; preserve SSH/recovery and qualify PAM helper compatibility before stronger supervisor restrictions or real tools. Deployment/resource/reboot/soak remain Step 9. Next capability: a bounded local executor with explicit privilege/egress confinement, without granting authority from model/data content.
+Step 4b: bind typed tools to durable task/action identity and intent, policy, cancellation and read-only crash reconciliation before browser dispatch. Step 4c: narrowly mediated service administration with protected SSH/control plane and external-effect confinement. Complete all affected A01-A13 gates before claiming MVP. No new executor deployment is included in this candidate.

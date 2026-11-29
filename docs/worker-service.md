@@ -66,3 +66,7 @@ The existing task/store and other regressions remain required. Performance claim
 ## Browser adapter
 
 The [HTTPS/PAM web process](lan-web.md) owns Worker directly; the stdio process is not required alongside it. The typed Actions request returns at most 32 durable synthetic action statuses. The maintenance protocol also supports ACTIONS id, ending with END count. This read adds no dispatch/authority. Existing process/recovery/cancellation behavior remains required.
+
+## Real tool integration boundary
+
+The [standalone filesystem executor](local-tools.md) is separate from these synthetic task APIs. This runtime does not dispatch it. Durable intent, policy-bound tool requests, independent verification, cancellation supervision and crash reconciliation must be integrated before browser activation. A future launcher must clear listener capabilities and close inherited descriptors; no administrative or external authority is added here.
