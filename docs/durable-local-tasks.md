@@ -1,10 +1,10 @@
 # Durable local task execution
 
-Step 4b connects [isolated tools](local-tools.md) to persistent tasks and an opt-in authenticated browser mode. It adds real file effects, not natural-language reasoning or administration. [State](../PROJECT_STATE.md) | [Task store](task-runtime.md) | [Web](lan-web.md).
+Step 4b connects [isolated tools](local-tools.md) to persistent tasks and an opt-in authenticated browser mode. It adds real file effects, not natural-language reasoning. Optional [registered service actions](service-administration.md) use the same actor and durable intent/receipt/verification sequence through a separate hardened broker. [State](../PROJECT_STATE.md) | [Task store](task-runtime.md) | [Web](lan-web.md).
 
 ## Authority and configuration
 
-The operator registers one empty private workspace and a protected installed copy of the production tool ELF executable. Explicit byte/entry/free-space limits remain mandatory. The local task store, workspace and executable must use supported local filesystems. The workspace cannot be the owner home, its ancestor or the standard SSH tree. It must be disjoint from the coordinator store, live configuration, certificates/keys and tool/web executables; registration rejects overlap rather than allowing file tasks to alter control state. No owner-home grant, arbitrary command, network API, credential adapter, model or service administrator is added.
+The operator registers one empty private workspace and a protected installed copy of the production tool ELF executable. Explicit byte/entry/free-space limits remain mandatory. The local task store, workspace and executable must use supported local filesystems. The workspace cannot be the owner home, its ancestor or the standard SSH tree. It must be disjoint from the coordinator store, live configuration, certificates/keys and tool/web executables; registration rejects overlap rather than allowing file tasks to alter control state. No owner-home grant, arbitrary command, network API, credential adapter or model is added. Optional service administration is restricted to a separately registered hardened service catalog.
 
 The durable worker binds requests to workspace path/device/inode, executable content digest, tool policy and limits. The browser uses an authenticated opaque scope identifier; it never supplies filesystem roots, executable paths or privilege grants. A stale form after a scope/policy/binary change is rejected. A submission key binds exact label, canonical typed request and scope in one FULL-synchronous transaction. Identical retries return the same task; conflicts do not dispatch.
 
@@ -86,3 +86,7 @@ bash scripts/test-local-tasks.sh builds real tool/fault-fixture binaries and run
 Retained tool tests prove kernel/path boundaries; hosted disposable-account fixtures prove inherited-capability dropping and real PAM/HTTPS file tasks. Hosted Chromium covers both synthetic and real-file journeys, reload/inspection, local-only assets, safe text, logout and mobile geometry. No owner passwords are used.
 
 bash scripts/benchmark-local-tasks.sh measures 20 durable 8-KiB create tasks: acceptance and verified completion percentiles, exact independent file contents, one dispatch/identity per task and state after restart. It requires persistent TMPDIR. It is a complete task measurement, not equivalent work to a standalone read, a speedup, inference/token quality or whole-device power measurement. Public numerical evidence must come only from hosted CI. Full existing regressions and graph scale/recovery remain required.
+
+## Registered services
+
+The optional services field adds a root-owned Unix-socket broker and policy digest to the immutable scope. File-only serialization omits that field and preserves existing bindings. Typed service requests require this opt-in configuration; synthetic and file-only workers cannot grant it. The client gets a connected-channel-only Landlock/seccomp boundary rather than the file workspace rules. Independent service-state verification, administrative cancellation/uncertainty limits and installation gates are specified in [service administration](service-administration.md).

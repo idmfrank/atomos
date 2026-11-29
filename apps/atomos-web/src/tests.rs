@@ -649,7 +649,7 @@ fn local_fixture()->Fixture{
  atomos_tools::Workspace::open(&workspace,atomos_tools::Limits{bytes:1048576,entries:256,reserve_bytes:65536}).unwrap()
   .execute(atomos_tools::Request::Initialize{},&atomos_tools::Budget::new(Arc::new(std::sync::atomic::AtomicBool::new(false)),Duration::from_secs(4)).unwrap()).unwrap();
  let binary=f.dir.join("tools");fs::copy(std::env::var_os("ATOMOS_TOOLS_TEST_BINARY").unwrap(),&binary).unwrap();fs::set_permissions(&binary,fs::Permissions::from_mode(0o700)).unwrap();
- let tools=atomos_tasks::local::Config{workspace,binary,max_bytes:1048576,max_entries:256,reserve_bytes:65536};
+ let tools=atomos_tasks::local::Config{workspace,binary,max_bytes:1048576,max_entries:256,reserve_bytes:65536,services:None};
  let store=f.dir.join("local-tasks");drop(Runtime::initialize(&store,"fixture",atomos_tasks::local::POLICY,1048576).unwrap());
  let worker=Worker::start_local(&store,"fixture",tools.clone()).unwrap();
  let mut app=App::new(Config{bind:"127.0.0.1:8443".parse().unwrap(),host:"localhost:8443".into(),allow:vec!["127.0.0.1/32".into()],owner:"fixture".into(),store,

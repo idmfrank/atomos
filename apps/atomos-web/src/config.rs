@@ -152,6 +152,9 @@ impl Config {
                 return Err(());
             }
         }
+        if let Some(service)=&tools.services {
+            if service.socket.starts_with(root) || root.starts_with(&service.socket) {return Err(())}
+        }
         Ok(())
     }
     pub fn validate(&self) -> Result<(), ()> {
@@ -227,6 +230,7 @@ mod tests {
                 max_bytes: 1048576,
                 max_entries: 256,
                 reserve_bytes: 65536,
+                services: None,
             }),
         };
         assert!(c.local_paths(config_path).is_ok());

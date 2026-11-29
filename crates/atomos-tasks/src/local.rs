@@ -1,4 +1,4 @@
-//! Durable, explicitly scoped local actions. No planner or administrative API.
+//! Durable, explicitly scoped file and registered-service actions. No planner.
 use crate::worker::{
     Clock, Command, Envelope, Handle, Response, ServiceError, Worker, CHANNEL_CAP,
 };
@@ -37,6 +37,8 @@ pub struct Config {
     pub max_bytes: u64,
     pub max_entries: usize,
     pub reserve_bytes: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub services: Option<atomos_tools::services::Client>,
 }
 impl std::fmt::Debug for Config {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -220,6 +222,12 @@ impl Scope {
     }
     fn preflight(&self, req: &Request) -> Result<()> {
         match req {
+            Request::Service { service, .. } => {
+                self.check()?;
+                let config=self.config.services.as_ref().ok_or(Error::Invalid)?;
+                atomos_tools::services::exchange(config,&Request::Service{service:service.clone(),action:"inspect".into()}).map_err(|_|Error::Invalid)?;
+                Ok(())
+            }
             Request::Create { path, .. } => self.absent(path),
             Request::Mkdir { path } => match self
                 .workspace()?
@@ -261,6 +269,13 @@ impl Scope {
     }
     fn verify(&self, req: &Request, receipt: &str) -> Result<()> {
         let wire: Value = serde_json::from_str(receipt).map_err(|_| Error::Invalid)?;
+        if let Request::Service {service,action} = req {
+            self.check()?;
+            let config=self.config.services.as_ref().ok_or(Error::Invalid)?;
+            let observed=atomos_tools::services::exchange(config,&Request::Service{service:service.clone(),action:"inspect".into()}).map_err(|_|Error::Ambiguous)?;
+            if wire.get("ok")!=Some(&Value::Bool(true)) || wire.get("policy").and_then(Value::as_str)!=Some(atomos_tools::POLICY) || wire["output"]["result"]!="service" || wire["output"]["action"]!=*action || wire["output"]["state"]!=observed["output"]["state"] || (matches!(action.as_str(),"start"|"restart") && wire["output"]["state"]["active"]!=true) || (action=="stop" && (wire["output"]["state"]["active"]!=false || wire["output"]["state"]["status"]!="inactive")) {return Err(Error::Ambiguous)}
+            return Ok(());
+        }
         if wire.get("ok") != Some(&Value::Bool(true))
             || wire.get("policy").and_then(Value::as_str) != Some(atomos_tools::POLICY)
             || wire.as_object().map(|o| o.len()) != Some(3)
@@ -269,6 +284,7 @@ impl Scope {
         }
         let out = wire.get("output").ok_or(Error::Ambiguous)?;
         let expected = match req {
+            Request::Service{..} => return Err(Error::Invalid),
             Request::Create { path, text } => {
                 let current = self
                     .workspace()?
@@ -410,6 +426,9 @@ pub(crate) fn request(req: &Request) -> Result<String> {
         }
     }
     match req {
+        Request::Service{service,action} => {
+            if !atomos_tools::services::name(service) || !atomos_tools::services::action(action) {return Err(Error::Invalid)}
+        }
         Request::Initialize {} => return Err(Error::Invalid),
         Request::Inspect {} => {}
         Request::Read { path: p } | Request::Mkdir { path: p } => path(p)?,
@@ -501,6 +520,7 @@ impl Runtime {
         {
             return Err(Error::Invalid);
         }
+        if matches!(req,Request::Service{..}) && scope.config.services.is_none() {return Err(Error::Invalid)}
         let wire = request(req)?;
         self.write(now,|c|{
    let prior:Option<i64>=c.query_row("SELECT id FROM task WHERE submission_key=?1",[key],|r|r.get(0)).optional()?;
@@ -537,7 +557,7 @@ impl Runtime {
             return Err(Error::Invalid);
         }
         let mut summary = json!({"op":op});
-        for (field, max) in [("path", 256), ("destination", 256), ("name_contains", 64)] {
+        for (field, max) in [("path", 256), ("destination", 256), ("name_contains", 64), ("service",32), ("action",16)] {
             if let Some(value) = request.get(field) {
                 let value = value.as_str().ok_or(Error::Invalid)?;
                 if value.len() > max {
@@ -672,23 +692,16 @@ impl Running {
             return Err(Error::Invalid);
         }
         let exec_path = format!("/proc/self/fd/{}", executable.as_raw_fd());
-        let mut child = std::process::Command::new(exec_path)
-            .args(["--child-of", &std::process::id().to_string(), "--workspace"])
-            .arg(&c.workspace)
-            .args([
-                "--max-bytes",
-                &c.max_bytes.to_string(),
-                "--max-entries",
-                &c.max_entries.to_string(),
-                "--reserve-bytes",
-                &c.reserve_bytes.to_string(),
-            ])
-            .env_clear()
-            .current_dir("/")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
+        let mut command=std::process::Command::new(exec_path);
+        command.args(["--child-of",&std::process::id().to_string()]);
+        if matches!(req,Request::Service{..}) {
+            let config=c.services.as_ref().ok_or(Error::Invalid)?;
+            command.arg("--service-socket").arg(&config.socket).arg("--service-policy").arg(&config.policy);
+        } else {
+            command.arg("--workspace").arg(&c.workspace).args([
+                "--max-bytes",&c.max_bytes.to_string(),"--max-entries",&c.max_entries.to_string(),"--reserve-bytes",&c.reserve_bytes.to_string()]);
+        }
+        let mut child=command.env_clear().current_dir("/").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
         let result = (|| {
             let input = child.stdin.take().ok_or(Error::State)?;
             let output = child.stdout.take().ok_or(Error::State)?;
@@ -1076,6 +1089,7 @@ mod tests {
                 max_bytes: 1048576,
                 max_entries: 256,
                 reserve_bytes: 65536,
+                services: None,
             };
             let store = base.join("tasks");
             drop(Runtime::initialize(&store, "fixture", POLICY, 1048576).unwrap());
@@ -1101,6 +1115,16 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.base);
         }
+    }
+    #[test]
+    fn service_authority_is_opt_in_and_legacy_scope_serialization_is_preserved() {
+        let f=Fixture::new();
+        let value=serde_json::to_value(&f.config).unwrap();
+        assert!(value.get("services").is_none());
+        let scope=f.scope();
+        let mut r=f.runtime();
+        assert!(matches!(r.local_submit("service-denied","label",&Request::Service{service:"fixture".into(),action:"start".into()},&scope,2),Err(Error::Invalid)));
+        assert!(r.next_queued().unwrap().is_none());
     }
     fn submit(h: &Handle, key: &str, request: Request) -> Task {
         match h

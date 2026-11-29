@@ -6,7 +6,7 @@ One always-running local agent on existing Linux, with one owner using authentic
 | --- | --- | --- |
 | Task/service runtime | Durable goals, action IDs, bounded queue, cancellation, restart reconciliation | Synthetic persistence/actor and opt-in durable local-file worker implemented; authenticated LAN adapter supports both modes |
 | LAN web | Owner login, synthetic tasks/actions, cancel/resume, activity and reconnect | Implemented for synthetic work; approvals/knowledge controls unavailable |
-| Executor | Local policy checks, bounded tools, mediated administration, verification/recovery | Isolated workspace tools and durable task/browser wiring implemented; administration pending |
+| Executor | Local policy checks, bounded tools, mediated administration, verification/recovery | Isolated workspace tools and durable task/browser wiring implemented; opt-in registered-service administration implemented |
 | Learning | Scoped observations, consolidation, provenance, retention/derived deletion | Planned |
 | Memory | SQLite/FTS5 identity, typed facts/relationships, source/revisions, retrieval/recovery | Foundations implemented; automatic learning planned |
 | Local reasoning | Commands, reusable procedures, useful local model | Commands implemented; autonomous procedures/models planned |
@@ -33,4 +33,4 @@ Only approved external paths may disclose context or invoke inference. Subproces
 
 ## Local tool process
 
-The [Step 4a executor](local-tools.md) is a one-request Rust process with mandatory openat2, Landlock V3 and seccomp, typed filesystem operations, explicit quotas, recoverable writes and read-only aggregate inspection. The [opt-in durable worker](durable-local-tasks.md) launches the pinned ELF through pipes after committing scoped intent. Child entry clears capabilities/descriptors and binds process death to its parent; mandatory kernel isolation still follows. Its direct SDK is read-only verification infrastructure, not an isolation boundary. Service administration remains unimplemented.
+The [Step 4a executor](local-tools.md) is a one-request Rust process with mandatory openat2, Landlock V3 and seccomp, typed filesystem operations, explicit quotas, recoverable writes and read-only aggregate inspection. The [opt-in durable worker](durable-local-tasks.md) launches the pinned ELF through pipes after committing scoped intent. Child entry clears capabilities/descriptors and binds process death to its parent; mandatory kernel isolation still follows. Its direct SDK is read-only verification infrastructure, not an isolation boundary. The [service adapter](service-administration.md) uses a hardened root broker, registered non-root/no-network services and separate read-only final-state verification.

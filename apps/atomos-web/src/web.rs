@@ -264,7 +264,7 @@ where
         if path == "/api/session" && method == Method::GET {
             return reply(
                 StatusCode::OK,
-                json!({"csrf":csrf,"scope":app.scope,"synthetic":app.config.tools.is_none(),"mode":if app.config.tools.is_some() {"local workspace"} else {"synthetic fixture"},"learning":"unavailable","tools":if app.config.tools.is_some() {"bounded files"}else{"unavailable"},"model":"unavailable","approvals":"unavailable"}),
+                json!({"csrf":csrf,"scope":app.scope,"synthetic":app.config.tools.is_none(),"mode":if app.config.tools.is_some() {"local workspace"} else {"synthetic fixture"},"learning":"unavailable","services":app.config.tools.as_ref().is_some_and(|c|c.services.is_some()),"tools":if app.config.tools.is_some() {"bounded files"}else{"unavailable"},"model":"unavailable","approvals":"unavailable"}),
             );
         }
         if path == "/api/logout" && method == Method::POST {

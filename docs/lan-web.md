@@ -80,3 +80,7 @@ These are synthetic subsets of A05-A07/A11, not completed conversational MVP/dev
 ## Real tool integration boundary
 
 The [opt-in durable local worker](durable-local-tasks.md) uses a distinct store policy and immutable scoped requests, durable intent/receipts, pinned isolated processes, independent file/recovery verification and conservative interruption. Synthetic mode is preserved. Local mode requires explicit setup and never resets or silently migrates the existing store. No natural-language planning, administration, external inference or learning is added.
+
+## Optional registered services
+
+When local tools include a reviewed services configuration, the session reports services=true and the form offers inspect/start/stop/restart by registered service alias. Requests retain the existing authenticated scope, idempotency and CSRF protections. Results show verified service-manager state as plain text. Web remains unprivileged; the [separate broker](service-administration.md) supplies restricted local authority. File-only and synthetic modes do not offer service controls. No arbitrary command, service log export, general sudo or external approval is added.

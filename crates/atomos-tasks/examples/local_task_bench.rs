@@ -46,6 +46,7 @@ fn main() {
         max_bytes: 1048576,
         max_entries: 256,
         reserve_bytes: 65536,
+                services: None,
     };
     let worker = Worker::start_local(&store, "fixture", config).unwrap();
     let h = worker.handle();

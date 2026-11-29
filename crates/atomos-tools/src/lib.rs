@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 //! Bounded local tool primitives. The CLI adds mandatory kernel isolation.
-//! No task dispatch, model, subprocess executor, administrative or network API.
+//! No planner or general shell/network API. The opt-in service broker mediates
+//! a separate fixed catalog through root-owned policy.
 pub mod isolation;
+pub mod services;
 mod workspace;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -60,6 +62,10 @@ impl std::error::Error for Error {}
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
+    Service {
+        service: String,
+        action: String,
+    },
     Initialize {},
     Inspect {},
     List {
@@ -112,6 +118,10 @@ pub struct Entry {
 #[derive(Serialize)]
 #[serde(tag = "result", rename_all = "snake_case")]
 pub enum Output {
+    Service {
+        state: services::State,
+        action: String,
+    },
     Initialized,
     Inspection {
         workspace_available_bytes: u64,
