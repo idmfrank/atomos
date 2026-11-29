@@ -27,8 +27,9 @@ async fn run(c: Config) -> Result<(), ()> {
         .with_single_cert(certs, key)
         .map_err(|_| ())?;
     let listener = TcpListener::bind(c.bind).await.map_err(|_| ())?;
-    let worker =
-        Worker::start(&c.store, &c.owner, Duration::from_millis(c.delay)).map_err(|_| ())?;
+    let worker = if let Some(config) = c.tools.clone() {
+        Worker::start_local(&c.store, &c.owner, config).map_err(|_| ())?
+    } else { Worker::start(&c.store, &c.owner, Duration::from_millis(c.delay)).map_err(|_| ())? };
     let state = Arc::new(web::App::new(c, worker.handle())?);
     let acceptor = TlsAcceptor::from(Arc::new(tls));
     let capacity = Arc::new(Semaphore::new(16));
@@ -37,7 +38,7 @@ async fn run(c: Config) -> Result<(), ()> {
         .map_err(|_| ())?;
     let mut int = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())
         .map_err(|_| ())?;
-    println!("READY synthetic=1 https=1 pam=1");
+    println!("READY synthetic={} https=1 pam=1", u8::from(state.config.tools.is_none()));
     loop {
         // Continuous client traffic must not starve detection of a failed actor.
         if state
@@ -86,6 +87,16 @@ async fn run(c: Config) -> Result<(), ()> {
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("--pam-check") {
         std::process::exit(if auth::pam_check().is_ok() { 0 } else { 1 });
+    }
+    if std::env::args().nth(1).as_deref() == Some("--initialize-local-store") {
+        let result = Config::load().and_then(|c| {
+            if c.tools.is_none() { return Err(()); }
+            atomos_tools::check_local_filesystem(&c.store).map_err(|_|())?;
+            atomos_tasks::Runtime::initialize(&c.store, &c.owner, atomos_tasks::local::POLICY, c.store_bytes.ok_or(())?).map_err(|_| ())?;
+            Ok(())
+        });
+        if result.is_err() { eprintln!("Local task store initialization refused; existing data was preserved."); }
+        std::process::exit(if result.is_ok() {0} else {1});
     }
     let result = Config::load().and_then(|c| {
         tokio::runtime::Builder::new_multi_thread()

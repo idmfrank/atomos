@@ -37,6 +37,10 @@ jobs:
         run: timeout --kill-after=5s 120s bash scripts/test-task-service.sh
       - name: Bounded local tool isolation and effects
         run: timeout --kill-after=5s 90s bash scripts/test-tools.sh
+      - name: Durable local actions, authenticated API and child supervision
+        run: timeout --kill-after=5s 180s bash scripts/test-local-tasks.sh
+      - name: Durable real-file task measurement
+        run: timeout --kill-after=5s 120s bash scripts/benchmark-local-tasks.sh
       - name: Equivalent isolated tool read measurement
         run: timeout --kill-after=5s 120s bash scripts/benchmark-tools.sh
       - name: Isolated browser test tools
@@ -55,6 +59,8 @@ jobs:
           path: |
             web-desktop.png
             web-mobile.png
+            web-local-desktop.png
+            web-local-mobile.png
           if-no-files-found: error
           retention-days: 7
       - name: Responses replay tests and parser benchmark

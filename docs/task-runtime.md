@@ -47,4 +47,4 @@ The bounded worker/service loop is implemented. A thin authenticated LAN adapter
 
 ## Real tool integration boundary
 
-The [standalone filesystem executor](local-tools.md) is separate from these synthetic task APIs. This runtime does not dispatch it. Durable intent, policy-bound tool requests, independent verification, cancellation supervision and crash reconciliation must be integrated before browser activation. A future launcher must clear listener capabilities and close inherited descriptors; no administrative or external authority is added here.
+The [opt-in durable local worker](durable-local-tasks.md) uses a distinct store policy and immutable scoped requests, durable intent/receipts, pinned isolated processes, independent file/recovery verification and conservative interruption. Synthetic mode is preserved. Local mode requires explicit setup and never resets or silently migrates the existing store. No natural-language planning, administration, external inference or learning is added.

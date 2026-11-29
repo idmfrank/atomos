@@ -1,6 +1,6 @@
 # Bounded local tools
 
-Step 4a implements a standalone Rust executor, not browser task activation. [State](../PROJECT_STATE.md) | [Security](threat-model.md) | [Runtime](task-runtime.md).
+The isolated Rust executor is connected to opt-in [durable local tasks](durable-local-tasks.md); direct maintenance use remains explicit. [State](../PROJECT_STATE.md) | [Security](threat-model.md) | [Runtime](task-runtime.md).
 
 ## Implemented contract
 
@@ -18,7 +18,7 @@ atomos-tools --workspace /PRIVATE/WORKSPACE --max-bytes 1048576 --max-entries 25
 
 Send one JSON object through a pipe; read a single JSON reply through a pipe. Initialization is a separate explicit request, never automatic restart behavior. Existing/corrupt/missing policy is never silently reset. Workspaces are not owner-home grants. Never initialize over existing owner data.
 
-Standard input/output/error must be anonymous pipes, terminal devices or /dev/null. Socket and regular-file stdio, extra inherited descriptors, nonzero inherited/permitted/effective/ambient capabilities, root, differing effective identity and multiple threads are rejected. Unsafe stdio exits without writing a reply. A future launcher must drop the web listener's bind capability, close unrelated descriptors and supervise a separate executor identity/transport; launching directly with inherited web privileges is unsupported.
+Standard input/output/error must be anonymous pipes, terminal devices or /dev/null. Socket and regular-file stdio, extra inherited descriptors, nonzero inherited/permitted/effective/ambient capabilities, root, differing effective identity and multiple threads are rejected. Unsafe stdio exits without writing a reply. The durable launcher uses a fresh --child-of entry to drop all capabilities, set no-new-privileges/parent-death protection and close extra descriptors before the unchanged mandatory sandbox. Ordinary direct entry still refuses inherited authority. The web process keeps its own login/listener privileges.
 
 Requests reject unknown/duplicate fields and unknown operations. Paths are private data; no raw arguments or diagnostic text are logged. The protocol is internally tagged by `op`:
 
@@ -65,7 +65,7 @@ Free-space checking is a preflight, not an atomic disk reservation. Logical payl
 
 Private `.atomos` metadata stores a versioned policy marker, random staged files and recovery artifacts. An exclusive advisory lease serializes cooperative executors. Create/move/trash/restore refuse overwrite. Replace requires an expected current SHA-256 and preserves the original backup. Files and affected directories are synchronized before success; final content/source state is independently checked. Recovery tokens refer only to private .bak/.trash artifacts and restore never overwrites.
 
-A stale hash rejects before mutation. Expected hashes plus an advisory lease are not atomic compare-and-swap against an uncooperative external writer. Any error after mutation starts is `unconfirmed`: artifacts are retained, no blind cleanup or retry. Cancellation/deadline can leave a partial effect or staged artifact. There is no automatic retention purge or task-level durable action identity in this slice. Do not expose it to web tasks until intent, interrupted-effect reconciliation and independent final verification are integrated.
+A stale hash rejects before mutation. Expected hashes plus an advisory lease are not atomic compare-and-swap against an uncooperative external writer. Any error after mutation starts is `unconfirmed`: artifacts are retained, no blind cleanup or retry. Cancellation/deadline can leave a partial effect or staged artifact. The standalone tool owns no task journal or retention purge. The durable worker supplies scoped identity, intent/receipt persistence, interrupted-effect handling and independent final verification for opt-in browser dispatch.
 
 ## Verification and remaining work
 
@@ -73,4 +73,4 @@ A stale hash rejects before mutation. Expected hashes plus an advisory lease are
 
 `bash scripts/benchmark-tools.sh` compares 30 identical 8-KiB reads through the direct SDK and isolated executable, requiring exact bytes/hash/final state and reporting errors plus p50/p95/p99. The difference includes process startup, sandbox and JSON transport, not a pure bridge or power result. Only hosted-runner measurements may be published.
 
-Step 4b must bind tools to durable task/action intent, policy, verification, cancellation and crash reconciliation before enabling browser calls. Step 4c must add narrowly mediated service administration with SSH/control-plane protection and enforce external-effect policy. Natural-language planning, learning and model integration remain separate later steps. This slice does not complete A02–A04/A06/A07 or conversational MVP.
+[Step 4b](durable-local-tasks.md) binds tools to durable task/action intent, policy, verification, cancellation and crash reconciliation in opt-in browser mode. Step 4c must add narrowly mediated service administration with SSH/control-plane protection and enforce external-effect policy. Natural-language planning, learning and model integration remain separate later steps. This slice does not complete A02–A04/A06/A07 or conversational MVP.

@@ -21,6 +21,8 @@ cargo test --locked --offline -p atomos-tasks --all-targets
 bash scripts/test-task-service.sh
 bash scripts/test-web.sh
 bash scripts/test-tools.sh
+bash scripts/test-local-tasks.sh
+bash scripts/benchmark-local-tasks.sh
 bash scripts/benchmark-tools.sh
 bash scripts/benchmark-tasks.sh
 bash scripts/test.sh
@@ -56,3 +58,7 @@ The service test reports 30 synthetic process cancellation samples, verifies ter
 [Tool bounds](local-tools.md#bounds-and-recovery) include explicit workspace byte/entry/reserve limits, 8-KiB text, 64-KiB frames, process CPU/address-space/descriptors and bounded runtime. Free-space prechecks are not reservations and logical bytes omit filesystem overhead. The fixture read comparison freezes 30 identical reads through SDK and isolated process, checking bytes/hash/final state. Report hosted errors/counts and percentiles separately; no inference, token, power or whole-device optimization claim. Task integration, mediated administration and device-load acceptance remain pending.
 
 Hosted tool evidence: [CI 46212525810](https://github.com/idmfrank/atomos/actions/runs/46212525810), runtime source 9ccc3ad71798e1b075eb72e283b18bdc235cb101. Thirty 8-KiB reads per mode, zero errors, exact bytes/hash/final-state parity. SDK p50/p95/p99: 0.157083/0.187350/0.221895 ms; isolated executable round trip: 1.469764/1.497667/1.677322 ms. These are synthetic hosted-runner timings; the added process boundary is measured, not a speedup or device-capacity claim.
+
+## Durable local task pipeline
+
+[Local-task bounds and measurements](durable-local-tasks.md#tests-and-measurement) measure 20 independently checked 8-KiB creates, durable acceptance/verified-completion percentiles and saved identity after restart. The child retains its sandbox/resource limits; parent pipe buffering is combined 64 KiB and the deadline starts at durable intent. Idle database scans are avoided. Do not compare this complete pipeline as equivalent work to a standalone read or claim a device/power/token improvement. Numeric public evidence is hosted-only; actual device-load/soak remain pending.

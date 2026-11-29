@@ -44,6 +44,9 @@ def isolated_child():
                       "--inh-caps", "+net_bind_service", "--ambient-caps", "+net_bind_service", *command]
         result = subprocess.run(privileged, input='{"op":"inspect"}', text=True, capture_output=True, timeout=8)
         assert result.returncode == 1 and json.loads(result.stdout)["error"] == "denied", "Inherited capabilities were not denied"
+        child_entry = [*privileged[:-len(command)], str(binary), "--child-of", str(os.getpid()), *command[1:]]
+        dropped = subprocess.run(child_entry, input='{"op":"inspect"}', text=True, capture_output=True, timeout=8)
+        assert dropped.returncode == 0 and json.loads(dropped.stdout)["ok"], "Explicit child entry did not drop inherited capabilities"
     print("PASS")
 
 

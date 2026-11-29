@@ -19,6 +19,10 @@ pub struct Config {
     pub key: PathBuf,
     #[serde(default)]
     pub delay: u64,
+    #[serde(default)]
+    pub tools: Option<atomos_tasks::local::Config>,
+    #[serde(default)]
+    pub store_bytes: Option<u64>,
 }
 fn uid() -> Result<u32, ()> {
     Ok(fs::metadata("/proc/self").map_err(|_| ())?.uid())
@@ -101,7 +105,8 @@ fn valid_host(host: &str, port: u16) -> bool {
 }
 impl Config {
     pub fn load() -> Result<Self, ()> {
-        let args: Vec<_> = std::env::args_os().skip(1).collect();
+        let mut args: Vec<_> = std::env::args_os().skip(1).collect();
+        if args.first().is_some_and(|v| v == "--initialize-local-store") { args.remove(0); }
         if args.len() != 2 || args[0] != "--config" {
             return Err(());
         }
@@ -180,6 +185,7 @@ mod tests {
             cert: "/fixture".into(),
             key: "/fixture".into(),
             delay: 0,
+            tools: None, store_bytes: None,
         };
         assert!(c.allows("127.0.0.1".parse().unwrap()));
         assert!(!c.allows("127.0.0.2".parse().unwrap()));

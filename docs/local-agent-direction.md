@@ -45,4 +45,4 @@ The authoritative stages and continuous-learning/storage acceptance criteria are
 
 ## Implementation and evidence boundary
 
-Current source includes the maintenance CLI, durable synthetic task/worker and authenticated HTTPS/PAM web control plane. The [bounded filesystem executor](local-tools.md) is a separate source/test candidate, not yet connected to web tasks. Natural-language reasoning, mediated administration, learning, observation and provider integration remain pending. Actual installation and qualification evidence stay private; source changes do not deploy capabilities.
+Current source includes the maintenance CLI, durable synthetic task/worker and authenticated HTTPS/PAM web control plane. The [bounded filesystem executor](local-tools.md) connects to [durable typed local tasks](durable-local-tasks.md) in explicitly configured web mode. Natural-language reasoning, mediated administration, learning, observation and provider integration remain pending. Actual installation and qualification evidence stay private; source changes do not deploy capabilities.
