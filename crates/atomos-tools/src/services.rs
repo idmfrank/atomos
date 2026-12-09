@@ -504,6 +504,7 @@ pub fn serve_one(c: &Config, mut stream: UnixStream) -> Result<()> {
         .as_raw()
         != c.uid
     {
+        eprintln!("Broker request: peer identity refused.");
         return Err(Error::Denied);
     }
     stream.set_read_timeout(Some(Duration::from_millis(500)))?;
@@ -516,8 +517,10 @@ pub fn serve_one(c: &Config, mut stream: UnixStream) -> Result<()> {
     let result = serde_json::from_slice::<Wire>(&bytes)
         .map_err(|_| Error::Invalid)
         .and_then(|w| handle(c, &w.policy, &w.request, w.created_ms));
-    let value =
-        result.unwrap_or_else(|_| serde_json::json!({"ok":false,"error":"service_refused"}));
+    let value = result.unwrap_or_else(|error| {
+        eprintln!("Broker request: frame or action refused ({error:?}).");
+        serde_json::json!({"ok":false,"error":"service_refused"})
+    });
     let bytes = serde_json::to_vec(&value).map_err(|_| Error::Io)?;
     stream.write_all(&bytes)?;
     Ok(())
@@ -567,6 +570,24 @@ mod tests {
         }
         assert!(validate_mounts("malformed").is_err());
         assert!(validate_mounts(&"x".repeat(1048577)).is_err());
+    }
+    #[test]
+    fn valid_client_frame_decodes_without_changing_request_or_deadline() {
+        let frame = Wire {
+            policy: "a".repeat(64),
+            request: Request::Service {
+                service: "fixture".into(),
+                action: "inspect".into(),
+            },
+            created_ms: 1800000000000,
+        };
+        let bytes = serde_json::to_vec(&frame).unwrap();
+        let decoded: Wire = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(decoded.policy, frame.policy);
+        assert_eq!(decoded.created_ms, frame.created_ms);
+        assert!(
+            matches!(decoded.request,Request::Service{service,action} if service=="fixture" && action=="inspect")
+        );
     }
     #[test]
     fn absent_job_is_not_a_live_job_or_an_unsupported_property() {

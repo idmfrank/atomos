@@ -86,6 +86,15 @@ result=subprocess.run([sys.argv[1],"--serve","--config",sys.argv[2]],text=True,c
 assert result.returncode!=0 and "unsupported filesystem view" in result.stderr
 """
         admin("unshare","--mount","--propagation","private","--","python3","-c",overlay_probe,str(broker),str(config),str(binary_dir))
+        # Exercise the production isolated channel before higher-level tasks.
+        inspected=subprocess.run(web.ADMIN+["-u",web.USER,"--",str(tool_client),"--service-socket",str(runtime/"control.sock"),"--service-policy",policy],
+            input=json.dumps(dict(op="service",service="fixture",action="inspect")),text=True,capture_output=True,timeout=7)
+        if inspected.returncode != 0:
+            print("SERVICE_FIXTURE_CHANNEL "+inspected.stdout[:500],flush=True)
+            lines=admin("journalctl","-u",broker_unit.name,"-n","30","--no-pager","--output=cat").stdout.splitlines()
+            for line in lines:
+                if line.startswith(("Broker request:","Broker startup:","Service broker refused")):print(line[:200],flush=True)
+            raise AssertionError("isolated service inspection failed")
         client=dict(socket=str(runtime/"control.sock"),policy=policy)
         fixture=web.Fixture(local=True,services=client)
         _,cookie,csrf=fixture.login()
