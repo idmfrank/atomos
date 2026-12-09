@@ -91,6 +91,8 @@ assert result.returncode!=0 and "unsupported filesystem view" in result.stderr
             input=json.dumps(dict(op="service",service="fixture",action="inspect")),text=True,capture_output=True,timeout=7)
         if inspected.returncode != 0:
             print("SERVICE_FIXTURE_CHANNEL "+inspected.stdout[:500],flush=True)
+            status=admin("systemctl","show",broker_unit.name,"--property=ActiveState,SubState,Result,ExecMainCode,ExecMainStatus").stdout
+            print("BROKER_FIXTURE_STATUS "+status.replace("\n"," "),flush=True)
             for line in inspected.stderr.splitlines():
                 if line.startswith("Service client:"):print(line[:200],flush=True)
             lines=admin("journalctl","-u",broker_unit.name,"-n","30","--no-pager","--output=cat").stdout.splitlines()

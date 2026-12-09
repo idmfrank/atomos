@@ -500,7 +500,7 @@ fn exchange_inner(c: &Client, request: &Request, isolated: bool) -> Result<serde
     s.take((LIMIT + 1) as u64)
         .read_to_end(&mut bytes)
         .map_err(|e| {
-            eprintln!("Service client: response read failed.");
+            eprintln!("Service client: response read failed ({:?}).", e.kind());
             e
         })?;
     if bytes.len() > LIMIT {
