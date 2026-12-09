@@ -450,7 +450,10 @@ pub fn exchange_isolated(c: &Client, request: &Request) -> Result<serde_json::Va
 fn exchange_inner(c: &Client, request: &Request, isolated: bool) -> Result<serde_json::Value> {
     if !safe_path(&c.socket)
         || !c.socket.starts_with("/run/atomos-admin")
-        || c.socket.canonicalize()? != c.socket
+        || c.socket.canonicalize().map_err(|e| {
+            eprintln!("Service client: socket path unavailable.");
+            e
+        })? != c.socket
         || c.policy.len() != 64
         || !c.policy.bytes().all(|b| b.is_ascii_hexdigit())
     {
@@ -460,7 +463,10 @@ fn exchange_inner(c: &Client, request: &Request, isolated: bool) -> Result<serde
     if !m.file_type().is_socket() || m.uid() != 0 || m.mode() & 0o007 != 0 {
         return Err(Error::Denied);
     }
-    let mut s = UnixStream::connect(&c.socket)?;
+    let mut s = UnixStream::connect(&c.socket).map_err(|e| {
+        eprintln!("Service client: socket connection failed.");
+        e
+    })?;
     if rustix::net::sockopt::socket_peercred(s.as_fd())?
         .uid
         .as_raw()
@@ -482,10 +488,21 @@ fn exchange_inner(c: &Client, request: &Request, isolated: bool) -> Result<serde
     if isolated {
         crate::isolation::restrict_channel()?;
     }
-    s.write_all(&bytes)?;
-    s.shutdown(std::net::Shutdown::Write)?;
+    s.write_all(&bytes).map_err(|e| {
+        eprintln!("Service client: request write failed.");
+        e
+    })?;
+    s.shutdown(std::net::Shutdown::Write).map_err(|e| {
+        eprintln!("Service client: request shutdown failed.");
+        e
+    })?;
     let mut bytes = Vec::new();
-    s.take((LIMIT + 1) as u64).read_to_end(&mut bytes)?;
+    s.take((LIMIT + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|e| {
+            eprintln!("Service client: response read failed.");
+            e
+        })?;
     if bytes.len() > LIMIT {
         return Err(Error::Capacity);
     }
@@ -510,7 +527,13 @@ pub fn serve_one(c: &Config, mut stream: UnixStream) -> Result<()> {
     stream.set_read_timeout(Some(Duration::from_millis(500)))?;
     stream.set_write_timeout(Some(Duration::from_millis(500)))?;
     let mut bytes = Vec::new();
-    (&mut stream).take(4097).read_to_end(&mut bytes)?;
+    (&mut stream)
+        .take(4097)
+        .read_to_end(&mut bytes)
+        .map_err(|e| {
+            eprintln!("Broker request: frame read failed ({:?}).", e.kind());
+            e
+        })?;
     if bytes.len() > 4096 {
         return Err(Error::Capacity);
     }

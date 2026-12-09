@@ -37,7 +37,7 @@ def run_suite(web):
         # assertion exercises SO_PEERCRED rather than an inaccessible ELF.
         admin("useradd","--no-create-home","--gid",str(owner.pw_gid),"--shell","/usr/sbin/nologin",peer_user)
         peer_created = True
-        for path in (config_dir,binary_dir,runtime):
+        for path in (config_dir,binary_dir):
             admin("install","-d","-o","root","-g","root","-m","0755",str(path))
         broker = binary_dir/"atomos-admin"
         tool_client = binary_dir/"atomos-tools"
@@ -62,7 +62,7 @@ def run_suite(web):
         admin("systemctl","daemon-reload")
         admin("systemctl","start",broker_unit.name)
         due=time.monotonic()+4
-        while subprocess.run(web.ADMIN+["test","-S",str(runtime/"control.sock")],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode != 0:
+        while subprocess.run(web.ADMIN+["-u",web.USER,"--","test","-w",str(runtime/"control.sock")],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode != 0:
             if time.monotonic()>due:
                 # Only hosted disposable units. Print bounded status and our
                 # fixed diagnostic categories; never raw environment/config.
@@ -91,6 +91,8 @@ assert result.returncode!=0 and "unsupported filesystem view" in result.stderr
             input=json.dumps(dict(op="service",service="fixture",action="inspect")),text=True,capture_output=True,timeout=7)
         if inspected.returncode != 0:
             print("SERVICE_FIXTURE_CHANNEL "+inspected.stdout[:500],flush=True)
+            for line in inspected.stderr.splitlines():
+                if line.startswith("Service client:"):print(line[:200],flush=True)
             lines=admin("journalctl","-u",broker_unit.name,"-n","30","--no-pager","--output=cat").stdout.splitlines()
             for line in lines:
                 if line.startswith(("Broker request:","Broker startup:","Service broker refused")):print(line[:200],flush=True)

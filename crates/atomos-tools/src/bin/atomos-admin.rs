@@ -64,6 +64,8 @@ fn run() -> Result<()> {
     if parent.canonicalize()? != parent
         || !m.is_dir()
         || m.uid() != 0
+        || m.gid() != c.gid
+        || m.mode() & 0o010 == 0
         || m.mode() & 0o022 != 0
         || c.socket.exists()
     {
@@ -81,7 +83,9 @@ fn run() -> Result<()> {
     fs::set_permissions(&c.socket, fs::Permissions::from_mode(0o660))?;
     for incoming in listener.incoming() {
         let s = incoming?;
-        let _ = services::serve_one(&c, s);
+        if let Err(error) = services::serve_one(&c, s) {
+            eprintln!("Broker request: transport refused ({error:?}).");
+        }
     }
     Ok(())
 }
