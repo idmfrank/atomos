@@ -150,6 +150,10 @@ impl Config {
     }
     pub fn binding(&self) -> Result<String> {
         let mut data = serde_json::to_vec(self).map_err(|_| Error::Invalid)?;
+        data.extend(POLICY.as_bytes());
+        // A privileged-broker upgrade also changes the authority binding,
+        // even if the registry and registered service bytes stay identical.
+        data.extend(digest(&root_file(&std::env::current_exe()?, 16 * 1024 * 1024)?).as_bytes());
         for s in &self.services {
             data.extend(digest(&root_file(&s.executable, 16 * 1024 * 1024)?).as_bytes());
         }

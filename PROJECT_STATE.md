@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-Updated 2026-11-29. Active work: MVP Step 4c, narrowly mediated service administration. Main base a6c964d17fb5db266c36b0e9ae8c5e0eae380f37 (PR #49) passed [main CI](https://github.com/idmfrank/atomos/actions/runs/46224829260). Candidate implementation and validation only; no merge, deployment activation, owner credential access or live inference.
+Updated 2026-12-08. Active work: MVP Step 4c, narrowly mediated service administration. Main base a6c964d17fb5db266c36b0e9ae8c5e0eae380f37 (PR #49) passed [main CI](https://github.com/idmfrank/atomos/actions/runs/46224829260). Candidate implementation and validation only; no merge, deployment activation, owner credential access or live inference.
 
 ## Progress
 
@@ -20,7 +20,7 @@ Updated 2026-11-29. Active work: MVP Step 4c, narrowly mediated service administ
 
 ## Implemented scope
 
-The [service adapter](docs/service-administration.md) adds typed inspect/start/stop/restart by registered alias to the existing durable local-task actor and opt-in authenticated browser. The web process stays unprivileged. A pinned child drops inherited privileges/handles, checks root Unix-socket peer identity, then applies mandatory connected-channel-only Landlock V3/seccomp before sending bounded input. The separately installed broker accepts only the configured kernel owner UID and a current root-policy/executable digest.
+The [service adapter](docs/service-administration.md) adds typed inspect/start/stop/restart by registered alias to the existing durable local-task actor and opt-in authenticated browser. The web process stays unprivileged. A pinned child drops inherited privileges/handles, checks root Unix-socket peer identity, then applies mandatory connected-channel-only Landlock V3/seccomp before sending bounded input. The separately installed broker accepts only the configured kernel owner UID and a current root-policy/broker/service-executable digest.
 
 Only exact broker-rendered atomos-managed units qualify, with no aliases/drop-ins/triggers or arbitrary unit/command hooks. Each managed service has a different non-root identity, no capabilities or network sockets (explicit socket/socketpair/io_uring denial), read-only system/protected homes, private temporary space and explicit process/cgroup bounds. The hardened root broker has AF_UNIX-only networking, no capabilities/escalation and only its runtime directory writable. Root/package configuration and a trusted service manager remain assumptions; unrestricted root/same-UID tampering are not solved.
 
@@ -34,7 +34,7 @@ The existing isolated file executor, durable synthetic/file modes, task budgets,
 
 Pure tests cover bounded strict registry/protocol/name/action authority, identity separation, generated no-network/no-privilege units and unavailable/legacy file-only behavior. Browser-state tests cover exact service request/scope replay and absence of authority when unconfigured. Full offline regression, worker lifecycle, affected sandbox/task/web fixtures, response replay, admission/session regressions and tool/durable-file benchmarks passed. Final service-state/compatibility additions also passed targeted tool/task/web reruns.
 
-Hosted-only disposable fixtures exercise real hardened broker and system-manager units, independent start/stop/restart identities, duplicate/restart safety, kernel egress/filesystem denial, unauthorized peers, stale digest/executable and changed unit refusal, real PAM/HTTPS service tasks and a third Chromium journey. Twenty durable service inspections report full task round-trip percentiles with zero-error/state assertions; privileged hosted checks are pending until their exact CI source/run is recorded in PR metadata.
+Hosted-only disposable fixtures exercise real hardened broker and system-manager units, independent start/stop/restart identities, duplicate/restart safety, kernel egress/filesystem denial, unauthorized peers, stale digest/executable and changed unit refusal, real PAM/HTTPS service tasks and a third Chromium journey. The hosted service suite is not yet qualified: [candidate CI](https://github.com/idmfrank/atomos/actions/runs/46230407270) failed at broker readiness. Bounded startup diagnostics are being added; no service or browser acceptance is claimed until fixed. Twenty durable service inspection timing samples are planned by that fixture, not completed evidence. Broker release bytes also bind the policy digest so an upgrade invalidates old authority.
 
 Baseline [PR #49 CI](https://github.com/idmfrank/atomos/actions/runs/46224373318) passed all 26 workflow steps; its deterministic inherited-descriptor lease regression and existing active-owner exclusion remain mandatory. Repeated feature/compiler runs and benchmark samples are not additional distinct tests. Do not claim full A01-A13 or conversational MVP acceptance from fixture results.
 

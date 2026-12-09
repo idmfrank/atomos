@@ -16,7 +16,10 @@ fn run() -> Result<()> {
     if a.len() != 3 || a[1] != "--config" {
         return Err(Error::Invalid);
     }
-    let c = Config::load(Path::new(&a[2]))?;
+    let c = Config::load(Path::new(&a[2])).map_err(|e| {
+        eprintln!("Broker startup: configuration rejected ({e:?}).");
+        e
+    })?;
     if a[0] == "--policy" {
         println!("{}", c.binding()?);
         return Ok(());
@@ -34,10 +37,12 @@ fn run() -> Result<()> {
         return Err(Error::Invalid);
     }
     if !rustix::thread::no_new_privs()? || rustix::process::getgid().as_raw() != c.gid {
+        eprintln!("Broker startup: privilege or group gate rejected.");
         return Err(Error::Denied);
     }
     let caps = rustix::thread::capabilities(None)?;
     if !caps.effective.is_empty() || !caps.permitted.is_empty() || !caps.inheritable.is_empty() {
+        eprintln!("Broker startup: nonempty capability set.");
         return Err(Error::Denied);
     }
     if rustix::net::socket(
@@ -47,6 +52,7 @@ fn run() -> Result<()> {
     )
     .is_ok()
     {
+        eprintln!("Broker startup: IPv4 socket creation was not denied.");
         return Err(Error::Denied);
     }
     let parent = c.socket.parent().ok_or(Error::Invalid)?;
@@ -57,11 +63,15 @@ fn run() -> Result<()> {
         || m.mode() & 0o022 != 0
         || c.socket.exists()
     {
+        eprintln!("Broker startup: runtime path rejected.");
         return Err(Error::Denied);
     }
     // The installer assigns the socket group to the configured owner. No
     // credentials or group IDs are accepted from a task.
-    let listener = UnixListener::bind(&c.socket)?;
+    let listener = UnixListener::bind(&c.socket).map_err(|e| {
+        eprintln!("Broker startup: bind failed.");
+        e
+    })?;
     rustix::net::listen(&listener, 16)?;
     rustix::fs::chown(&c.socket, None, Some(rustix::process::Gid::from_raw(c.gid)))?;
     fs::set_permissions(&c.socket, fs::Permissions::from_mode(0o660))?;
@@ -72,8 +82,8 @@ fn run() -> Result<()> {
     Ok(())
 }
 fn main() {
-    if run().is_err() {
-        eprintln!("Service broker refused configuration or startup.");
+    if let Err(error) = run() {
+        eprintln!("Service broker refused configuration or startup ({error:?}).");
         std::process::exit(1)
     }
 }

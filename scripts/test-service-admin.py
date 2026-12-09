@@ -48,14 +48,22 @@ def run_suite(web):
         admin("systemctl","daemon-reload")
         policy = admin(str(broker),"--policy","--config",str(config)).stdout.strip()
         assert len(policy)==64
-        broker_text=(root/"deploy/atomos-admin.service.in").read_text().replace("@OWNER_GROUP@",str(owner.pw_gid)).replace("@BROKER@",str(broker)).replace("@CONFIG@",str(config))
+        broker_text=(root/"deploy/atomos-admin.service.in").read_text().replace("StandardError=null","StandardError=journal").replace("@OWNER_GROUP@",str(owner.pw_gid)).replace("@BROKER@",str(broker)).replace("@CONFIG@",str(config))
         admin("tee",str(broker_unit),data=broker_text)
         admin("chmod","0644",str(broker_unit))
         admin("systemctl","daemon-reload")
         admin("systemctl","start",broker_unit.name)
         due=time.monotonic()+4
         while not (runtime/"control.sock").exists():
-            if time.monotonic()>due: raise AssertionError("broker fixture startup timeout")
+            if time.monotonic()>due:
+                # Only hosted disposable units. Print bounded status and our
+                # fixed diagnostic categories; never raw environment/config.
+                status=admin("systemctl","show",broker_unit.name,"--property=ActiveState,SubState,Result,ExecMainCode,ExecMainStatus").stdout
+                print("BROKER_FIXTURE_STATUS "+status.replace("\n"," "),flush=True)
+                lines=admin("journalctl","-u",broker_unit.name,"-n","30","--no-pager","--output=cat").stdout.splitlines()
+                for line in lines:
+                    if line.startswith(("Broker startup:","Service broker refused")):print(line[:200],flush=True)
+                raise AssertionError("broker fixture startup timeout")
             time.sleep(.02)
         client=dict(socket=str(runtime/"control.sock"),policy=policy)
         fixture=web.Fixture(local=True,services=client)
