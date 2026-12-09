@@ -73,6 +73,19 @@ def run_suite(web):
                     if line.startswith(("Broker startup:","Service broker refused")):print(line[:200],flush=True)
                 raise AssertionError("broker fixture startup timeout")
             time.sleep(.02)
+        # A real unsupported mount is confined to a fresh private mount
+        # namespace. It must be rejected before the broker can listen.
+        overlay_probe = """import subprocess,sys
+from pathlib import Path
+base=Path(sys.argv[3])/"overlay"
+base.mkdir()
+for name in ["lower","upper","work","merged"]:(base/name).mkdir()
+options="lowerdir="+str(base/"lower")+",upperdir="+str(base/"upper")+",workdir="+str(base/"work")
+subprocess.run(["mount","-t","overlay","overlay","-o",options,str(base/"merged")],check=True,capture_output=True)
+result=subprocess.run([sys.argv[1],"--serve","--config",sys.argv[2]],text=True,capture_output=True,timeout=4)
+assert result.returncode!=0 and "unsupported filesystem view" in result.stderr
+"""
+        admin("unshare","--mount","--propagation","private","--","python3","-c",overlay_probe,str(broker),str(config),str(binary_dir))
         client=dict(socket=str(runtime/"control.sock"),policy=policy)
         fixture=web.Fixture(local=True,services=client)
         _,cookie,csrf=fixture.login()

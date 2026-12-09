@@ -31,18 +31,6 @@ jobs:
           cargo fetch --locked
       - name: Test and smoke
         run: bash scripts/test.sh
-      - name: Durable synthetic task measurement
-        run: timeout --kill-after=5s 90s bash scripts/benchmark-tasks.sh
-      - name: Bounded worker and service lifecycle
-        run: timeout --kill-after=5s 120s bash scripts/test-task-service.sh
-      - name: Bounded local tool isolation and effects
-        run: timeout --kill-after=5s 90s bash scripts/test-tools.sh
-      - name: Durable local actions, authenticated API and child supervision
-        run: timeout --kill-after=5s 180s bash scripts/test-local-tasks.sh
-      - name: Durable real-file task measurement
-        run: timeout --kill-after=5s 120s bash scripts/benchmark-local-tasks.sh
-      - name: Equivalent isolated tool read measurement
-        run: timeout --kill-after=5s 120s bash scripts/benchmark-tools.sh
       - name: Isolated browser test tools
         run: |
           python3 -m venv "$RUNNER_TEMP/atomos-browser"
@@ -65,6 +53,18 @@ jobs:
             web-service-mobile.png
           if-no-files-found: error
           retention-days: 7
+      - name: Durable synthetic task measurement
+        run: timeout --kill-after=5s 90s bash scripts/benchmark-tasks.sh
+      - name: Bounded worker and service lifecycle
+        run: timeout --kill-after=5s 120s bash scripts/test-task-service.sh
+      - name: Bounded local tool isolation and effects
+        run: timeout --kill-after=5s 90s bash scripts/test-tools.sh
+      - name: Durable local actions, authenticated API and child supervision
+        run: timeout --kill-after=5s 180s bash scripts/test-local-tasks.sh
+      - name: Durable real-file task measurement
+        run: timeout --kill-after=5s 120s bash scripts/benchmark-local-tasks.sh
+      - name: Equivalent isolated tool read measurement
+        run: timeout --kill-after=5s 120s bash scripts/benchmark-tools.sh
       - name: Responses replay tests and parser benchmark
         run: timeout --kill-after=5s 120s bash scripts/test-responses.sh
       - name: Offline authentication protocol and storage tests
