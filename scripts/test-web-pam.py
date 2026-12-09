@@ -339,7 +339,7 @@ def browser_check(local=False):
                 page.locator("#operation").select_option("create")
                 page.locator("#file-path").fill("browser.txt")
                 page.locator("#file-text").fill("<script>literal fixture content</script>")
-            page.get_by_role("button", name="Run workspace action" if local else "Submit test task").click()
+            page.get_by_role("button", name="Run local action" if local else "Submit test task").click()
             expect(page.locator("#message")).to_contain_text("accepted and saved")
             page.reload()
             page.wait_for_selector(".task")

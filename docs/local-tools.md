@@ -69,7 +69,7 @@ A stale hash rejects before mutation. Expected hashes plus an advisory lease are
 
 ## Verification and remaining work
 
-`bash scripts/test-tools.sh` runs 19 Rust and ten file-process fixtures, including six service policy/protocol unit cases. They independently check lease release with a surviving duplicate descriptor, active-owner exclusion, exact effects, registration, quotas, stale hashes, unsafe paths/hardlinks/symlinks/special files, redaction, strict parsing, cancellation, blocked input/output, inherited descriptors, outside access, socket/exec denial and a directory moved outside scope after its descriptor was opened. Hosted CI adds two isolated privileged fixtures for bind mounts and root/inherited capabilities; they never run on deployment accounts.
+`bash scripts/test-tools.sh` runs 20 Rust and ten file-process fixtures, including seven service policy/protocol unit cases. They independently check lease release with a surviving duplicate descriptor, active-owner exclusion, exact effects, registration, quotas, stale hashes, unsafe paths/hardlinks/symlinks/special files, redaction, strict parsing, cancellation, blocked input/output, inherited descriptors, outside access, socket/exec denial and a directory moved outside scope after its descriptor was opened. Hosted CI adds two isolated privileged fixtures for bind mounts and root/inherited capabilities; they never run on deployment accounts.
 
 `bash scripts/benchmark-tools.sh` compares 30 identical 8-KiB reads through the direct SDK and isolated executable, requiring exact bytes/hash/final state and reporting errors plus p50/p95/p99. The difference includes process startup, sandbox and JSON transport, not a pure bridge or power result. Only hosted-runner measurements may be published.
 

@@ -39,7 +39,7 @@ function message(text) { el('message').textContent = text; }
 function pendingView() {
   el('goal').readOnly = !!pending;
   if (pending) el('goal').value = pending.goal;
-  el('send').textContent = pending ? 'Retry same submission' : localMode ? 'Run workspace action' : 'Submit test task';
+  el('send').textContent = pending ? 'Retry same submission' : localMode ? 'Run local action' : 'Submit test task';
   el('local-fields').hidden = !localMode;
   for (const id of ['operation','file-path','file-text']) el(id).disabled = !!pending;
   if (pending?.request) { el('operation').value=pending.request.op === 'service' ? 'service_' + pending.request.action : pending.request.op; el('file-path').value=pending.request.path || pending.request.service || ''; el('file-text').value=pending.request.text || ''; }
@@ -66,10 +66,10 @@ function showWorkspace(token, local = false, scope = null, services = false) {
   for (const op of ['inspect','start','stop','restart']) el('service-' + op).hidden = !services;
   scopeToken = scope;
   localMode = local;
-  el("mode-title").textContent = local ? "Local workspace actions" : "Synthetic execution mode";
-  el("mode-description").textContent = local ? "Selected actions run inside the registered workspace. There is no natural-language planner, model or external connection." : "Each submission runs one test counter action. Goals are labels only.";
+  el("mode-title").textContent = local ? (services ? "Local file and service actions" : "Local workspace actions") : "Synthetic execution mode";
+  el("mode-description").textContent = local ? "File actions run inside the registered workspace. There is no natural-language planner, model or external connection." : "Each submission runs one test counter action. Goals are labels only.";
   if (services) el("mode-description").textContent += " Registered local services support inspect, start, stop and restart.";
-  el("execution-mode").textContent = local ? "Bounded local files" : "Synthetic fixture";
+  el("execution-mode").textContent = local ? (services ? "Local files and services" : "Bounded local files") : "Synthetic fixture";
   csrf = token; signedIn = true; cursor = 0; tasks.clear(); render();
   el('login-panel').hidden = true; el('workspace').hidden = false; el('logout').hidden = false;
   pendingView(); message(local ? 'Signed in. Bounded workspace actions are available.' : 'Signed in. Synthetic execution only.'); poll();

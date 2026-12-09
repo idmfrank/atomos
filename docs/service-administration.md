@@ -57,3 +57,5 @@ Pure fixtures cover strict names/actions/protocol/registration, separate identit
 Never run the privileged fixtures on the deployment host or owner accounts. Current candidate checks/run provenance belong in PROJECT_STATE and PR metadata. Installation, actual permitted service selection, protected SSH/control-plane verification, load cancellation, recovery/reboot and soak need separate private deployment qualification. No full A01-A13 or conversational MVP completion is claimed. Natural-language planning, learning and external approvals/inference remain separate work.
 
 The systemd execution contract explains why address-family restrictions alone do not cover socketpair or io_uring; the generated service additionally denies these syscalls. [Upstream execution reference](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#RestrictAddressFamilies=).
+
+The service-state query explicitly includes empty properties. An empty or zero Job field means no pending manager job; missing and live-job values fail closed. [Upstream systemctl reference](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html).

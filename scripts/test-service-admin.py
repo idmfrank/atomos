@@ -108,7 +108,12 @@ assert result.returncode!=0 and "unsupported filesystem view" in result.stderr
                 code,_,body=fixture.request("GET",f"/api/task/{id_}",cookie=cookie)
                 task=json.loads(body)
                 if task["state"]=="completed":break
-                assert task["state"] in ["queued","running"],"service task interrupted"
+                if task["state"] not in ["queued","running"]:
+                    print("SERVICE_FIXTURE_TASK "+json.dumps({k:task.get(k) for k in ["state","dispatches","failure"]}),flush=True)
+                    lines=admin("journalctl","-u",broker_unit.name,"-n","30","--no-pager","--output=cat").stdout.splitlines()
+                    for line in lines:
+                        if line.startswith(("Broker request:","Broker startup:","Service broker refused")):print(line[:200],flush=True)
+                    raise AssertionError("service task interrupted")
                 time.sleep(.02)
             else:raise AssertionError("service task deadline")
             code,_,body=fixture.request("GET",f"/api/task/{id_}/result",cookie=cookie)
@@ -132,14 +137,15 @@ assert result.returncode!=0 and "unsupported filesystem view" in result.stderr
         _,out,_=submit("stop","service-stop")
         assert independent()["ActiveState"]=="inactive" and out["output"]["state"]["active"] is False
         submit("inspect","service-inspect")
-        samples=[]
-        for i in range(20):
-            started=time.monotonic()
-            submit("inspect","service-sample-"+str(i))
-            samples.append((time.monotonic()-started)*1000)
-        samples.sort()
-        print("service_task mode=verified_inspection samples=20 errors=0 p50_ms=%.6f p95_ms=%.6f p99_ms=%.6f" %
-              (samples[9],samples[18],samples[19]))
+        if os.environ.get("SERVICE_BENCH")=="1":
+            samples=[]
+            for i in range(20):
+                started=time.monotonic()
+                submit("inspect","service-sample-"+str(i))
+                samples.append((time.monotonic()-started)*1000)
+            samples.sort()
+            print("service_task mode=verified_inspection samples=20 errors=0 p50_ms=%.6f p95_ms=%.6f p99_ms=%.6f" %
+                  (samples[9],samples[18],samples[19]))
         fixture.stop();fixture.start()
         _,cookie,csrf=fixture.login()
         code,_,body=fixture.request("POST","/api/tasks",payload,cookie,csrf)
@@ -171,12 +177,16 @@ assert result.returncode!=0 and "unsupported filesystem view" in result.stderr
                 page.locator("#operation").select_option("service_start")
                 page.locator("#file-path").fill("fixture")
                 page.locator("#goal").fill("Start the registered fixture")
-                page.get_by_role("button",name="Run workspace action",exact=True).click()
+                page.get_by_role("button",name="Run local action",exact=True).click()
                 expect(page.locator("#message")).to_contain_text("accepted and saved")
+                import re
+                accepted=re.search(r"Task #([1-9][0-9]*) accepted",page.locator("#message").inner_text())
+                assert accepted is not None
+                browser_id=int(accepted.group(1))
                 page.reload()
-                page.wait_for_selector(".task")
-                expect(page.locator(".task").first).to_contain_text("completed")
-                page.locator(".task").first.get_by_role("button",name="Inspect",exact=True).click()
+                row=page.locator(".task").filter(has=page.get_by_text(f"Task #{browser_id}",exact=True))
+                expect(row).to_contain_text("completed",timeout=10000)
+                row.get_by_role("button",name="Inspect",exact=True).click()
                 expect(page.locator("#result")).to_contain_text("Service fixture: running")
                 assert independent()["ActiveState"]=="active"
                 assert not external

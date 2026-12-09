@@ -68,3 +68,7 @@ Hosted durable-file evidence: [CI 46219467088](https://github.com/idmfrank/atomo
 ## Service administration bounds
 
 [Service mediation](service-administration.md#verification-bounds-and-recovery) uses a sleeping Unix listener rather than polling or a resident shell. System-manager commands and client processes have explicit deadlines/output caps; separate cgroup/process/storage-authority limits apply. Hosted fixtures measure twenty complete durable inspection tasks, preserving sampled state and one dispatch per task; no equivalence, device-performance, token or power improvement is implied. Publish hosted run/source evidence only.
+
+## Validation tiers
+
+Draft PR iterations run fast workspace regression plus tool/task boundaries and real disposable-account service/browser acceptance, without unrelated benchmarks or the old-compiler matrix. Marking a PR ready for review triggers the full offline job; non-draft updates, main pushes and manual runs also run the full regression/security/compiler/benchmark suite. Never merge based only on draft checks. Full service acceptance includes twenty timing samples. Deployment should promote the reviewed tested release and perform bounded health/login/function/recovery smoke checks; it should not rebuild or repeat the full development benchmark matrix. Device-load/reboot/soak remain separately scheduled acceptance work, not a requirement for each minor deployment.

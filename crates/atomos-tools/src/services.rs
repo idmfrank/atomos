@@ -291,7 +291,7 @@ fn ctl(args: &[&str]) -> Result<String> {
     )
 }
 fn properties(unit: &str) -> Result<std::collections::HashMap<String, String>> {
-    let text=ctl(&["show",unit,"--property=Id,Names,LoadState,ActiveState,SubState,InvocationID,NeedDaemonReload,DropInPaths,FragmentPath,TriggeredBy,User,Group,PrivateNetwork,NoNewPrivileges,ProtectSystem,ProtectHome,MainPID,Job"])?;
+    let text=ctl(&["show","--all",unit,"--property=Id,Names,LoadState,ActiveState,SubState,InvocationID,NeedDaemonReload,DropInPaths,FragmentPath,TriggeredBy,User,Group,PrivateNetwork,NoNewPrivileges,ProtectSystem,ProtectHome,MainPID,Job"])?;
     let mut map = std::collections::HashMap::new();
     for l in text.lines() {
         let (k, v) = l.split_once('=').ok_or(Error::Invalid)?;
@@ -301,10 +301,14 @@ fn properties(unit: &str) -> Result<std::collections::HashMap<String, String>> {
     }
     Ok(map)
 }
+fn idle_job(value: Option<&str>) -> bool {
+    matches!(value, Some("" | "0"))
+}
 fn checked(c: &Config, s: &Registration) -> Result<State> {
     let unit = Config::unit(s);
     let path = PathBuf::from("/etc/systemd/system").join(&unit);
     if root_file(&path, LIMIT as u64)? != Config::render(s).as_bytes() {
+        eprintln!("Broker request: installed definition mismatch.");
         return Err(Error::Denied);
     }
     // Recheck admitted executable ownership/content before every operation.
@@ -324,11 +328,20 @@ fn checked(c: &Config, s: &Registration) -> Result<State> {
         ("NoNewPrivileges", "yes"),
         ("ProtectSystem", "strict"),
         ("ProtectHome", "yes"),
-        ("Job", "0"),
     ] {
         if p.get(k).map(String::as_str) != Some(v) {
+            let presence = match p.get(k) {
+                None => "missing",
+                Some(s) if s.is_empty() => "empty",
+                _ => "nonempty",
+            };
+            eprintln!("Broker request: property {k} mismatch ({presence}).");
             return Err(Error::Denied);
         }
+    }
+    if !idle_job(p.get("Job").map(String::as_str)) {
+        eprintln!("Broker request: pending or missing job state.");
+        return Err(Error::Denied);
     }
     let active = match p.get("ActiveState").map(String::as_str) {
         Some("active") if p.get("SubState").map(String::as_str) == Some("running") => true,
@@ -380,6 +393,7 @@ pub fn handle(
     fresh(created)?;
     check_mounts()?;
     if c.binding()? != policy {
+        eprintln!("Broker request: release/policy binding changed.");
         return Err(Error::Conflict);
     }
     let Request::Service {
@@ -393,13 +407,22 @@ pub fn handle(
         return Err(Error::Invalid);
     }
     let s = c.registered(service)?;
-    let before = checked(c, s)?;
+    let before = checked(c, s).map_err(|e| {
+        eprintln!("Broker request: pre-action observation refused ({e:?}).");
+        e
+    })?;
     if op != "inspect" {
         let unit = Config::unit(s);
         fresh(created)?;
-        ctl(&[op, &unit])?;
+        ctl(&[op, &unit]).map_err(|e| {
+            eprintln!("Broker request: manager action refused ({e:?}).");
+            e
+        })?;
     }
-    let after = checked(c, s)?;
+    let after = checked(c, s).map_err(|e| {
+        eprintln!("Broker request: post-action observation refused ({e:?}).");
+        e
+    })?;
     let verified = match op.as_str() {
         "inspect" => after == before,
         "start" => {
@@ -544,6 +567,15 @@ mod tests {
         }
         assert!(validate_mounts("malformed").is_err());
         assert!(validate_mounts(&"x".repeat(1048577)).is_err());
+    }
+    #[test]
+    fn absent_job_is_not_a_live_job_or_an_unsupported_property() {
+        assert!(idle_job(Some("")));
+        assert!(idle_job(Some("0")));
+        assert!(!idle_job(None));
+        for value in ["1", "12 /org/freedesktop/systemd1/job/12", "pending"] {
+            assert!(!idle_job(Some(value)));
+        }
     }
     #[test]
     fn expired_or_future_requests_cannot_dispatch() {
