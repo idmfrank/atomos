@@ -43,8 +43,8 @@ def run_suite(web):
         tool_client = binary_dir/"atomos-tools"
         admin("install","-o","root","-g","root","-m","0755",str(root/"target/debug/atomos-tools"),str(tool_client))
         probe = binary_dir/"probe"
-        admin("install","-o","root","-g","root","-m","0755",str(root/"target/debug/atomos-admin"),str(broker))
-        admin("install","-o","root","-g","root","-m","0755",str(root/"target/debug/examples/managed_service_probe"),str(probe))
+        admin("install","-o","root","-g","root","-m","0755",str(root/"target/release/atomos-admin"),str(broker))
+        admin("install","-o","root","-g","root","-m","0755",str(root/"target/release/examples/managed_service_probe"),str(probe))
         config = config_dir/"config.json"
         policy_config = dict(socket=str(runtime/"control.sock"),uid=owner.pw_uid,gid=owner.pw_gid,
             services=[dict(name="fixture",uid=uid,executable=str(probe),args=[])])

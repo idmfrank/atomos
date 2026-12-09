@@ -304,15 +304,17 @@ fn properties(unit: &str) -> Result<std::collections::HashMap<String, String>> {
 fn idle_job(value: Option<&str>) -> bool {
     matches!(value, Some("" | "0"))
 }
-fn checked(c: &Config, s: &Registration) -> Result<State> {
+fn checked(c: &Config, s: &Registration, policy: &str) -> Result<State> {
     let unit = Config::unit(s);
     let path = PathBuf::from("/etc/systemd/system").join(&unit);
     if root_file(&path, LIMIT as u64)? != Config::render(s).as_bytes() {
         eprintln!("Broker request: installed definition mismatch.");
         return Err(Error::Denied);
     }
-    // Recheck admitted executable ownership/content before every operation.
-    let _ = c.binding()?;
+    if c.binding()? != policy {
+        eprintln!("Broker request: release/policy binding changed.");
+        return Err(Error::Conflict);
+    }
     let p = properties(&unit)?;
     for (k, v) in [
         ("Id", unit.as_str()),
@@ -392,10 +394,6 @@ pub fn handle(
 ) -> Result<serde_json::Value> {
     fresh(created)?;
     check_mounts()?;
-    if c.binding()? != policy {
-        eprintln!("Broker request: release/policy binding changed.");
-        return Err(Error::Conflict);
-    }
     let Request::Service {
         service,
         action: op,
@@ -407,7 +405,7 @@ pub fn handle(
         return Err(Error::Invalid);
     }
     let s = c.registered(service)?;
-    let before = checked(c, s).map_err(|e| {
+    let before = checked(c, s, policy).map_err(|e| {
         eprintln!("Broker request: pre-action observation refused ({e:?}).");
         e
     })?;
@@ -419,7 +417,7 @@ pub fn handle(
             e
         })?;
     }
-    let after = checked(c, s).map_err(|e| {
+    let after = checked(c, s, policy).map_err(|e| {
         eprintln!("Broker request: post-action observation refused ({e:?}).");
         e
     })?;
