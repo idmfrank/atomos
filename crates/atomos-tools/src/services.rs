@@ -189,6 +189,7 @@ fn validate_mounts(text: &str) -> Result<()> {
             "ext4"
                 | "xfs"
                 | "btrfs"
+                | "vfat"
                 | "tmpfs"
                 | "devtmpfs"
                 | "proc"
@@ -212,11 +213,15 @@ fn validate_mounts(text: &str) -> Result<()> {
                 | "ramfs"
                 | "squashfs"
         ) {
-            let class = match kind {
-                "autofs" => "autofs",
-                "overlay" => "overlay",
-                "nfs" | "nfs4" | "cifs" | "9p" | "ceph" => "remote",
-                _ => "unlisted",
+            // Kernel filesystem class only, never a mount path/source.
+            let class = if kind.len() <= 32
+                && kind
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+            {
+                kind
+            } else {
+                "unlisted"
             };
             eprintln!("Broker startup: rejected filesystem class ({class}).");
             return Err(Error::Denied);
@@ -513,7 +518,15 @@ mod tests {
     #[test]
     fn remote_automounted_overlay_and_unknown_filesystems_fail_closed() {
         let record = |kind: &str| format!("1 0 0:1 / / rw - {kind} fixture rw\n");
-        for kind in ["ext4", "tmpfs", "proc", "cgroup2", "bpf", "selinuxfs"] {
+        for kind in [
+            "ext4",
+            "tmpfs",
+            "proc",
+            "cgroup2",
+            "bpf",
+            "selinuxfs",
+            "vfat",
+        ] {
             assert!(validate_mounts(&record(kind)).is_ok());
         }
         for kind in [
