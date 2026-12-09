@@ -36,6 +36,10 @@ fn run() -> Result<()> {
     if a[0] != "--serve" {
         return Err(Error::Invalid);
     }
+    services::check_mounts().map_err(|e| {
+        eprintln!("Broker startup: unsupported filesystem view.");
+        e
+    })?;
     if !rustix::thread::no_new_privs()? || rustix::process::getgid().as_raw() != c.gid {
         eprintln!("Broker startup: privilege or group gate rejected.");
         return Err(Error::Denied);

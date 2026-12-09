@@ -174,6 +174,54 @@ impl Config {
             .ok_or(Error::Denied)
     }
 }
+// A service can cause external I/O by reading a remote mount even when
+// it cannot create a socket. Initially require a wholly local mount view.
+// Root mount changes remain trusted administration, not task authority.
+fn validate_mounts(text: &str) -> Result<()> {
+    if text.len() > 1048576 || text.is_empty() {
+        return Err(Error::Capacity);
+    }
+    for line in text.lines() {
+        let (_, tail) = line.split_once(" - ").ok_or(Error::Invalid)?;
+        let kind = tail.split_ascii_whitespace().next().ok_or(Error::Invalid)?;
+        if !matches!(
+            kind,
+            "ext4"
+                | "xfs"
+                | "btrfs"
+                | "tmpfs"
+                | "devtmpfs"
+                | "proc"
+                | "sysfs"
+                | "devpts"
+                | "mqueue"
+                | "cgroup"
+                | "cgroup2"
+                | "securityfs"
+                | "pstore"
+                | "debugfs"
+                | "tracefs"
+                | "configfs"
+                | "fusectl"
+                | "efivarfs"
+                | "hugetlbfs"
+                | "nsfs"
+                | "binfmt_misc"
+                | "ramfs"
+                | "squashfs"
+        ) {
+            return Err(Error::Denied);
+        }
+    }
+    Ok(())
+}
+pub fn check_mounts() -> Result<()> {
+    let mut text = String::new();
+    fs::File::open("/proc/self/mountinfo")?
+        .take(1048577)
+        .read_to_string(&mut text)?;
+    validate_mounts(&text)
+}
 fn bounded(cmd: &mut Command) -> Result<String> {
     let mut c = cmd
         .env_clear()
@@ -316,6 +364,7 @@ pub fn handle(
     created: u128,
 ) -> Result<serde_json::Value> {
     fresh(created)?;
+    check_mounts()?;
     if c.binding()? != policy {
         return Err(Error::Conflict);
     }
@@ -363,6 +412,8 @@ pub fn exchange_isolated(c: &Client, request: &Request) -> Result<serde_json::Va
 }
 fn exchange_inner(c: &Client, request: &Request, isolated: bool) -> Result<serde_json::Value> {
     if !safe_path(&c.socket)
+        || !c.socket.starts_with("/run/atomos-admin")
+        || c.socket.canonicalize()? != c.socket
         || c.policy.len() != 64
         || !c.policy.bytes().all(|b| b.is_ascii_hexdigit())
     {
@@ -449,6 +500,28 @@ mod tests {
                 args: vec!["infinity".into()],
             }],
         }
+    }
+    #[test]
+    fn remote_automounted_overlay_and_unknown_filesystems_fail_closed() {
+        let record = |kind: &str| format!("1 0 0:1 / / rw - {kind} fixture rw\n");
+        for kind in ["ext4", "tmpfs", "proc", "cgroup2"] {
+            assert!(validate_mounts(&record(kind)).is_ok());
+        }
+        for kind in [
+            "nfs",
+            "nfs4",
+            "cifs",
+            "fuse.sshfs",
+            "9p",
+            "ceph",
+            "autofs",
+            "overlay",
+            "unknown",
+        ] {
+            assert!(matches!(validate_mounts(&record(kind)), Err(Error::Denied)));
+        }
+        assert!(validate_mounts("malformed").is_err());
+        assert!(validate_mounts(&"x".repeat(1048577)).is_err());
     }
     #[test]
     fn expired_or_future_requests_cannot_dispatch() {

@@ -16,6 +16,8 @@ def run_suite(web):
     admin = web.admin
     owner = pwd.getpwnam(web.USER)
     service_user = "atomos-service-fixture"
+    peer_user = "atomos-peer-fixture"
+    peer_created = False
     config_dir = Path("/etc/atomos-admin-fixture")
     binary_dir = Path("/usr/local/libexec/atomos-admin-fixture")
     runtime = Path("/run/atomos-admin")
@@ -31,9 +33,15 @@ def run_suite(web):
         admin("useradd","--no-create-home","--user-group","--shell","/usr/sbin/nologin",service_user)
         created = True
         uid = pwd.getpwnam(service_user).pw_uid
+        # Permit the negative peer to reach the socket's DAC boundary, so the
+        # assertion exercises SO_PEERCRED rather than an inaccessible ELF.
+        admin("useradd","--no-create-home","--gid",str(owner.pw_gid),"--shell","/usr/sbin/nologin",peer_user)
+        peer_created = True
         for path in (config_dir,binary_dir,runtime):
             admin("install","-d","-o","root","-g","root","-m","0755",str(path))
         broker = binary_dir/"atomos-admin"
+        tool_client = binary_dir/"atomos-tools"
+        admin("install","-o","root","-g","root","-m","0755",str(root/"target/debug/atomos-tools"),str(tool_client))
         probe = binary_dir/"probe"
         admin("install","-o","root","-g","root","-m","0755",str(root/"target/debug/atomos-admin"),str(broker))
         admin("install","-o","root","-g","root","-m","0755",str(root/"target/debug/examples/managed_service_probe"),str(probe))
@@ -54,7 +62,7 @@ def run_suite(web):
         admin("systemctl","daemon-reload")
         admin("systemctl","start",broker_unit.name)
         due=time.monotonic()+4
-        while not (runtime/"control.sock").exists():
+        while subprocess.run(web.ADMIN+["test","-S",str(runtime/"control.sock")],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode != 0:
             if time.monotonic()>due:
                 # Only hosted disposable units. Print bounded status and our
                 # fixed diagnostic categories; never raw environment/config.
@@ -128,12 +136,12 @@ def run_suite(web):
         assert fixture.request("POST","/api/tasks",dict(payload,key="no-auth"))[0]==401
         assert fixture.request("POST","/api/tasks",dict(payload,key="no-csrf"),cookie)[0]==403
         def direct(service="fixture",action="start",policy_=policy,user=web.USER):
-            args=[str(fixture.tools),"--service-socket",str(runtime/"control.sock"),"--service-policy",policy_]
+            args=[str(tool_client),"--service-socket",str(runtime/"control.sock"),"--service-policy",policy_]
             return subprocess.run(web.ADMIN+["-u",user,"--",*args],
                 input=json.dumps(dict(op="service",service=service,action=action)),text=True,capture_output=True,timeout=7)
         assert direct(service="ssh").returncode!=0
         assert direct(policy_="0"*64).returncode!=0
-        assert direct(user=service_user).returncode!=0
+        assert direct(user=peer_user).returncode!=0
         assert independent()["ActiveState"]=="inactive"
         if os.environ.get("WEB_BROWSER_TEST")=="1":
             from playwright.sync_api import sync_playwright,expect
@@ -220,4 +228,5 @@ def run_suite(web):
         for path in (config_dir,binary_dir,runtime):
             # Fixed fresh fixture roots checked absent above; never deployment paths.
             if path.exists():admin("rm","-rf","--",str(path))
+        if peer_created:admin("userdel",peer_user)
         if created:admin("userdel",service_user)
