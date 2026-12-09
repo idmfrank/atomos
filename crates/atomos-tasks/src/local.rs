@@ -1629,6 +1629,7 @@ mod tests {
                 thread::sleep(Duration::from_millis(5))
             }
             let pid = fs::read_to_string(started).unwrap();
+            assert!(pid.parse::<u32>().is_ok_and(|n|n>1),"fixture must publish a complete child PID");
             if cancel {
                 h.request(Command::Cancel(t.id)).unwrap();
                 assert_eq!(wait(&h, t.id).state, State::Cancelled);

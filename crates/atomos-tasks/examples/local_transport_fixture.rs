@@ -17,7 +17,10 @@ fn main() {
         .read_to_string(&mut wire)
         .unwrap();
     if mode == "hang" {
-        std::fs::write(root.join("started"), std::process::id().to_string()).unwrap();
+        // Publish complete readiness, never an empty or partially written PID.
+        let staged = root.join("started.tmp");
+        std::fs::write(&staged, std::process::id().to_string()).unwrap();
+        std::fs::rename(staged, root.join("started")).unwrap();
         loop {
             std::thread::sleep(Duration::from_millis(50))
         }
