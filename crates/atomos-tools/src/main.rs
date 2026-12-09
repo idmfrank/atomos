@@ -20,6 +20,30 @@ fn run() -> Result<Output, Error> {
         a.drain(..2);
     }
     isolation::startup()?;
+    if a.len() == 4 && a[0] == "--service-socket" && a[2] == "--service-policy" {
+        let config = atomos_tools::services::Client {
+            socket: PathBuf::from(&a[1]),
+            policy: a[3].to_str().ok_or(Error::Invalid)?.into(),
+        };
+        let mut wire = Vec::new();
+        std::io::stdin().take(4097).read_to_end(&mut wire)?;
+        if wire.len() > 4096 {
+            return Err(Error::Capacity);
+        }
+        let req: Request = serde_json::from_slice(&wire).map_err(|_| Error::Invalid)?;
+        if !matches!(req, Request::Service { .. }) {
+            return Err(Error::Denied);
+        }
+        let out = atomos_tools::services::exchange_isolated(&config, &req)?;
+        return Ok(Output::Service {
+            state: serde_json::from_value(out["output"]["state"].clone())
+                .map_err(|_| Error::Invalid)?,
+            action: out["output"]["action"]
+                .as_str()
+                .ok_or(Error::Invalid)?
+                .into(),
+        });
+    }
     if a.len() != 8
         || a[0] != "--workspace"
         || a[2] != "--max-bytes"

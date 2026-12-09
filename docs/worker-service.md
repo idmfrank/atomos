@@ -69,4 +69,4 @@ The [HTTPS/PAM web process](lan-web.md) owns Worker directly; the stdio process 
 
 ## Real tool integration boundary
 
-The [opt-in durable local worker](durable-local-tasks.md) uses a distinct store policy and immutable scoped requests, durable intent/receipts, pinned isolated processes, independent file/recovery verification and conservative interruption. Synthetic mode is preserved. Local mode requires explicit setup and never resets or silently migrates the existing store. No natural-language planning, administration, external inference or learning is added.
+The [opt-in durable local worker](durable-local-tasks.md) uses a distinct store policy and immutable scoped requests, durable intent/receipts, pinned isolated processes, independent file/recovery verification and conservative interruption. Synthetic mode is preserved. Local mode requires explicit setup and never resets or silently migrates the existing store. Opt-in [registered-service administration](service-administration.md) shares this actor and persistence. No natural-language planning, arbitrary administration, external inference or learning is added.

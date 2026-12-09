@@ -31,7 +31,7 @@ def admin(*args, data=None):
 
 
 class Fixture:
-    def __init__(self, allow=None, bind="127.0.0.1", store=None, local=False):
+    def __init__(self, allow=None, bind="127.0.0.1", store=None, local=False, services=None):
         self.local = local
         self.temp = tempfile.TemporaryDirectory(prefix="atomos-web-fixture-")
         self.directory = Path(self.temp.name)
@@ -73,6 +73,8 @@ class Fixture:
             self.workspace.mkdir(mode=0o700)
             c = json.loads(self.config.read_text())
             c["tools"] = dict(workspace=str(self.workspace),binary=str(self.tools),max_bytes=1048576,max_entries=256,reserve_bytes=65536)
+            if services is not None:
+                c["tools"]["services"] = services
             c["store_bytes"] = 1048576
             self.config.write_text(json.dumps(c))
         self.config.chmod(0o600)
@@ -300,6 +302,11 @@ def main():
         admin("chpasswd", data=USER + ":" + PASSWORD + "\n")
         admin("install", "-o", "root", "-g", "root", "-m", "0644", str(ROOT / "deploy/atomos-web.pam"), str(POLICY))
         installed = True
+        import importlib.util
+        spec=importlib.util.spec_from_file_location("service_admin_fixture",ROOT/"scripts/test-service-admin.py")
+        service_fixture=importlib.util.module_from_spec(spec);spec.loader.exec_module(service_fixture)
+        import sys
+        service_fixture.run_suite(sys.modules[__name__])
         suite = unittest.defaultTestLoader.loadTestsFromTestCase(PamHttpsTests)
         result = unittest.TextTestRunner(verbosity=2).run(suite)
         if result.wasSuccessful() and os.environ.get("WEB_BROWSER_TEST") == "1":
@@ -332,7 +339,7 @@ def browser_check(local=False):
                 page.locator("#operation").select_option("create")
                 page.locator("#file-path").fill("browser.txt")
                 page.locator("#file-text").fill("<script>literal fixture content</script>")
-            page.get_by_role("button", name="Run workspace action" if local else "Submit test task").click()
+            page.get_by_role("button", name="Run local action" if local else "Submit test task").click()
             expect(page.locator("#message")).to_contain_text("accepted and saved")
             page.reload()
             page.wait_for_selector(".task")

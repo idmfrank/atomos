@@ -45,7 +45,7 @@ while time.monotonic()<due:
   lines=open('/proc/'+str(p.pid)+'/status').read().splitlines()
   mask=int(next(l.split()[1] for l in lines if l.startswith('SigCgt:')),16)
   if mask & (1 << 13):break
- except FileNotFoundError:raise SystemExit(1)
+ except (FileNotFoundError,ProcessLookupError):raise SystemExit(1)
  time.sleep(.01)
 else:raise SystemExit(2)
 print(p.pid,flush=True)
@@ -64,7 +64,7 @@ time.sleep(30)
             try:
                 state = Path(f"/proc/{pid}/stat").read_text().split(") ",1)[1].split()[0]
                 if state == "Z":break
-            except FileNotFoundError:break
+            except (FileNotFoundError,ProcessLookupError):break
             time.sleep(.01)
         else:self.fail("tool child survived worker death")
         self.assertFalse((self.root / "x").exists())

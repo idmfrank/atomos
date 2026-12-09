@@ -2,7 +2,7 @@
 const el = id => document.getElementById(id);
 let csrf = '', cursor = 0, polling = false, signedIn = false, pending = null;
 const tasks = new Map();
-let localMode = false, scopeToken = null;
+let localMode = false, scopeToken = null, serviceMode = false;
 try {
   const raw = sessionStorage.getItem('atomos-pending');
   if (raw && raw.length < 55000) {
@@ -13,6 +13,7 @@ try {
 } catch (_) {}
 function resultText(output, action = null) {
   if (!output) return 'No verified result is available yet.';
+  if (output.result === 'service') return 'Service ' + output.state.service + ': ' + (output.state.active ? 'running' : output.state.status === 'failed' ? 'failed' : 'stopped') + '.\n' + output.action + ' outcome independently verified.';
   if (output.result === 'text') return output.text + '\n\nContent verified.';
   if (output.result === 'changed') {
     const verbs = {create:'Created file',mkdir:'Created folder',replace:'Updated file',move:'Moved file',trash:'Moved file to recovery',restore:'Restored file'};
@@ -31,16 +32,17 @@ function localFields() {
   const op = el('operation').value;
   el('path-field').hidden = !localMode || op === 'inspect';
   el('text-field').hidden = !localMode || op !== 'create';
-  el('file-path').required = localMode && ['read','create','mkdir'].includes(op);
+  el('file-path').required = localMode && (['read','create','mkdir'].includes(op) || op.startsWith('service_'));
+  el('path-label').textContent = op.startsWith('service_') ? 'Registered service name' : 'Workspace path';
 }
 function message(text) { el('message').textContent = text; }
 function pendingView() {
   el('goal').readOnly = !!pending;
   if (pending) el('goal').value = pending.goal;
-  el('send').textContent = pending ? 'Retry same submission' : localMode ? 'Run workspace action' : 'Submit test task';
+  el('send').textContent = pending ? 'Retry same submission' : localMode ? 'Run local action' : 'Submit test task';
   el('local-fields').hidden = !localMode;
   for (const id of ['operation','file-path','file-text']) el(id).disabled = !!pending;
-  if (pending?.request) { el('operation').value=pending.request.op; el('file-path').value=pending.request.path || ''; el('file-text').value=pending.request.text || ''; }
+  if (pending?.request) { el('operation').value=pending.request.op === 'service' ? 'service_' + pending.request.action : pending.request.op; el('file-path').value=pending.request.path || pending.request.service || ''; el('file-text').value=pending.request.text || ''; }
   localFields();
   el('pending').textContent = pending ? 'Acceptance is pending. Retry uses the saved key to prevent duplicate work.' : localMode ? 'Choose an action. The label is not interpreted as a command.' : 'This is a synthetic task, not a natural-language command.';
 }
@@ -59,12 +61,15 @@ function showLogin() {
   signedIn = false; csrf = ''; tasks.clear(); cursor = 0;
   el('result').textContent = ''; el('tasks').replaceChildren(); el('workspace').hidden = true; el('login-panel').hidden = false; el('logout').hidden = true;
 }
-function showWorkspace(token, local = false, scope = null) {
+function showWorkspace(token, local = false, scope = null, services = false) {
+  serviceMode = services;
+  for (const op of ['inspect','start','stop','restart']) el('service-' + op).hidden = !services;
   scopeToken = scope;
   localMode = local;
-  el("mode-title").textContent = local ? "Local workspace actions" : "Synthetic execution mode";
-  el("mode-description").textContent = local ? "Selected actions run inside the registered workspace. There is no natural-language planner, service administration, model or external connection." : "Each submission runs one test counter action. Goals are labels only.";
-  el("execution-mode").textContent = local ? "Bounded local files" : "Synthetic fixture";
+  el("mode-title").textContent = local ? (services ? "Local file and service actions" : "Local workspace actions") : "Synthetic execution mode";
+  el("mode-description").textContent = local ? "File actions run inside the registered workspace. There is no natural-language planner, model or external connection." : "Each submission runs one test counter action. Goals are labels only.";
+  if (services) el("mode-description").textContent += " Registered local services support inspect, start, stop and restart.";
+  el("execution-mode").textContent = local ? (services ? "Local files and services" : "Bounded local files") : "Synthetic fixture";
   csrf = token; signedIn = true; cursor = 0; tasks.clear(); render();
   el('login-panel').hidden = true; el('workspace').hidden = false; el('logout').hidden = false;
   pendingView(); message(local ? 'Signed in. Bounded workspace actions are available.' : 'Signed in. Synthetic execution only.'); poll();
@@ -134,7 +139,7 @@ el('login').addEventListener('submit', async e => {
   e.preventDefault(); const button = el('login').querySelector('button'); button.disabled = true;
   let body = JSON.stringify({ username: el('username').value, password: el('password').value });
   el('password').value = '';
-  try { const session = await api('/api/login', { method: 'POST', body }); const mode = await api('/api/session'); showWorkspace(session.csrf, mode.tools === 'bounded files', mode.scope); }
+  try { const session = await api('/api/login', { method: 'POST', body }); const mode = await api('/api/session'); showWorkspace(session.csrf, mode.tools === 'bounded files', mode.scope, mode.services); }
   catch (_) { message('Sign-in failed or temporarily limited. Check your account and try again later.'); }
   finally { body = ''; button.disabled = false; }
 });
@@ -150,6 +155,10 @@ el('submit').addEventListener('submit', async e => {
         const op = el('operation').value;
         candidate.scope = scopeToken;
         candidate.request = op === 'inspect' ? {op} : {op, path:el('file-path').value || (op === 'list' ? '.' : '')};
+        if (op.startsWith('service_')) {
+          if (!serviceMode) throw new Error('Service administration is unavailable.');
+          candidate.request = {op:'service',service:el('file-path').value,action:op.slice(8)};
+        }
         if (op === 'create') candidate.request.text = el('file-text').value;
         if (new TextEncoder().encode(JSON.stringify(candidate)).length > 53248) throw new Error('The form is too large. Shorten the label or contents.');
       }
@@ -174,4 +183,4 @@ el('logout').addEventListener('click', async () => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 pendingView();
-api('/api/session').then(s => showWorkspace(s.csrf, s.tools === 'bounded files', s.scope)).catch(() => { showLogin(); message('Sign in with the configured owner Linux account.'); });
+api('/api/session').then(s => showWorkspace(s.csrf, s.tools === 'bounded files', s.scope, s.services)).catch(() => { showLogin(); message('Sign in with the configured owner Linux account.'); });

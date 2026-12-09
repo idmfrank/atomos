@@ -3,6 +3,10 @@ set -euo pipefail
 # The hosted real-file browser journey uses the mandatory production tool.
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 cargo build --locked --offline -p atomos-tools --bin atomos-tools
+# Exercise the broker's production build under its production CPU quota.
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  cargo build --release --locked --offline -p atomos-tools --bin atomos-admin --example managed_service_probe
+fi
 cargo test --locked --offline -p atomos-web
 cargo build --locked --offline -p atomos-web -p atomos-tasks --bin atomos-web --bin atomos-taskd
 node --test scripts/test-web-ui.mjs

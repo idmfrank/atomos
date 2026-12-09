@@ -1,13 +1,66 @@
 name: Offline Rust tests
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  focused:
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
+          rustc --version
+          cargo --version
+      - name: Public text and metadata pattern check
+        run: python3 scripts/check-publication.py
+      - name: Provision locked build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpam0g-dev libclang-dev
+          pkg-config --modversion sqlite3
+          cargo fetch --locked
+      - name: Fast workspace regressions
+        run: bash scripts/test.sh
+      - name: Tool and durable task boundaries
+        run: |
+          timeout --kill-after=5s 90s bash scripts/test-tools.sh
+          timeout --kill-after=5s 180s bash scripts/test-local-tasks.sh
+      - name: Isolated browser test tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/atomos-browser"
+          "$RUNNER_TEMP/atomos-browser/bin/python" -m pip install playwright==1.65.2
+          "$RUNNER_TEMP/atomos-browser/bin/python" -m playwright install --with-deps chromium
+      - name: Real service and browser acceptance
+        run: |
+          export PATH="$RUNNER_TEMP/atomos-browser/bin:$PATH"
+          WEB_BROWSER_TEST=1 timeout --kill-after=5s 240s bash scripts/test-web.sh
+      - name: Focused browser evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: focused-web-layout
+          path: |
+            web-desktop.png
+            web-mobile.png
+            web-local-desktop.png
+            web-local-mobile.png
+            web-service-desktop.png
+            web-service-mobile.png
+          if-no-files-found: error
+          retention-days: 7
   offline:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -31,6 +84,28 @@ jobs:
           cargo fetch --locked
       - name: Test and smoke
         run: bash scripts/test.sh
+      - name: Isolated browser test tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/atomos-browser"
+          "$RUNNER_TEMP/atomos-browser/bin/python" -m pip install playwright==1.65.2
+          "$RUNNER_TEMP/atomos-browser/bin/python" -m playwright install --with-deps chromium
+      - name: Authenticated HTTPS, disposable OS login and real browser
+        run: |
+          export PATH="$RUNNER_TEMP/atomos-browser/bin:$PATH"
+          SERVICE_BENCH=1 WEB_BROWSER_TEST=1 timeout --kill-after=5s 240s bash scripts/test-web.sh
+      - name: Hosted synthetic browser screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: synthetic-web-layout
+          path: |
+            web-desktop.png
+            web-mobile.png
+            web-local-desktop.png
+            web-local-mobile.png
+            web-service-desktop.png
+            web-service-mobile.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Durable synthetic task measurement
         run: timeout --kill-after=5s 90s bash scripts/benchmark-tasks.sh
       - name: Bounded worker and service lifecycle
@@ -43,26 +118,6 @@ jobs:
         run: timeout --kill-after=5s 120s bash scripts/benchmark-local-tasks.sh
       - name: Equivalent isolated tool read measurement
         run: timeout --kill-after=5s 120s bash scripts/benchmark-tools.sh
-      - name: Isolated browser test tools
-        run: |
-          python3 -m venv "$RUNNER_TEMP/atomos-browser"
-          "$RUNNER_TEMP/atomos-browser/bin/python" -m pip install playwright==1.65.2
-          "$RUNNER_TEMP/atomos-browser/bin/python" -m playwright install --with-deps chromium
-      - name: Authenticated HTTPS, disposable OS login and real browser
-        run: |
-          export PATH="$RUNNER_TEMP/atomos-browser/bin:$PATH"
-          WEB_BROWSER_TEST=1 timeout --kill-after=5s 240s bash scripts/test-web.sh
-      - name: Hosted synthetic browser screenshots
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: synthetic-web-layout
-          path: |
-            web-desktop.png
-            web-mobile.png
-            web-local-desktop.png
-            web-local-mobile.png
-          if-no-files-found: error
-          retention-days: 7
       - name: Responses replay tests and parser benchmark
         run: timeout --kill-after=5s 120s bash scripts/test-responses.sh
       - name: Offline authentication protocol and storage tests
