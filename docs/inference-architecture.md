@@ -6,13 +6,21 @@ Inference is optional; identity, memory, tasks and permissions belong to the age
 
 Use deterministic commands, scoped retrieval and validated procedures. Benchmark local models on the actual hardware for task quality, latency and memory before selecting one. Fitting in RAM does not qualify reasoning. Learning means retained knowledge/evaluated procedures, not automatic training or constant inference.
 
+## Scripted report proposals
+
+Mock mode is opt-in on the local report form. The in-process script receives only a scenario selector. It returns one JSON object of at most 512 bytes. The decoder admits exactly three string fields. The tool is `read`, the resource is `sample_report` or the negative fixture `other_report`, and the explanation template is `compare_counts`. Reject duplicate or extra fields, unknown values, arrays, trailing objects and oversized frames. This decoder is separate from text replay and has no network or credential adapter.
+
+The [report policy](durable-local-tasks.md#report-identity-and-policy) still checks the owner's command. Only the registered sample can enter the existing isolated read and verification path. A proposed substitution yields a durable refusal. The comparison sentence is a fixed simulation for this frozen sample. It appears only in a completed result, separately from the locally verified status and evidence. Zero model calls apply to both scenarios.
+
+Retries and restart use the saved normalized proposal. No script output can set identity, limits, permission or an arbitrary file path. No tool result goes back to the script.
+
 ## External augmentation
 
 Live inference is disabled by default. Current policy permits zero incremental spend. Any paid use requires an explicit policy change, approved credentials, a disclosure scope and a spending ceiling. Never switch to a paid fallback, purchase credits automatically or assume that successful login or model discovery grants API access.
 
 The proposed first external adapter targets [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) through the OpenAI Responses API. Make the model identifier, supported reasoning effort, request deadline, output limit and enablement explicit. Verify supported options and account access at qualification time. Keep provider-side persistent reasoning outside this milestone.
 
-Start with a scripted provider and a bounded structured proposal decoder alongside the existing text-only replay profiles. Share normalized outcomes for refusal, unavailable model, authentication, denied access, rate limits, incomplete responses, cancellation and timeout. Track usage certainty separately. A mock result must be labeled in the browser and audit record.
+Future provider work should share normalized outcomes for refusal, unavailable model, authentication, denied access, rate limits, incomplete responses, cancellation and timeout. Track usage certainty separately. A mock result must be labeled in the browser and audit record.
 
 [Owner auth](owner-auth.md) is an explicit cold-path utility with encrypted credentials. No runtime credential bridge or production inference transport exists; no unattended unlocking. Preserve account identity and existing usage; no re-registration or reset to bypass state.
 

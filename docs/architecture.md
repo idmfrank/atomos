@@ -21,11 +21,11 @@ Submitting work assigns a durable identity. Reconnect reads existing state witho
 
 Keep web handling unprivileged. Separate administrative execution and external authority: unrestricted root cannot be claimed as confined by application checks. Protect SSH and recovery resources. Test bypass/failure cases on disposable hosts before enabling administration.
 
-## Local command and planned reasoning path
+## Local command and scripted reasoning path
 
 In local mode, the browser pairs a goal with the typed `sample_report` request. The worker matches the complete goal before queueing. The isolated tool chooses a fixed filename and checks its contents against the bundled sample. The coordinator verifies the saved receipt with a fresh read. Inspection of a completed task uses the durable result.
 
-The local web adapter requires the authenticated owner configuration to match the worker's store owner. The worker records a [task-scoped report decision](durable-local-tasks.md#report-identity-and-policy) with the request and revalidates it before intent, launch and resume. The decision and the execution outcome remain distinct. A future reasoning request may use an explicitly selected mock or, after separate qualification, an authorized provider. Both routes must pass the same local checks before dispatch.
+The local web adapter requires the authenticated owner configuration to match the worker's store owner. The worker records a [task-scoped report decision](durable-local-tasks.md#report-identity-and-policy) with the request and revalidates it before intent, launch and resume. The decision and the execution outcome remain distinct. Explicit [mock mode](inference-architecture.md#scripted-report-proposals) supplies one typed read proposal to this decision. The runtime owns the target, identity and limits. The executable receives only the existing sample read operation. External reasoning requires separate qualification.
 
 Resolve the fixture identifier in trusted code. Accept only a bounded, typed proposal. Record the decision and task identity even for refusals. The existing worker records intent, executes and independently verifies an allowed action. Show the route, source, outcome and usage status to the owner. Treat sending tool evidence back to a provider as a fresh disclosure decision.
 

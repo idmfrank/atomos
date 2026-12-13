@@ -25,9 +25,13 @@ The next milestone is a useful task that succeeds with credentials absent. The b
 
 ## Immediate next step
 
-Step 6 will accept one typed proposal from a scripted provider in an explicitly selected mock mode. Keep the agent identity and limits under runtime control. Validate the proposal against the [same report policy](durable-local-tasks.md#report-identity-and-policy) before dispatch. Label the explanation as simulated and show the verified evidence separately.
+Step 7 will exercise [accounting and recovery](inference-architecture.md#requestaccounting-contract) with synthetic attempts. Bind each reservation to its task and attempt before a simulated send. Enforce call and cost limits. Test cancellation, interruption, restart and duplicate delivery before and after that boundary. Preserve unknown usage without replay or automatic refund. Keep direct reads and scripted proposals credential-free.
 
-Prove one permitted read and one refused substitution with no provider credentials or network requests. A mock proposal cannot select a different resource, claim an identity or approve itself. Preserve one active worker and a bounded pending queue.
+## Step 6 regression cases
+
+- Choose [mock mode](inference-architecture.md#scripted-report-proposals) explicitly. One allowed proposal produces one verified read. Show the simulated explanation separately.
+- Reject extra fields, unsupported tools and substituted resources. A denied proposal records its reason and dispatches nothing.
+- A retry preserves the route, agent and decision. Reusing the key for another scenario or switching to a direct read fails. A failed read produces no explanation.
 
 ## Step 5 regression cases
 

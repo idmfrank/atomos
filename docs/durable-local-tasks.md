@@ -78,7 +78,7 @@ The sample check rejects unfamiliar bytes, including embedded instructions. It d
 
 The local worker opens a single-owner store. The web adapter refuses to start with a different configured owner. Only an authenticated session with the correct scope and CSRF token can submit a browser request. Identity and policy fields are server-owned. Malformed requests, forged fields and conflicting keys fail before a new proposal exists.
 
-For each new report task the worker creates a private nonce and derives an opaque agent ID from the owner, task ID and nonce. The owner, input digest, workspace binding digest and audit fields occupy the existing bounded `local_plan.binding` slot. They commit with the task, canonical request and first event. A supported command receives an allow decision. Other well-formed report goals receive a durable denial with zero dispatches. An identical retry under the same policy returns the original decision and agent ID. A corrected command requires a new submission key.
+For each new report task the worker creates a private nonce and derives an opaque agent ID from the owner, task ID and nonce. The owner, input digest, workspace binding digest and audit fields occupy the existing bounded `local_plan.binding` slot. They commit with the task, canonical request and first event. A supported direct command receives an allow decision. In [mock mode](inference-architecture.md#scripted-report-proposals) the typed proposal must also match the registered read. Other well-formed report goals receive a durable denial with zero dispatches. An identical retry under the same policy returns the original decision and agent ID. A corrected command requires a new submission key.
 
 | Check | Enforcement |
 | --- | --- |
@@ -88,6 +88,8 @@ For each new report task the worker creates a private nonce and derives an opaqu
 | Outcome | Inspect the task state, dispatch count, action verification and saved result separately from the permission decision. An allowed read may still fail or be interrupted. |
 
 A queued report whose binding fails revalidation terminates without a new dispatch. Other work can proceed. Completed records remain inspectable after a scope change. Existing records without a report decision retain their history and receive no retroactive grant. Drain pending work before an upgrade. Never reset an existing store to enable this feature.
+
+The optional `report_policy.mock` records the selected scenario and normalized proposal. The proposer is `scripted_provider` for simulations and `authenticated_owner` for direct commands. The worker includes the mock trace in the private input digest. Direct commands retain their original digest and response format. Reusing a submission key for a different route or scenario conflicts before dispatch.
 
 ## Browser and typed API
 
@@ -117,6 +119,8 @@ Requests/receipts are private bounded application state required for exact retry
 Direct SDK verification is read-only but not a sandbox. Trusted operator configuration, protected filesystem/process ownership and the existing same-UID/root trust assumptions remain. Expected hashes/advisory workspace leases do not provide atomic compare-and-swap against uncooperative external writers. The process boundary does not confine the whole host or authorize external disclosure.
 
 ## Tests and measurement
+
+The local task suite includes a bounded decoder test, direct and mock retry conflicts, refusal without intent, unavailable evidence and recovery after restart. A queue fixture completes one direct read, submits five mock tasks to one worker and checks distinct agents, one dispatch per task, exact evidence, zero model calls and unchanged file bytes.
 
 bash scripts/test-local-tasks.sh builds real tool/fault-fixture binaries and runs durable local-action tests, authenticated API tests and child supervision proofs. Cases include full file/recovery effects, exact duplicate/conflict binding, stale scopes/versions, storage failure, default-store compatibility, unsupported authority, forged/malformed/oversized replies, late results, cancellation/stop, parent death and five actual process-kill boundaries. Fault transport fixtures are not production executors or evidence of kernel isolation.
 

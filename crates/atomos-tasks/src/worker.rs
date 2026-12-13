@@ -33,6 +33,8 @@ pub enum Command {
     #[cfg(feature = "local-tools")]
     LocalSubmit { key: String, goal: String, request: atomos_tools::Request },
     #[cfg(feature = "local-tools")]
+    MockReport { key: String, goal: String, scenario: crate::local::MockScenario },
+    #[cfg(feature = "local-tools")]
     Result(i64),
     Status(i64),
     Actions(i64),
@@ -84,6 +86,12 @@ impl Handle {
         #[cfg(feature = "local-tools")]
         if let Command::LocalSubmit { key, goal, request } = &command {
             if key.len()>128 || goal.len()>8192 || crate::local::request(request).is_err() { return Err(ServiceError::Invalid); }
+        }
+        #[cfg(feature = "local-tools")]
+        if let Command::MockReport { key, goal, .. } = &command {
+            if key.len() > 128 || goal.len() > 8192 {
+                return Err(ServiceError::Invalid);
+            }
         }
         let (tx, rx) = mpsc::sync_channel(1);
         self.tx
@@ -258,7 +266,7 @@ fn command(
 ) -> ServiceResult<Response> {
     Ok(match c {
         #[cfg(feature = "local-tools")]
-        Command::LocalSubmit { .. } | Command::Result(_) => return Err(ServiceError::Invalid),
+        Command::LocalSubmit { .. } | Command::MockReport { .. } | Command::Result(_) => return Err(ServiceError::Invalid),
         Command::Submit { key, goal } => Response::Task(r.submit(&key, &goal, now)?),
         Command::Status(id) => Response::Task(r.get(id)?),
         Command::Actions(id) => Response::Actions(r.actions(id, 0, 32)?),

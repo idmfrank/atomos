@@ -42,6 +42,18 @@ In local mode, **Sample report status** accepts [declared commands](durable-loca
 
 For new report tasks, submission and status responses include `report_policy` with the task ID, opaque agent ID, proposer role, policy, capability, resource, limits, decision and reason. **Inspect** presents the decision alongside the task outcome. A blocked queued read can show `dispatch_denial: binding_mismatch` alongside the original allow decision. A missing sample instead shows an attempted dispatch with no verified output. The [report binding](durable-local-tasks.md#report-identity-and-policy) stays private. Neither a session token nor an agent ID belongs in a task submission body.
 
+### Mock report requests
+
+Choose **Mock · Explain sample report** or **Mock · Test a different report**. Use the same supported goal, key and scope as a direct submission, with a fresh key for each new task. Only the request object changes.
+
+```json
+{"op":"mock_report","scenario":"explain"}
+```
+
+Use `substitute` for the denial case. Clients cannot provide a proposal, tool path, identity or policy. The mock request is available only in local mode. In **Inspect**, `report_policy.mock` identifies the proposed resource alongside the authorized resource. A refused substitution has reason `resource_mismatch` and zero dispatches. Only a completed mock task provides an action with `route: mock`, `model_calls: 0` and a `simulated_explanation` alongside the verified output.
+
+### Reconnect
+
 The browser retains one unconfirmed submission in tab-scoped sessionStorage, including the key, goal (up to 8 KiB) and any local request and scope. It saves before sending; failed responses/reload reuse that key. Never automatically resubmit on reconnect or invent a fresh key after an unconfirmed response. Accepted working context is cleared. No password, session cookie or full transcript is written to web storage. Tab-scoped pending context is still private local data; shared-browser access is outside the threat model.
 
 The activity view rebuilds by reading durable events from zero on login/reload, keeps at most 100 visible task records and polls at most every two seconds while visible. Older tasks remain inspectable by ID. It follows pages incrementally, so large history may take time to catch up. Invalid cursors reset the read cursor, never execute work. No event expiry/compaction or bulk snapshot API is added. Closing a tab or logging out does not cancel accepted tasks. Restart requires a fresh session but keeps task identity/state.

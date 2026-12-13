@@ -110,4 +110,4 @@ These are acceptance fixtures to implement, not passing results. Add unseen para
 
 ## Next implementation handoff
 
-The [next task](agent-roadmap.md#immediate-next-step) builds on the authenticated browser and [durable scoped file tasks](durable-local-tasks.md). Evaluate one scripted proposal against the report policy and verify that a refused substitution performs no read. Keep A01–A13 as the full acceptance criteria. The report demonstration and any separately qualified provider exchange cover only part of that contract.
+The [next task](agent-roadmap.md#immediate-next-step) builds on the authenticated browser and [durable scoped file tasks](durable-local-tasks.md). Exercise attempt limits, cost reservations and interruption recovery with synthetic data. Retain uncertain usage and prevent duplicate attempts across restarts. Keep A01–A13 as the full acceptance criteria. The report demonstration and any separately qualified provider exchange cover only part of that contract.

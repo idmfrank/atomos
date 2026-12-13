@@ -49,7 +49,7 @@ Provision locked dependencies explicitly. Durability benchmarks need private TMP
 
 Run the affected fixture during development. Before release, require successful qualification on the reviewed revision and the applicable scale and recovery evidence. Verify the promoted source tree matches the tested tree. Requalify after relevant changes. Keep private measurements separate from hosted fixture results. [Task measurements](task-runtime.md#validation-and-measurement) cover synthetic persistence and library cancellation acknowledgement.
 
-For the report demonstration, start with one task, then queue five mock tasks with one active worker. Record errors, p50/p95, CPU, peak RSS, persistence overhead, idle application memory and OS memory separately. Require zero idle provider traffic and attribution for every decision. Measure the share of routine commands served locally against a fixed corpus.
+The local task suite exercises one direct read followed by five mock submissions with one active worker. The test records acceptance and observed completion time, including queue and polling delay. Five observations are a functional check. For release measurements, use repeated trials. Record errors, p50/p95, CPU, peak RSS, persistence overhead, idle application memory and OS memory separately. Require zero idle provider traffic and attribution for every decision. Measure the share of routine commands served locally against a fixed corpus.
 
 ## Current hosted task measurement
 

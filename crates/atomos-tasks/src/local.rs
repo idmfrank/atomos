@@ -28,7 +28,9 @@ use std::{
 };
 
 mod report;
+mod scripted;
 pub use report::ReportAudit;
+pub use scripted::{MockScenario, MockTrace};
 
 pub const POLICY: &str = "local-worker-v1";
 
@@ -504,6 +506,18 @@ impl Runtime {
         scope: &Scope,
         now: i64,
     ) -> Result<Task> {
+        self.submit_plan(key, goal, req, None, scope, now)
+    }
+
+    fn submit_plan(
+        &mut self,
+        key: &str,
+        goal: &str,
+        req: &Request,
+        scenario: Option<MockScenario>,
+        scope: &Scope,
+        now: i64,
+    ) -> Result<Task> {
         if !self.local_schema {
             return Err(Error::State);
         }
@@ -518,6 +532,9 @@ impl Runtime {
         }
         let wire = request(req)?;
         let report = matches!(req, Request::SampleReport {});
+        if scenario.is_some() && !report {
+            return Err(Error::Invalid);
+        }
         self.write(now, |c| {
             let prior: Option<i64> = c
                 .query_row("SELECT id FROM task WHERE submission_key=?1", [key], |r| r.get(0))
@@ -539,7 +556,13 @@ impl Runtime {
                     if !report {
                         return Err(Error::Conflict);
                     }
-                    report::validate(c, &existing, scope, &binding)?;
+                    let audit = report::validate(c, &existing, scope, &binding)?;
+                    if audit.mock.map(|trace| trace.scenario) != scenario {
+                        return Err(Error::Conflict);
+                    }
+                } else if scenario.is_some() {
+                    // A legacy unbound report can never become a mock task.
+                    return Err(Error::Conflict);
                 }
                 return Ok(existing);
             }
@@ -557,7 +580,7 @@ impl Runtime {
             )?;
             let id = c.last_insert_rowid();
             let (binding, allowed) = if report {
-                report::issue(c, id, scope)?
+                report::issue(c, id, scope, scenario)?
             } else {
                 (scope.binding.clone(), true)
             };
@@ -592,6 +615,13 @@ impl Runtime {
             return Err(Error::Invalid);
         }
         if op == "sample_report" {
+            if let Some(trace) = report::saved(&self.conn, id)?.and_then(|audit| audit.mock) {
+                let explanation = trace.explanation().ok_or(Error::Conflict)?;
+                return Ok(json!({
+                    "op":op, "route":"mock", "model_calls":0,
+                    "simulated_explanation":explanation
+                }));
+            }
             return Ok(json!({"op":op,"route":"local","model_calls":0}));
         }
         let mut summary = json!({"op":op});
@@ -627,7 +657,7 @@ impl Runtime {
         request(&req)?;
         if matches!(req, Request::SampleReport {}) {
             // No implicit upgrade of a pre-policy request into a new grant.
-            if !report::validate(&self.conn, &self.get(id)?, scope, &binding)? {
+            if report::validate(&self.conn, &self.get(id)?, scope, &binding)?.decision != "allow" {
                 return Err(Error::Conflict);
             }
         } else if binding != scope.binding {
@@ -948,7 +978,8 @@ fn run(
                     }
                     if matches!(
                         &e.command,
-                        Command::LocalSubmit { .. } | Command::Cancel(_) | Command::Resume(_)
+                        Command::LocalSubmit { .. } | Command::MockReport { .. }
+                            | Command::Cancel(_) | Command::Resume(_)
                     ) {
                         scan = true;
                     }
@@ -958,6 +989,11 @@ fn run(
                             Command::LocalSubmit { key, goal, request } => {
                                 Response::Task(r.local_submit(&key, &goal, &request, &scope, now)?)
                             }
+                            Command::MockReport { key, goal, scenario } => Response::Task(
+                                r.submit_plan(
+                                    &key, &goal, &Request::SampleReport {}, Some(scenario), &scope, now,
+                                )?,
+                            ),
                             Command::Submit { .. } => return Err(Error::Invalid),
                             Command::Status(id) => Response::Task(r.get(id)?),
                             Command::Actions(id) => Response::Actions(r.actions(id, 0, 32)?),
@@ -1281,6 +1317,61 @@ mod tests {
         assert!(f.config.workspace.join("folder").is_dir());
         w.shutdown().unwrap();
     }
+    #[test]
+    fn one_direct_report_then_five_queued_mock_reports() {
+        let f = Fixture::new();
+        let sample = f.config.workspace.join("sample-report.txt");
+        let bytes = include_bytes!("../../atomos-tools/fixtures/sample-report.txt");
+        fs::write(&sample, bytes).unwrap();
+        fs::set_permissions(&sample, fs::Permissions::from_mode(0o600)).unwrap();
+        let w = f.worker();
+        let h = w.handle();
+        let goal = "Sample report status";
+        let direct = h.request(Command::LocalSubmit {
+            key: "direct".into(),
+            goal: goal.into(),
+            request: Request::SampleReport {},
+        }).unwrap();
+        let Response::Task(direct) = direct else { panic!("direct task") };
+        let done = wait(&h, direct.id);
+        assert_eq!(done.state, State::Completed);
+        assert_eq!(done.dispatches, 1);
+        assert!(done.report.unwrap().mock.is_none());
+
+        let mut pending = Vec::new();
+        let mut agents = std::collections::HashSet::new();
+        for n in 0..5 {
+            let start = Instant::now();
+            let response = h.request(Command::MockReport {
+                key: format!("mock-{n}"),
+                goal: goal.into(),
+                scenario: MockScenario::Explain,
+            }).unwrap();
+            let Response::Task(t) = response else { panic!("mock task") };
+            let audit = t.report.unwrap();
+            assert!(agents.insert(audit.agent));
+            assert_eq!(audit.proposer, "scripted_provider");
+            assert_eq!(audit.decision, "allow");
+            pending.push((t.id, start, start.elapsed()));
+        }
+        for (id, start, accepted) in pending {
+            let done = wait(&h, id);
+            let elapsed = start.elapsed();
+            assert_eq!(done.state, State::Completed);
+            assert_eq!(done.dispatches, 1);
+            let Response::LocalResult(Some(saved)) = h.request(Command::Result(id)).unwrap()
+            else { panic!("verified result") };
+            let wire: Value = serde_json::from_str(&saved).unwrap();
+            assert_eq!(wire["action"]["route"], "mock");
+            assert_eq!(wire["action"]["model_calls"], 0);
+            assert_eq!(wire["output"]["status"], "Failed");
+            assert_eq!(wire["output"]["evidence"], "Expected 12 records, received 9.");
+            eprintln!("mock accepted_us={} completed_us={}", accepted.as_micros(), elapsed.as_micros());
+        }
+        w.shutdown().unwrap();
+        assert_eq!(fs::read(sample).unwrap(), bytes);
+    }
+
     #[test]
     fn report_policy_revalidates_identity_arguments_and_limits_before_intent() {
         let f = Fixture::new();

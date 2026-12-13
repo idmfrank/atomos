@@ -199,12 +199,25 @@ impl App {
     }
 }
 #[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+enum ScriptRequest {
+    MockReport { scenario: atomos_tasks::local::MockScenario },
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum BrowserRequest {
+    Tool(atomos_tools::Request),
+    Script(ScriptRequest),
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Submission {
     key: String,
     goal: String,
     #[serde(default)]
-    request: Option<atomos_tools::Request>,
+    request: Option<BrowserRequest>,
     #[serde(default)]
     scope: Option<String>,
 }
@@ -407,7 +420,14 @@ where
         let command = if app.config.tools.is_some() {
             if v.scope != app.scope { return error(StatusCode::CONFLICT,"workspace_changed"); }
             let Some(request) = v.request else {return error(StatusCode::BAD_REQUEST,"tool_required");};
-            Command::LocalSubmit { key:v.key, goal:v.goal, request }
+            match request {
+                BrowserRequest::Tool(request) => Command::LocalSubmit {
+                    key: v.key, goal: v.goal, request,
+                },
+                BrowserRequest::Script(ScriptRequest::MockReport { scenario }) => Command::MockReport {
+                    key: v.key, goal: v.goal, scenario,
+                },
+            }
         } else {
             if v.request.is_some() || v.scope.is_some() {return error(StatusCode::BAD_REQUEST,"tools_unavailable");}
             Command::Submit {key:v.key,goal:v.goal}

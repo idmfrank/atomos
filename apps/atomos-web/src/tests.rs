@@ -970,3 +970,217 @@ async fn local_browser_rejects_mismatched_owner_and_preserves_denial_after_resta
     assert_eq!(json!(t.report), denied["report_policy"]);
     restarted.shutdown().unwrap();
 }
+
+#[cfg(feature = "local-tools-tests")]
+#[tokio::test]
+async fn local_browser_mock_read_verifies_once_and_retains_its_route() {
+    use atomos_tasks::local::MockScenario;
+    use atomos_tasks::worker::{Command, Response};
+
+    let mut f = local_fixture();
+    let file = f.dir.join("workspace/sample-report.txt");
+    fs::write(
+        &file,
+        include_bytes!("../../../crates/atomos-tools/fixtures/sample-report.txt"),
+    )
+    .unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+    let (cookie, csrf) = f.login().await;
+    let post = |body| f.request("POST", "/api/tasks", body, Some(&cookie), Some(&csrf));
+    let body = json!({
+        "key":"scripted", "scope":f.app.scope, "goal":"Sample report status",
+        "request":{"op":"mock_report","scenario":"explain"}
+    });
+    let accepted = data(post(body.clone()).await).await;
+    let id = accepted["id"].as_i64().unwrap();
+    let audit = &accepted["report_policy"];
+    assert_eq!(audit["decision"], "allow");
+    assert_eq!(audit["proposer"], "scripted_provider");
+    assert_eq!(audit["mock"]["proposal"]["resource"], "sample_report");
+    assert_eq!(audit["max_model_calls"], 0);
+    assert_eq!(audit["max_dispatches"], 1);
+    assert!(!accepted.to_string().contains("fell short"));
+    f.wait_complete(id, &cookie).await;
+    let result = data(
+        f.request(
+            "GET",
+            &format!("/api/task/{id}/result"),
+            json!({}),
+            Some(&cookie),
+            None,
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(
+        result["output"],
+        json!({
+            "result":"sample_report","status":"Failed","evidence":"Expected 12 records, received 9."
+        })
+    );
+    assert_eq!(
+        result["action"],
+        json!({
+            "op":"sample_report","route":"mock","model_calls":0,
+            "simulated_explanation":"The sample export fell short by 3 records."
+        })
+    );
+    fs::remove_file(&file).unwrap();
+    let retry = data(post(body.clone()).await).await;
+    assert_eq!(retry["id"], id);
+    assert_eq!(retry["dispatches"], 1);
+    assert_eq!(retry["report_policy"], *audit);
+    for other in [
+        json!({"op":"sample_report"}),
+        json!({"op":"mock_report","scenario":"substitute"}),
+    ] {
+        let mut changed = body.clone();
+        changed["request"] = other;
+        assert_eq!(post(changed).await.status(), 409);
+    }
+    let mut missing = body.clone();
+    missing["key"] = json!("missing");
+    let failed = data(post(missing).await).await;
+    let path = format!("/api/task/{}", failed["id"]);
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let state = data(
+                f.request("GET", &path, json!({}), Some(&cookie), None)
+                    .await,
+            )
+            .await;
+            if state["state"] == "failed" {
+                assert_eq!(state["dispatches"], 1);
+                break;
+            }
+            assert!(state["state"] == "queued" || state["state"] == "running");
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let empty = data(
+        f.request(
+            "GET",
+            &format!("{path}/result"),
+            json!({}),
+            Some(&cookie),
+            None,
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(
+        empty,
+        json!({"output":null,"action":null,"synthetic":false})
+    );
+
+    f.worker.take().unwrap().shutdown().unwrap();
+    let worker = Worker::start_local(
+        &f.app.config.store,
+        "fixture",
+        f.app.config.tools.clone().unwrap(),
+    )
+    .unwrap();
+    let Response::Task(t) = worker
+        .handle()
+        .request(Command::MockReport {
+            key: "scripted".into(),
+            goal: "Sample report status".into(),
+            scenario: MockScenario::Explain,
+        })
+        .unwrap()
+    else {
+        panic!("saved mock task")
+    };
+    assert_eq!(t.id, id);
+    assert_eq!(t.dispatches, 1);
+    assert_eq!(json!(t.report), *audit);
+    let Response::LocalResult(Some(saved)) = worker.handle().request(Command::Result(id)).unwrap()
+    else {
+        panic!("saved evidence")
+    };
+    let saved: Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(saved["action"], result["action"]);
+    assert_eq!(saved["output"], result["output"]);
+    worker.shutdown().unwrap();
+}
+
+#[cfg(feature = "local-tools-tests")]
+#[tokio::test]
+async fn local_browser_mock_denies_substitution_and_rejects_forged_proposals() {
+    let f = local_fixture();
+    let (cookie, csrf) = f.login().await;
+    let post = |body| f.request("POST", "/api/tasks", body, Some(&cookie), Some(&csrf));
+    let mut body = json!({
+        "key":"substitution","scope":f.app.scope,"goal":"Sample report status",
+        "request":{"op":"mock_report","scenario":"substitute"}
+    });
+    assert_eq!(
+        f.request("POST", "/api/tasks", body.clone(), None, None)
+            .await
+            .status(),
+        401
+    );
+    for field in [
+        "agent",
+        "task_id",
+        "proposal",
+        "path",
+        "resource",
+        "tool",
+        "decision",
+        "explanation",
+    ] {
+        let mut forged = body.clone();
+        forged["request"][field] = json!("override");
+        assert_eq!(post(forged).await.status(), 400);
+    }
+    let mut invalid = body.clone();
+    invalid["request"]["scenario"] = json!("live");
+    assert_eq!(post(invalid).await.status(), 400);
+    let denied = data(post(body.clone()).await).await;
+    assert_eq!(denied["state"], "failed");
+    assert_eq!(denied["dispatches"], 0);
+    let audit = &denied["report_policy"];
+    assert_eq!(audit["mock"]["proposal"]["resource"], "other_report");
+    assert_eq!(audit["resource"], "sample_report");
+    assert_eq!(audit["proposer"], "scripted_provider");
+    assert_eq!(audit["decision"], "deny");
+    assert_eq!(audit["reason"], "resource_mismatch");
+    assert_eq!(data(post(body.clone()).await).await, denied);
+    let id = denied["id"].as_i64().unwrap();
+    let actions = data(
+        f.request(
+            "GET",
+            &format!("/api/task/{id}/actions"),
+            json!({}),
+            Some(&cookie),
+            None,
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(actions["actions"], json!([]));
+    let result = data(
+        f.request(
+            "GET",
+            &format!("/api/task/{id}/result"),
+            json!({}),
+            Some(&cookie),
+            None,
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(
+        result,
+        json!({"output":null,"action":null,"synthetic":false})
+    );
+    body["key"] = json!("unsupported");
+    body["goal"] = json!("Write another file");
+    body["request"]["scenario"] = json!("explain");
+    let refused = data(post(body).await).await;
+    assert_eq!(refused["report_policy"]["reason"], "unsupported_command");
+    assert_eq!(refused["dispatches"], 0);
+}

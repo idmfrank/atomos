@@ -21,7 +21,18 @@ The sample export **failed**. It expected 12 records and received 9. The task **
 
 **Inspect** shows who requested the read, the task agent ID, policy version and the reason for permission or denial. A permitted read can still fail if the sample changes. [Report policy](docs/durable-local-tasks.md#report-identity-and-policy) describes how retries retain the original decision.
 
-Next, exercise the same policy with a scripted proposal. The [delivery stages](docs/agent-roadmap.md#delivery-stages) define what to prove before optionally qualifying GPT-6.3 Astra through the Responses API.
+## Try a scripted proposal
+
+In the same local workspace, enter **Sample report status** and choose **Run simulation** with either action.
+
+| Action | Expected result |
+| --- | --- |
+| **Mock · Explain sample report** | One verified local read. A separate **Simulated explanation** says the export fell short by three records. |
+| **Mock · Test a different report** | The policy refuses the proposed substitution. No read or explanation follows. |
+
+Both scenarios use a fixed [offline script](docs/inference-architecture.md#scripted-report-proposals) with zero model calls. **Inspect** keeps the proposal, permission decision and actual outcome distinct across reloads.
+
+Next, test accounting and interruption recovery with offline fixtures. The [delivery stages](docs/agent-roadmap.md#delivery-stages) define what to prove before optionally qualifying GPT-6.3 Astra through the Responses API.
 
 ## Development
 

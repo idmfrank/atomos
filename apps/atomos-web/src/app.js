@@ -14,6 +14,11 @@ try {
 } catch (_) {}
 function resultText(output, action, dispatches) {
   if (!output) return 'No verified result is available yet.';
+  if (output.result === 'sample_report' && action?.op === 'sample_report' && action.route === 'mock' && dispatches === 1) {
+    return 'Verified sample report · ' + output.status + '\n' + output.evidence +
+      '\n\nSimulated explanation\n' + action.simulated_explanation +
+      '\n\nMock proposal · 1 verified local read · ' + action.model_calls + ' model calls';
+  }
   if (output.result === 'sample_report' && action?.op === 'sample_report' && action.route === 'local' && dispatches === 1) {
     return 'Sample report · ' + output.status + '\n' + output.evidence +
       '\n\nLocal · 1 verified read · ' + action.model_calls + ' model calls';
@@ -34,12 +39,18 @@ function resultText(output, action, dispatches) {
 }
 function localFields() {
   const op = el('operation').value;
-  const report = localMode && op === 'sample_report';
+  const mock = op === 'mock_explain' || op === 'mock_substitute';
+  const report = localMode && (op === 'sample_report' || mock);
   el('path-field').hidden = !localMode || report || op === 'inspect';
   el('goal').placeholder = report ? 'Show the status in the sample report.' : 'Add a short task label…';
   if (!pending) {
     el('send').textContent = localMode ? 'Run workspace action' : 'Submit test task';
-    if (report) {
+    if (report && mock) {
+      el('send').textContent = 'Run simulation';
+      el('pending').textContent = 'Type “Sample report status”. ' + (op === 'mock_explain'
+        ? 'A scripted provider will propose one local read. No model calls.'
+        : 'A scripted provider will propose a different report. The policy should reject it.');
+    } else if (report) {
       el('send').textContent = 'Check report';
       el('pending').textContent = 'Type “Sample report status” to check the registered sample. Read only, no model calls.';
     } else {
@@ -59,7 +70,12 @@ function pendingView() {
   }
   el('local-fields').hidden = !localMode;
   for (const id of ['operation','file-path','file-text']) el(id).disabled = !!pending;
-  if (pending?.request) { el('operation').value=pending.request.op; el('file-path').value=pending.request.path || ''; el('file-text').value=pending.request.text || ''; }
+  if (pending?.request) {
+    const req = pending.request;
+    el('operation').value = req.op === 'mock_report' ? 'mock_' + req.scenario : req.op;
+    el('file-path').value = req.path || '';
+    el('file-text').value = req.text || '';
+  }
   localFields();
 }
 async function api(path, options = {}) {
@@ -103,11 +119,15 @@ function render() {
     if (localMode && policy && policy.task_id === task.id) {
       const decision = document.createElement('p');
       const verdict = policy.decision === 'allow' ? 'Read allowed' : 'Read denied';
-      const reason = policy.reason === 'supported_command' ? 'supported command' : 'unsupported command';
+      const reason = {
+        supported_command: 'supported command', unsupported_command: 'unsupported command',
+        resource_mismatch: 'different report requested', invalid_proposal: 'invalid proposal'
+      }[policy.reason] || 'review policy';
       decision.textContent = verdict + ' · ' + reason + ' · ' + policy.policy +
         (task.dispatch_denial ? ' · Dispatch blocked by a changed binding' : '');
       const attribution = document.createElement('p');
-      attribution.textContent = 'Requested by owner · Agent ' + policy.agent;
+      attribution.textContent = (policy.proposer === 'scripted_provider'
+        ? 'Mock proposal · Agent ' : 'Requested by owner · Agent ') + policy.agent;
       detail.append(decision, attribution);
     }
     if (task.actions) for (const action of task.actions) {
@@ -151,6 +171,10 @@ async function showResult(task) {
     if (signedIn && csrf === session && view === selection) result.textContent = resultText(saved.output, saved.action, task.dispatches);
   } else if (task.dispatch_denial === 'binding_mismatch') {
     result.textContent = 'No read dispatched. The task no longer matches its approved scope. Review the policy before submitting again.';
+  } else if (task.report_policy?.reason === 'resource_mismatch') {
+    result.textContent = 'Mock proposal denied. Only the sample report is permitted. No read dispatched.';
+  } else if (task.report_policy?.reason === 'invalid_proposal') {
+    result.textContent = 'Invalid mock proposal. No read dispatched.';
   } else if (task.failure === 'fixture_mismatch') {
     result.textContent = task.dispatches === 0
       ? 'No read dispatched. Try “Show the status in the sample report.”'
@@ -208,7 +232,11 @@ el('submit').addEventListener('submit', async e => {
       if (localMode) {
         const op = el('operation').value;
         candidate.scope = scopeToken;
-        candidate.request = ['inspect', 'sample_report'].includes(op) ? {op} : {op, path:el('file-path').value || (op === 'list' ? '.' : '')};
+        if (op === 'mock_explain' || op === 'mock_substitute') {
+          candidate.request = { op: 'mock_report', scenario: op.slice(5) };
+        } else {
+          candidate.request = ['inspect', 'sample_report'].includes(op) ? {op} : {op, path:el('file-path').value || (op === 'list' ? '.' : '')};
+        }
         if (op === 'create') candidate.request.text = el('file-text').value;
         if (new TextEncoder().encode(JSON.stringify(candidate)).length > 53248) throw new Error('The form is too large. Shorten the label or contents.');
       }
@@ -216,7 +244,7 @@ el('submit').addEventListener('submit', async e => {
       pending = candidate; pendingView();
     }
     const task = await api('/api/tasks', { method: 'POST', body: JSON.stringify(pending) });
-    const report = pending.request?.op === 'sample_report';
+    const report = ['sample_report', 'mock_report'].includes(pending.request?.op);
     sessionStorage.removeItem('atomos-pending'); pending = null;
     if (!report || task.state !== 'failed') el('goal').value = '';
     selection++;
@@ -224,7 +252,7 @@ el('submit').addEventListener('submit', async e => {
     el('result').textContent = '';
     put(task); render(); pendingView();
     if (report && task.state === 'failed') {
-      message('Task #' + task.id + ' declined. Check the sample report command.');
+      message('Task #' + task.id + ' declined. Review the saved policy decision.');
     } else {
       message('Task #' + task.id + ' accepted and saved.');
     }

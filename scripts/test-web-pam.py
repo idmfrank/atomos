@@ -358,6 +358,17 @@ def browser_check(local=False):
                 expect(report).to_contain_text("1 local dispatch(es)")
                 expect(report).to_contain_text("Read allowed · supported command · sample-read-v1")
                 expect(report).to_contain_text("Requested by owner · Agent ")
+                page.locator("#operation").select_option("mock_explain")
+                page.locator("#goal").fill("Sample report status")
+                page.get_by_role("button", name="Run simulation", exact=True).click()
+                expect(page.locator("#result")).to_contain_text("Simulated explanation", timeout=10000)
+                expect(page.locator("#result")).to_contain_text("Expected 12 records, received 9.")
+                expect(page.locator("#result")).to_contain_text("Mock proposal · 1 verified local read · 0 model calls")
+                page.locator("#operation").select_option("mock_substitute")
+                page.locator("#goal").fill("Sample report status")
+                page.get_by_role("button", name="Run simulation", exact=True).click()
+                expect(page.locator("#result")).to_contain_text("Mock proposal denied")
+                expect(page.locator("#result")).to_contain_text("No read dispatched")
             assert not page.locator("#tasks script").count()
             assert not external, "Browser made an unexpected external request"
             assert page.locator("#password").input_value() == ""
