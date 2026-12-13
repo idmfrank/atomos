@@ -95,6 +95,8 @@ impl State {
 #[derive(Clone, PartialEq, Eq)]
 pub struct Task {
     pub id: i64,
+    #[cfg(feature = "local-tools")]
+    pub report: Option<local::ReportAudit>,
     pub submission_key: String,
     pub goal: String,
     pub state: State,
@@ -227,6 +229,8 @@ fn task(c: &Connection, id: i64) -> Result<Task> {
         .ok_or(Error::Missing)?;
     Ok(Task {
         id,
+        #[cfg(feature = "local-tools")]
+        report: None,
         submission_key: key,
         goal,
         state: State::parse(&state)?,

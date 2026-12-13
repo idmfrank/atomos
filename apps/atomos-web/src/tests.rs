@@ -730,6 +730,27 @@ async fn local_browser_sample_report_verified_once_and_recovered() {
     let post = |body| f.request("POST", "/api/tasks", body, Some(&cookie), Some(&csrf));
     let accepted = data(post(body.clone()).await).await;
     let id = accepted["id"].as_i64().unwrap();
+    let audit = &accepted["report_policy"];
+    let agent = audit["agent"].as_str().unwrap();
+    assert_eq!(agent.len(), 32);
+    assert!(agent.bytes().all(|b| b.is_ascii_hexdigit()));
+    assert_eq!(
+        *audit,
+        json!({
+            "task_id":id, "agent":agent, "proposer":"authenticated_owner",
+            "policy":"sample-read-v1", "capability":"read", "resource":"sample_report",
+            "max_dispatches":1, "max_model_calls":0, "deadline_ms":5000,
+            "decision":"allow", "reason":"supported_command"
+        })
+    );
+    for private in [
+        "fixture",
+        "report-once",
+        "Show the status",
+        f.dir.to_str().unwrap(),
+    ] {
+        assert!(!accepted.to_string().contains(private));
+    }
     f.wait_complete(id, &cookie).await;
     let result = data(
         f.request(
@@ -757,6 +778,7 @@ async fn local_browser_sample_report_verified_once_and_recovered() {
     let duplicate = data(post(body.clone()).await).await;
     assert_eq!(duplicate["id"], id);
     assert_eq!(duplicate["dispatches"], 1);
+    assert_eq!(duplicate["report_policy"], *audit);
     let mut changed = body;
     changed["goal"] = json!("Sample report status");
     assert_eq!(post(changed).await.status(), 409);
@@ -779,6 +801,21 @@ async fn local_browser_sample_report_verified_once_and_recovered() {
         panic!("expected the original task");
     };
     assert_eq!(t.dispatches, 1);
+    assert_eq!(json!(t.report), *audit);
+    let Response::Task(retry) = worker
+        .handle()
+        .request(Command::LocalSubmit {
+            key: "report-once".into(),
+            goal: "Show the status in the sample report.".into(),
+            request: atomos_tools::Request::SampleReport {},
+        })
+        .unwrap()
+    else {
+        panic!("expected the same task")
+    };
+    assert_eq!(retry.id, id);
+    assert_eq!(retry.dispatches, 1);
+    assert_eq!(json!(retry.report), *audit);
     worker.shutdown().unwrap();
 }
 
@@ -792,7 +829,13 @@ async fn local_browser_sample_report_rejects_extra_authority_and_unsafe_files() 
         "key":"report", "scope":f.app.scope,
         "goal":"Sample report status", "request":{"op":"sample_report"}
     });
-    for field in ["path", "text", "destination"] {
+    for field in ["agent", "owner", "policy", "task_id", "report_policy"] {
+        let mut forged = body.clone();
+        forged[field] = json!("caller");
+        assert_eq!(post(forged).await.status(), 400);
+    }
+    let mut agents = std::collections::HashSet::new();
+    for field in ["path", "text", "destination", "agent", "policy"] {
         let mut forged = body.clone();
         forged["request"][field] = json!("../other");
         assert_eq!(post(forged).await.status(), 400);
@@ -812,6 +855,13 @@ async fn local_browser_sample_report_rejects_extra_authority_and_unsafe_files() 
         assert_eq!(denied["state"], "failed");
         assert_eq!(denied["dispatches"], 0);
         assert_eq!(denied["failure"], "fixture_mismatch");
+        let audit = &denied["report_policy"];
+        assert_eq!(audit["task_id"], denied["id"]);
+        assert_eq!(audit["decision"], "deny");
+        assert_eq!(audit["reason"], "unsupported_command");
+        assert_eq!(audit["proposer"], "authenticated_owner");
+        assert!(agents.insert(audit["agent"].as_str().unwrap().to_owned()));
+        assert!(!denied.to_string().contains(goal));
         assert_eq!(data(post(body.clone()).await).await, denied);
     }
     let sample = f.dir.join("workspace/sample-report.txt");
@@ -842,6 +892,8 @@ async fn local_browser_sample_report_rejects_extra_authority_and_unsafe_files() 
                 if t["state"] == "failed" {
                     assert_eq!(t["failure"], "fixture_mismatch");
                     assert_eq!(t["dispatches"], 1);
+                    assert_eq!(t["report_policy"]["decision"], "allow");
+                    assert!(t.get("dispatch_denial").is_none());
                     break;
                 }
                 assert!(t["state"] == "queued" || t["state"] == "running");
@@ -866,4 +918,55 @@ async fn local_browser_sample_report_rejects_extra_authority_and_unsafe_files() 
             json!({"output":null,"action":null,"synthetic":false})
         );
     }
+}
+
+#[cfg(feature = "local-tools-tests")]
+#[tokio::test]
+async fn local_browser_rejects_mismatched_owner_and_preserves_denial_after_restart() {
+    use atomos_tasks::worker::{Command, Response};
+    let mut f = local_fixture();
+    let worker = f.worker.take().unwrap();
+    let config = &f.app.config;
+    let wrong = Config {
+        owner: "other".into(),
+        bind: config.bind,
+        host: config.host.clone(),
+        allow: config.allow.clone(),
+        store: config.store.clone(),
+        cert: config.cert.clone(),
+        key: config.key.clone(),
+        delay: config.delay,
+        tools: config.tools.clone(),
+        store_bytes: config.store_bytes,
+    };
+    assert!(App::new(wrong, worker.handle()).is_err());
+    let (cookie, csrf) = f.login().await;
+    let body = json!({
+        "key":"deny-once", "scope":f.app.scope, "goal":"Read a different file",
+        "request":{"op":"sample_report"}
+    });
+    let denied = data(
+        f.request("POST", "/api/tasks", body, Some(&cookie), Some(&csrf))
+            .await,
+    )
+    .await;
+    assert_eq!(denied["report_policy"]["decision"], "deny");
+    worker.shutdown().unwrap();
+    let restarted =
+        Worker::start_local(&config.store, "fixture", config.tools.clone().unwrap()).unwrap();
+    let Response::Task(t) = restarted
+        .handle()
+        .request(Command::LocalSubmit {
+            key: "deny-once".into(),
+            goal: "Read a different file".into(),
+            request: atomos_tools::Request::SampleReport {},
+        })
+        .unwrap()
+    else {
+        panic!("expected the saved refusal")
+    };
+    assert_eq!(denied["id"], t.id);
+    assert_eq!(t.dispatches, 0);
+    assert_eq!(json!(t.report), denied["report_policy"]);
+    restarted.shutdown().unwrap();
 }

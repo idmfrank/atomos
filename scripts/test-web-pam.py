@@ -356,6 +356,8 @@ def browser_check(local=False):
                 report.get_by_role("button", name="Inspect", exact=True).click()
                 expect(page.locator("#result")).to_contain_text("Sample report · Failed")
                 expect(report).to_contain_text("1 local dispatch(es)")
+                expect(report).to_contain_text("Read allowed · supported command · sample-read-v1")
+                expect(report).to_contain_text("Requested by owner · Agent ")
             assert not page.locator("#tasks script").count()
             assert not external, "Browser made an unexpected external request"
             assert page.locator("#password").input_value() == ""

@@ -27,6 +27,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod report;
+pub use report::ReportAudit;
+
 pub const POLICY: &str = "local-worker-v1";
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -514,7 +517,7 @@ impl Runtime {
             return Err(Error::Invalid);
         }
         let wire = request(req)?;
-        let deny = matches!(req, Request::SampleReport {}) && !report_command(goal);
+        let report = matches!(req, Request::SampleReport {});
         self.write(now, |c| {
             let prior: Option<i64> = c
                 .query_row("SELECT id FROM task WHERE submission_key=?1", [key], |r| r.get(0))
@@ -528,8 +531,15 @@ impl Runtime {
                         |r| Ok((r.get(0)?, r.get(1)?)),
                     )
                     .optional()?;
-                if existing.goal != goal || plan != Some((scope.binding.clone(), wire)) {
+                let (binding, original) = plan.ok_or(Error::Conflict)?;
+                if existing.goal != goal || original != wire {
                     return Err(Error::Conflict);
+                }
+                if binding != scope.binding {
+                    if !report {
+                        return Err(Error::Conflict);
+                    }
+                    report::validate(c, &existing, scope, &binding)?;
                 }
                 return Ok(existing);
             }
@@ -546,8 +556,13 @@ impl Runtime {
                 params![key, goal],
             )?;
             let id = c.last_insert_rowid();
-            c.execute("INSERT INTO local_plan VALUES(?1,?2,?3)", params![id, scope.binding, wire])?;
-            if deny {
+            let (binding, allowed) = if report {
+                report::issue(c, id, scope)?
+            } else {
+                (scope.binding.clone(), true)
+            };
+            c.execute("INSERT INTO local_plan VALUES(?1,?2,?3)", params![id, binding, wire])?;
+            if !allowed {
                 // Persist the refusal under this key without making the task runnable.
                 fail(c, id, "fixture_mismatch", now)?;
             } else {
@@ -591,6 +606,14 @@ impl Runtime {
         }
         Ok(summary)
     }
+    fn is_report_plan(&self, id: i64) -> Result<bool> {
+        let wire = request(&Request::SampleReport {})?;
+        Ok(self.conn.query_row(
+            "SELECT binding GLOB 'report:*' OR request=?2 FROM local_plan WHERE task_id=?1",
+            params![id, wire],
+            |r| r.get(0),
+        )?)
+    }
     fn plan(&self, id: i64, scope: &Scope) -> Result<Request> {
         if !self.is_local(id)? {
             return Err(Error::State);
@@ -600,11 +623,16 @@ impl Runtime {
             [id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
-        if binding != scope.binding {
-            return Err(Error::Conflict);
-        }
         let req = serde_json::from_str(&wire).map_err(|_| Error::Invalid)?;
         request(&req)?;
+        if matches!(req, Request::SampleReport {}) {
+            // No implicit upgrade of a pre-policy request into a new grant.
+            if !report::validate(&self.conn, &self.get(id)?, scope, &binding)? {
+                return Err(Error::Conflict);
+            }
+        } else if binding != scope.binding {
+            return Err(Error::Conflict);
+        }
         Ok(req)
     }
     fn local_prepare(&mut self, id: i64, now: i64) -> Result<i64> {
@@ -634,7 +662,7 @@ impl Runtime {
             params![aid, id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
-        if state != "prepared" || now < intent || now - intent >= 5000 {
+        if state != "prepared" || now < intent || now - intent >= report::DEADLINE_MS {
             return Err(Error::Budget);
         }
         Ok(())
@@ -853,6 +881,7 @@ impl Worker {
             tx,
             stop: stop.clone(),
             local_scope: Some(digest(scope.binding.as_bytes())),
+            local_owner: Some(owner.clone()),
         };
         let thread = thread::spawn(move || {
             let setup = (|| {
@@ -978,6 +1007,10 @@ fn run(
                             }
                         })
                     })();
+                    let answer = match answer {
+                        Ok(Response::Task(t)) => report::annotate(&r.conn, t).map(Response::Task),
+                        other => other,
+                    };
                     let fatal = matches!(
                         answer,
                         Err(Error::Storage | Error::Unhealthy | Error::Clock)
@@ -999,7 +1032,17 @@ fn run(
                 }
                 scan = false;
                 if let Some(id) = r.next_queued()? {
-                    r.plan(id, &scope)?;
+                    match r.plan(id, &scope) {
+                        Ok(_) => {}
+                        Err(Error::Conflict | Error::Invalid) if r.is_report_plan(id)? => {
+                            // A stale queued grant must never launch or block unrelated work.
+                            let now = clock.now()?;
+                            r.write(now, |c| fail(c, id, "fixture_mismatch", now))?;
+                            scan = true;
+                            continue;
+                        }
+                        Err(error) => return Err(error),
+                    }
                     r.start(id, clock.now()?)?;
                     let a = r.actions(id, 0, 32)?;
                     current = Some((
@@ -1238,6 +1281,121 @@ mod tests {
         assert!(f.config.workspace.join("folder").is_dir());
         w.shutdown().unwrap();
     }
+    #[test]
+    fn report_policy_revalidates_identity_arguments_and_limits_before_intent() {
+        let f = Fixture::new();
+        let scope = f.scope();
+        let mut r = f.runtime();
+        let read = Request::SampleReport {};
+        let goal = "Sample report status";
+        let first = r.local_submit("first", goal, &read, &scope, 2).unwrap();
+        let other = r.local_submit("other", goal, &read, &scope, 3).unwrap();
+        let id = first.id;
+        let binding = |id| -> String {
+            r.conn
+                .query_row(
+                    "SELECT binding FROM local_plan WHERE task_id=?1",
+                    [id],
+                    |row| row.get(0),
+                )
+                .unwrap()
+        };
+        let original = binding(id);
+        let second = binding(other.id);
+        let record: Value = serde_json::from_str(original.strip_prefix("report:").unwrap()).unwrap();
+        assert_eq!(record["owner"], "fixture");
+        assert!(r.plan(id, &scope).is_ok());
+        let update = |wire: &str| {
+            r.conn
+                .execute(
+                    "UPDATE local_plan SET binding=?1 WHERE task_id=?2",
+                    params![wire, id],
+                )
+                .unwrap();
+        };
+        update(&second);
+        assert!(matches!(r.plan(id, &scope), Err(Error::Conflict)));
+        for (path, replacement) in [
+            ("/owner", json!("other")),
+            ("/audit/agent", json!("wrong-agent")),
+            ("/audit/policy", json!("sample-read-v0")),
+            ("/audit/task_id", json!(other.id)),
+            ("/audit/resource", json!("another_report")),
+            ("/audit/capability", json!("write")),
+            ("/audit/max_dispatches", json!(2)),
+            ("/audit/max_model_calls", json!(1)),
+            ("/audit/deadline_ms", json!(6000)),
+        ] {
+            let mut changed = record.clone();
+            *changed.pointer_mut(path).unwrap() = replacement;
+            update(&format!("report:{changed}"));
+            assert!(matches!(r.plan(id, &scope), Err(Error::Conflict)), "{path}");
+        }
+        update(&original);
+        let mut stale = scope.clone();
+        stale.config.max_entries += 1;
+        let stale = Scope::open(stale.config).unwrap();
+        assert!(matches!(r.plan(id, &stale), Err(Error::Conflict)));
+        assert_eq!(r.get(id).unwrap().dispatches, 0);
+        assert!(r.actions(id, 0, 32).unwrap().is_empty());
+    }
+
+    #[test]
+    fn stale_and_substituted_reports_never_launch_or_stall_the_queue() {
+        let f = Fixture::new();
+        let scope = f.scope();
+        let mut r = f.runtime();
+        let mut ids = vec![];
+        for key in ["old", "substitute", "legacy"] {
+            let t = r
+                .local_submit(
+                    key,
+                    "Sample report status",
+                    &Request::SampleReport {},
+                    &scope,
+                    2,
+                )
+                .unwrap();
+            ids.push(t.id);
+        }
+        r.conn.execute(
+                "UPDATE local_plan SET binding=replace(binding,'sample-read-v1','sample-read-v0') WHERE task_id=?1",
+                [ids[0]],
+            ).unwrap();
+        let write = Request::Create {
+            path: "other".into(),
+            text: "unexpected".into(),
+        };
+        r.conn
+            .execute(
+                "UPDATE local_plan SET request=?1 WHERE task_id=?2",
+                params![request(&write).unwrap(), ids[1]],
+            )
+            .unwrap();
+        r.conn
+            .execute(
+                "UPDATE local_plan SET binding=?1 WHERE task_id=?2",
+                params![scope.binding, ids[2]],
+            )
+            .unwrap();
+        drop(r);
+
+        let w = f.worker();
+        let h = w.handle();
+        for id in ids {
+            let t = wait(&h, id);
+            assert_eq!(t.state, State::Failed);
+            assert_eq!(t.dispatches, 0);
+            assert!(
+                matches!(h.request(Command::Actions(id)).unwrap(), Response::Actions(a) if a.is_empty())
+            );
+        }
+        assert!(!f.config.workspace.join("other").exists());
+        let next = submit(&h, "next", Request::List { path: ".".into() });
+        assert_eq!(wait(&h, next.id).state, State::Completed);
+        w.shutdown().unwrap();
+    }
+
     #[test]
     fn key_conflict_binds_request_goal_and_scope() {
         let f = Fixture::new();
