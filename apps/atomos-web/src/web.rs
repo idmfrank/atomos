@@ -107,7 +107,11 @@ impl App {
         random()?; // Refuse readiness without kernel randomness.
         // Use the actor's admitted binding, never a second filesystem snapshot.
         let scope = handle.local_scope().map(str::to_owned);
-        if config.tools.is_some() != scope.is_some() {return Err(());}
+        if config.tools.is_some() != scope.is_some()
+            || (scope.is_some() && !handle.matches_local_owner(&config.owner))
+        {
+            return Err(());
+        }
         Ok(Self {
             config,
             handle,
@@ -145,10 +149,21 @@ impl App {
         })
         .await;
         match result {
-            Ok(Ok(WorkerResponse::Task(t))) => reply(
-                StatusCode::OK,
-                json!({"id":t.id,"state":state(t.state),"dispatches":t.dispatches,"failure":t.failure,"synthetic":self.config.tools.is_none()}),
-            ),
+            Ok(Ok(WorkerResponse::Task(t))) => {
+                let mut body = json!({
+                    "id":t.id, "state":state(t.state), "dispatches":t.dispatches,
+                    "failure":t.failure, "synthetic":self.config.tools.is_none()
+                });
+                if let Some(audit) = t.report {
+                    if audit.decision == "allow" && t.dispatches == 0
+                        && t.failure.as_deref() == Some("fixture_mismatch")
+                    {
+                        body["dispatch_denial"] = json!("binding_mismatch");
+                    }
+                    body["report_policy"] = json!(audit);
+                }
+                reply(StatusCode::OK, body)
+            }
             Ok(Ok(WorkerResponse::Actions(actions))) => reply(
                 StatusCode::OK,
                 json!({"actions":actions.iter().map(|a|json!({"id":a.id,"state":a.state,"effect_present":a.effect_present,"passed":a.passed,"outcome_uncertain":a.outcome_uncertain})).collect::<Vec<_>>(),"synthetic":self.config.tools.is_none()}),

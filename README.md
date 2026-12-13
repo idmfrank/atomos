@@ -19,7 +19,9 @@ In [local mode with the sample installed](docs/durable-local-tasks.md#sample-rep
 
 The sample export **failed**. It expected 12 records and received 9. The task **completed** when AtomOS independently verified that finding. The browser shows the supporting line, one local dispatch and zero model calls. Reload and choose **Inspect** to retrieve the saved result. Try “Status?” to see a clarification with no dispatch.
 
-Next, bind each decision to a task-specific agent identity and policy before introducing mock proposals. The [delivery stages](docs/agent-roadmap.md#delivery-stages) define what to prove before optionally qualifying GPT-6.3 Astra through the Responses API.
+**Inspect** shows who requested the read, the task agent ID, policy version and the reason for permission or denial. A permitted read can still fail if the sample changes. [Report policy](docs/durable-local-tasks.md#report-identity-and-policy) describes how retries retain the original decision.
+
+Next, exercise the same policy with a scripted proposal. The [delivery stages](docs/agent-roadmap.md#delivery-stages) define what to prove before optionally qualifying GPT-6.3 Astra through the Responses API.
 
 ## Development
 

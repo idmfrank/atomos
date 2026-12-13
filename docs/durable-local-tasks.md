@@ -74,6 +74,21 @@ The worker matches the whole command, ignoring ASCII case, repeated whitespace a
 
 The sample check rejects unfamiliar bytes, including embedded instructions. It does not interpret arbitrary documents. Separate typed workspace operations retain their existing authority.
 
+## Report identity and policy
+
+The local worker opens a single-owner store. The web adapter refuses to start with a different configured owner. Only an authenticated session with the correct scope and CSRF token can submit a browser request. Identity and policy fields are server-owned. Malformed requests, forged fields and conflicting keys fail before a new proposal exists.
+
+For each new report task the worker creates a private nonce and derives an opaque agent ID from the owner, task ID and nonce. The owner, input digest, workspace binding digest and audit fields occupy the existing bounded `local_plan.binding` slot. They commit with the task, canonical request and first event. A supported command receives an allow decision. Other well-formed report goals receive a durable denial with zero dispatches. An identical retry under the same policy returns the original decision and agent ID. A corrected command requires a new submission key.
+
+| Check | Enforcement |
+| --- | --- |
+| Capability and arguments | `sample-read-v1` allows only a read of `sample_report`. The tool owns the filename and expected bytes. |
+| Limits | One dispatch, five seconds from intent for ordinary execution and verification, zero model calls. The registered workspace, tool and resource limits remain bound. |
+| Before execution | Recompute the decision from the task, store owner and current scope before intent, launch and resume. Reject an altered identity, request, policy, scope or limit. |
+| Outcome | Inspect the task state, dispatch count, action verification and saved result separately from the permission decision. An allowed read may still fail or be interrupted. |
+
+A queued report whose binding fails revalidation terminates without a new dispatch. Other work can proceed. Completed records remain inspectable after a scope change. Existing records without a report decision retain their history and receive no retroactive grant. Drain pending work before an upgrade. Never reset an existing store to enable this feature.
+
 ## Browser and typed API
 
 Alongside the report command, local mode offers resource inspection, file listing/reading, new files and new folders. For those actions, the goal is a label and the chosen action determines execution. Inputs/results render as text, and a pending submission retains its exact key/request/scope across reload or lost acknowledgement. Passwords never enter browser storage. Result presentation is plain language; raw task payloads are not logs.

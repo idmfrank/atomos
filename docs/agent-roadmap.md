@@ -25,9 +25,15 @@ The next milestone is a useful task that succeeds with credentials absent. The b
 
 ## Immediate next step
 
-Step 5 builds on the [verified report command](durable-local-tasks.md#sample-report-command). Derive the owner from the authenticated session and issue a task-scoped agent identity. Bind the read capability, sample identifier, policy version and limits before dispatch. Record who proposed the action, the decision, reason and verified outcome. Keep private inputs out of diagnostics.
+Step 6 will accept one typed proposal from a scripted provider in an explicitly selected mock mode. Keep the agent identity and limits under runtime control. Validate the proposal against the [same report policy](durable-local-tasks.md#report-identity-and-policy) before dispatch. Label the explanation as simulated and show the verified evidence separately.
 
-Prove an allowed read, a denied substitution and an identical retry across restart. Reject changed arguments, a different task identity or an outdated policy without dispatch. A retry must preserve the original attribution. Keep one active worker and a bounded pending queue.
+Prove one permitted read and one refused substitution with no provider credentials or network requests. A mock proposal cannot select a different resource, claim an identity or approve itself. Preserve one active worker and a bounded pending queue.
+
+## Step 5 regression cases
+
+- The authenticated owner and the local worker must agree. The browser cannot supply an agent ID or policy.
+- A valid command and a denied substitution each retain their own agent ID, decision and reason across restart and identical retry.
+- A substituted action, different identity, changed limits or stale policy cannot reach the tool. A stale queued report must leave subsequent valid work runnable.
 
 ## Step 4 regression cases
 

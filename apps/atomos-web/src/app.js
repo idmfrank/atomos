@@ -99,6 +99,17 @@ function render() {
     const sub = document.createElement('p');
     sub.textContent = task.dispatches === undefined ? (localMode ? 'Saved local task · inspect for details' : 'Saved synthetic task · inspect for details') : task.dispatches + (localMode ? ' local dispatch(es)' : ' synthetic dispatch(es)') + (task.failure ? ' · ' + task.failure : '') + (task.state === 'completed' ? (localMode ? ' · Selected action independently verified.' : ' · Fixture verified; goal was not interpreted.') : '');
     detail.append(title, state, sub);
+    const policy = task.report_policy;
+    if (localMode && policy && policy.task_id === task.id) {
+      const decision = document.createElement('p');
+      const verdict = policy.decision === 'allow' ? 'Read allowed' : 'Read denied';
+      const reason = policy.reason === 'supported_command' ? 'supported command' : 'unsupported command';
+      decision.textContent = verdict + ' · ' + reason + ' · ' + policy.policy +
+        (task.dispatch_denial ? ' · Dispatch blocked by a changed binding' : '');
+      const attribution = document.createElement('p');
+      attribution.textContent = 'Requested by owner · Agent ' + policy.agent;
+      detail.append(decision, attribution);
+    }
     if (task.actions) for (const action of task.actions) {
       const a = document.createElement('p');
       a.textContent = 'Action #' + action.id + ' · ' + action.state + ' · recorded result: ' + (action.effect_present ? 'yes' : 'no') + ' · verification: ' + (action.passed === null ? 'not recorded' : action.passed ? 'passed' : 'failed') + (action.outcome_uncertain ? ' · partial effects may remain; inspect before new work' : '');
@@ -138,6 +149,8 @@ async function showResult(task) {
   if (task.state === 'completed') {
     const saved = await api('/api/task/' + task.id + '/result');
     if (signedIn && csrf === session && view === selection) result.textContent = resultText(saved.output, saved.action, task.dispatches);
+  } else if (task.dispatch_denial === 'binding_mismatch') {
+    result.textContent = 'No read dispatched. The task no longer matches its approved scope. Review the policy before submitting again.';
   } else if (task.failure === 'fixture_mismatch') {
     result.textContent = task.dispatches === 0
       ? 'No read dispatched. Try “Show the status in the sample report.”'

@@ -127,7 +127,9 @@ test('report command has no path, retries exactly once per click, and retrieves 
   const reload = await fixture(f.storage, true);
   assert.equal(reload.node('operation').value, 'sample_report');
   assert.equal(reload.node('operation').disabled, true);
-  const completed = { id: 2, state: 'completed', dispatches: 1 };
+  const completed = { id: 2, state: 'completed', dispatches: 1, report_policy: {
+    task_id: 2, decision: 'allow', reason: 'supported_command', agent: 'a'.repeat(32), policy: 'sample-read-v1'
+  } };
   const reply = path => {
     if (path === '/api/tasks') return { id: 2, state: 'queued' };
     if (path.startsWith('/api/events')) return { events: [{ id: 2, state: 'completed', cursor: 3 }] };
@@ -148,11 +150,15 @@ test('report command has no path, retries exactly once per click, and retrieves 
   assert.match(reload.node('result').textContent, /Local · 1 verified read · 0 model calls/);
   const detail = reload.node('tasks').children[0].children[0];
   assert.match(detail.children[2].textContent, /1 local dispatch/);
+  assert.match(detail.children[3].textContent, /Read allowed · supported command · sample-read-v1/);
+  assert.match(detail.children[4].textContent, /Requested by owner · Agent a{32}/);
   const inspect = await fixture(f.storage, true);
   inspect.setDispatch(reply);
   inspect.node('task-id').value = '2';
   await inspect.event('inspect');
   assert.equal(inspect.node('result').textContent, reload.node('result').textContent);
+  const saved = inspect.node('tasks').children[0].children[0];
+  assert.equal(saved.children[4].textContent, detail.children[4].textContent);
   assert.ok(inspect.calls.every(c => !c.options.method));
 });
 
@@ -160,12 +166,17 @@ test('a refused report command asks for clarification and allows correction', as
   const f = await fixture(new Map(), true);
   f.node('operation').value = 'sample_report';
   f.node('goal').value = 'Status?';
-  f.setDispatch(() => ({ id: 3, state: 'failed', failure: 'fixture_mismatch', dispatches: 0 }));
+  f.setDispatch(() => ({ id: 3, state: 'failed', failure: 'fixture_mismatch', dispatches: 0,
+    report_policy: { task_id: 3, decision: 'deny', reason: 'unsupported_command', agent: 'b'.repeat(32), policy: 'sample-read-v1' }
+  }));
   await f.event('submit');
   assert.match(f.node('result').textContent, /No read dispatched\. Try/);
   assert.equal(f.storage.size, 0);
   assert.equal(f.node('goal').readOnly, false);
   assert.equal(f.node('goal').value, 'Status?');
+  const detail = f.node('tasks').children[0].children[0];
+  assert.match(detail.children[3].textContent, /Read denied · unsupported command/);
+  assert.match(detail.children[4].textContent, /Agent b{32}/);
 });
 
 test('an older report response cannot replace a newer inspection', async () => {
@@ -186,4 +197,19 @@ test('an older report response cannot replace a newer inspection', async () => {
     output: { result: 'sample_report', status: 'Failed', evidence: 'Older evidence' } });
   await first;
   assert.match(f.node('result').textContent, /^Second task/);
+});
+
+test('a blocked dispatch remains distinct from the original read permission', async () => {
+  const f = await fixture(new Map(), true);
+  f.setDispatch(path => path.endsWith('/actions') ? { actions: [] } : {
+    id: 4, state: 'failed', failure: 'fixture_mismatch', dispatches: 0,
+    report_policy: { task_id: 4, decision: 'allow', reason: 'supported_command', agent: 'c'.repeat(32), policy: 'sample-read-v1' },
+    dispatch_denial: 'binding_mismatch'
+  });
+  f.node('task-id').value = '4';
+  await f.event('inspect');
+  const detail = f.node('tasks').children[0].children[0];
+  assert.match(detail.children[3].textContent, /Read allowed.*Dispatch blocked/);
+  assert.match(f.node('result').textContent, /No read dispatched.*approved scope/);
+  assert.ok(f.calls.every(c => !c.options.method));
 });

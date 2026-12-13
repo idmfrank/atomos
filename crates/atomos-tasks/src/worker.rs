@@ -58,8 +58,14 @@ pub struct Handle {
     pub(crate) stop: Arc<AtomicBool>,
     #[cfg(feature = "local-tools")]
     pub(crate) local_scope: Option<String>,
+    #[cfg(feature = "local-tools")]
+    pub(crate) local_owner: Option<String>,
 }
 impl Handle {
+    #[cfg(feature = "local-tools")]
+    pub fn matches_local_owner(&self, owner: &str) -> bool {
+        self.local_owner.as_deref() == Some(owner)
+    }
     #[cfg(feature = "local-tools")]
     pub fn local_scope(&self) -> Option<&str> { self.local_scope.as_deref() }
 
@@ -118,6 +124,8 @@ impl Worker {
             stop: stop.clone(),
             #[cfg(feature = "local-tools")]
             local_scope: None,
+            #[cfg(feature = "local-tools")]
+            local_owner: None,
         };
         let thread = thread::spawn(move || {
             let opened = (|| {
@@ -425,6 +433,8 @@ mod tests {
             stop: stop.clone(),
             #[cfg(feature = "local-tools")]
             local_scope: None,
+            #[cfg(feature = "local-tools")]
+            local_owner: None,
         };
         for _ in 0..CHANNEL_CAP {
             let (reply, _) = mpsc::sync_channel(1);
