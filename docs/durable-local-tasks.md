@@ -52,9 +52,31 @@ Cancel commits stop intent before killing/reaping an in-flight child and acknowl
 
 Crash/restart marks active work interrupted and never launches it automatically. Explicit Resume requires a durable successful receipt and fresh read-only state verification under the same scope. It can then finish a verified action without another dispatch. Missing receipts, mismatched state, changed scope, full/poisoned storage or exhausted budgets stay interrupted/refused. Even a matching file after a lost receipt is insufficient to invent a successful execution. Keep private artifacts for operator inspection; never blindly retry or delete them.
 
+## Sample report command
+
+For a disposable test, initialize an empty private workspace as described above. As its owner, copy [the bundled sample](../crates/atomos-tools/fixtures/sample-report.txt) byte for byte into a new regular file named `sample-report.txt` at the workspace root with mode `0600`. Do not overwrite existing data. The service never creates or repairs this file. The isolated API tests prepare their own fixtures.
+
+Select **Sample report status** and submit one of these commands with **Check report**.
+
+- Show the status in the sample report.
+- What is the status of the sample report?
+- Sample report status
+
+The worker matches the whole command, ignoring ASCII case, repeated whitespace and one final period or question mark. The request is exactly `{"op":"sample_report"}` inside the usual key, scope and goal envelope. No path, text or destination is accepted. The key still binds the original goal verbatim.
+
+| Case | Durable outcome |
+| --- | --- |
+| Matching command and sample | One dispatch. The coordinator independently rereads the sample before completion. The receipt shows **Failed** and **Expected 12 records, received 9.** The task itself succeeds. |
+| Unsupported nonempty command within input bounds | Failed task with `fixture_mismatch`, zero dispatches and a clarification. Resubmit a corrected command with a new key. |
+| Malformed request or extra fields | HTTP rejection before task creation. |
+| Missing, linked or changed sample explicitly refused by the tool | Failed task, no report output. Ambiguous tool failures follow normal interruption rules. |
+| Reload or restart after completion | **Inspect** returns the verified receipt without reopening the file. The action summary identifies the local route and zero model calls. |
+
+The sample check rejects unfamiliar bytes, including embedded instructions. It does not interpret arbitrary documents. Separate typed workspace operations retain their existing authority.
+
 ## Browser and typed API
 
-In local mode the browser offers resource inspection, file listing/reading, new files and new folders. Labels remain labels; the chosen action determines execution. Inputs/results render as text, and a pending submission retains its exact key/request/scope across reload or lost acknowledgement. Passwords never enter browser storage. Result presentation is plain language; raw task payloads are not logs.
+Alongside the report command, local mode offers resource inspection, file listing/reading, new files and new folders. For those actions, the goal is a label and the chosen action determines execution. Inputs/results render as text, and a pending submission retains its exact key/request/scope across reload or lost acknowledgement. Passwords never enter browser storage. Result presentation is plain language; raw task payloads are not logs.
 
 The authenticated POST /api/tasks body is:
 
@@ -67,7 +89,7 @@ The authenticated POST /api/tasks body is:
 }
 ~~~
 
-The typed API supports read, list, find, inspect, create, mkdir, replace, move, recoverable trash and restore. Initialize is maintenance-only and rejected as a task. Advanced mutations require explicit expected SHA-256/recovery tokens as defined by the tool contract; the simple browser form does not expose those controls yet. No natural-language parser guesses them.
+The typed API supports sample_report, read, list, find, inspect, create, mkdir, replace, move, recoverable trash and restore. Initialize is maintenance-only and rejected as a task. Advanced mutations require explicit expected SHA-256/recovery tokens as defined by the tool contract; the simple browser form does not expose those controls yet. No natural-language parser guesses them.
 
 GET /api/task/ID/result returns recorded output only for completed verified tasks, plus the stored operation/path/destination/search summary. It excludes request text and private root/executable/scope bindings from metadata; the owner can identify the saved effect after reconnect. The HTTP envelope adds bounded summary fields to the tool frame. Completed history remains owner-readable after a scope/release change; that read never rebinds or requeues old work. Existing status/actions/events/cancel/resume protections apply, including owner session, CSRF, Host/Origin and peer restrictions. Result reads/reconnect never submit work. Unverified/cancelled receipts remain private durable evidence rather than a success result; metadata flags the uncertainty.
 

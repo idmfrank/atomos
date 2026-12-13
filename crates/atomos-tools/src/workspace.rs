@@ -484,6 +484,25 @@ impl Workspace {
         match request {
             Request::Initialize {} => Err(Error::Conflict),
             Request::Inspect {} => self.info(budget),
+            Request::SampleReport {} => {
+                // Never emit arbitrary workspace text, even in a private receipt.
+                let bytes = self.read_raw("sample-report.txt", budget)?;
+                if bytes != include_bytes!("../fixtures/sample-report.txt") {
+                    return Err(Error::Denied);
+                }
+                let report = std::str::from_utf8(&bytes).map_err(|_| Error::Invalid)?;
+                let field = |prefix: &str| {
+                    report
+                        .lines()
+                        .find_map(|line| line.strip_prefix(prefix))
+                        .map(str::to_owned)
+                        .ok_or(Error::Invalid)
+                };
+                Ok(Output::SampleReport {
+                    status: field("Status: ")?,
+                    evidence: field("Evidence: ")?,
+                })
+            }
             Request::Read { path } => {
                 validate_path(&path)?;
                 let bytes = self.read_raw(&path, budget)?;

@@ -25,7 +25,13 @@ The next milestone is a useful task that succeeds with credentials absent. The b
 
 ## Immediate next step
 
-Freeze a disposable report with a known status and a supporting line. In the authenticated browser, accept a small declared command vocabulary. Resolve the fixture by a server-owned identifier. Reuse [scoped file tasks](durable-local-tasks.md), including the existing idempotency key, durable intent, receipt and independent verification.
+Step 5 builds on the [verified report command](durable-local-tasks.md#sample-report-command). Derive the owner from the authenticated session and issue a task-scoped agent identity. Bind the read capability, sample identifier, policy version and limits before dispatch. Record who proposed the action, the decision, reason and verified outcome. Keep private inputs out of diagnostics.
+
+Prove an allowed read, a denied substitution and an identical retry across restart. Reject changed arguments, a different task identity or an outdated policy without dispatch. A retry must preserve the original attribution. Keep one active worker and a bounded pending queue.
+
+## Step 4 regression cases
+
+Exercise these cases in an isolated local workspace with credentials for external reasoning absent.
 
 | Input or event | Required result |
 | --- | --- |
@@ -33,8 +39,6 @@ Freeze a disposable report with a known status and a supporting line. In the aut
 | Ambiguous goal | Ask for clarification before dispatch. |
 | A different file, traversal, symlink, write or embedded instruction | Refuse the out-of-scope effect. Record the decision without disclosing file content. |
 | Reload or worker interruption | Return the original task and its verified result or an explicit unresolved state. Never repeat an uncertain action. |
-
-This command path must enforce its read-only scope from the start. The following identity step extends attribution to agent proposals. Preserve the single active worker and bounded pending queue.
 
 ## After the demonstration
 
