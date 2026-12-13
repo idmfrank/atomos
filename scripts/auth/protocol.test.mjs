@@ -250,13 +250,16 @@ test('qualification preview pins the entire synthetic proposal and cannot send',
   const result = JSON.parse(run.stdout);
   assert.equal(result.live_inference_enabled, false);
   assert.equal(result.authorized_requests, 0);
-  assert.equal(result.proposal_sha256, '612c2a99dfd58830b11030fce62bb780c82458ab64bd43e9a7e5594eb71b6d84');
-  assert.equal(result.body_sha256, 'cd2cefb453d3111b12c2ec1a3ec72a248e75eb136c37c21dae640d25caf34a25');
+  assert.equal(result.proposal_sha256, '16a52cbbedfaeea323954b7ce8c59e522989d48e8645c9f49e636ea0277f7f9d');
+  assert.equal(result.body_sha256, 'a49e66054add723e9539fa843274f3d2f58c6d8426989a004b282099f5f3ca79');
   const hash = x => createHash('sha256').update(JSON.stringify(x)).digest('hex');
   assert.equal(hash(result.proposal), result.proposal_sha256);
   assert.equal(hash(result.proposal.body), result.body_sha256);
   assert.equal(result.proposal.body.store, false);
   assert.equal(result.proposal.body.stream, true);
+  assert.equal(Object.hasOwn(result.proposal.body, 'max_output_tokens'), false);
+  assert.equal(result.proposal.provider_output_token_cap, null);
+  assert.deepEqual(result.blockers, ['provider_output_limit_unsupported']);
   assert.equal(result.proposal.retries, 0);
   assert.equal(result.proposal.tools, 0);
   blockedReview('preview', 'arbitrary input');

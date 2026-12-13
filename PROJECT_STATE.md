@@ -30,7 +30,7 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 
 The [reviewed offline source](https://github.com/idmfrank/atomos/commit/653bde6e04c55f796724e37de1209af51234e7c2) passed the [manual release suite](https://github.com/idmfrank/atomos/actions/runs/49179351647/job/151288269072), including Chromium, disposable PAM, local and mock tasks, accounting, benchmarks and compiler checks. This evidence covers that source only. The current change adds a separate review command and synthetic tests. Run `node --test scripts/auth/protocol.test.mjs` for the focused check.
 
-The preview fixes a synthetic request and its limits. The optional read-only inspection checks linked reservation records without opening credentials. Neither operation establishes the account, settles usage, registers a host, grants a request or changes the running service. Live transport, durable approval and provider usage validation remain open. Keep real installation, account and recovery evidence private.
+The preview identifies a [plan route constraint](docs/inference-architecture.md#proposed-qualification-sequence). A per-request output token limit is unsupported. Local byte and time limits cannot guarantee a provider generation ceiling. The optional read-only inspection checks linked reservation records without opening credentials. Neither operation establishes the account, settles usage, registers a host, grants a request or changes the running service. Live transport, durable approval and provider usage validation remain open. Keep real installation, account and recovery evidence private.
 
 ## Operations and remaining gates
 

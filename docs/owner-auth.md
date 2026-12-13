@@ -22,7 +22,7 @@ Offline tests cover signed identity, callback/PKCE, refresh/revocation forms, en
 
 ## Offline qualification review
 
-Run `node scripts/auth/qualification-review.mjs preview` to see the fixed [qualification proposal](inference-architecture.md#proposed-qualification-sequence) and SHA-256 digests. No directory, token, model discovery or user text is needed. The command accepts no overrides.
+Run `node scripts/auth/qualification-review.mjs preview` to see the fixed [qualification proposal](inference-architecture.md#proposed-qualification-sequence) and SHA-256 digests. No directory, token, model discovery or user text is needed. The command accepts no overrides. Its output identifies the unsupported generation limit on the plan route.
 
 An owner with prior unresolved usage can check the original, idle Linux store with `node scripts/auth/qualification-review.mjs retained ABSOLUTE_PRIVATE_DIR`. Use the original location. Do not copy a profile or create another registration. The checker reads only the three linked reservation markers in the supported format. It checks file safety, common binding and request hashes, ordering, hash links and cumulative charges. It never opens the profile or host record. It reports only counts, retained planning units and fixed status fields. Keep this output private.
 
