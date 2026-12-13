@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**Next deliverable is offline accounting and recovery (Step 7).** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
+**Next deliverable is offline release qualification and rollback (Step 8).** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
 
 ## Progress
 
@@ -9,8 +9,8 @@
 | Durable task runtime | Implemented | Preserve queue, cancellation and restart limits as proposals are added. |
 | Authenticated LAN browser | Implemented for synthetic and opt-in local tasks | Exercise direct and mock report flows with disposable PAM and Chromium during release qualification. |
 | Scoped local execution | Implemented for explicit actions and the sample report command | Preserve the single-dispatch limit through interruption and recovery. |
-| Identity and policy | Report tasks bind the owner, agent, capability, limits and decision | Bind future accounting attempts to the same task identity. |
-| Reasoning and accounting | Scripted report proposals, offline text replay, admission and settlement exist | Exercise attempt limits, faults and unresolved usage before provider qualification. |
+| Identity and policy | Report tasks bind the owner, agent, capability, limits and decision | Verify both report routes after promotion and restart. |
+| Reasoning and accounting | Scripted proposals, replay and task-bound synthetic accounting exist | Require approved identity, pricing, transport and usage evidence before any live qualification. |
 | Graph memory | Scoped storage, retrieval, revision and recovery exist | Add bounded learning, correction and retention across derived records. |
 | Service administration | Deferred | Require a concrete task and independent disposable-service evidence before integration. |
 
@@ -24,13 +24,15 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 
 [Scripted report proposals](docs/inference-architecture.md#scripted-report-proposals) use the same worker and report policy. The allowed scenario displays verified evidence separately from a simulated explanation. The substitution scenario records a denial without dispatch. No provider credentials, transport or spending are involved.
 
+[Offline task attempts](docs/inference-architecture.md#offline-task-attempts) exercise call and cost reservations, simulated send, settlement and one-time delivery. Unknown usage survives cancellation and restart. The accounting fixture creates its own capped store and leaves existing worker, replay and account data unchanged. It has no browser or provider transport.
+
 ## Candidate validation
 
-The [merged policy baseline](https://github.com/idmfrank/atomos/commit/6768392b010d99d8476ae9d445d58a3788b9e94f) passed the [main publication check](https://github.com/idmfrank/atomos/actions/runs/49176094667). Its tree passed the [PR workspace tests](https://github.com/idmfrank/atomos/actions/runs/49175880284). The candidate adds bounded proposal decoding, queue, restart, denial and browser tests. See the PR for results.
+The [merged scripted report baseline](https://github.com/idmfrank/atomos/commit/f0e62c86d42babd374c95ff57bbb1bd507d6fe72) passed the [main publication check](https://github.com/idmfrank/atomos/actions/runs/49177204570). Its tree passed the [PR workspace tests](https://github.com/idmfrank/atomos/actions/runs/49177042501). The candidate adds offline task accounting and failure tests. See the PR for results.
 
 The verified runtime baseline is [a6c964d17fb5db266c36b0e9ae8c5e0eae380f37](https://github.com/idmfrank/atomos/commit/a6c964d17fb5db266c36b0e9ae8c5e0eae380f37). Its [hosted offline job](https://github.com/idmfrank/atomos/actions/runs/46224829260/job/141227411069) passed, including the workspace lease regression, isolated tools, task recovery, browser and PAM journeys, replay, accounting and compiler checks. Twenty hosted verified file-task completions recorded zero errors, p50 15.47 ms and p95 16.82 ms. Compare equivalent fixtures only.
 
-Release qualification of the direct and scripted report journeys, accounting fault tests and live qualification are pending. A quick PR check cannot establish release readiness. Record exact candidate checks and benchmark comparisons in the reviewed PR. Keep real installation and performance evidence private.
+The direct and scripted report journeys still require release qualification. Live qualification needs separate authorization. A quick PR check cannot establish release readiness. Record exact candidate checks and benchmark comparisons in the reviewed PR. Keep real installation and performance evidence private.
 
 ## Operations and remaining gates
 

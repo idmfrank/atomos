@@ -25,7 +25,18 @@ The next milestone is a useful task that succeeds with credentials absent. The b
 
 ## Immediate next step
 
-Step 7 will exercise [accounting and recovery](inference-architecture.md#requestaccounting-contract) with synthetic attempts. Bind each reservation to its task and attempt before a simulated send. Enforce call and cost limits. Test cancellation, interruption, restart and duplicate delivery before and after that boundary. Preserve unknown usage without replay or automatic refund. Keep direct reads and scripted proposals credential-free.
+Step 8 is the [offline release](resource-budget.md#offline-checks). Keep provider credentials absent throughout.
+
+1. Review the exact candidate and run manual offline qualification, including the disposable PAM and Chromium journeys. Record the source and run.
+2. Rehearse [backup, restore and rollback](lan-web.md#release-and-recovery) on isolated copies. Preserve the current installation, task history, account state and unresolved usage.
+3. After approval, promote the checksummed build with a separate local workspace and store. Verify login, a direct read, an allowed simulation and a denied substitution.
+4. Confirm restart, saved evidence, one dispatch per allowed read and no external inference. Keep installation details and device measurements private.
+
+## Step 7 regression cases
+
+- Bind each [synthetic reservation](inference-architecture.md#offline-task-attempts) to one task, attempt and set of bounds. Enforce call and cost ceilings at both task and store level.
+- Before send, cancellation or recovery voids the reservation. After send, unknown usage stays charged and blocks new attempts. Late usage can settle a charge without reviving delivery.
+- Exercise failed writes and process termination across reservation, send, settlement and delivery. An identical retry only retrieves the original phase.
 
 ## Step 6 regression cases
 

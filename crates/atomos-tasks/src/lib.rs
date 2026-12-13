@@ -17,6 +17,7 @@ pub const MAX_ACTIONS: i64 = 32;
 pub const MAX_ACTIVE_MS: i64 = 600_000;
 pub const ACTION_MS: i64 = 60_000;
 const SCHEMA: &str = include_str!("schema.sql");
+pub mod attempts;
 pub mod worker;
 #[cfg(feature = "local-tools")]
 pub mod local;
@@ -301,6 +302,16 @@ impl Runtime {
     /// Explicit fresh initialization. `store_bytes` bounds the main DB only;
     /// rollback journal and filesystem free-space reserves require deployment policy.
     pub fn initialize(dir: &Path, owner: &str, policy: &str, store_bytes: u64) -> Result<Self> {
+        Self::initialize_with_schema(dir, owner, policy, store_bytes, "")
+    }
+
+    fn initialize_with_schema(
+        dir: &Path,
+        owner: &str,
+        policy: &str,
+        store_bytes: u64,
+        extension: &str,
+    ) -> Result<Self> {
         token(owner, 64)?;
         token(policy, 64)?;
         if store_bytes % 4096 != 0 || !(65_536..=268_435_456).contains(&store_bytes) {
@@ -332,6 +343,9 @@ impl Runtime {
         configure(&c, pages)?;
         let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch(SCHEMA)?;
+        if !extension.is_empty() {
+            tx.execute_batch(extension)?;
+        }
         tx.execute(
             "INSERT INTO configuration VALUES(1,?1,?2,?3,0)",
             params![owner, policy, pages],

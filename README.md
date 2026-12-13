@@ -32,7 +32,11 @@ In the same local workspace, enter **Sample report status** and choose **Run sim
 
 Both scenarios use a fixed [offline script](docs/inference-architecture.md#scripted-report-proposals) with zero model calls. **Inspect** keeps the proposal, permission decision and actual outcome distinct across reloads.
 
-Next, test accounting and interruption recovery with offline fixtures. The [delivery stages](docs/agent-roadmap.md#delivery-stages) define what to prove before optionally qualifying GPT-6.3 Astra through the Responses API.
+## Offline accounting
+
+The [attempt simulation](docs/inference-architecture.md#offline-task-attempts) tests per-task and aggregate call and cost limits. It uses a separate disposable SQLite store with synthetic prices. A cancellation before a simulated send releases the hold. After a possible send, the hold survives restart until matching usage arrives. Direct and mock report tasks still make zero model calls.
+
+Next, qualify the reviewed offline release and rehearse rollback. The [delivery stages](docs/agent-roadmap.md#delivery-stages) define what to prove before optionally qualifying GPT-6.3 Astra through the Responses API.
 
 ## Development
 
