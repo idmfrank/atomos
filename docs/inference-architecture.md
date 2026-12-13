@@ -52,6 +52,10 @@ The fixture acknowledges one simulated delivery after recording it. It cannot gu
 
 ## Proposed qualification sequence
 
+The [offline preview](owner-auth.md#offline-qualification-review) fixes one arithmetic prompt, expected digit, model, low reasoning effort and proposed 64-token output limit. The proposal requests streaming without storage, a 30-second deadline and a 256 KiB response ceiling. It allows no redirects, retries, tools, private context or incremental spend. The [plan inference contract](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) requires a model available to the signed-in account. Verify each option and a conservative input bound before enabling any transport. Stop if a required limit is unsupported.
+
+The two hashes cover compact UTF-8 JSON in the emitted property order without a trailing newline, first the body and then the entire proposal including the body. These hashes identify the review content only. A future approval must also bind identity, task, budget, expiry and use count. Require a terminal completion with the expected answer, verified usage and a request reference for success. Treat a partial stream or missing usage as unresolved. Never replay a request just to recover a reference.
+
 1. Prove credential-free operation, one deterministic read and one mock proposal. Reject unregistered tools and unapproved arguments before execution.
 2. Reserve conservative input, cache, output including reasoning, and applicable tool costs against task and aggregate limits atomically. Stop when price bounds, authorization or budget are unavailable. Distinguish reported usage from estimates and unresolved reservations. Local checks cannot guarantee a provider billing ceiling.
 3. After owner review, qualify one minimal synthetic request. Record its outcome and request reference. Require separate authorization for a complete two-request exchange with one local tool call. Recheck the exact follow-up evidence before sending it. Stop on cancellation or ambiguous usage.
