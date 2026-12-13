@@ -1,6 +1,6 @@
 # Current deployment and agent operations
 
-Current source includes a maintenance local/mock CLI and an authenticated synthetic web-agent service. Deployment state is private; source changes do not install or activate capabilities. [State](../PROJECT_STATE.md) | [Roadmap](agent-roadmap.md).
+Current source includes a maintenance local/mock CLI and an authenticated web service with synthetic and opt-in typed file tasks. Deployment state is private; source changes do not install or activate capabilities. [State](../PROJECT_STATE.md) | [Roadmap](agent-roadmap.md).
 
 ## Installed layout
 
@@ -9,6 +9,8 @@ Use a private versioned release directory, a selected-current link and owner-loc
 Existing tmux can retain a CLI across SSH disconnects. Ctrl-b then d detaches; `/quit` exits and may end the last pane. The separate worker/web runtime supplies durable synthetic tasks and supervision; tmux alone does not.
 
 ## Development and release
+
+Follow the [release checks](resource-budget.md#offline-checks) and [web activation and rollback procedure](lan-web.md#release-and-recovery). Record the tested source, build flags, artifact checksum and recovery point in a private manifest.
 
 Prepared Linux needs current Rust/Cargo (task library minimum 1.77), compiler, pkg-config, SQLite development libraries, Python, Node and measurement tools. No speech engines, desktop stack or extra resident service. Provision dependencies explicitly, then run offline regressions and scale/recovery on the reviewed commit. Node auth tests use synthetic fixtures, not accounts or a decoder executable.
 

@@ -5,7 +5,7 @@ One always-running local agent on existing Linux, with one owner using authentic
 | Component | Responsibility | Status |
 | --- | --- | --- |
 | Task/service runtime | Durable goals, action IDs, bounded queue, cancellation, restart reconciliation | Synthetic persistence/actor and opt-in durable local-file worker implemented; authenticated LAN adapter supports both modes |
-| LAN web | Owner login, synthetic tasks/actions, cancel/resume, activity and reconnect | Implemented for synthetic work; approvals/knowledge controls unavailable |
+| LAN web | Owner login, tasks, cancel/resume, activity and reconnect | Synthetic and scoped file actions implemented. Approval and knowledge controls pending |
 | Executor | Local policy checks, bounded tools, mediated administration, verification/recovery | Isolated workspace tools and durable task/browser wiring implemented; administration pending |
 | Learning | Scoped observations, consolidation, provenance, retention/derived deletion | Planned |
 | Memory | SQLite/FTS5 identity, typed facts/relationships, source/revisions, retrieval/recovery | Foundations implemented; automatic learning planned |
@@ -21,6 +21,14 @@ Submitting work assigns a durable identity. Reconnect reads existing state witho
 
 Keep web handling unprivileged. Separate administrative execution and external authority: unrestricted root cannot be claimed as confined by application checks. Protect SSH and recovery resources. Test bypass/failure cases on disposable hosts before enabling administration.
 
+## Planned command and reasoning path
+
+The browser submits a goal and an idempotency key. The runtime derives the owner from the session and binds a task-scoped agent, permitted fixture, action, policy version and limits. A deterministic command can go directly to policy evaluation. A reasoning request can use an explicitly selected mock or, after separate qualification, an authorized provider. Both routes must pass the same local checks before dispatch.
+
+Resolve the fixture identifier in trusted code. Accept only a bounded, typed proposal. Record the decision and task identity even for refusals. The existing worker records intent, executes and independently verifies an allowed action. Show the route, source, outcome and usage status to the owner. Treat sending tool evidence back to a provider as a fresh disclosure decision.
+
+Use the existing task states and SQLite migrations for any extra attempt references. Link the task to its accounting reservation before dispatch. On restart reconcile by task and attempt ID. Keep ambiguous work interrupted until there is evidence to settle it. See [reasoning and accounting](inference-architecture.md).
+
 ## Learning and persistence
 
 Interactions/verified outcomes feed bounded learning queues. Host/network observations follow configured scope. Separate rotating raw evidence from graph assertions, procedures and task metadata. Keep source, time, confidence, sensitivity, retention and derivation links. Data/model output never grants authority.
@@ -33,4 +41,4 @@ Only approved external paths may disclose context or invoke inference. Subproces
 
 ## Local tool process
 
-The [Step 4a executor](local-tools.md) is a one-request Rust process with mandatory openat2, Landlock V3 and seccomp, typed filesystem operations, explicit quotas, recoverable writes and read-only aggregate inspection. The [opt-in durable worker](durable-local-tasks.md) launches the pinned ELF through pipes after committing scoped intent. Child entry clears capabilities/descriptors and binds process death to its parent; mandatory kernel isolation still follows. Its direct SDK is read-only verification infrastructure, not an isolation boundary. Service administration remains unimplemented.
+The [Scoped file executor](local-tools.md) is a one-request Rust process with mandatory openat2, Landlock V3 and seccomp, typed filesystem operations, explicit quotas, recoverable writes and read-only aggregate inspection. The [opt-in durable worker](durable-local-tasks.md) launches the pinned ELF through pipes after committing scoped intent. Child entry clears capabilities/descriptors and binds process death to its parent; mandatory kernel isolation still follows. Its direct SDK is read-only verification infrastructure, not an isolation boundary. Service administration remains unimplemented.

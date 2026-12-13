@@ -20,6 +20,8 @@ Use the approved remote development checkout or hosted CI for builds, tests and 
 - Preserve zero incremental inference spending, bounded local operation, privacy and correctness. No unofficial access or paid fallback.
 - Keep runtime independent of interface/model. Data/model output cannot grant authority.
 - Freeze a reference before behavioral changes; compare equivalent inputs/state/durability and independent expected outputs/facts/usage. Never weaken assertions. Temporary Git-history references for tests are allowed; do not retain archives in the branch.
+- Follow the [delivery stages](docs/agent-roadmap.md#delivery-stages). Start with one verified, read-only command. Keep local, mock and approved live results distinguishable. Defer privileged administration until a specific use case has isolated acceptance evidence.
+- Use focused development checks. Run [release qualification](docs/resource-budget.md#offline-checks) on the exact reviewed candidate and record the source and run. Routine CI success alone cannot qualify a release.
 - Use synthetic offline fixtures. Never duplicate live requests/billing/side effects for verification. Run appropriate regression and scale checks on reviewed commits.
 - Identify the backing filesystem before durability measurements; tmpfs is not device evidence. Preserve synchronization; report errors, counts, pending checks and exact provenance.
 - Bytes are not tokens; retrieval correctness is not general model quality; process RSS is not whole-device memory/power.

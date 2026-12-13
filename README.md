@@ -1,55 +1,34 @@
 # AtomOS
 
-An always-running local agent with a LAN browser interface, persistent graph memory, broad control of its dedicated Linux device and optional external reasoning.
+AtomOS is a local-first agent runtime for Linux. One owner uses a private browser to submit work, inspect the evidence and pick up a task after reconnecting. Rust handles execution and policy. SQLite stores durable tasks and graph memory.
 
-AtomOS will learn from owner interactions, verified task results and scoped system/network observations. Linux supplies the operating system. Shared Rust interfaces own tasks, memory, permissions, execution and accounting; model reasoning is an optional resource. External effects require approval or an approved standing policy. Target zero incremental inference spending with no paid fallback.
+[Roadmap](docs/agent-roadmap.md) · [Current state](PROJECT_STATE.md) · [Architecture](docs/architecture.md) · [MVP acceptance](docs/mvp-contract.md) · [Security](docs/threat-model.md)
 
-[MVP contract](docs/mvp-contract.md) | [Roadmap](docs/agent-roadmap.md) | [Architecture](docs/architecture.md) | [Current state](PROJECT_STATE.md) | [Memory](docs/amg-architecture.md) | [Security](docs/threat-model.md)
+## What works today
 
-## Current implementation
+- The [LAN web interface](docs/lan-web.md) supports HTTPS, OS authentication through PAM, protected sessions, task history, cancellation and reconnect.
+- The [worker](docs/worker-service.md) runs a synthetic task or, when explicitly configured, [typed local actions](docs/durable-local-tasks.md). Local mode uses a separate store, a scoped workspace and [isolated file tools](docs/local-tools.md). It records intent before execution and verifies results before reporting success.
+- [Graph memory](docs/amg-architecture.md) supports scoped retrieval, provenance, corrections, deletion and recovery. The [maintenance CLI](docs/cli-session-contract.md) supports bounded local and mock sessions.
+- [Inference foundations](docs/inference-architecture.md) support offline response replay, request admission and usage accounting. The [owner utility](docs/owner-auth.md) handles authentication and model discovery separately.
 
-- Local/mock text CLI and bounded sessions; the CLI remains a maintenance interface.
-- [Durable tasks and worker](docs/worker-service.md): persistent identities, bounded queue, intent/effect/verification, cancellation and recovery, with a synthetic actor and supervised local control process. The synthetic recipe remains separate from opt-in verified local-file actions.
-- [Authenticated LAN web](docs/lan-web.md): HTTPS, Linux owner login through PAM, protected sessions, task/activity/action inspection, cancellation and reconnect around the synthetic worker. Opt-in [durable local file tasks](docs/durable-local-tasks.md) add a separate scoped store; source changes install no listener.
-- [Bounded local tools](docs/local-tools.md): private workspace files and aggregate system inspection under mandatory Linux isolation, connected through an opt-in durable worker and browser/API. No administration or natural-language planner.
-- SQLite/FTS5 memory graph with owner scope, typed facts/relationships, source IDs, correction, deletion, scoped retrieval, integrity checks and logical recovery.
-- Offline inference broker, strict/extended response decoding, durable request-bound admission, usage settlement and conservative handling of unknown usage.
-- Explicit [owner-run authentication utility](docs/owner-auth.md) with encrypted credentials and model discovery. No production inference connection.
+The current browser submits explicit actions. Free-form planning, automatic learning, service administration and live model calls are pending.
 
-The task library/worker is separate from the text CLI. The synthetic LAN web control plane is implemented; the administrative executor, natural-language planner, learning pipeline, packet observation and local model are not yet implemented. Synthetic mode executes a fixed counter fixture; local mode executes explicit typed workspace actions. Neither interprets natural-language goals. Mock responses are not evidence of intelligence. Source cleanup removes voice runtime/adapters and obsolete one-shot inference tools; voice communication is outside the project. Existing data formats remain readable without rewriting owner stores.
+## Next demonstration
 
-## Product contract
+Ask **“Show the status in the sample report.”** A small set of supported commands will resolve to one registered, read-only fixture. The browser will show the verified status, the evidence and zero provider calls. An ambiguous request should prompt for clarification.
 
-- One owner, one dedicated Linux device and initially one active task.
-- Browser access within the local network only, with HTTPS, owner authentication, explicit address/subnet restrictions and browser request protections.
-- Continuous availability independent of browser connections, bounded event-driven learning and safe restart reconciliation.
-- Standing local administrative authority, mediated privileges, verified outcomes, cancellation and protected SSH/recovery.
-- Approval or a bounded standing policy before external effects/disclosures, including inference and tool-initiated network activity.
-- Provenance-aware graph learning, inspect/correct/forget controls, rotating observations and deletion of derived knowledge.
-- Local rules, retrieval and useful benchmark-selected local models before external reasoning. No idle remote inference or automatic model training.
+Then exercise a mock provider through the same policy and task controls. An allowed read should succeed once. A request for another file should produce an audited denial. Reconnecting should retrieve the same task. The [delivery stages](docs/agent-roadmap.md#delivery-stages) define what to prove before optionally qualifying GPT-6.3 Astra through the Responses API.
 
-Use the existing host. Determine capacity, free space and filesystem privately before configuring quotas. Do not publish deployment inventory. More disk does not justify indefinite packet/transcript retention. Learn first from interactions and verified outcomes, then host events and own connection metadata. Packet content needs configured scope, exclusions, privileges and retention; do not assume whole-LAN visibility.
+## Development
 
-## Build and offline checks
-
-On prepared Linux with Rust 1.95 for web/workspace builds (task library minimum 1.77), SQLite and PAM development libraries, libclang, pkg-config, Python and Node:
+Use a prepared Linux development environment with Rust 1.95 for the workspace, SQLite and PAM development libraries, libclang, pkg-config, Python and Node.js. Keep the checkout, test stores and installed release separate. Fetch locked dependencies during provisioning.
 
 ```bash
 cargo fetch --locked
-bash scripts/test.sh
-bash scripts/test-responses.sh
-node --test scripts/auth/protocol.test.mjs
-bash scripts/test-atomic-admission.sh
-bash scripts/test-session.sh
-bash scripts/test-task-service.sh
-bash scripts/test-web.sh
-bash scripts/test-tools.sh
-bash scripts/test-local-tasks.sh
-bash scripts/benchmark-local-tasks.sh
-bash scripts/benchmark-tools.sh
+cargo test --locked --offline --workspace --features atomos-core/atomic-admission
 ```
 
-Provisioning is explicit. Tests do not need real credentials, inference or capture privileges. See [resources](docs/resource-budget.md) and [operations](docs/linux-cli-deployment.md). Evidence for the final candidate belongs in PROJECT_STATE.
+For scoped file and task changes, run `bash scripts/test-local-tasks.sh`. See [validation and benchmarks](docs/resource-budget.md#offline-checks) for the other suites. Automated checks use synthetic data and require no provider credentials. Routine pull requests avoid full release qualification.
 
 ## Maintenance CLI
 
@@ -57,16 +36,10 @@ Provisioning is explicit. Tests do not need real credentials, inference or captu
 cargo run --locked --offline -p atomos-cli --bin atomos -- --session
 ```
 
-Use `/help`, `/status`, `/clear`, `/quit`. Default is local/mock. Explicit memory changes use atomos-memory; conversation memory is read-only. [Text contract](docs/cli-session-contract.md).
+Use `/help`, `/status`, `/clear` and `/quit`. The default session is local/mock. Conversation memory is read-only. Use the memory administration tool for explicit changes.
 
-## Delivery
+## Operating boundaries
 
-The [MVP contract](docs/mvp-contract.md) defines supported journeys, local/external authority, durable tasks, retention, initial work bounds and acceptance gates A01-A13. It is the specification; full local agency, learning and integrated acceptance remain incomplete. The first MVP must work locally without a provider connection.
+Start with one active task and a bounded queue. Keep local operation useful with inference disabled. External requests require an approved destination, payload, purpose and spending limit. Never infer authority from a prompt or tool result. The full [local-agent acceptance gates](docs/mvp-contract.md#acceptance-gates) include independent reasoning, learning, recovery and device qualification.
 
-Follow the [roadmap](docs/agent-roadmap.md): cleanup, durable tasks and synthetic worker/service, LAN browser, verified local execution, continuous graph learning, measured local reasoning, optional external augmentation and sustained acceptance.
-
-Voice, custom kernels, public hosting, multi-user operation, unbounded surveillance and automatic model training are outside scope. Repository history holds prior implementations/evidence; active documentation describes the current project only.
-
-## Current validation
-
-The merged isolated-tool baseline passed [main CI](https://github.com/idmfrank/atomos/actions/runs/46213598235). The durable local-task candidate adds independent file/recovery checks, interrupted-process tests and hosted real-login/browser file journeys. Candidate evidence is tracked in [current state](PROJECT_STATE.md). Only hosted fixture measurements/screenshots may be published. Natural-language reasoning, learning, administration and full deployment qualification remain pending; actual deployment inventory/evidence stays private.
+Use [generic operations guidance](docs/lan-web.md#configuration-and-operations). Keep deployment identifiers, credentials, configuration and measurements private.

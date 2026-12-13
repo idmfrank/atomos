@@ -1,6 +1,6 @@
 # Durable local task execution
 
-Step 4b connects [isolated tools](local-tools.md) to persistent tasks and an opt-in authenticated browser mode. It adds real file effects, not natural-language reasoning or administration. [State](../PROJECT_STATE.md) | [Task store](task-runtime.md) | [Web](lan-web.md).
+The worker connects [isolated tools](local-tools.md) to persistent tasks and an opt-in authenticated browser mode. It executes typed file operations. [State](../PROJECT_STATE.md) | [Task store](task-runtime.md) | [Web](lan-web.md).
 
 ## Authority and configuration
 

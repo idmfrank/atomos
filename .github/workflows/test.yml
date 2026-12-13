@@ -1,13 +1,48 @@
-name: Offline Rust tests
+name: AtomOS checks
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: atomos-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   offline:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check public text and metadata
+        run: python3 scripts/check-publication.py
+      - name: Test runtime changes on reviewable pull requests
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # The PR merge checkout includes its base parent. Deletions count too.
+          if git diff --quiet --no-renames "$BASE_SHA" HEAD -- . ':(exclude)*.md' ':(exclude).github/workflows/*.yml' ':(exclude).github/workflows/*.yaml'; then
+            echo "Documentation or workflow changes only."
+            exit 0
+          fi
+          rustup toolchain install 1.95.0 --profile minimal
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpam0g-dev libclang-dev
+          cargo +1.95.0 fetch --locked
+          cargo +1.95.0 test --locked --offline --workspace --features atomos-core/atomic-admission
+
+  release:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
