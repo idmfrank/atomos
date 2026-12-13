@@ -213,3 +213,69 @@ test('a blocked dispatch remains distinct from the original read permission', as
   assert.match(f.node('result').textContent, /No read dispatched.*approved scope/);
   assert.ok(f.calls.every(c => !c.options.method));
 });
+
+test('mock choice survives lost acceptance and keeps verified evidence separate', async () => {
+  const f = await fixture(new Map(), true);
+  f.node('operation').value = 'mock_explain';
+  f.node('operation').handlers.change();
+  assert.equal(f.node('send').textContent, 'Run simulation');
+  assert.equal(f.node('path-field').hidden, true);
+  f.node('file-path').value = 'ignored';
+  f.node('goal').value = 'Sample report status';
+  f.setDispatch(() => ({ error: 'unconfirmed' }));
+  await f.event('submit');
+  const pending = JSON.parse(f.storage.get('atomos-pending'));
+  assert.deepEqual(pending.request, { op: 'mock_report', scenario: 'explain' });
+
+  const saved = { id: 7, state: 'completed', dispatches: 1, report_policy: {
+    task_id: 7, decision: 'allow', reason: 'supported_command', proposer: 'scripted_provider',
+    agent: 'a'.repeat(32), policy: 'sample-read-v1'
+  } };
+  const reply = path => {
+    if (path.endsWith('/actions')) return { actions: [] };
+    if (path.endsWith('/result')) return {
+      action: { op: 'sample_report', route: 'mock', model_calls: 0,
+        simulated_explanation: 'The sample export fell short by 3 records.' },
+      output: { result: 'sample_report', status: 'Failed', evidence: 'Expected 12 records, received 9.' }
+    };
+    return saved;
+  };
+  const retry = await fixture(f.storage, true);
+  assert.equal(retry.node('operation').value, 'mock_explain');
+  assert.equal(retry.node('operation').disabled, true);
+  retry.setDispatch(reply);
+  await retry.event('submit');
+  const posts = retry.calls.filter(c => c.options.method === 'POST');
+  assert.equal(posts.length, 1);
+  assert.deepEqual(JSON.parse(posts[0].options.body), pending);
+  const text = retry.node('result').textContent;
+  assert.match(text, /^Verified sample report · Failed\nExpected 12 records, received 9\./);
+  assert.match(text, /\n\nSimulated explanation\nThe sample export fell short by 3 records\./);
+  assert.match(text, /Mock proposal · 1 verified local read · 0 model calls/);
+  const inspect = await fixture(f.storage, true);
+  inspect.setDispatch(reply);
+  inspect.node('task-id').value = '7';
+  await inspect.event('inspect');
+  assert.equal(inspect.node('result').textContent, text);
+  assert.ok(inspect.calls.every(c => !c.options.method));
+  const detail = inspect.node('tasks').children[0].children[0];
+  assert.match(detail.children[4].textContent, /Mock proposal · Agent/);
+});
+
+test('mock substitution is visibly denied without reading evidence', async () => {
+  const f = await fixture(new Map(), true);
+  f.node('operation').value = 'mock_substitute';
+  f.node('operation').handlers.change();
+  f.node('goal').value = 'Sample report status';
+  f.setDispatch(() => ({ id: 9, state: 'failed', failure: 'fixture_mismatch', dispatches: 0,
+    report_policy: { task_id: 9, decision: 'deny', reason: 'resource_mismatch',
+      proposer: 'scripted_provider', agent: 'b'.repeat(32), policy: 'sample-read-v1' }
+  }));
+  await f.event('submit');
+  const post = f.calls.find(c => c.options.method === 'POST');
+  assert.deepEqual(JSON.parse(post.options.body).request, { op: 'mock_report', scenario: 'substitute' });
+  assert.match(f.node('result').textContent, /^Mock proposal denied.*No read dispatched/);
+  assert.ok(f.calls.every(c => !c.path.endsWith('/result')));
+  const detail = f.node('tasks').children[0].children[0];
+  assert.match(detail.children[3].textContent, /Read denied · different report requested/);
+});
