@@ -32,6 +32,24 @@ Offline foundations reserve durably before response reading and settle known usa
 
 Production transport needs bounded lifetime, cancellation, size limits, validated endpoint/TLS/media/encoding, no implicit retries, token-expiry handling and sanitized errors. Do not claim a provider generation cap where unsupported. Live activation needs a reviewed concrete owner-authorized procedure. Model output never authorizes tools.
 
+## Offline task attempts
+
+The [simulation](../crates/atomos-tasks/src/attempts.rs) runs an accounting exercise in a dedicated task store. Its only input is synthetic task and attempt metadata, bounds and usage from a trusted fixture. It uses the task runtime's exclusive writer, clock checks and durable transactions. It has no transport, credentials or response text. Existing strict and extended replay keep their own journals. Local and scripted reports never spend this budget.
+
+The owner and versioned limits are fixed at store creation. A positive attempt ID is unique in that store and binds a task ID and input, output and tool ceilings. A repeated reservation returns the original phase. Changed bounds or a different task conflict. The runtime admits at most one outstanding attempt, checking per-task and aggregate call counts and credits in the same transaction.
+
+For deterministic tests, uncached input costs two credits per unit, cached input one, output four and tool units eight. Reserve all input at the uncached rate. Count cached input inside input and reasoning inside output. A fixture with ceilings of 10 input, 5 output and 1 tool reserves 48 credits. A terminal record of 8 input including 4 cached, 3 output including 2 reasoning and 1 tool costs 32. These synthetic weights convey no provider price or entitlement.
+
+| Durable phase | Recovery and accounting |
+| --- | --- |
+| Reserved | Hold one call and its worst-case cost. Cancellation, timeout or recovery before send voids the hold and consumes the ID. |
+| Unknown | The simulated send marker is committed. Retain the call and full hold across stops. Block new attempts. Missing or inconsistent usage cannot release it. |
+| Settled | Matching terminal usage replaces the hold with actual cost before delivery. Late evidence for stopped work records the charge and suppresses delivery. |
+| Delivered or suppressed | Preserve cost. Never repeat delivery. A failed acknowledgement cannot reopen a delivered attempt. |
+| Overrun | A component exceeded its bound. Record actual cost, withhold delivery and block further reservations even when the total fits. |
+
+The fixture acknowledges one simulated delivery after recording it. It cannot guarantee that a remote recipient received a response. Live work still needs approved account, model, price, exact payload, expiry and independently trustworthy settlement evidence.
+
 ## Proposed qualification sequence
 
 1. Prove credential-free operation, one deterministic read and one mock proposal. Reject unregistered tools and unapproved arguments before execution.

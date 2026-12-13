@@ -29,7 +29,7 @@ The local web adapter requires the authenticated owner configuration to match th
 
 Resolve the fixture identifier in trusted code. Accept only a bounded, typed proposal. Record the decision and task identity even for refusals. The existing worker records intent, executes and independently verifies an allowed action. Show the route, source, outcome and usage status to the owner. Treat sending tool evidence back to a provider as a fresh disclosure decision.
 
-Use the existing task states and SQLite migrations for any extra attempt references. Link the task to its accounting reservation before dispatch. On restart reconcile by task and attempt ID. Keep ambiguous work interrupted until there is evidence to settle it. See [reasoning and accounting](inference-architecture.md).
+The [offline attempt simulation](inference-architecture.md#offline-task-attempts) commits a task-bound reservation before a simulated send in a dedicated SQLite store. The send marker makes usage uncertain until settlement. Recovery never sends or delivers work. Existing report flows and replay journals remain independent. A future provider adapter must bind the complete authorized request and handle actual usage evidence.
 
 ## Learning and persistence
 

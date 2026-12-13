@@ -48,4 +48,6 @@ The local worker binds each report decision to the store owner, task, agent, com
 
 The [scripted provider](inference-architecture.md#scripted-report-proposals) receives a fixed scenario and has no tool handle. A typed proposal alone grants no authority. The worker checks the declared command, proposed resource and task binding before executing the fixed sample read. An invalid proposal or a substituted resource cannot fall back to a direct action. Simulation text never establishes verification.
 
+The [accounting exercise](inference-architecture.md#offline-task-attempts) trusts synthetic terminal counts supplied by its test driver. Browser content and model output cannot supply that evidence. The simulation does not open private replay journals or authorize any external action. Live settlement must verify the account and provider request identity before releasing a hold.
+
 A model proposal cannot expand the task scope. Revalidate the exact destination, payload, expiry and remaining allowance before a follow-up request. A permission to read locally cannot authorize sending the result externally. See [inference controls](inference-architecture.md).

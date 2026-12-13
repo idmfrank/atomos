@@ -22,6 +22,12 @@ After every open, mutating calls are blocked until explicit `recover`. Recovery 
 
 Caller-supplied nonnegative timestamps must not precede the last durable accepted timestamp. They make tests deterministic but are not an authenticated clock. Production adapters must supply reviewed time/policy inputs, not browser-provided timestamps. Task execution limit: 32 dispatches and 600,000 ms; ordinary fixture effect deadline: 60,000 ms from intent. Approval waiting is excluded. Task-time, dispatch-limit, action-deadline and fixture-mismatch failures retain their category across restart. Budget exhaustion fails durably before further effect; already committed effects are not refunded.
 
+## Synthetic attempt recovery
+
+[Simulation](inference-architecture.md#offline-task-attempts) initializes a separate versioned store. Only that store adds the [attempt table and trigger](../crates/atomos-tasks/src/attempts.sql) in the initial schema transaction. No migration or reset is required for existing worker stores. The ordinary task action count and simulated call count are independent.
+
+Opening the simulation checks the owner, limits and schema and performs task recovery. Leaving the running state closes any unsent reservation or suppresses any pending settled delivery in the same transaction. Unknown usage remains outstanding. The task stays interrupted or cancelled even if matching usage arrives later. Reopen a failed writer before relying on persisted status.
+
 ## Storage and trust
 
 Linux canonical owner-private directory (0700), regular owner-private files (0600), one hard link, no symlink paths/sidecars; application/schema IDs, owner/policy, quick integrity and foreign keys checked on open. Unexpected WAL/SHM files are rejected. Main DB cap is 64 KiB to 256 MiB in 4 KiB pages, fixed at initialization. It does not bound rollback journal bytes, total filesystem use or free-space reserve. Those deployment controls remain required. No store reset, repair, forgetting, migration or automatic deletion interface is added.
