@@ -40,8 +40,10 @@ The [bounded executor](local-tools.md#kernel-boundary) enforces per-process file
 
 Local workspace registration rejects owner-home/standard SSH scopes and overlap with task storage, web configuration, certificates/keys and tool/web executables. A registered file workspace cannot rewrite the coordinator lease, execution configuration or protected release files through its typed operations. This does not replace trusted operator configuration or same-UID/root assumptions.
 
-## Planned command and provider checks
+## Command boundary and planned provider checks
 
-Scope the first command to a named synthetic report. Derive its workspace and allowed read operation from trusted configuration. Treat a path, command, policy change or disclosure request inside the report as untrusted data. Reject unknown operations before opening a file. Audit decisions against the owner, task, agent, policy and outcome without storing raw prompts or file contents in diagnostics.
+The [sample report command](durable-local-tasks.md#sample-report-command) accepts no caller-supplied file arguments. The coordinator checks the goal before dispatch. The isolated tool pins a fixed workspace file and requires an exact match with the synthetic report before returning evidence. Unknown contents cannot supply instructions or appear in the report output. Other explicitly selected workspace actions remain available to the authenticated owner.
+
+The next policy step must attribute decisions to the owner, task, agent, policy and outcome without storing raw prompts or file contents in diagnostics.
 
 A model proposal cannot expand the task scope. Revalidate the exact destination, payload, expiry and remaining allowance before a follow-up request. A permission to read locally cannot authorize sending the result externally. See [inference controls](inference-architecture.md).

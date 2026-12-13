@@ -1,0 +1,3 @@
+Job: Sample export
+Status: Failed
+Evidence: Expected 12 records, received 9.

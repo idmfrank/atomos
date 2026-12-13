@@ -62,6 +62,7 @@ impl std::error::Error for Error {}
 pub enum Request {
     Initialize {},
     Inspect {},
+    SampleReport {},
     List {
         path: String,
     },
@@ -113,6 +114,10 @@ pub struct Entry {
 #[serde(tag = "result", rename_all = "snake_case")]
 pub enum Output {
     Initialized,
+    SampleReport {
+        status: String,
+        evidence: String,
+    },
     Inspection {
         workspace_available_bytes: u64,
         workspace_total_bytes: u64,

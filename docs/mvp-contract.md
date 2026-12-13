@@ -110,4 +110,4 @@ These are acceptance fixtures to implement, not passing results. Add unseen para
 
 ## Next implementation handoff
 
-The [next task](agent-roadmap.md#immediate-next-step) builds on the authenticated browser and [durable scoped file tasks](durable-local-tasks.md). Demonstrate one supported command and one independent outcome check before introducing model proposals. Keep A01–A13 as the full acceptance criteria. The report demonstration and any separately qualified provider exchange cover only part of that contract.
+The [next task](agent-roadmap.md#immediate-next-step) builds on the authenticated browser and [durable scoped file tasks](durable-local-tasks.md). Bind a task-scoped agent identity to the verified report command and audit allowed and denied decisions before introducing model proposals. Keep A01–A13 as the full acceptance criteria. The report demonstration and any separately qualified provider exchange cover only part of that contract.

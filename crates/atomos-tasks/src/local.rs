@@ -411,7 +411,7 @@ pub(crate) fn request(req: &Request) -> Result<String> {
     }
     match req {
         Request::Initialize {} => return Err(Error::Invalid),
-        Request::Inspect {} => {}
+        Request::Inspect {} | Request::SampleReport {} => {}
         Request::Read { path: p } | Request::Mkdir { path: p } => path(p)?,
         Request::List { path: p } => {
             if p != "." {
@@ -480,6 +480,18 @@ pub(crate) fn request(req: &Request) -> Result<String> {
     Ok(s)
 }
 
+fn report_command(goal: &str) -> bool {
+    let normalized = goal.split_whitespace().collect::<Vec<_>>().join(" ");
+    let command = normalized.strip_suffix(['.', '?']).unwrap_or(&normalized);
+    [
+        "show the status in the sample report",
+        "what is the status of the sample report",
+        "sample report status",
+    ]
+    .iter()
+    .any(|phrase| command.eq_ignore_ascii_case(phrase))
+}
+
 impl Runtime {
     fn local_submit(
         &mut self,
@@ -502,19 +514,47 @@ impl Runtime {
             return Err(Error::Invalid);
         }
         let wire = request(req)?;
-        self.write(now,|c|{
-   let prior:Option<i64>=c.query_row("SELECT id FROM task WHERE submission_key=?1",[key],|r|r.get(0)).optional()?;
-   if let Some(id)=prior {
-    let t=task(c,id)?;let p:Option<(String,String)>=c.query_row("SELECT binding,request FROM local_plan WHERE task_id=?1",[id],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
-    return if t.goal==goal && p==Some((scope.binding.clone(),wire.clone())) {Ok(t)}else{Err(Error::Conflict)}
-   }
-   let n:i64=c.query_row("SELECT count(*) FROM task WHERE state IN ('queued','waiting_approval','interrupted')",[],|r|r.get(0))?;
-   if n>=MAX_PENDING{return Err(Error::Capacity)}
-   c.execute("INSERT INTO task(submission_key,goal,state) VALUES(?1,?2,'queued')",params![key,goal])?;
-   let id=c.last_insert_rowid();
-   c.execute("INSERT INTO local_plan VALUES(?1,?2,?3)",params![id,scope.binding,wire])?;
-   transition(c,id,State::Queued,now)?;task(c,id)
-  })
+        let deny = matches!(req, Request::SampleReport {}) && !report_command(goal);
+        self.write(now, |c| {
+            let prior: Option<i64> = c
+                .query_row("SELECT id FROM task WHERE submission_key=?1", [key], |r| r.get(0))
+                .optional()?;
+            if let Some(id) = prior {
+                let existing = task(c, id)?;
+                let plan: Option<(String, String)> = c
+                    .query_row(
+                        "SELECT binding,request FROM local_plan WHERE task_id=?1",
+                        [id],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                if existing.goal != goal || plan != Some((scope.binding.clone(), wire)) {
+                    return Err(Error::Conflict);
+                }
+                return Ok(existing);
+            }
+            let pending: i64 = c.query_row(
+                "SELECT count(*) FROM task WHERE state IN ('queued','waiting_approval','interrupted')",
+                [],
+                |r| r.get(0),
+            )?;
+            if pending >= MAX_PENDING {
+                return Err(Error::Capacity);
+            }
+            c.execute(
+                "INSERT INTO task(submission_key,goal,state) VALUES(?1,?2,'queued')",
+                params![key, goal],
+            )?;
+            let id = c.last_insert_rowid();
+            c.execute("INSERT INTO local_plan VALUES(?1,?2,?3)", params![id, scope.binding, wire])?;
+            if deny {
+                // Persist the refusal under this key without making the task runnable.
+                fail(c, id, "fixture_mismatch", now)?;
+            } else {
+                transition(c, id, State::Queued, now)?;
+            }
+            task(c, id)
+        })
     }
     fn recorded_summary(&self, id: i64) -> Result<Value> {
         if !self.is_local(id)? {
@@ -535,6 +575,9 @@ impl Runtime {
             || !op.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
         {
             return Err(Error::Invalid);
+        }
+        if op == "sample_report" {
+            return Ok(json!({"op":op,"route":"local","model_calls":0}));
         }
         let mut summary = json!({"op":op});
         for (field, max) in [("path", 256), ("destination", 256), ("name_contains", 64)] {
@@ -754,6 +797,18 @@ impl Running {
         if let Some(status) = self.child.try_wait()? {
             drain(&mut self.output, &mut self.out, 65536 - self.err.len())?;
             drain(&mut self.error, &mut self.err, 65536 - self.out.len())?;
+            if status.code() == Some(1) && self.err.is_empty() {
+                // Only an explicit workspace refusal is conclusive. A killed or
+                // malformed child still takes the uncertain recovery path.
+                if let Ok(reply) = serde_json::from_slice::<Value>(&self.out) {
+                    if ["denied", "missing", "capacity", "conflict"]
+                        .iter()
+                        .any(|reason| reply == json!({"ok":false,"error":reason}))
+                    {
+                        return Err(Error::Invalid);
+                    }
+                }
+            }
             if !status.success() || !self.err.is_empty() {
                 return Err(Error::Ambiguous);
             }
@@ -972,9 +1027,25 @@ fn run(
                         r.local_dispatch_allowed(id, a, clock.now()?)?;
                         Phase::Run(a, Running::start(&scope, &req)?)
                     }
-                    Phase::Run(a, mut process) => match process.poll()? {
-                        None => Phase::Run(a, process),
-                        Some(out) => {
+                    Phase::Run(a, mut process) => match process.poll() {
+                        Err(Error::Invalid) if matches!(req, Request::SampleReport {}) => {
+                            let now = clock.now()?;
+                            r.local_dispatch_allowed(id, a, now)?;
+                            r.write(now, |c| {
+                                let changed = c.execute(
+                                    "UPDATE action SET state='failed' WHERE id=?1 AND task_id=?2 AND state='prepared'",
+                                    params![a, id],
+                                )?;
+                                if changed != 1 {
+                                    return Err(Error::State);
+                                }
+                                fail(c, id, "fixture_mismatch", now)
+                            })?;
+                            return Ok(None);
+                        }
+                        Err(error) => return Err(error),
+                        Ok(None) => Phase::Run(a, process),
+                        Ok(Some(out)) => {
                             r.save_receipt(id, a, &out, clock.now()?)?;
                             Phase::Verify(a)
                         }

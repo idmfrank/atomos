@@ -109,3 +109,81 @@ test('local form sends no authority fields and preserves unknown acceptance', as
  assert.deepEqual(posted.request,{op:'inspect'});
  assert.ok(f.storage.has('atomos-pending'));assert.equal(f.node('operation').disabled,true);
 });
+
+test('report command has no path, retries exactly once per click, and retrieves saved evidence', async () => {
+  const f = await fixture(new Map(), true);
+  f.node('operation').value = 'sample_report';
+  f.node('operation').handlers.change();
+  assert.equal(f.node('path-field').hidden, true);
+  assert.equal(f.node('text-field').hidden, true);
+  f.node('file-path').value = '../other';
+  f.node('file-text').value = 'stale contents';
+  f.node('goal').value = 'Show the status in the sample report.';
+  f.setDispatch(() => ({ error: 'unconfirmed' }));
+  await f.event('submit');
+  const original = JSON.parse(f.storage.get('atomos-pending'));
+  assert.deepEqual(original.request, { op: 'sample_report' });
+  assert.equal(original.scope, 'a'.repeat(64));
+  const reload = await fixture(f.storage, true);
+  assert.equal(reload.node('operation').value, 'sample_report');
+  assert.equal(reload.node('operation').disabled, true);
+  const completed = { id: 2, state: 'completed', dispatches: 1 };
+  const reply = path => {
+    if (path === '/api/tasks') return { id: 2, state: 'queued' };
+    if (path.startsWith('/api/events')) return { events: [{ id: 2, state: 'completed', cursor: 3 }] };
+    if (path === '/api/task/2/result') return {
+      action: { op: 'sample_report', route: 'local', model_calls: 0 },
+      output: { result: 'sample_report', status: 'Failed', evidence: 'Expected 12 records, received 9.' }
+    };
+    if (path === '/api/task/2/actions') return { actions: [] };
+    return completed;
+  };
+  reload.setDispatch(reply);
+  await reload.event('submit');
+  await reload.timers.shift()();
+  const posts = reload.calls.filter(c => c.options.method === 'POST');
+  assert.equal(posts.length, 1);
+  assert.deepEqual(JSON.parse(posts[0].options.body), original);
+  assert.match(reload.node('result').textContent, /Failed\nExpected 12 records, received 9\./);
+  assert.match(reload.node('result').textContent, /Local · 1 verified read · 0 model calls/);
+  const detail = reload.node('tasks').children[0].children[0];
+  assert.match(detail.children[2].textContent, /1 local dispatch/);
+  const inspect = await fixture(f.storage, true);
+  inspect.setDispatch(reply);
+  inspect.node('task-id').value = '2';
+  await inspect.event('inspect');
+  assert.equal(inspect.node('result').textContent, reload.node('result').textContent);
+  assert.ok(inspect.calls.every(c => !c.options.method));
+});
+
+test('a refused report command asks for clarification and allows correction', async () => {
+  const f = await fixture(new Map(), true);
+  f.node('operation').value = 'sample_report';
+  f.node('goal').value = 'Status?';
+  f.setDispatch(() => ({ id: 3, state: 'failed', failure: 'fixture_mismatch', dispatches: 0 }));
+  await f.event('submit');
+  assert.match(f.node('result').textContent, /No read dispatched\. Try/);
+  assert.equal(f.storage.size, 0);
+  assert.equal(f.node('goal').readOnly, false);
+  assert.equal(f.node('goal').value, 'Status?');
+});
+
+test('an older report response cannot replace a newer inspection', async () => {
+  const f = await fixture(new Map(), true);
+  let finish;
+  f.setDispatch(path => {
+    if (path.endsWith('/actions')) return { actions: [] };
+    if (path === '/api/task/1/result') return new Promise(resolve => { finish = resolve; });
+    if (path === '/api/task/2/result') return { output: { result: 'text', text: 'Second task' } };
+    return { id: Number(path.split('/').pop()), state: 'completed', dispatches: 1 };
+  });
+  f.node('task-id').value = '1';
+  const first = f.event('inspect');
+  await tick();
+  f.node('task-id').value = '2';
+  await f.event('inspect');
+  finish({ action: { op: 'sample_report', route: 'local', model_calls: 0 },
+    output: { result: 'sample_report', status: 'Failed', evidence: 'Older evidence' } });
+  await first;
+  assert.match(f.node('result').textContent, /^Second task/);
+});

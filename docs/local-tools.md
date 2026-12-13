@@ -4,7 +4,7 @@ The isolated Rust executor is connected to opt-in [durable local tasks](durable-
 
 ## Implemented contract
 
-The production `atomos-tools` executable performs exactly one typed request in one private, explicitly initialized workspace. It supports UTF-8 read/create/replace, mkdir, list, literal filename search, move, recoverable trash/restore and aggregate read-only filesystem/memory/CPU inspection. There is no shell, arbitrary executable, service control, package manager, network operation, credential access or model call. Inspection does not implement process/service/log inspection yet.
+The production `atomos-tools` executable performs exactly one typed request in one private, explicitly initialized workspace. It supports the fixed sample report check, UTF-8 read/create/replace, mkdir, list, literal filename search, move, recoverable trash/restore and aggregate read-only filesystem/memory/CPU inspection. There is no shell, arbitrary executable, service control, package manager, network operation, credential access or model call. Inspection does not implement process/service/log inspection yet.
 
 The library is a reusable SDK, not an isolation boundary: only the production executable installs the required sandbox. The benchmark reference and adversarial probe are fixture programs, not alternate production entry points. There is no sandbox bypass flag or fallback.
 
@@ -73,4 +73,4 @@ A stale hash rejects before mutation. Expected hashes plus an advisory lease are
 
 `bash scripts/benchmark-tools.sh` compares 30 identical 8-KiB reads through the direct SDK and isolated executable, requiring exact bytes/hash/final state and reporting errors plus p50/p95/p99. The difference includes process startup, sandbox and JSON transport, not a pure bridge or power result. Only hosted-runner measurements may be published.
 
-[Durable tasks](durable-local-tasks.md) bind tools to intent, policy, verification, cancellation and crash reconciliation. The [next command](agent-roadmap.md#immediate-next-step) may select only a registered read-only fixture. Mediated administration remains a separate deliverable with SSH, control-plane and external-effect protections. Full A02–A04, A06 and A07 qualification remains pending.
+[Durable tasks](durable-local-tasks.md) bind tools to intent, policy, verification, cancellation and crash reconciliation. The [sample report command](durable-local-tasks.md#sample-report-command) checks one fixed workspace file against the bundled fixture before returning status and evidence. Mediated administration remains a separate deliverable with SSH, control-plane and external-effect protections. Full A02–A04, A06 and A07 qualification remains pending.

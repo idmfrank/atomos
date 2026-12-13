@@ -34,7 +34,7 @@ The [MVP contract](mvp-contract.md) supplies the concrete first-release scope an
 
 ## Delivery sequence
 
-Use the [active roadmap](agent-roadmap.md#delivery-stages) for implementation order. Deliver a verified report read first, then task attribution, mock reasoning, accounting and recovery. An offline release precedes optional provider qualification. Service administration and local model selection have separate evidence requirements.
+Use the [active roadmap](agent-roadmap.md#delivery-stages) for implementation order. Extend the verified report read with task attribution, mock reasoning, accounting and recovery. An offline release precedes optional provider qualification. Service administration and local model selection have separate evidence requirements.
 
 ## Implementation and evidence boundary
 

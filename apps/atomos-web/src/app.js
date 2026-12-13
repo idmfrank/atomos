@@ -3,6 +3,7 @@ const el = id => document.getElementById(id);
 let csrf = '', cursor = 0, polling = false, signedIn = false, pending = null;
 const tasks = new Map();
 let localMode = false, scopeToken = null;
+let reportId = null, selection = 0;
 try {
   const raw = sessionStorage.getItem('atomos-pending');
   if (raw && raw.length < 55000) {
@@ -11,8 +12,12 @@ try {
         typeof v.goal === 'string' && new TextEncoder().encode(v.goal).length <= 8192) pending = v;
   }
 } catch (_) {}
-function resultText(output, action = null) {
+function resultText(output, action, dispatches) {
   if (!output) return 'No verified result is available yet.';
+  if (output.result === 'sample_report' && action?.op === 'sample_report' && action.route === 'local' && dispatches === 1) {
+    return 'Sample report · ' + output.status + '\n' + output.evidence +
+      '\n\nLocal · 1 verified read · ' + action.model_calls + ' model calls';
+  }
   if (output.result === 'text') return output.text + '\n\nContent verified.';
   if (output.result === 'changed') {
     const verbs = {create:'Created file',mkdir:'Created folder',replace:'Updated file',move:'Moved file',trash:'Moved file to recovery',restore:'Restored file'};
@@ -29,7 +34,18 @@ function resultText(output, action = null) {
 }
 function localFields() {
   const op = el('operation').value;
-  el('path-field').hidden = !localMode || op === 'inspect';
+  const report = localMode && op === 'sample_report';
+  el('path-field').hidden = !localMode || report || op === 'inspect';
+  el('goal').placeholder = report ? 'Show the status in the sample report.' : 'Add a short task label…';
+  if (!pending) {
+    el('send').textContent = localMode ? 'Run workspace action' : 'Submit test task';
+    if (report) {
+      el('send').textContent = 'Check report';
+      el('pending').textContent = 'Type “Sample report status” to check the registered sample. Read only, no model calls.';
+    } else {
+      el('pending').textContent = localMode ? 'Choose an action and add a label.' : 'This test runs a synthetic counter. The goal is a label.';
+    }
+  }
   el('text-field').hidden = !localMode || op !== 'create';
   el('file-path').required = localMode && ['read','create','mkdir'].includes(op);
 }
@@ -37,12 +53,14 @@ function message(text) { el('message').textContent = text; }
 function pendingView() {
   el('goal').readOnly = !!pending;
   if (pending) el('goal').value = pending.goal;
-  el('send').textContent = pending ? 'Retry same submission' : localMode ? 'Run workspace action' : 'Submit test task';
+  if (pending) {
+    el('send').textContent = 'Retry same submission';
+    el('pending').textContent = 'Acceptance is pending. Retry uses the saved key to prevent duplicate work.';
+  }
   el('local-fields').hidden = !localMode;
   for (const id of ['operation','file-path','file-text']) el(id).disabled = !!pending;
   if (pending?.request) { el('operation').value=pending.request.op; el('file-path').value=pending.request.path || ''; el('file-text').value=pending.request.text || ''; }
   localFields();
-  el('pending').textContent = pending ? 'Acceptance is pending. Retry uses the saved key to prevent duplicate work.' : localMode ? 'Choose an action. The label is not interpreted as a command.' : 'This is a synthetic task, not a natural-language command.';
 }
 async function api(path, options = {}) {
   const requestSession = csrf;
@@ -56,14 +74,14 @@ async function api(path, options = {}) {
   return data;
 }
 function showLogin() {
-  signedIn = false; csrf = ''; tasks.clear(); cursor = 0;
+  signedIn = false; csrf = ''; tasks.clear(); cursor = 0; reportId = null; selection++;
   el('result').textContent = ''; el('tasks').replaceChildren(); el('workspace').hidden = true; el('login-panel').hidden = false; el('logout').hidden = true;
 }
 function showWorkspace(token, local = false, scope = null) {
   scopeToken = scope;
   localMode = local;
   el("mode-title").textContent = local ? "Local workspace actions" : "Synthetic execution mode";
-  el("mode-description").textContent = local ? "Selected actions run inside the registered workspace. There is no natural-language planner, service administration, model or external connection." : "Each submission runs one test counter action. Goals are labels only.";
+  el("mode-description").textContent = local ? "Check the sample report with a supported command, or select a file action to run in the registered workspace." : "Each submission runs one test counter action. Goals are labels only.";
   el("execution-mode").textContent = local ? "Bounded local files" : "Synthetic fixture";
   csrf = token; signedIn = true; cursor = 0; tasks.clear(); render();
   el('login-panel').hidden = true; el('workspace').hidden = false; el('logout').hidden = false;
@@ -79,7 +97,7 @@ function render() {
     const title = document.createElement('strong'); title.textContent = 'Task #' + task.id;
     const state = document.createElement('span'); state.className = 'state'; state.textContent = task.state;
     const sub = document.createElement('p');
-    sub.textContent = task.dispatches === undefined ? 'Saved synthetic task · inspect for details' : task.dispatches + (localMode ? ' local dispatch(es)' : ' synthetic dispatch(es)') + (task.failure ? ' · ' + task.failure : '') + (task.state === 'completed' ? (localMode ? ' · Selected action independently verified.' : ' · Fixture verified; goal was not interpreted.') : '');
+    sub.textContent = task.dispatches === undefined ? (localMode ? 'Saved local task · inspect for details' : 'Saved synthetic task · inspect for details') : task.dispatches + (localMode ? ' local dispatch(es)' : ' synthetic dispatch(es)') + (task.failure ? ' · ' + task.failure : '') + (task.state === 'completed' ? (localMode ? ' · Selected action independently verified.' : ' · Fixture verified; goal was not interpreted.') : '');
     detail.append(title, state, sub);
     if (task.actions) for (const action of task.actions) {
       const a = document.createElement('p');
@@ -92,11 +110,13 @@ function render() {
       const b = document.createElement('button'); b.textContent = label;
       b.addEventListener('click', async () => {
         b.disabled = true;
+        const view = action === 'inspect' ? ++selection : selection;
+        if (action === 'inspect') reportId = null;
         try {
           const t = action === 'inspect' ? await api('/api/task/' + task.id) :
             await api('/api/task/' + task.id + '/' + action, { method: 'POST', body: '{}' });
           if (action === 'inspect') { t.actions = (await api('/api/task/' + task.id + '/actions')).actions;
-            if (localMode && t.state === 'completed') { const result = await api('/api/task/' + task.id + '/result'); el('result').textContent = resultText(result.output, result.action); }
+            if (localMode && view === selection) await showResult(t);
           }
           put(t); render(); message(action === 'cancel' ? 'Cancellation saved. Completed effects are preserved.' : 'Task state refreshed.');
         } catch (e) { message('Request not confirmed: ' + e.message + '. Inspect saved state before retrying.'); }
@@ -111,6 +131,31 @@ function put(task) {
   tasks.set(task.id, { ...tasks.get(task.id), ...task });
   if (tasks.size > 100) tasks.delete(Math.min(...tasks.keys()));
 }
+async function showResult(task) {
+  const view = selection;
+  const session = csrf;
+  const result = el('result');
+  if (task.state === 'completed') {
+    const saved = await api('/api/task/' + task.id + '/result');
+    if (signedIn && csrf === session && view === selection) result.textContent = resultText(saved.output, saved.action, task.dispatches);
+  } else if (task.failure === 'fixture_mismatch') {
+    result.textContent = task.dispatches === 0
+      ? 'No read dispatched. Try “Show the status in the sample report.”'
+      : 'Report refused. Check that the registered sample is present and unchanged.';
+  } else {
+    result.textContent = 'Task #' + task.id + ' · ' + task.state + '. No verified result available.';
+  }
+}
+async function displayReport() {
+  const task = tasks.get(reportId);
+  if (!task || !['completed', 'failed', 'interrupted', 'cancelled'].includes(task.state)) return;
+  const id = task.id;
+  const saved = await api('/api/task/' + id);
+  if (reportId !== id) return;
+  put(saved); render();
+  await showResult(saved);
+  if (reportId === id) reportId = null;
+}
 async function poll() {
   if (!signedIn || polling || document.hidden) return;
   polling = true; const session = csrf;
@@ -119,6 +164,7 @@ async function poll() {
     if (signedIn && csrf === session) {
       for (const event of data.events) { put(event); cursor = event.cursor; }
       render(); el('connection').textContent = 'CONNECTED';
+      await displayReport();
     }
   } catch (e) {
     el('connection').textContent = 'RECONNECTING';
@@ -149,7 +195,7 @@ el('submit').addEventListener('submit', async e => {
       if (localMode) {
         const op = el('operation').value;
         candidate.scope = scopeToken;
-        candidate.request = op === 'inspect' ? {op} : {op, path:el('file-path').value || (op === 'list' ? '.' : '')};
+        candidate.request = ['inspect', 'sample_report'].includes(op) ? {op} : {op, path:el('file-path').value || (op === 'list' ? '.' : '')};
         if (op === 'create') candidate.request.text = el('file-text').value;
         if (new TextEncoder().encode(JSON.stringify(candidate)).length > 53248) throw new Error('The form is too large. Shorten the label or contents.');
       }
@@ -157,15 +203,33 @@ el('submit').addEventListener('submit', async e => {
       pending = candidate; pendingView();
     }
     const task = await api('/api/tasks', { method: 'POST', body: JSON.stringify(pending) });
-    sessionStorage.removeItem('atomos-pending'); pending = null; el('goal').value = '';
-    put(task); render(); pendingView(); message('Task #' + task.id + ' accepted and saved.');
+    const report = pending.request?.op === 'sample_report';
+    sessionStorage.removeItem('atomos-pending'); pending = null;
+    if (!report || task.state !== 'failed') el('goal').value = '';
+    selection++;
+    reportId = report ? task.id : null;
+    el('result').textContent = '';
+    put(task); render(); pendingView();
+    if (report && task.state === 'failed') {
+      message('Task #' + task.id + ' declined. Check the sample report command.');
+    } else {
+      message('Task #' + task.id + ' accepted and saved.');
+    }
+    if (report) await displayReport();
   } catch (e) { message(pending ? 'Acceptance not confirmed: ' + e.message + '. Retry the same saved submission.' : e.message); }
   finally { el('send').disabled = false; }
 });
 el('inspect').addEventListener('submit', async e => {
   e.preventDefault(); const id = el('task-id').value;
   if (!/^[1-9][0-9]{0,14}$/.test(id)) return;
-  try { const t = await api('/api/task/' + id); t.actions = (await api('/api/task/' + id + '/actions')).actions; put(t); render(); message('Saved task state loaded.'); }
+  try {
+    const view = ++selection;
+    reportId = null;
+    const t = await api('/api/task/' + id);
+    t.actions = (await api('/api/task/' + id + '/actions')).actions;
+    if (localMode && view === selection) await showResult(t);
+    put(t); render(); message('Saved task state loaded.');
+  }
   catch (e) { message('Unable to inspect task: ' + e.message); }
 });
 el('logout').addEventListener('click', async () => {

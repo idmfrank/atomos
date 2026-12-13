@@ -26,18 +26,21 @@ Assets are compiled into the executable. No CDN, analytics, outbound browser req
 | --- | --- |
 | GET /, /app.js, /app.css | Public static login shell; no owner/device inventory |
 | POST /api/login | JSON username/password, exact Origin/Host; OS validation issues session/CSRF |
-| GET /api/session | Authenticated CSRF and truthful synthetic/unavailable capabilities |
+| GET /api/session | Authenticated CSRF and mode and local scope when configured |
 | POST /api/logout | Session/Origin/CSRF protected; does not cancel work |
-| POST /api/tasks | JSON key/goal; durable idempotent acceptance or explicit failure |
+| POST /api/tasks | Key and goal, plus request and scope in local mode. Reusing the same submission returns the original task |
 | GET /api/task/{id} | Bounded task metadata without goal/key disclosure |
-| GET /api/task/{id}/actions | At most 32 synthetic action statuses, committed-effect presence and verification |
+| GET /api/task/{id}/actions | At most 32 action statuses, committed-effect presence and verification |
+| GET /api/task/{id}/result | Authenticated inspection of a verified local output and action summary when available |
 | GET /api/events?after={cursor} | At most 64 durable metadata transitions; no submission side effect |
 | POST /api/task/{id}/cancel | Empty JSON object; durable cancellation, preserving completed effects |
 | POST /api/task/{id}/resume | Empty JSON object; only worker-reconciled interrupted fixture work |
 
-Goals remain opaque labels for one fixed counter action. A completed task verifies that fixture, not the natural-language goal. An unknown effect stays ambiguous. This interface grants no external approval or administrative authority.
+In synthetic mode goals remain opaque labels for one fixed counter action. A completed task verifies that fixture, not the natural-language goal. An unknown effect stays ambiguous. This interface grants no external approval or administrative authority.
 
-The browser retains only one unconfirmed submission key/goal in tab-scoped sessionStorage, bounded to the 8 KiB goal contract. It saves before sending; failed responses/reload reuse that key. Never automatically resubmit on reconnect or invent a fresh key after an unconfirmed response. Accepted working context is cleared. No password, session cookie or full transcript is written to web storage. Tab-scoped pending context is still private local data; shared-browser access is outside the threat model.
+In local mode, **Sample report status** accepts [declared commands](durable-local-tasks.md#sample-report-command) and hides path and content fields. The browser displays verified evidence on completion. Use **Inspect** after reload to retrieve the saved result. Other local operations use the goal as a label.
+
+The browser retains one unconfirmed submission in tab-scoped sessionStorage, including the key, goal (up to 8 KiB) and any local request and scope. It saves before sending; failed responses/reload reuse that key. Never automatically resubmit on reconnect or invent a fresh key after an unconfirmed response. Accepted working context is cleared. No password, session cookie or full transcript is written to web storage. Tab-scoped pending context is still private local data; shared-browser access is outside the threat model.
 
 The activity view rebuilds by reading durable events from zero on login/reload, keeps at most 100 visible task records and polls at most every two seconds while visible. Older tasks remain inspectable by ID. It follows pages incrementally, so large history may take time to catch up. Invalid cursors reset the read cursor, never execute work. No event expiry/compaction or bulk snapshot API is added. Closing a tab or logging out does not cancel accepted tasks. Restart requires a fresh session but keeps task identity/state.
 

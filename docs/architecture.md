@@ -21,9 +21,11 @@ Submitting work assigns a durable identity. Reconnect reads existing state witho
 
 Keep web handling unprivileged. Separate administrative execution and external authority: unrestricted root cannot be claimed as confined by application checks. Protect SSH and recovery resources. Test bypass/failure cases on disposable hosts before enabling administration.
 
-## Planned command and reasoning path
+## Local command and planned reasoning path
 
-The browser submits a goal and an idempotency key. The runtime derives the owner from the session and binds a task-scoped agent, permitted fixture, action, policy version and limits. A deterministic command can go directly to policy evaluation. A reasoning request can use an explicitly selected mock or, after separate qualification, an authorized provider. Both routes must pass the same local checks before dispatch.
+In local mode, the browser pairs a goal with the typed `sample_report` request. The worker matches the complete goal before queueing. The isolated tool chooses a fixed filename and checks its contents against the bundled sample. The coordinator verifies the saved receipt with a fresh read. Inspection of a completed task uses the durable result.
+
+Next, the runtime will derive the owner from the session and bind a task-scoped agent, permitted fixture, action, policy version and limits. A deterministic command can go directly to policy evaluation. A reasoning request can use an explicitly selected mock or, after separate qualification, an authorized provider. Both routes must pass the same local checks before dispatch.
 
 Resolve the fixture identifier in trusted code. Accept only a bounded, typed proposal. Record the decision and task identity even for refusals. The existing worker records intent, executes and independently verifies an allowed action. Show the route, source, outcome and usage status to the owner. Treat sending tool evidence back to a provider as a fresh disclosure decision.
 

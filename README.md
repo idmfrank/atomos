@@ -13,11 +13,13 @@ AtomOS is a local-first agent runtime for Linux. One owner uses a private browse
 
 The current browser submits explicit actions. Free-form planning, automatic learning, service administration and live model calls are pending.
 
-## Next demonstration
+## Check the sample report
 
-Ask **“Show the status in the sample report.”** A small set of supported commands will resolve to one registered, read-only fixture. The browser will show the verified status, the evidence and zero provider calls. An ambiguous request should prompt for clarification.
+In [local mode with the sample installed](docs/durable-local-tasks.md#sample-report-command), select **Sample report status**, enter **“Show the status in the sample report.”** and choose **Check report**.
 
-Then exercise a mock provider through the same policy and task controls. An allowed read should succeed once. A request for another file should produce an audited denial. Reconnecting should retrieve the same task. The [delivery stages](docs/agent-roadmap.md#delivery-stages) define what to prove before optionally qualifying GPT-6.3 Astra through the Responses API.
+The sample export **failed**. It expected 12 records and received 9. The task **completed** when AtomOS independently verified that finding. The browser shows the supporting line, one local dispatch and zero model calls. Reload and choose **Inspect** to retrieve the saved result. Try “Status?” to see a clarification with no dispatch.
+
+Next, bind each decision to a task-specific agent identity and policy before introducing mock proposals. The [delivery stages](docs/agent-roadmap.md#delivery-stages) define what to prove before optionally qualifying GPT-6.3 Astra through the Responses API.
 
 ## Development
 

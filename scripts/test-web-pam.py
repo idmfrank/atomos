@@ -341,6 +341,21 @@ def browser_check(local=False):
             expect(page.locator(".task").first).to_contain_text("Selected action independently verified" if local else "Fixture verified")
             if local:
                 expect(page.locator("#result")).to_contain_text("Created file browser.txt")
+                admin("install", "-o", USER, "-g", USER, "-m", "0600",
+                      str(ROOT / "crates/atomos-tools/fixtures/sample-report.txt"),
+                      str(fixture.workspace / "sample-report.txt"))
+                page.locator("#operation").select_option("sample_report")
+                expect(page.locator("#path-field")).to_be_hidden()
+                page.locator("#goal").fill("Show the status in the sample report.")
+                page.get_by_role("button", name="Check report", exact=True).click()
+                expect(page.locator("#result")).to_contain_text("Expected 12 records, received 9.", timeout=10000)
+                expect(page.locator("#result")).to_contain_text("Local · 1 verified read · 0 model calls")
+                title = page.locator("#message").inner_text().split(" accepted")[0]
+                page.reload()
+                report = page.locator(".task").filter(has=page.get_by_text(title, exact=True))
+                report.get_by_role("button", name="Inspect", exact=True).click()
+                expect(page.locator("#result")).to_contain_text("Sample report · Failed")
+                expect(report).to_contain_text("1 local dispatch(es)")
             assert not page.locator("#tasks script").count()
             assert not external, "Browser made an unexpected external request"
             assert page.locator("#password").input_value() == ""
