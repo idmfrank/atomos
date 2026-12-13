@@ -1,27 +1,48 @@
 # AtomOS local agent roadmap
 
-Owner-approved direction, 2026-11-27. Build an always-running personal agent on the existing dedicated Linux device, using a LAN-only browser interface, broad local administrative authority, persistent graph memory and continuous event-driven learning. External effects require owner approval or a bounded standing policy. Optional external inference augments local capability. Voice communication is removed from the product roadmap, not postponed to a later release. Linux remains the OS; the CLI remains a maintenance interface.
+One owner uses an authenticated LAN browser to request work and inspect the result. The runtime owns task state, permissions, execution, evidence and memory. Use local rules for routine work. Ask an external model only when reasoning is necessary and disclosure and cost have been approved.
 
-[Current state](../PROJECT_STATE.md) | [Design](local-agent-direction.md) | [Architecture](architecture.md) | [Security](threat-model.md) | [Resources](resource-budget.md)
+[Current state](../PROJECT_STATE.md) · [Architecture](architecture.md) · [Security](threat-model.md) · [Resource checks](resource-budget.md)
 
 ## MVP definition
 
-[The MVP contract](mvp-contract.md) is the implementation boundary and acceptance checklist A01-A13. Contract definition is complete as a reviewable document; the synthetic runtime/service and HTTPS/PAM browser slice are implemented. Full acceptance remains pending. Local agency and learning must work without external inference. Packet payload capture is outside the first acceptance release; own-host metadata follows configured observation controls.
+The next milestone is a useful task that succeeds with credentials absent. The broader [MVP contract](mvp-contract.md) still requires local reasoning quality, service tasks, learning and sustained recovery under A01–A13. A mock answer or a successful provider call cannot satisfy those gates.
 
 ## Delivery stages
 
-| Stage | Deliverable | Evidence required to exit |
+| Step | Deliverable | Evidence required to advance |
 | --- | --- | --- |
-| 0. Scope and cleanup | Replace CLI-only roadmap; remove voice runtime/adapters and unused provider scaffolding; preserve text, AMG and accounting foundations | Remaining regressions pass; removed modes reject input; schema migration/recovery still work; document exact removals and compatibility exceptions |
-| 1. Persistent runtime contract and foundation | One owner, durable tasks, bounded event queues, action IDs, cancellation, restart reconciliation and service lifecycle | Independent fixtures for duplicate submission, interrupted work, stale results and restart; never blindly replay ambiguous side effects |
-| 2. LAN browser interface | Chat, task state, cancel, permissions, learning/retention controls and action history; Linux service startup and restart | HTTPS/login, intended subnet restrictions on IPv4/IPv6, request protections, reconnect without duplicate work; closing the browser does not terminate tasks |
-| 3. Device agency | Execute and verify local tasks, including mediated administration, with standing local authority and protected SSH/recovery | Disposable-host tests of privilege and egress enforcement, command output limits, cancellation, resource exhaustion, rollback and interrupted actions; no claim of confinement with an unrestricted bypassing root shell |
-| 4. Continuous learning and graph | Learn from owner interactions and verified task results; add host events and the device's observed network metadata; provenance-aware consolidation and retention | Synthetic evidence ingestion, duplicate/conflict handling, confidence/source separation, poisoning resistance, correction/forget including derived records, capture overload/drop handling and disk-pressure tests |
-| 5. Local intelligence | Benchmark local models and reusable procedures using actual hardware and representative tasks; integrate the useful option | Report task success, factual error, latency, peak RAM, CPU and storage; fitting a model in RAM is not a quality result; no automatic weight training |
-| 6. Optional external augmentation | Reviewed credential bridge, full request/context binding, account-bound admission, permitted disclosure, no paid fallback | Offline failure/accounting tests, then separately owner-authorized live procedure; preserve existing account identity and outstanding accounting |
-| 7. Integrated acceptance | Always-on agent accessible on LAN, executing local tasks and improving through useful retained knowledge | Reboot/reconnect continuity, preserved SSH, verified task outcomes, deletion, storage caps, rejected unauthorized egress and accurate model/usage status; sustained soak and recovery evidence |
+| 1 | Authenticated browser access | Verify HTTPS, account login and denial of unauthenticated requests. |
+| 2 | Reliable startup | Exercise delayed network readiness and confirm automatic recovery after reboot. |
+| 3 | Engineering baseline | Record the tested source, isolate development from deployment, and separate quick checks from release qualification. |
+| 4 | One useful local task | Resolve a supported report command to a single verified read. Reload retrieves the same task with zero model requests. |
+| 5 | Task identity and policy | Bind the owner and task-scoped agent to a fixed capability, arguments and limits. Attribute every allow and deny decision. |
+| 6 | Mock reasoning | Accept one typed proposal from a scripted provider. Validate it, execute only an allowed read and label the simulated explanation. |
+| 7 | Accounting and recovery | Test call limits, cost reservations, cancellation and interruption. Reconcile unknown usage without replay or refund. |
+| 8 | Offline release | Review and promote a tested build. Prove the local and mock journeys without credentials and rehearse rollback. |
+| 9 | Optional live qualification | With separate owner authorization, attempt one bounded synthetic request. Record request reference, outcome and usage status. |
+| 10 | Approved reasoning with a tool | Authorize the whole exchange. Check the proposal locally and approve the exact evidence before any follow-up. Verify the answer against the fixture. |
 
-Stages describe implementation order, not completed work. Local model evaluation can inform early design without enabling network inference or tool autonomy. Synthetic service/browser checks exist; integrated device acceptance, deployed local-task activation, administration, learning and inference remain pending. Opt-in typed tool/task integration is implemented.
+## Immediate next step
+
+Freeze a disposable report with a known status and a supporting line. In the authenticated browser, accept a small declared command vocabulary. Resolve the fixture by a server-owned identifier. Reuse [scoped file tasks](durable-local-tasks.md), including the existing idempotency key, durable intent, receipt and independent verification.
+
+| Input or event | Required result |
+| --- | --- |
+| “Show the status in the sample report.” | Show the expected status and supporting line, local route, one verified read and zero model calls. |
+| Ambiguous goal | Ask for clarification before dispatch. |
+| A different file, traversal, symlink, write or embedded instruction | Refuse the out-of-scope effect. Record the decision without disclosing file content. |
+| Reload or worker interruption | Return the original task and its verified result or an explicit unresolved state. Never repeat an uncertain action. |
+
+This command path must enforce its read-only scope from the start. The following identity step extends attribution to agent proposals. Preserve the single active worker and bounded pending queue.
+
+## After the demonstration
+
+1. Add bounded conversation history, sourced graph facts, correction, forgetting and explicitly authorized event triggers.
+2. Produce a research report from an approved document set with traceable evidence. Qualify external retrieval separately.
+3. Exercise delegation, approval and audit in a synthetic identity lab.
+4. Revisit narrow service controls with a concrete task on disposable infrastructure. Verify process identity and sustained state independently before expanding authority.
+5. Measure local reasoning quality, resource use, observation limits and recovery. Require separate scope reviews for cross-device work, home automation and distributed execution.
 
 ## Observation and storage contract
 
@@ -41,10 +62,4 @@ The owner's requested local authority is a design requirement; this documentatio
 
 ## Current source and data compatibility
 
-Current source includes the maintenance CLI and synthetic HTTPS/PAM web service; actual installed releases and configuration remain private. Preserve existing AMG data, temporal revisions, provenance, retrieval, recovery, admission, decoder and auth foundations. Legacy SQLite voice-grant tables, retirement triggers and migration/integrity checks remain only to open, verify and migrate existing schema versions; the voice disclosure APIs and grant administration commands are removed. Do not drop tables or rewrite the owner's data during cleanup.
-
-Active docs contain current scope only. Git history holds prior code/evidence. Existing account identity, records and outstanding usage must not be reset or orphaned. Obsolete one-shot inference and ledger-writing interfaces are removed; new live transport requires a reviewed procedure.
-
-## Immediate next step
-
-The durable synthetic task library implements idempotency, bounded queues, intent/effect/verification persistence, cancellation and explicit crash reconciliation. [Scope and tests](task-runtime.md). The bounded worker/service loop and process lifecycle are now implemented and tested using synthetic actions. The authenticated HTTPS/PAM adapter is implemented for synthetic work. The [bounded local executor](local-tools.md) now implements workspace filesystem operations and aggregate inspection in a mandatory sandbox, separate from task/browser dispatch. The [durable local worker](durable-local-tasks.md) now binds typed actions, receipts, independent verification and conservative crash reconciliation, with opt-in authenticated browser execution. Next add mediated service administration; natural-language planning remains separate. Only persistence subsets of A05-A07 are covered; no full MVP gate is claimed complete.
+Preserve the text CLI, typed task stores, memory revisions, retrieval, integrity checks and logical recovery. Retain only the schema compatibility needed to open existing data. Preserve existing account identities, outstanding usage and strict and extended replay behavior. Rehearse migrations on isolated copies before any approved upgrade.

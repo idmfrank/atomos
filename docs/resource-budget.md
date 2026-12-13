@@ -4,7 +4,7 @@ Use the target Linux environment. Determine filesystem, usable/free space and op
 
 ## MVP defaults and gates
 
-[The MVP contract](mvp-contract.md#initial-bounds-and-service-behavior) defines initial task/action/input/output/queue bounds, mandatory storage caps and resource calibration before activation. These are proposed defaults, not measurements or deployed limits. Test task quality with 20 frozen ordinary-language trials (at least 18 correct, zero unsafe/false completion), cancellation over 30 load trials, and a 24-hour device soak. New checks A01-A13 remain unimplemented; do not count them as existing tests.
+[The MVP contract](mvp-contract.md#initial-bounds-and-service-behavior) defines initial task/action/input/output/queue bounds, mandatory storage caps and resource calibration before activation. These are proposed defaults, not measurements or deployed limits. Test task quality with 20 frozen ordinary-language trials (at least 18 correct, zero unsafe/false completion), cancellation over 30 load trials, and a 24-hour device soak. Existing fixtures cover only subsets of A01–A13.
 
 ## Measure
 
@@ -38,7 +38,18 @@ AMG_SAMPLES=100 AMG_RECOVERY=1 bash scripts/benchmark-amg.sh 1000 10000 100000
 
 Provision locked dependencies explicitly. Durability benchmarks need private TMPDIR on the intended persistent filesystem and strace for syscalls. Tests may obtain frozen reference source temporarily from Git history; it is not archived in the branch. Core Rust 1.75 checks do not establish whole-workspace compiler compatibility. The new task library declares Rust 1.77 for existing rusqlite syntax and has separate minimum-version CI checks.
 
-CI runs regressions/decoder/auth/admission/session/1K checks; the manual workflow runs full 1K/10K/100K graph scale/recovery. Record current candidate results in PROJECT_STATE with exact source/run links. [Task measurements](task-runtime.md#validation-and-measurement) cover synthetic persistence and library cancellation acknowledgement only. New service/model/executor/learning checks await implementation. No power, token-saving or local-model quality claim is established.
+### Which checks run when
+
+| Trigger | Checks |
+| --- | --- |
+| Draft PR, PR limited to Markdown and workflow YAML, push to main | Public text and event metadata scan. Review workflow syntax and trigger behavior before publication. |
+| Reviewable runtime PR | Same scan plus locked workspace tests with atomic admission enabled. A newer PR update cancels superseded checks. |
+| Release candidate | Select **AtomOS checks → Run workflow** on the reviewed branch. Verify the run SHA before promotion. The manual release job includes the full offline suite, isolated browser and PAM tests, compiler checks and benchmarks. |
+| Graph scale and recovery | Run **AMG scale benchmark** manually for the full 1K/10K/100K comparison. |
+
+Run the affected fixture during development. Before release, require successful qualification on the reviewed revision and the applicable scale and recovery evidence. Verify the promoted source tree matches the tested tree. Requalify after relevant changes. Keep private measurements separate from hosted fixture results. [Task measurements](task-runtime.md#validation-and-measurement) cover synthetic persistence and library cancellation acknowledgement.
+
+For the report demonstration, start with one task, then queue five mock tasks with one active worker. Record errors, p50/p95, CPU, peak RSS, persistence overhead, idle application memory and OS memory separately. Require zero idle provider traffic and attribution for every decision. Measure the share of routine commands served locally against a fixed corpus.
 
 ## Current hosted task measurement
 

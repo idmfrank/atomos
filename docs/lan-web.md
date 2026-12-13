@@ -65,6 +65,12 @@ Linux build dependencies include PAM development headers/library and libclang fo
 
 PAM's OS helper may rely on setgid/setuid. Do not blindly apply NoNewPrivileges/RestrictSUIDSGID or run the web process as root to work around login failure. Review and qualify the chosen PAM/supervisor arrangement before enabling real privileged tools. Same-UID/root tampering and unrestricted egress are not confined by this web process.
 
+### Release and recovery
+
+Use a checksum-verified build from the reviewed source. Record the prior executable, unit and configuration privately. Back up affected state consistently and test restoration on an isolated copy before switching versions. Test delayed network availability with a bounded wait for the selected address. Fail closed if the intended address is unavailable.
+
+After activation and after an approved reboot, verify SSH, certificate trust, login, unauthorized session rejection, reconnect and retrieval of a committed task. Confirm the expected listener scope, zero idle provider traffic and no duplicated work. On failure, stop new dispatch and reconcile in-flight effects. Restore the prior compatible release and configuration. Preserve newer receipts, account identities and unresolved reservations. Review incompatible data recovery separately.
+
 ## Bounds and validation
 
 Two async runtime threads, at most four blocking task requests, sixteen accepted connections, a sixteen-command actor channel, no implicit request retry. TLS/header/body deadlines are three seconds each; total connection lifetime is fifteen seconds and HTTP keepalive is disabled. Headers are capped at 32 with a 16 KiB parser buffer; serialized JSON bodies at 52 KiB so escaped 8 KiB goals fit. Login password is nonempty, NUL-free and at most 1024 UTF-8 bytes. Actor admission, storage limits and five-second unconfirmed reply behavior remain unchanged. No raw access logs or OS/PAM diagnostics are emitted.
@@ -75,7 +81,7 @@ bash scripts/test-web.sh
 
 Server-safe fixtures cover Rust HTTPS/certificate/peer/request protection, task identity/action history/cancellation, session limits/expiry and Node browser-state replay. The only authentication substitute is compiled into the Rust unit-test executable, never a feature, environment variable or production runtime option. Dedicated hosted-only tests create a disposable Linux account/PAM policy, verify real password/account failures, IPv4/IPv6, restart and 30 HTTPS cancellation trials, then remove their fixtures. The hosted Chromium journey checks login, submission, reload, inspection, text safety, local requests, mobile layout and logout. It uses only a generated localhost certificate and synthetic data; browser ignore-certificate-errors in that fixture is not deployment advice. Screenshots contain hosted fixture UI only.
 
-These are synthetic subsets of A05-A07/A11, not completed conversational MVP/device acceptance. Owner login and standard HTTPS have private owner confirmation; actual deployment evidence stays outside this repository. Integrated reboot, load and soak remain Step 9 gates. No real tools, learning, observation, vault access or live inference.
+These fixtures cover parts of A05–A07 and A11. Integrated reboot, load and soak testing require separate release evidence. Keep deployment results private.
 
 ## Real tool integration boundary
 

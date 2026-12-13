@@ -1,6 +1,6 @@
 # Local agent and private browser interface
 
-Design revision, 2026-11-27. The owner has requested a local agent with broad authority over its dedicated Linux device, optional external inference, and approval before actions outside the device. The selected interface is a web service accessible directly within the owner's local network only. The agent runs continuously, learns from interactions and verified outcomes, and can ingest scoped host/network observations under bounded retention. Voice is removed from the roadmap. These are requirements, not implemented-capability or deployment claims.
+The target is one always-running Linux agent with an authenticated LAN browser. It performs routine work locally and uses optional external reasoning under an explicit policy. Persistent learning and mediated administration require separate qualification.
 
 [Current state](../PROJECT_STATE.md) | [Active roadmap](agent-roadmap.md) | [Architecture](architecture.md) | [Security](threat-model.md) | [Resources](resource-budget.md)
 
@@ -34,14 +34,7 @@ The [MVP contract](mvp-contract.md) supplies the concrete first-release scope an
 
 ## Delivery sequence
 
-The authoritative stages and continuous-learning/storage acceptance criteria are in [the agent roadmap](agent-roadmap.md). The following interface/execution details support those stages.
-
-1. Define the web/task API, local authority and external approval contract, persistence/retention limits, and isolation design. Review against the deployed local/mock baseline.
-2. Build a LAN-restricted web adapter over shared Rust interfaces. Exercise HTTPS and authentication, subnet restrictions on IPv4/IPv6, Host/Origin validation, CSRF, reconnect, duplicate-submit prevention, cancellation, rendering and resource limits with synthetic tasks. No live inference or command execution required for this slice.
-3. Implement the local task executor and enforceable external boundary, with bounded actions, administrative mediation, audit outcomes and recovery. Test attempted bypasses and interrupted tasks in disposable environments before granting device administration.
-4. Benchmark local inference separately from existing retrieval and deterministic operations. Select a model only if measured usefulness justifies its footprint. Failure to find a useful local model must be reported, not disguised by mock responses.
-5. Complete the optional provider adapter behind the same task, context, accounting and approval interfaces. A production provider adapter is not implemented. Review credentials, spending and permitted disclosure before any owner-authorized live qualification.
-6. Deploy a reviewed release and validate the owner journey: reconnect to a task, execute and verify a local task, cancel safely, preserve SSH, reject unauthorized egress, recover after restart, and use external reasoning only within approved policy. Record quality and resource evidence separately.
+Use the [active roadmap](agent-roadmap.md#delivery-stages) for implementation order. Deliver a verified report read first, then task attribution, mock reasoning, accounting and recovery. An offline release precedes optional provider qualification. Service administration and local model selection have separate evidence requirements.
 
 ## Implementation and evidence boundary
 
