@@ -1,0 +1,62 @@
+//! Incremental, model-bound variant of the extended replay profile.
+//! A terminal event alone is insufficient. Require a complete HTTP body.
+use super::{DecodeError, ExtendedDecoded, ExtendedTerminal, Frame, State, Terminal, MAX_WIRE};
+
+pub struct Stream {
+    frame: Frame,
+    state: State,
+    bytes: usize,
+    failed: bool,
+}
+
+impl Stream {
+    pub fn new(model: &'static str) -> Self {
+        let mut state = State::new(true, true);
+        state.expected_model = Some(model);
+        Self {
+            frame: Frame::default(),
+            state,
+            bytes: 0,
+            failed: model.is_empty(),
+        }
+    }
+
+    /// Feed arbitrary HTTP data fragments. A rejected stream stays rejected.
+    pub fn push(&mut self, data: &[u8]) -> Result<(), DecodeError> {
+        if self.failed {
+            return Err(DecodeError::Protocol);
+        }
+        self.failed = true;
+        if data.len() > MAX_WIRE - self.bytes {
+            return Err(DecodeError::Limit);
+        }
+        self.bytes += data.len();
+        for byte in data {
+            self.frame.byte(*byte, &mut self.state)?;
+        }
+        self.failed = false;
+        Ok(())
+    }
+
+    pub fn finish(self) -> Result<ExtendedDecoded, DecodeError> {
+        if self.failed
+            || !self.frame.line.is_empty()
+            || self.frame.has_data
+            || self.frame.name.is_some()
+        {
+            return Err(DecodeError::Framing);
+        }
+        let state = self.state;
+        let terminal = match state.terminal.ok_or(DecodeError::MissingTerminal)? {
+            Terminal::Completed(u) if state.refusal => ExtendedTerminal::Refused(u),
+            Terminal::Completed(u) => ExtendedTerminal::Completed(u),
+            Terminal::Failed(f, usage) => ExtendedTerminal::Failed(f, usage),
+        };
+        let text = if matches!(terminal, ExtendedTerminal::Completed(_)) {
+            state.text
+        } else {
+            String::new()
+        };
+        Ok(ExtendedDecoded { text, terminal })
+    }
+}

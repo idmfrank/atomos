@@ -27,6 +27,7 @@ bash scripts/benchmark-tools.sh
 bash scripts/benchmark-tasks.sh
 bash scripts/test.sh
 bash scripts/test-responses.sh
+cargo test --locked --offline -p atomos-provider
 node --test scripts/auth/protocol.test.mjs
 bash scripts/test-atomic-admission.sh
 bash scripts/benchmark-outcomes.sh
@@ -36,7 +37,7 @@ cargo +1.75.0 test --locked --offline -p atomos-core --features atomic-admission
 AMG_SAMPLES=100 AMG_RECOVERY=1 bash scripts/benchmark-amg.sh 1000 10000 100000
 ```
 
-Provision locked dependencies explicitly. Durability benchmarks need private TMPDIR on the intended persistent filesystem and strace for syscalls. Tests may obtain frozen reference source temporarily from Git history; it is not archived in the branch. Core Rust 1.75 checks do not establish whole-workspace compiler compatibility. The new task library declares Rust 1.77 for existing rusqlite syntax and has separate minimum-version CI checks.
+Provision locked dependencies explicitly. The provider suite uses Rust 1.95 and the OpenSSL CLI for ephemeral TLS fixtures. The existing workspace checks include it. The focused suite requires no accounts, machine certificates or listening ports. Durability benchmarks need private TMPDIR on the intended persistent filesystem and strace for syscalls. Tests may obtain frozen reference source temporarily from Git history; it is not archived in the branch. Core Rust 1.75 checks do not establish whole-workspace compiler compatibility. The new task library declares Rust 1.77 for existing rusqlite syntax and has separate minimum-version CI checks.
 
 ### Which checks run when
 

@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**Step 9b supports owner-run account continuity. Live inference remains blocked.** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
+**Step 9c exercises provider communication offline. Live inference remains blocked.** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
 
 ## Progress
 
@@ -10,7 +10,7 @@
 | Authenticated LAN browser | Implemented for synthetic and opt-in local tasks | Repeat disposable PAM and Chromium checks for release candidates. |
 | Scoped local execution | Implemented for explicit actions and the sample report command | Preserve the single-dispatch limit through interruption and recovery. |
 | Identity and policy | Report tasks bind the owner, agent, capability, limits and decision | Keep restart and post-promotion checks in the release procedure. |
-| Reasoning and accounting | Scripted proposals, replay, synthetic accounting and [offline qualification review](docs/owner-auth.md#offline-qualification-review) exist | Require approved identity, pricing, transport and usage evidence before any live qualification. |
+| Reasoning and accounting | Scripted proposals, replay, synthetic accounting and an [in-memory TLS exchange](docs/inference-architecture.md#offline-provider-exchange) exist | Require approved identity, pricing, transport and usage evidence before any live qualification. |
 | Graph memory | Scoped storage, retrieval, revision and recovery exist | Add bounded learning, correction and retention across derived records. |
 | Service administration | Deferred | Require a concrete task and independent disposable-service evidence before integration. |
 
@@ -18,7 +18,7 @@
 
 The [durable local worker](docs/durable-local-tasks.md) binds a typed request, label and idempotency key to a workspace, executable digest, policy and limits. A pinned, isolated child runs after durable acceptance and intent. A successful receipt precedes independent read-only verification. Duplicate or ambiguous work cannot silently repeat. Cancel and interrupted results can retain uncertain effects.
 
-Synthetic and local stores have separate policies. Explicitly initialize local mode. Preserve older stores, graph revisions, account identity and unresolved usage. Existing CLI and strict replay behavior remain compatibility requirements. Tool and web builds use Rust 1.95. Separately tested core and task compiler floors are 1.75 and 1.77.
+Synthetic and local stores have separate policies. Explicitly initialize local mode. Preserve older stores, graph revisions, account identity and unresolved usage. Existing CLI and strict replay behavior remain compatibility requirements. Tool, web and provider builds use Rust 1.95. Separately tested core and task compiler floors are 1.75 and 1.77.
 
 [Sample report status](docs/durable-local-tasks.md#sample-report-command) accepts a small vocabulary in local mode. The worker verifies the registered sample, stores the result and identifies the local route with zero model calls. Ambiguous requests fail before dispatch. A failed sample export is a valid finding. [Report decisions](docs/durable-local-tasks.md#report-identity-and-policy) retain the same task-specific agent ID across retries and restarts. This policy covers the fixed report command only. General planning remains unavailable.
 
@@ -28,7 +28,9 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 
 ## Candidate validation
 
-The [reviewed offline source](https://github.com/idmfrank/atomos/commit/653bde6e04c55f796724e37de1209af51234e7c2) passed the [manual release suite](https://github.com/idmfrank/atomos/actions/runs/49179351647/job/151288269072), including Chromium, disposable PAM, local and mock tasks, accounting, benchmarks and compiler checks. This evidence covers that source only. The [offline review baseline](https://github.com/idmfrank/atomos/commit/690397594f9f370b86ae9d723904433784336021) passed the [publication check](https://github.com/idmfrank/atomos/actions/runs/49182130354). Its tree passed the [PR workspace checks](https://github.com/idmfrank/atomos/actions/runs/49181882229). The current change adds owner-operated continuity and synthetic tests. Run `node --test scripts/auth/protocol.test.mjs` for the focused check.
+The [reviewed offline source](https://github.com/idmfrank/atomos/commit/653bde6e04c55f796724e37de1209af51234e7c2) passed the [manual release suite](https://github.com/idmfrank/atomos/actions/runs/49179351647/job/151288269072), including Chromium, disposable PAM, local and mock tasks, accounting, benchmarks and compiler checks. This evidence covers that source only. The [account continuity baseline](https://github.com/idmfrank/atomos/commit/9fa1824d553b949cfb32e283ad66b3c00b9fe7e5) passed the [publication check](https://github.com/idmfrank/atomos/actions/runs/49183051768). Its tree passed the [PR workspace tests](https://github.com/idmfrank/atomos/actions/runs/49182789479). The current change adds a Rust transport rehearsal. Use `cargo test --locked --offline -p atomos-provider` for the focused check.
+
+The [provider test peer](crates/atomos-provider/src/tests.rs) verifies the exact preview body digest, TLS identity and streamed outcomes against a disposable ledger. The adapter accepts an in-memory stream and a test certificate. It has no network dialer, vault access or browser entry point. It can verify the fixed answer only after successful settlement and a committed delivery. Keep external authorization and accounting independent of test results.
 
 The preview identifies a [plan route constraint](docs/inference-architecture.md#proposed-qualification-sequence). A per-request output token limit is unsupported. Local byte and time limits cannot guarantee a provider generation ceiling. The optional read-only inspection checks linked reservation records without opening credentials. Neither operation establishes the account, settles usage, registers a host, grants a request or changes the running service. [Account continuity](docs/owner-auth.md#returning-account-on-a-new-host) checks the unlocked identity against the original chain. A separate destination starts signed out with a distinct host ID and the outstanding reservation summary. Fresh returning authentication must verify the same client and subject. Offline tests cannot establish actual provider access. Live transport, durable approval and provider usage validation remain open. Keep real installation, account and recovery evidence private.
 
