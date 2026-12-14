@@ -16,7 +16,12 @@ Compare equivalent inputs/state/policy/durability with independent expected fact
 
 ## Offline checks
 
+Work directly in a separate checkout on the approved Linux development host. Use reviewed code, temporary synthetic stores, no owner credentials and no live inference. Do not register the host as a GitHub runner. Select the commands relevant to the change. Provision locked dependencies before testing.
+
+Before publishing, run `python3 scripts/check-publication.py`. To include proposed metadata, set `GITHUB_EVENT_PATH` for that command to a private JSON file outside the repository with `pull_request.title`, `pull_request.body` and `head_commit.message` nested as in a GitHub event. Review the diff, commit and PR text manually as well. There is no automatic publication scan on GitHub.
+
 ```bash
+cargo test --locked --offline --workspace --features atomos-core/atomic-admission
 cargo test --locked --offline -p atomos-tasks --all-targets
 bash scripts/test-task-service.sh
 bash scripts/test-web.sh
@@ -28,25 +33,37 @@ bash scripts/benchmark-tasks.sh
 bash scripts/test.sh
 bash scripts/test-responses.sh
 cargo test --locked --offline -p atomos-provider
-node --test --test-concurrency=3 scripts/auth/protocol.test.mjs scripts/auth/diagnostic.test.mjs scripts/auth/stream-policy.test.mjs
+bash scripts/test-auth.sh
 bash scripts/test-atomic-admission.sh
 bash scripts/benchmark-outcomes.sh
 bash scripts/test-session.sh
 bash scripts/benchmark-session.sh
+bash scripts/benchmark.sh
+cargo +1.75.0 check --locked --offline -p atomos-core --features atomic-admission
 cargo +1.75.0 test --locked --offline -p atomos-core --features atomic-admission --all-targets
+cargo +1.77.0 check --locked --offline -p atomos-tasks
+cargo +1.77.0 test --locked --offline -p atomos-tasks --all-targets
 AMG_SAMPLES=100 AMG_RECOVERY=1 bash scripts/benchmark-amg.sh 1000 10000 100000
 ```
 
-Provision locked dependencies explicitly. The provider suite uses Rust 1.95 and the OpenSSL CLI for ephemeral TLS fixtures. The existing workspace checks include it. The focused suite requires no accounts, machine certificates or listening ports. Durability benchmarks need private TMPDIR on the intended persistent filesystem and strace for syscalls. Tests may obtain frozen reference source temporarily from Git history; it is not archived in the branch. Core Rust 1.75 checks do not establish whole-workspace compiler compatibility. The new task library declares Rust 1.77 for existing rusqlite syntax and has separate minimum-version CI checks.
+The provider suite uses Rust 1.95 and the OpenSSL CLI for ephemeral TLS fixtures. The existing workspace checks include it. The focused suite requires no accounts, machine certificates or listening ports. Durability benchmarks need private TMPDIR on the intended persistent filesystem and strace for syscalls. Tests may obtain frozen reference source temporarily from Git history; it is not archived in the branch. Core Rust 1.75 checks do not establish whole-workspace compiler compatibility. The task library requires Rust 1.77 for existing rusqlite syntax. Run these compatibility checks locally with the specified toolchains. The authentication suite has a two-minute local timeout for its encrypted fixtures. Treat a timeout as incomplete evidence.
 
 ### Which checks run when
 
-| Trigger | Checks |
+| Change or deployment | Where to check |
 | --- | --- |
-| Draft PR, PR limited to Markdown and workflow YAML, push to main | Public text and event metadata scan. Review workflow syntax and trigger behavior before publication. |
-| Reviewable runtime PR | Same scan plus locked workspace tests with atomic admission enabled. A newer PR update cancels superseded checks. |
-| Release candidate | Select **AtomOS checks → Run workflow** on the reviewed branch. Verify the run SHA before promotion. The manual release job includes the full offline suite, isolated browser and PAM tests, compiler checks and benchmarks. |
-| Graph scale and recovery | Run **AMG scale benchmark** manually for the full 1K/10K/100K comparison. |
+| Documentation or workflow edits | Review text, links, workflow syntax and trigger conditions locally. |
+| Routine code change | Run affected suites locally. Run workspace tests for cross-crate changes. |
+| Provider or account utility only | Check the provider, replay and authentication paths locally. No hosted login test is needed for a standalone utility. |
+| Release candidate | Verify applicable regression, compiler, recovery and benchmark results on the reviewed tree. Reuse matching results. Run additional deployment fixtures only as specified below. |
+| Graph scale or recovery | Run the local AMG benchmark with the relevant sizes and recovery enabled. Keep device results private. |
+| Web deployment affecting OS authentication, HTTPS, browser behavior or browser task integration | Select `web` for real PAM login and Chromium journeys on a disposable runner. |
+| Tool deployment affecting filesystem isolation, mounts or privileges | Select `tools` for privileged mount and capability fixtures on a disposable runner. |
+| Both deployment boundaries affected | Select `both` once. |
+
+No workflow runs on push, PR or merge. When isolation is required, select **Actions → Deployment checks → Run workflow** on the reviewed ref. Verify its resolved commit and the selected scope before promotion. The workflow never deploys software. Keep privileged fixtures off the development and deployment host. Never set `GITHUB_ACTIONS` locally to bypass those boundaries.
+
+Record the source commit and tree, checks, results, pending work and applicable run links privately. Keep the installed service separate from the checkout. Verify startup, protection, recovery and rollback as applicable to the release.
 
 Run the affected fixture during development. For offline accounting, `cargo test --locked --offline -p atomos-tasks --test attempts` covers limits, failed writes, cancellation and process death. The parent test runs the subprocess-only helper at each durable boundary. The suite already runs under workspace tests. Before release, require successful qualification on the reviewed revision and the applicable scale and recovery evidence. Verify the promoted source tree matches the tested tree. Requalify after relevant changes. Keep private measurements separate from hosted fixture results. [Task measurements](task-runtime.md#validation-and-measurement) cover synthetic persistence and library cancellation acknowledgement.
 

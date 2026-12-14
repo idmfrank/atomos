@@ -1,16 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# The hosted real-file browser journey uses the mandatory production tool.
+# The disposable login fixture runs separately in the deployment workflow.
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 cargo build --locked --offline -p atomos-tools --bin atomos-tools
 cargo test --locked --offline -p atomos-web
 cargo build --locked --offline -p atomos-web -p atomos-tasks --bin atomos-web --bin atomos-taskd
 node --test scripts/test-web-ui.mjs
 python3 -m py_compile scripts/test-web-pam.py
-if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
-  export WEB_BIN="${CARGO_TARGET_DIR:-target}/debug/atomos-web"
-  export TASKD_BIN="${CARGO_TARGET_DIR:-target}/debug/atomos-taskd"
-  python3 -u scripts/test-web-pam.py
-else
-  echo 'PASS: web Rust/TLS and browser-state fixtures; real PAM account/browser tests require isolated hosted CI.'
-fi
+echo 'PASS: local HTTPS and browser-state checks (excludes real PAM login and Chromium).'

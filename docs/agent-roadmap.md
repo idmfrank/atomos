@@ -14,7 +14,7 @@ The offline demonstration verifies a useful task with provider credentials absen
 | --- | --- | --- |
 | 1 | Authenticated browser access | Verify HTTPS, account login and denial of unauthenticated requests. |
 | 2 | Reliable startup | Exercise delayed network readiness and confirm automatic recovery after reboot. |
-| 3 | Engineering baseline | Record the tested source, isolate development from deployment, and separate quick checks from release qualification. |
+| 3 | Engineering baseline | Test locally in a separate checkout. Record the reviewed source and reserve hosted tests for isolated deployment checks. |
 | 4 | One useful local task | Resolve a supported report command to a single verified read. Reload retrieves the same task with zero model requests. |
 | 5 | Task identity and policy | Bind the owner and task-scoped agent to a fixed capability, arguments and limits. Attribute every allow and deny decision. |
 | 6 | Mock reasoning | Accept one typed proposal from a scripted provider. Validate it, execute only an allowed read and label the simulated explanation. |
@@ -25,7 +25,7 @@ The offline demonstration verifies a useful task with provider credentials absen
 
 ## Immediate next step
 
-Step 9 begins with [offline review](owner-auth.md#offline-qualification-review). The [release suite](https://github.com/idmfrank/atomos/actions/runs/49179351647) covers the offline demonstration. Keep [backup, restore, promotion and rollback](lan-web.md#release-and-recovery) as release checks.
+Step 9 begins with [offline review](owner-auth.md#offline-qualification-review). Use [focused local checks](resource-budget.md#offline-checks) for the affected components. Keep [backup, restore, promotion and rollback](lan-web.md#release-and-recovery) as release checks.
 
 1. Review the exact synthetic request and its limits. Preserve the original account and any unresolved reservations across installations.
 2. Establish [account continuity](owner-auth.md#returning-account-on-a-new-host) with the existing issued registration and a fresh sign-in. Independently verify provider entitlement, model support, price bounds and aggregate headroom. Stop if any evidence is missing. Never create a fresh registration to escape a limit.
