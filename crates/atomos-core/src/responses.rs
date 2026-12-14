@@ -1,6 +1,7 @@
 //! Offline, deliberately narrow Responses text-only SSE profile.
 //! No HTTP, credentials, logging, tools, reasoning items or live dispatch.
 //! One response, one assistant message, one output_text part, explicit terminal.
+pub mod stream;
 use crate::broker::{Failure,Usage};
 use serde::{Deserialize,Deserializer,de::{self,Visitor,SeqAccess,MapAccess}};
 use serde_json::{Value,Map,Number};
@@ -144,6 +145,7 @@ struct State{
     stage:Stage,
     compat:bool,
     extended:bool,
+    expected_model:Option<&'static str>,
     reasoning_id:Option<String>,
     reasoning_encrypted:Option<String>,
     refusal:bool,
@@ -159,7 +161,7 @@ struct State{
     validated_events:u64,
 }
 impl State{
-    fn new(compat:bool,extended:bool)->Self{Self{stage:Stage::Initial,compat,extended,reasoning_id:None,reasoning_encrypted:None,refusal:false,created_queued:false,null_annotations:0,seq:0,response:String::new(),item:String::new(),text:String::new(),terminal:None,event_class:"none",item_class:"none",validated_events:0}}
+    fn new(compat:bool,extended:bool)->Self{Self{stage:Stage::Initial,compat,extended,expected_model:None,reasoning_id:None,reasoning_encrypted:None,refusal:false,created_queued:false,null_annotations:0,seq:0,response:String::new(),item:String::new(),text:String::new(),terminal:None,event_class:"none",item_class:"none",validated_events:0}}
     fn diagnostics(&self)->DecodeDiagnostics{
         let stage=match self.stage{Stage::Initial=>"initial",Stage::Created=>"created",Stage::Queued=>"queued",Stage::InProgress=>"in_progress",Stage::Reasoning=>"reasoning",Stage::ReasoningDone=>"reasoning_done",Stage::Item=>"item",Stage::Part=>"part",Stage::TextDone=>"text_done",Stage::PartDone=>"part_done",Stage::ItemDone=>"item_done",Stage::Terminal=>"terminal"};
         DecodeDiagnostics{stage,event_class:self.event_class,item_class:self.item_class,validated_events:self.validated_events}
@@ -167,6 +169,13 @@ impl State{
     fn response<'a>(&self,v:&'a Value,status:&str)->Result<&'a Value>{
         let r=object(v,"response")?;
         require(string(r,"object")?=="response"&&string(r,"status")?==status)?;
+        if let Some(model)=self.expected_model {
+            require(string(r,"model")?==model)?;
+            require(r.get("store").map_or(true,|v|v.as_bool()==Some(false)))?;
+            if let Some(writes)=r.pointer("/usage/input_tokens_details/cache_write_tokens") {
+                if writes.as_u64()!=Some(0){return Err(DecodeError::Usage);}
+            }
+        }
         let name=id(string(r,"id")?)?;
         require(self.response.is_empty()||self.response==name)?;
         Ok(r)
