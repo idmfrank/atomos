@@ -28,7 +28,7 @@ bash scripts/benchmark-tasks.sh
 bash scripts/test.sh
 bash scripts/test-responses.sh
 cargo test --locked --offline -p atomos-provider
-node --test scripts/auth/protocol.test.mjs scripts/auth/diagnostic.test.mjs
+node --test --test-concurrency=3 scripts/auth/protocol.test.mjs scripts/auth/diagnostic.test.mjs scripts/auth/stream-policy.test.mjs
 bash scripts/test-atomic-admission.sh
 bash scripts/benchmark-outcomes.sh
 bash scripts/test-session.sh
@@ -79,4 +79,4 @@ Hosted durable-file evidence: [CI 46219467088](https://github.com/idmfrank/atomo
 
 ## Owner qualification bounds
 
-Each [one-use operation](owner-auth.md#one-use-qualification) runs outside the service. The optional diagnostic adds at most three encrypted records and holds the same per-request limits. It holds the account writer lock during interactive review (up to two minutes), the single HTTPS exchange (30-second deadline), decoding and journal writes. Allow 16 KiB for response headers, 256 KiB for the body and two seconds for a single decoder process with bounded output. Local timeouts and byte limits cannot bound provider generation. Keep terminal and release evidence private. Use only synthetic data in automated checks.
+Each [one-use operation](owner-auth.md#one-use-qualification) runs outside the service. The optional diagnostic adds at most three encrypted records and holds the same per-request limits. The [stream checks](inference-architecture.md#stream-check-policy) add at most six encrypted records across two separately approved requests. Each operation holds the account writer lock during interactive review (up to two minutes), the single HTTPS exchange (30-second deadline), decoding and journal writes. Allow 16 KiB for response headers, 256 KiB for the body and two seconds for a single decoder process with bounded output. Local timeouts and byte limits cannot bound provider generation. Keep terminal and release evidence private. Use only synthetic data in automated checks.

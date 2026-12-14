@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**Step 9d supports bounded stream validation when the media type is absent. Live verification remains unproven.** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
+**Step 9d adds optional owner-limited checks for streams with missing headers. Live verification remains unproven.** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
 
 ## Progress
 
@@ -28,7 +28,7 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 
 ## Candidate validation
 
-The [one-use diagnostic baseline](https://github.com/idmfrank/atomos/commit/9d10c31cff1a6a52181953203b2f7fb527113ebd) passed the [manual offline release suite](https://github.com/idmfrank/atomos/actions/runs/49191538119/job/151327664892), including browser, disposable PAM, provider, account, benchmark and compiler checks. That run covers the baseline only. The current change applies the same model-bound event decoder to untyped streams and adds a separate client support ID to new owner reviews. Existing receipts, call ceilings and approval consumption stay intact. Run `cargo test --locked --offline -p atomos-provider` and `node --test scripts/auth/protocol.test.mjs scripts/auth/diagnostic.test.mjs` with synthetic fixtures.
+The [bounded stream baseline](https://github.com/idmfrank/atomos/commit/665f5066ae3c28b6dab07b612a13f2d94eaa9e7c) passed the [manual offline release suite](https://github.com/idmfrank/atomos/actions/runs/49194585811/job/151337438084), including browser, disposable PAM, provider, account, benchmark and compiler checks. That run covers the baseline only. The [stream policy](docs/inference-architecture.md#stream-check-policy) preserves the closed qualification and diagnostic records. After an eligible pair of media rejections, the owner can select a ceiling of one or two additional fixed tests. Each requires its own approval. Synthetic fixtures exercise accounting, restart, replay rejection and interruption. Run `node --test --test-concurrency=3 scripts/auth/protocol.test.mjs scripts/auth/diagnostic.test.mjs scripts/auth/stream-policy.test.mjs` and qualify the exact candidate separately before deployment.
 
 The [provider test peer](crates/atomos-provider/src/tests.rs) verifies the exact preview body digest, TLS identity and streamed outcomes against a disposable ledger. The adapter accepts an in-memory stream and a test certificate. It has no network dialer, vault access or browser entry point. It can verify the fixed answer only after successful settlement and a committed delivery. Keep external authorization and accounting independent of test results.
 
