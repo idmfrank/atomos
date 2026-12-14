@@ -20,7 +20,7 @@ The offline demonstration verifies a useful task with provider credentials absen
 | 6 | Mock reasoning | Accept one typed proposal from a scripted provider. Validate it, execute only an allowed read and label the simulated explanation. |
 | 7 | Accounting and recovery | Test call limits, cost reservations, cancellation and interruption. Reconcile unknown usage without replay or refund. |
 | 8 | Offline release | Review and promote a tested build. Prove the local and mock journeys without credentials and rehearse rollback. |
-| 9 | Optional live qualification | With separate owner authorization, attempt one bounded synthetic request. Record request reference, outcome and usage status. |
+| 9 | Optional live qualification | With separate owner authorization, qualify the fixed synthetic request one decision at a time. Record request reference, outcome and usage status. |
 | 10 | Approved reasoning with a tool | Authorize the whole exchange. Check the proposal locally and approve the exact evidence before any follow-up. Verify the answer against the fixture. |
 
 ## Immediate next step
@@ -30,7 +30,7 @@ Step 9 begins with [offline review](owner-auth.md#offline-qualification-review).
 1. Review the exact synthetic request and its limits. Preserve the original account and any unresolved reservations across installations.
 2. Establish [account continuity](owner-auth.md#returning-account-on-a-new-host) with the existing issued registration and a fresh sign-in. Independently verify provider entitlement, model support, price bounds and aggregate headroom. Stop if any evidence is missing. Never create a fresh registration to escape a limit.
 3. Exercise [Step 9c transport](inference-architecture.md#offline-provider-exchange) over in-memory TLS. Prove deadline, cancellation, malformed stream handling, settlement and no replay. Keep the test ledger separate from real credentials.
-4. Review the [Step 9d owner command](owner-auth.md#one-use-qualification) and its accounting policy before separately approving one live request. Track the approved client support ID separately from the server reference, terminal status, verified answer and usage certainty. Never retry automatically or proceed to tool use under the same approval. A [separate diagnostic decision](owner-auth.md#separate-media-diagnostic) can cover one additional request only for an eligible earlier media rejection without diagnostic evidence.
+4. Review the [Step 9d owner command](owner-auth.md#one-use-qualification) and its accounting policy before separately approving one live request. Track the approved client support ID separately from the server reference, terminal status, verified answer and usage certainty. Never retry automatically or proceed to tool use under the same approval. A [separate diagnostic decision](owner-auth.md#separate-media-diagnostic) can cover one additional request only for an eligible earlier media rejection without diagnostic evidence. A confirmed missing-header result can qualify for [owner-limited stream checks](owner-auth.md#owner-limited-stream-checks). Keep every hold and require a fresh decision for each test.
 
 ## Step 7 regression cases
 

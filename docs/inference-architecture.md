@@ -76,6 +76,20 @@ The [separate diagnostic](owner-auth.md#separate-media-diagnostic) has one purpo
 
 The initial policy remains capped at four calls. The diagnostic policy permits one new call with a separate encrypted review, intent and receipt under the same writer lock. The four existing holds total 1,053,072 local units. Reserving another 1,050,000 units gives an aggregate limit of five calls and 2,103,072 units. A known terminal usage result can settle only the new reservation. Unknown usage retains it in full. All initial disclosure, zero incremental spend, deadline, model and decoder rules still apply. There is no automatic dispatch or follow-up authority.
 
+## Stream check policy
+
+[Owner-limited stream checks](owner-auth.md#owner-limited-stream-checks) require the exact original rejection described above and a closed diagnostic with HTTP 200, absent media type, absent content encoding and absent request ID. Both receipts must retain the full unknown reservation. Keep all five prior holds. The first consumed decision fixes a local ceiling for this returning store.
+
+| Additional tests selected | Maximum aggregate calls | Maximum aggregate planning units |
+| --- | ---: | ---: |
+| None | 5 | 2,103,072 |
+| One | 6 | 3,153,072 |
+| Two | 7 | 4,203,072 |
+
+Each new review binds the existing identity and receipt chain, fixed proposal, random client request ID, selected limits and expiry. Recheck the sealed history after confirmation under the writer lock. Persist a separate consumed intent reserving 1,050,000 units before each send. Settle only that reservation with validated terminal usage. Unknown usage keeps the full hold. These are local planning bounds. The provider has no per-request output cap on this route.
+
+Each review can authorize only one request with the one-use transport and spending rules. A verified result, usage overrun, authorization failure, rate limit, unsupported response or exhausted ceiling closes the sequence. A consumed intent without a receipt blocks further attempts. Any remaining review requires a fresh owner decision that includes the last result and cumulative holds. Report validated usage even when the server reference is missing. Verification still requires independent server evidence.
+
 ## Proposed qualification sequence
 
 The [offline preview](owner-auth.md#offline-qualification-review) fixes one arithmetic prompt, expected digit, model and low reasoning effort. The proposal requests streaming without storage, a 30-second deadline and a 256 KiB response ceiling. It allows no redirects, retries, tools, private context or incremental spend. The [plan inference contract](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) requires a model available to the signed-in account. The [plan route limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) exclude `max_output_tokens`. The preview omits that field and reports a null provider output cap. Local response and time limits cannot bound generation or charges. Block live use until conservative input and worst-case output bounds fit reviewed policy and headroom. Never substitute a paid endpoint.

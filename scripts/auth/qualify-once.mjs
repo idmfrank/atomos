@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 import {unlock} from './prompt.mjs';
 import {require, AuthError} from './protocol.mjs';
-import {qualify, diagnoseMedia} from './qualification.mjs';
+import {qualify, diagnoseMedia, streamCheck} from './qualification.mjs';
 import {preflight, send} from './qualification-http.mjs';
 
 async function confirm(review) {
   const diagnostic = review.purpose === 'diagnose_media';
-  const challenge = (diagnostic ? 'DIAGNOSE ' : 'APPROVE ') + review.approval_sha256.slice(0,16);
+  const stream = review.purpose === 'stream_check';
+  const challenge = (stream ? 'CHECK ' : diagnostic ? 'DIAGNOSE ' : 'APPROVE ') + review.approval_sha256.slice(0,16);
+  if (stream) process.stderr.write(
+    'Review the previous result and all retained usage below. Only one test can run now.\n' +
+    'Approval accepts the unresolved holds and locks the displayed limit. No automatic follow-up.\n');
   if (diagnostic) process.stderr.write(
     'Additional diagnostic POST after a closed media rejection. All four prior holds remain.\n' +
     'This fifth attempt repeats the synthetic prompt and can consume new plan usage.\n');
@@ -39,14 +43,17 @@ async function confirm(review) {
 async function main() {
   const [cmd, dir, ...extra] = process.argv.slice(2);
   const diagnostic = cmd === 'diagnostic-status' || cmd === 'diagnostic-review';
-  const review = cmd === 'review' || cmd === 'diagnostic-review';
-  require((diagnostic || cmd === 'status' || cmd === 'review') && dir && !extra.length, 'expected_status_or_review');
+  const stream = cmd === 'stream-status' || cmd === 'stream-review';
+  const review = cmd === 'review' || cmd === 'diagnostic-review' || cmd === 'stream-review';
+  require((stream || diagnostic || cmd === 'status' || cmd === 'review') && dir &&
+    (cmd === 'stream-review' ? extra.length === 1 && ['1','2'].includes(extra[0]) : !extra.length),
+    'expected_status_or_review');
   require(process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY,'interactive_tty_required');
   preflight(review);
   const pass = unlock('AtomOS vault passphrase (at least 20 characters):');
   try {
-    const run = diagnostic ? diagnoseMedia : qualify;
-    const result = await run(dir, pass, review ? {confirm, send} : null);
+    const run = stream ? streamCheck : diagnostic ? diagnoseMedia : qualify;
+    const result = await run(dir, pass, review ? {confirm,send,limit:Number(extra[0])} : null);
     console.log(JSON.stringify(result,null,2));
     if (review && !result.verified) process.exitCode = 1;
   } finally { pass.fill(0); }
