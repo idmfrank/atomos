@@ -287,7 +287,36 @@ async fn errors_are_bounded_and_ambiguous_attempts_never_replay() {
             response("HTTP/1.1 503 Unavailable\r\n", ""),
             Outcome::Provider(Failure::Unavailable),
         ),
-        (response("HTTP/1.1 200 OK\r\n", OK), Outcome::Media),
+        (
+            response("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n", OK),
+            Outcome::Media,
+        ),
+        (
+            response("HTTP/1.1 200 OK\r\nContent-Type:\r\n", OK),
+            Outcome::Media,
+        ),
+        (
+            response("HTTP/1.1 200 OK\r\nContent-Encoding: br\r\n", OK),
+            Outcome::Media,
+        ),
+        (
+            response("HTTP/1.1 200 OK\r\n", ""),
+            Outcome::Stream(DecodeError::MissingTerminal),
+        ),
+        (
+            response(
+                "HTTP/1.1 200 OK\r\n",
+                &OK.replace("total_tokens\":47", "total_tokens\":48"),
+            ),
+            Outcome::Stream(DecodeError::Usage),
+        ),
+        (
+            response(
+                "HTTP/1.1 200 OK\r\n",
+                &OK.replace("gpt-6.3-astra", "wrong-model"),
+            ),
+            Outcome::Stream(DecodeError::Protocol),
+        ),
         (
             response(&format!("{HEAD}Content-Encoding: gzip\r\n"), OK),
             Outcome::Media,
@@ -481,5 +510,41 @@ fn decoder_cannot_resume_after_rejection() {
         assert!(stream.push(bad.as_bytes()).is_err());
         assert!(stream.push(OK.as_bytes()).is_err());
         assert!(stream.finish().is_err());
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn untyped_stream_requires_terminal_usage_and_independent_request_reference() {
+    for (head, expected, phase) in [
+        (
+            "HTTP/1.1 200 OK\r\n",
+            Outcome::MissingReference,
+            Phase::Suppressed,
+        ),
+        (
+            "HTTP/1.1 200 OK\r\nX-Request-ID: req_test\r\n",
+            Outcome::Verified,
+            Phase::Delivered,
+        ),
+    ] {
+        let dir = Fixture::new();
+        let mut s = dir.ledger();
+        let report = exchange(&mut s, &response(head, OK)).await;
+        assert_eq!(report.outcome, expected);
+        assert_eq!(
+            report.usage,
+            Some(Usage {
+                input: 35,
+                cached_input: 10,
+                output: 12,
+                reasoning_output: 4
+            })
+        );
+        assert_eq!(
+            report.reference_sha256.is_some(),
+            expected == Outcome::Verified
+        );
+        assert_eq!(s.status(attempt(1)).unwrap().phase, phase);
+        assert_eq!(s.totals().unwrap().spent, 108);
     }
 }

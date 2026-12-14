@@ -470,8 +470,10 @@ test('one encrypted intent precedes send and survives sign-out and restart', asy
       assert.equal(r.proposal.provider_output_token_cap,null);
       return approve(r);
     },
-    send(token) {
+    send(token, id) {
       assert.equal(token,'synthetic-access');
+      assert.equal(id,review.request_headers['X-Client-Request-Id']);
+      assert.match(id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
       assert.ok(fs.existsSync(path.join(dir,'qualification-intent.json')));
       assert.throws(() => qualify(dir,pass), /EEXIST/);
       sends++;
@@ -515,7 +517,8 @@ test('changed approval, expiry and clock rollback cannot dispatch', async t => {
 
 test('lost response, missing reference and component overrun cannot verify', async t => {
   for (const [reply,status,units] of [[null,'unknown',1050000],
-    [{...matched,reference_sha256:null},'reported',47],
+    [{...matched,reference_sha256:null,media_diagnostic:{http_status:200,content_type:'absent',
+      content_encoding:'absent',request_id:'absent',inspection:'decoded',extra:'private fixture'}},'reported',47],
     [{...matched,usage:{...matched.usage,output:128001}},'overrun',128036]]) {
     const dir = await returning(t);
     const result = await qualify(dir,pass,{confirm:approve,send() {
@@ -524,6 +527,11 @@ test('lost response, missing reference and component overrun cannot verify', asy
     }});
     assert.equal(result.verified,false);
     assert.equal(result.usage_status,status);
+    if (status === 'reported') {
+      assert.equal(result.reference_sha256,null);
+      assert.equal(result.media_diagnostic.inspection,'decoded');
+      assert.deepEqual(result.usage,matched.usage);
+    }
     assert.equal(result.retained_units,units);
     assert.doesNotMatch(JSON.stringify(result),/private fixture/);
   }
@@ -554,7 +562,7 @@ test('HTTP status, media, final framing, reference and size precede answer verif
   for (const [code,outcome] of [[401,'authorization'],[403,'authorization'],[429,'rate_limited'],
     [404,'unsupported'],[302,'http'],[500,'unavailable']])
     assert.equal((await read({statusCode:code})).outcome,outcome);
-  for (const headers of [{},{'content-type':['text/event-stream','text/event-stream']},
+  for (const headers of [{'content-type':['']},{'content-type':['text/event-stream','text/event-stream']},
     {...headersDistinct,'content-encoding':['gzip']}])
     assert.equal((await read({headersDistinct:headers})).outcome,'media');
   for (const patch of [{complete:false},{rawTrailers:['key','value']},
@@ -566,7 +574,8 @@ test('HTTP status, media, final framing, reference and size precede answer verif
 test('media rejection classifies headers independently without reading or echoing data', async () => {
   const sse = ['text/event-stream'];
   const cases = [
-    [undefined,undefined,undefined,'absent','absent','absent'],
+    [undefined,['gzip'],undefined,'absent','gzip','absent'],
+    [[''],undefined,undefined,'other','absent','absent'],
     [[...sse,...sse],['identity'],['a','b'],'multiple','identity','multiple'],
     [['text/event-stream; charset=private'],['GZip'],['bad id'],'unsupported_charset','gzip','invalid'],
     [['text/event-stream; private=secret'],['gzip','br'],undefined,'unsupported_parameters','multiple','absent'],
@@ -616,4 +625,36 @@ test('media evidence survives reopening with full usage hold and one-use protect
   assert.doesNotMatch(JSON.stringify(result),/private|secret/);
   assert.deepEqual(await qualify(dir,pass),result);
   await assert.rejects(qualify(dir,pass,{confirm:approve,send:assert.fail}),/already_consumed/);
+});
+
+test('only complete bounded untyped bodies reach the same event decoder', async () => {
+  let calls = 0;
+  const wire = fs.readFileSync(new URL('../../crates/atomos-provider/fixtures/qualification.sse',import.meta.url));
+  const bytes = Buffer.concat([wire,Buffer.from('\n')]);
+  const read = (chunks,patch={}) => readResponse({statusCode:200,headersDistinct:{},
+    complete:true,rawTrailers:[],async *[Symbol.asyncIterator]() { yield* chunks; },...patch},
+    b => { calls++; return b.equals(bytes) ? matched : {outcome:'invalid_stream'}; });
+  const parsed = await read([bytes.subarray(0,3),bytes.subarray(3)]);
+  assert.deepEqual(parsed,{...matched,reference_sha256:null,media_diagnostic:{http_status:200,
+    content_type:'absent',content_encoding:'absent',request_id:'absent',inspection:'decoded'}});
+  const ref = await read([bytes],{headersDistinct:{'content-encoding':['IDENTITY'],'x-request-id':['fixture']}});
+  assert.equal(ref.reference_sha256,createHash('sha256').update('fixture').digest('hex'));
+  assert.equal(ref.media_diagnostic.request_id,'hashed');
+  for (const [chunks,patch,reason] of [
+    [[],{},'empty'],[[bytes],{complete:false},'incomplete'],
+    [[bytes],{rawTrailers:['content-type','text/event-stream']},'incomplete'],
+    [[Buffer.alloc(262144),Buffer.from('x')],{},'oversize'],
+    [[],{async *[Symbol.asyncIterator]() { yield bytes; throw Error('private'); }},'incomplete']
+  ]) {
+    const reply = await read(chunks,patch);
+    assert.equal(reply.outcome,'invalid_stream');
+    assert.equal(reply.media_diagnostic.inspection,reason);
+    assert.equal(reply.usage,undefined);
+    assert.doesNotMatch(JSON.stringify(reply),/private/);
+  }
+  assert.equal(calls,2);
+  const broken = await read([Buffer.from('<html>private</html>')]);
+  assert.equal(broken.outcome,'invalid_stream');
+  assert.equal(broken.media_diagnostic.inspection,'invalid_stream');
+  assert.equal(calls,3);
 });

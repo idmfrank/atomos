@@ -34,9 +34,9 @@ async function fixture(t) {
 test('diagnosis preserves the original chain, consumes one separate decision and never reopens', async t => {
   const dir = await fixture(t);
   await assert.rejects(diagnoseMedia(dir,pass,blocked),/original_media_receipt_required/);
-  let originalDigest;
+  let originalDigest, initialId, diagnosticId;
   const old = await qualify(dir,pass,{
-    confirm(r) { originalDigest = approve(r); return originalDigest; },send:() => legacy});
+    confirm(r) { initialId = r.request_headers['X-Client-Request-Id']; originalDigest = approve(r); return originalDigest; },send:() => legacy});
   const files = fs.readdirSync(dir);
   const contents = () => files.map(name => fs.readFileSync(path.join(dir,name)));
   const initial = contents();
@@ -49,6 +49,8 @@ test('diagnosis preserves the original chain, consumes one separate decision and
   assert.equal(expired.state,'not_approved');
   const report = await diagnoseMedia(dir,pass,{
     confirm(r) {
+      diagnosticId = r.request_headers['X-Client-Request-Id'];
+      assert.notEqual(diagnosticId,initialId);
       assert.equal(r.prior_records,4);
       assert.equal(r.prior_retained_units,1053072);
       assert.equal(r.prior_provider_usage,'unknown');
@@ -61,7 +63,8 @@ test('diagnosis preserves the original chain, consumes one separate decision and
       assert.equal(r.body_sha256,'a49e66054add723e9539fa843274f3d2f58c6d8426989a004b282099f5f3ca79');
       return approve(r);
     },
-    send() {
+    send(token,id) {
+      assert.equal(id,diagnosticId);
       assert.ok(fs.existsSync(path.join(dir,'qualification-diagnostic-intent.json')));
       calls++;
       return detailed;

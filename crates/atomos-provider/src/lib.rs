@@ -82,14 +82,16 @@ fn reference(headers: &HeaderMap) -> Option<[u8; 32]> {
     Some(Sha256::digest(id.as_bytes()).into())
 }
 
-fn event_stream(headers: &HeaderMap) -> bool {
+fn permits_stream_decode(headers: &HeaderMap) -> bool {
     if headers.contains_key("content-encoding")
         && !single(headers, "content-encoding").is_some_and(|v| v.eq_ignore_ascii_case("identity"))
     {
         return false;
     }
     let Some(media) = single(headers, "content-type") else {
-        return false;
+        // This fixed POST requested streaming. Only absence allows the same
+        // bounded decoder to proceed. Duplicate or invalid fields fail closed.
+        return !headers.contains_key("content-type");
     };
     let mut fields = media.split(';').map(str::trim);
     if !fields
@@ -151,7 +153,7 @@ async fn receive(
     if response.status().as_u16() != 200 {
         return Err(http_error(response.status().as_u16()));
     }
-    if !event_stream(h) {
+    if !permits_stream_decode(h) {
         return Err(Outcome::Media);
     }
     let mut body = response.into_body();
