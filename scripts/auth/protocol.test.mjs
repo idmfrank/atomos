@@ -438,3 +438,127 @@ test('registration requires an explicit offline choice and an interactive termin
     assert.match(run.stderr,expected);
   }
 });
+
+import {installReturning} from './store.mjs';
+import {qualify} from './qualification.mjs';
+import {readResponse} from './qualification-http.mjs';
+
+async function returning(t) {
+  const dir = path.join(fixture(t),'returning');
+  installReturning(dir, pass, client, subject, {records:3, retained_planning_units:3072,
+    provider_usage:'unknown', chain_sha256:'a'.repeat(64)});
+  await withStore(dir, s => s.save({...profile(s.host),expires_at:Math.floor(Date.now()/1000)+3600}));
+  return dir;
+}
+
+const matched = {outcome:'matched', reference_sha256:'b'.repeat(64),
+  usage:{input:35,output:12,cached:10,reasoning:4}};
+const approve = r => r.approval_sha256;
+
+test('one encrypted intent precedes send and survives sign-out and restart', async t => {
+  const dir = await returning(t);
+  let sends = 0, review;
+  assert.equal((await qualify(dir,pass)).state,'unused');
+  const result = await qualify(dir,pass,{
+    confirm(r) {
+      review = r;
+      assert.ok(fs.existsSync(path.join(dir,'qualification-review.json')));
+      assert.equal(r.body_sha256,'a49e66054add723e9539fa843274f3d2f58c6d8426989a004b282099f5f3ca79');
+      assert.equal(r.reserved_units+r.prior_retained_units, r.limits.aggregate_planning_units);
+      assert.equal(r.limits.app_credits,false);
+      assert.equal(r.limits.incremental_spend,0);
+      assert.equal(r.proposal.provider_output_token_cap,null);
+      return approve(r);
+    },
+    send(token) {
+      assert.equal(token,'synthetic-access');
+      assert.ok(fs.existsSync(path.join(dir,'qualification-intent.json')));
+      assert.throws(() => qualify(dir,pass), /EEXIST/);
+      sends++;
+      return matched;
+    }
+  });
+  assert.equal(sends,1);
+  assert.equal(result.verified,true);
+  assert.equal(result.retained_units,47);
+  assert.equal(result.prior_provider_usage,'unknown');
+  assert.equal(result.prior_retained_units,3072);
+  assert.doesNotMatch(JSON.stringify([review,result]),/synthetic-access|synthetic-subject|synthetic-refresh/);
+  await assert.rejects(qualify(dir,pass,{confirm:approve,send(){sends++;}}),/already_consumed/);
+  await withStore(dir, s => s.save(signedOut(s.profile)));
+  assert.deepEqual(await qualify(dir,pass),result);
+  assert.equal(sends,1);
+  // Simulate an abrupt stop after intent but before receipt.
+  fs.unlinkSync(path.join(dir,'qualification-receipt.json'));
+  const stopped = await qualify(dir,pass);
+  assert.equal(stopped.state,'interrupted');
+  assert.equal(stopped.usage_status,'unknown');
+  assert.equal(stopped.retained_units,1050000);
+  await assert.rejects(qualify(dir,pass,{confirm:approve}),/already_consumed/);
+});
+
+test('changed approval, expiry and clock rollback cannot dispatch', async t => {
+  const dir = await returning(t), base = Date.now();
+  let time = base, sends = 0, previous;
+  t.mock.method(Date,'now',() => time);
+  const run = confirm => qualify(dir,pass,{confirm, send(){sends++;}});
+  const first = await run(r => { previous=approve(r); return null; });
+  assert.equal(first.state,'not_approved');
+  time += 120001;
+  assert.equal((await run(() => previous)).state,'not_approved');
+  time += 120001;
+  assert.equal((await run(r => {time += 120001; return approve(r);})).state,'not_approved');
+  assert.equal((await run(r => {time--; return approve(r);})).state,'not_approved');
+  assert.equal(sends,0);
+  assert.ok(!fs.existsSync(path.join(dir,'qualification-intent.json')));
+});
+
+test('lost response, missing reference and component overrun cannot verify', async t => {
+  for (const [reply,status,units] of [[null,'unknown',1050000],
+    [{...matched,reference_sha256:null},'reported',47],
+    [{...matched,usage:{...matched.usage,output:128001}},'overrun',128036]]) {
+    const dir = await returning(t);
+    const result = await qualify(dir,pass,{confirm:approve,send() {
+      if (!reply) throw Error('private fixture');
+      return reply;
+    }});
+    assert.equal(result.verified,false);
+    assert.equal(result.usage_status,status);
+    assert.equal(result.retained_units,units);
+    assert.doesNotMatch(JSON.stringify(result),/private fixture/);
+  }
+});
+
+test('qualification requires an interactive owner and valid unexpired grant', async t => {
+  const tool = fileURLToPath(new URL('./qualify-once.mjs',import.meta.url));
+  for (const args of [['review','unused'],['review','unused','yes'],['send','unused']]) {
+    const r = spawnSync(process.execPath,[tool,...args],{encoding:'utf8',timeout:3000});
+    assert.equal(r.status,1);
+    assert.match(r.stderr,/interactive_tty_required|expected_status_or_review/);
+  }
+  const dir = await returning(t);
+  await withStore(dir, s => s.save({...s.profile,expires_at:Math.floor(Date.now()/1000)+15}));
+  await assert.rejects(qualify(dir,pass,{confirm:approve}),/grant_too_short/);
+  assert.equal((await qualify(dir,pass)).state,'unused');
+});
+
+test('HTTP status, media, final framing, reference and size precede answer verification', async () => {
+  const headersDistinct = {'content-type':['text/event-stream; charset=utf-8'],'x-request-id':['req_test']};
+  const stream = {statusCode:200,headersDistinct,complete:true,rawTrailers:[],
+    async *[Symbol.asyncIterator]() { yield Buffer.from('part'); yield Buffer.from('two'); }};
+  let decodes = 0;
+  const decode = b => { decodes++; assert.equal(b.toString(),'parttwo'); return matched; };
+  const read = patch => readResponse({...stream,...patch},decode);
+  assert.equal((await read({})).reference_sha256,createHash('sha256').update('req_test').digest('hex'));
+  assert.equal((await read({headersDistinct:{...headersDistinct,'x-request-id':['a','b']}})).reference_sha256,null);
+  for (const [code,outcome] of [[401,'authorization'],[403,'authorization'],[429,'rate_limited'],
+    [404,'unsupported'],[302,'http'],[500,'unavailable']])
+    assert.equal((await read({statusCode:code})).outcome,outcome);
+  for (const headers of [{},{'content-type':['text/event-stream','text/event-stream']},
+    {...headersDistinct,'content-encoding':['gzip']}])
+    assert.equal((await read({headersDistinct:headers})).outcome,'media');
+  for (const patch of [{complete:false},{rawTrailers:['key','value']},
+    {async *[Symbol.asyncIterator]() {yield Buffer.alloc(262145);}}])
+    assert.equal((await read(patch)).outcome,'invalid_stream');
+  assert.equal(decodes,2);
+});

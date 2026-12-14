@@ -10,7 +10,7 @@ One always-running local agent on existing Linux, with one owner using authentic
 | Learning | Scoped observations, consolidation, provenance, retention/derived deletion | Planned |
 | Memory | SQLite/FTS5 identity, typed facts/relationships, source/revisions, retrieval/recovery | Foundations implemented; automatic learning planned |
 | Local reasoning | Commands, reusable procedures, useful local model | Commands implemented; autonomous procedures/models planned |
-| External reasoning | Complete context binding, admission, approved transport, settlement | Offline foundations implemented; production integration planned |
+| External reasoning | Complete context binding, admission, approved transport, settlement | Offline fixtures and [one-use owner qualification](owner-auth.md#one-use-qualification) only. Runtime integration pending |
 | CLI | Local/mock text, bounded session, memory administration | Implemented |
 
 The [MVP contract](mvp-contract.md) defines the required state machine, action/approval persistence, work limits, browser semantics and verification gates. Initial implementation uses synthetic actions before real tools. The [HTTPS/PAM adapter](lan-web.md) owns the same actor directly; it adds no resident bridge.
@@ -29,7 +29,7 @@ The local web adapter requires the authenticated owner configuration to match th
 
 Resolve the fixture identifier in trusted code. Accept only a bounded, typed proposal. Record the decision and task identity even for refusals. The existing worker records intent, executes and independently verifies an allowed action. Show the route, source, outcome and usage status to the owner. Treat sending tool evidence back to a provider as a fresh disclosure decision.
 
-The [offline attempt simulation](inference-architecture.md#offline-task-attempts) commits a task-bound reservation before a simulated send in a dedicated SQLite store. The send marker makes usage uncertain until settlement. Recovery never sends or delivers work. Existing report flows and replay journals remain independent. The [offline provider crate](inference-architecture.md#offline-provider-exchange) uses this simulation and the core SSE decoder. Only the test harness supplies the peer. No adapter runs inside the web service. A future external adapter must bind the complete authorized request and handle actual usage evidence.
+The [offline attempt simulation](inference-architecture.md#offline-task-attempts) commits a task-bound reservation before a simulated send in a dedicated SQLite store. The send marker makes usage uncertain until settlement. Recovery never sends or delivers work. Existing report flows and replay journals remain independent. The [offline provider library](inference-architecture.md#offline-provider-exchange) uses this simulation and the core SSE decoder. Only the test harness supplies the peer. No adapter runs inside the web service. The separate [owner command](owner-auth.md#one-use-qualification) handles one fixed external request and passes bounded response bytes to the provider crate's decoder binary. General task integration requires its own authorization and accounting.
 
 ## Learning and persistence
 
