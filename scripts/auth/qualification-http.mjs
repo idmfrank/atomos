@@ -33,7 +33,7 @@ function decode(input) {
   return {outcome:'invalid_stream'};
 }
 
-// Fixed labels only. Classifying rejected values must never broaden acceptance.
+// Fixed labels only. Never copy raw header values to the receipt.
 function classify(values, classifyOne) {
   if (values === undefined) return 'absent';
   if (values.length !== 1) return 'multiple';
@@ -79,24 +79,38 @@ export async function readResponse(res, decodeBody = decode) {
   const headers = res.headersDistinct;
   const content_type = classify(headers['content-type'], contentType);
   const content_encoding = classify(headers['content-encoding'], contentEncoding);
-  if (content_type !== 'event_stream' || !['absent','identity'].includes(content_encoding)) {
-    const request_id = classify(headers['x-request-id'], () => reference_sha256 ? 'hashed' : 'invalid');
-    return {...fail('media'), media_diagnostic:{http_status:code,content_type,content_encoding,request_id}};
-  }
+  const request_id = classify(headers['x-request-id'], () => reference_sha256 ? 'hashed' : 'invalid');
+  const diagnostic = {http_status:code, content_type, content_encoding, request_id};
+  // Only this fixed, explicitly streamed request may inspect an untyped body.
+  // An empty, repeated or conflicting field is never treated as absent.
+  const untyped = content_type === 'absent' && proposal.body.stream === true;
+  if ((!untyped && content_type !== 'event_stream') || !['absent','identity'].includes(content_encoding))
+    return {...fail('media'), media_diagnostic:diagnostic};
+
+  const inspected = (reply, inspection) => untyped
+    ? {...reply, media_diagnostic:{...diagnostic,inspection}} : reply;
+  const invalid = reason => inspected(fail('invalid_stream'), reason);
   const data = Buffer.alloc(proposal.response_byte_limit);
   let count = 0;
   try {
     for await (const chunk of res) {
-      if (chunk.length > data.length-count) return fail('invalid_stream');
+      if (chunk.length > data.length-count) return invalid('oversize');
       count += chunk.copy(data, count);
     }
-    if (!res.complete || res.rawTrailers.length) return fail('invalid_stream');
-    return {...decodeBody(data.subarray(0, count)), reference_sha256};
-  } catch { return fail('invalid_stream'); }
+    if (!res.complete || res.rawTrailers.length) return invalid('incomplete');
+    if (!count) return invalid('empty');
+    // The same Rust decoder must validate every frame, including the terminal.
+    const decoded = decodeBody(data.subarray(0, count));
+    return inspected({...decoded,reference_sha256},
+      decoded.outcome === 'invalid_stream' ? 'invalid_stream' : 'decoded');
+  } catch { return invalid('incomplete'); }
 }
 
 // One fresh TLS connection with no redirects, client retries, proxy or alternate route.
-export function send(token) {
+export function send(token, clientRequestId) {
+  require(typeof clientRequestId === 'string' &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(clientRequestId),
+    'invalid_client_request_id');
   return new Promise(resolve => {
     let reference_sha256 = null;
     const deadline = performance.now()+proposal.deadline_ms;
@@ -104,7 +118,7 @@ export function send(token) {
       method:proposal.method, agent:false, rejectUnauthorized:true, minVersion:'TLSv1.2',
       maxHeaderSize:16384, headers:{authorization:'Bearer '+token, accept:'text/event-stream',
         'accept-encoding':'identity', 'content-type':'application/json', 'content-length':body.length,
-        connection:'close'}
+        'x-client-request-id':clientRequestId, connection:'close'}
     });
     const timer = setTimeout(() => finish({outcome:'timeout'}), proposal.deadline_ms);
     function finish(result) {

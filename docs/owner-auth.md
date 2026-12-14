@@ -57,19 +57,22 @@ This optional procedure can send one real request. It is separate from login, th
 1. Check `node scripts/auth/qualify-once.mjs status ABSOLUTE_PRIVATE_DIR` against the existing returning store. Status unlocks locally without contacting the provider. A consumed intent permanently closes that operation. A review that expired without intent grants nothing and must be replaced by a fresh review. Never delete state or switch stores to retry.
 2. Verify the original ledger, every installation and current aggregate reservations privately. Only this installation may send. Preserve all previous unresolved usage. Stop on other activity, ambiguous installation history or changed bounds. Verify the same personal account, fresh plan grant and listed model using the separately authorized catalog check.
 3. In [ChatGPT usage settings](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites) check that the app is enabled with a weekly limit below 100%, connected-app credit use is off and both the app and overall plan have included usage left. Automatic purchases are a separate control. Keep settings unchanged through the request. These are owner checks. The command cannot read those settings or convert local reservations into a percentage of plan usage. Stop if any check fails.
-4. Only for a separately reviewed live test, run `node scripts/auth/qualify-once.mjs review ABSOLUTE_PRIVATE_DIR`. Inspect the exact prompt, destination, limits and expiry. Enter cancels. Typing the displayed challenge within two minutes attests to the checks and accepts the proposed one-use policy, including all retained holds. **This sends the request immediately.** Never paste credentials or the challenge into a chat.
+4. Only for a separately reviewed live test, run `node scripts/auth/qualify-once.mjs review ABSOLUTE_PRIVATE_DIR`. Inspect the exact prompt, destination, limits, expiry and randomly generated X-Client-Request-Id. Keep that ID private for support if needed. Enter cancels. Typing the displayed challenge within two minutes attests to the checks and accepts the proposed one-use policy, including all retained holds. **This sends the request immediately.** Never paste credentials or the challenge into a chat.
 5. Keep the result private. If interrupted, inspect status when safe. Preserve the encrypted review, intent, receipt and any stale lock. A consumed intent without a receipt is unresolved even if no answer appeared. Stop on incomplete files or a lock conflict for manual recovery. Never replay, restore older accounting or infer that failure was free. Even a verified result conveys no browser, tool or further request authority.
 
 ### Response diagnostics
 
-A closed `media` result means the HTTP client saw status 200 and rejected the response headers before decoding any events. It cannot confirm an answer or consumption. New receipts include `media_diagnostic` with fixed categories only.
+A closed `media` result means the HTTP client saw status 200 and rejected the response headers before decoding any events. It cannot confirm an answer or consumption. New receipts use `media_diagnostic` for header rejection and bounded inspection of untyped responses. Each value comes from a fixed set.
 
 | Field | Interpretation |
 | --- | --- |
 | `http_status` | Always 200 for this result. Other HTTP statuses take a separate path. |
-| `content_type` | Only `event_stream` passes. The client distinguishes an absent or repeated field, unsupported charset or parameters, JSON, problem JSON, HTML, plain text and other types. |
+| `content_type` | The fixed streaming request accepts `event_stream` or `absent` for decoding. Empty, repeated or incompatible fields still stop processing. |
 | `content_encoding` | Only `absent` or `identity` passes. Separate labels identify multiple codings, gzip, br, deflate, zstd or other values. |
 | `request_id` | A single valid reference is `hashed`. Absent, multiple or invalid references have no digest. This check is independent of media acceptance. |
+| `inspection` | For an untyped body, `empty`, `oversize`, `incomplete` and `invalid_stream` cannot settle usage. With `decoded`, check the terminal outcome, usage and verification separately. |
+
+A `matched` answer with reported usage may still have `verified: false` when no valid server reference was returned. A client-generated support ID cannot prove receipt or completion. No previously discarded response body can be recovered.
 
 Inspect the original saved result with `status` only. Never reuse its approval. Prior receipts without these fields cannot reveal the specific rejection. Keep the full unresolved reservation and original records. Never collect raw headers, response bodies or authorization material for troubleshooting.
 

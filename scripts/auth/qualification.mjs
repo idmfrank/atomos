@@ -1,7 +1,7 @@
 // Owner-only cold path. Hold the existing writer lock through review and settlement.
 import fs from 'node:fs';
 import path from 'node:path';
-import {createHash, randomBytes} from 'node:crypto';
+import {createHash, randomBytes, randomUUID} from 'node:crypto';
 import {openRead, withStore} from './store.mjs';
 import {seal, unseal} from './vault.mjs';
 import {catalogAllowed, require} from './protocol.mjs';
@@ -50,10 +50,22 @@ function safeMedia(d) {
     'json','problem_json','html','plain_text','other'].includes(content_type) ||
     !['absent','multiple','identity','gzip','br','deflate','zstd','other'].includes(content_encoding) ||
     !['absent','multiple','hashed','invalid'].includes(request_id)) return null;
-  return {http_status:200,content_type,content_encoding,request_id};
+  const clean = {http_status:200,content_type,content_encoding,request_id};
+  if (content_type === 'absent' &&
+      ['empty','oversize','incomplete','invalid_stream','decoded'].includes(d.inspection))
+    clean.inspection = d.inspection;
+  return clean;
 }
 
 function result(reply) {
+  const settled = settlement(reply);
+  const diagnostic = safeMedia(reply?.media_diagnostic);
+  if (diagnostic && (settled.outcome === 'media' || diagnostic.inspection))
+    settled.media_diagnostic = diagnostic;
+  return settled;
+}
+
+function settlement(reply) {
   const ref = reply?.reference_sha256;
   const reference_sha256 = typeof ref === 'string' && /^[0-9a-f]{64}$/.test(ref) ? ref : null;
   const outcome = ['matched','mismatch','refused','failed','authorization','unsupported',
@@ -61,10 +73,6 @@ function result(reply) {
     .includes(reply?.outcome) ? reply.outcome : 'transport';
   const unknown = {outcome, reference_sha256, usage:null, usage_status:'unknown',
     retained_units:reservation, verified:false};
-  if (outcome === 'media') {
-    const diagnostic = safeMedia(reply.media_diagnostic);
-    return diagnostic ? {...unknown, media_diagnostic:diagnostic} : unknown;
-  }
   if (!reply?.usage || !['matched','mismatch','refused','failed'].includes(outcome)) return unknown;
   const {input, output, cached, reasoning} = reply.usage;
   if (![input,output,cached,reasoning,input+output].every(n => Number.isSafeInteger(n) && n >= 0)
@@ -152,11 +160,14 @@ function attempt(dir, pass, operation, diagnostic) {
     };
     const created_ms = Date.now(), start = performance.now();
     check(created_ms);
-    const review = {state:'waiting_approval', binding, proposal_sha256, body_sha256,
+    // Separate, random support reference. Never use it as provider evidence.
+    const client_request_id = randomUUID();
+    const review = {client_request_id, state:'waiting_approval', binding, proposal_sha256, body_sha256,
       limits, created_ms, expires_ms:created_ms+ttl, nonce:randomBytes(16).toString('hex')};
     log.write('review', review);
     const digest = hash(review);
     const accepted = await operation.confirm({...summary, proposal:structuredClone(proposal),
+      request_headers:{'X-Client-Request-Id':client_request_id},
       body_sha256, limits, reserved_units:reservation, expires_ms:review.expires_ms, approval_sha256:digest});
     const current = () => {
       const now = Date.now();
@@ -175,7 +186,7 @@ function attempt(dir, pass, operation, diagnostic) {
     let reply;
     try {
       check(Date.now());
-      if (current()) reply = await operation.send(p.access_token);
+      if (current()) reply = await operation.send(p.access_token, client_request_id);
     } catch { /* Keep the full reservation. Never log an exception from transport. */ }
     const settled = result(reply);
     log.write('receipt', {intent:hash(consumed), result:settled});
