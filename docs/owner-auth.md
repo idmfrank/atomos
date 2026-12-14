@@ -72,9 +72,20 @@ A closed `media` result means the HTTP client saw status 200 and rejected the re
 | `request_id` | A single valid reference is `hashed`. Absent, multiple or invalid references have no digest. This check is independent of media acceptance. |
 | `inspection` | For an untyped body, `empty`, `oversize`, `incomplete` and `invalid_stream` cannot settle usage. With `decoded`, check the terminal outcome, usage and verification separately. |
 
+For new `invalid_stream` results, `decoder_diagnostic` can distinguish a reader rejection from a decoder timeout, process failure or malformed decoder output. Read the saved result with the status command for that operation. Leave the remaining reviews unused while investigating.
+
+| Field | Interpretation |
+| --- | --- |
+| `body_hint` | The first 128 bytes suggest SSE, JSON, markup or other data. This hint never selects a different parser. |
+| `reason` | A fixed category such as `framing`, `json`, `protocol`, `unsupported`, `missing_terminal`, `usage` or `limit`. A category can cover multiple causes. |
+| `stage` and `validated_events` | Last successful stage and number of accepted response events. Process failures omit parser progress. |
+| `event_class` and `item_class` | Most recently examined labels, which may describe the preceding event if framing failed before dispatch. Unknown values never echo provider text. |
+
+A single unnamed `data: [DONE]` may follow a validated completion. It cannot replace completion, usage or a server request ID. A rejected stream retains its full reservation. Do not repeat a request to obtain richer diagnostics.
+
 A `matched` answer with reported usage may still have `verified: false` when no valid server reference was returned. A client-generated support ID cannot prove receipt or completion. No previously discarded response body can be recovered.
 
-Inspect the original saved result with `status` only. Never reuse its approval. Prior receipts without these fields cannot reveal the specific rejection. Keep the full unresolved reservation and original records. Never collect raw headers, response bodies or authorization material for troubleshooting.
+Use `status` for the original operation, `diagnostic-status` for the media diagnostic and `stream-status` for the stream checks. Never reuse its approval. Prior receipts without these fields cannot reveal the specific rejection. Keep the full unresolved reservation and original records. Never collect raw headers, response bodies or authorization material for troubleshooting.
 
 ### Separate media diagnostic
 

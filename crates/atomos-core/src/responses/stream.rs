@@ -1,6 +1,6 @@
 //! Incremental, model-bound variant of the extended replay profile.
 //! A terminal event alone is insufficient. Require a complete HTTP body.
-use super::{DecodeError, ExtendedDecoded, ExtendedTerminal, Frame, State, Terminal, MAX_WIRE};
+use super::{DecodeDiagnostics, DecodeError, ExtendedDecoded, ExtendedTerminal, Frame, State, Terminal, MAX_WIRE};
 
 pub struct Stream {
     frame: Frame,
@@ -19,6 +19,12 @@ impl Stream {
             bytes: 0,
             failed: model.is_empty(),
         }
+    }
+
+    /// Last validated stage and bounded labels for the most recent event.
+    /// Includes no response content, identifiers or usage.
+    pub fn diagnostics(&self) -> DecodeDiagnostics {
+        self.state.diagnostics()
     }
 
     /// Feed arbitrary HTTP data fragments. A rejected stream stays rejected.

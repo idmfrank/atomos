@@ -1,23 +1,48 @@
 //! Cold-path decoder. Accept a bounded response on stdin. Never print provider text.
 #![forbid(unsafe_code)]
 
-use atomos_core::responses::{stream::Stream, ExtendedTerminal};
+use atomos_core::responses::{stream::Stream, DecodeDiagnostics, DecodeError, ExtendedTerminal};
 use std::io::{self, Read};
 
-fn decode(reader: impl Read) -> Option<String> {
+// Only fixed error classes and parser state cross the process boundary.
+fn rejection(error: DecodeError, d: DecodeDiagnostics) -> String {
+    let reason = match error {
+        DecodeError::Io => "io",
+        DecodeError::Limit => "limit",
+        DecodeError::Framing => "framing",
+        DecodeError::Json => "json",
+        DecodeError::Protocol => "protocol",
+        DecodeError::Unsupported => "unsupported",
+        DecodeError::MissingTerminal => "missing_terminal",
+        DecodeError::Usage => "usage",
+        DecodeError::Cancelled => "cancelled",
+    };
+    format!(
+        "invalid {reason} {} {} {} {}",
+        d.stage, d.event_class, d.item_class, d.validated_events
+    )
+}
+
+fn decode(reader: impl Read) -> Result<String, String> {
     let mut stream = Stream::new("gpt-6.3-astra");
     let mut bytes = Vec::new();
-    reader.take(262145).read_to_end(&mut bytes).ok()?;
-    stream.push(&bytes).ok()?;
-    let result = stream.finish().ok()?;
+    reader
+        .take(262145)
+        .read_to_end(&mut bytes)
+        .map_err(|_| rejection(DecodeError::Io, stream.diagnostics()))?;
+    stream
+        .push(&bytes)
+        .map_err(|e| rejection(e, stream.diagnostics()))?;
+    let state = stream.diagnostics();
+    let result = stream.finish().map_err(|e| rejection(e, state))?;
     let (outcome, u) = match result.terminal {
-        ExtendedTerminal::Failed(_, None) => return Some("failed".into()),
+        ExtendedTerminal::Failed(_, None) => return Ok("failed".into()),
         ExtendedTerminal::Failed(_, Some(u)) => ("failed", u),
         ExtendedTerminal::Refused(u) => ("refused", u),
         ExtendedTerminal::Completed(u) if result.text == "5" => ("matched", u),
         ExtendedTerminal::Completed(u) => ("mismatch", u),
     };
-    Some(format!(
+    Ok(format!(
         "{outcome} {} {} {} {}",
         u.input, u.output, u.cached_input, u.reasoning_output
     ))
@@ -25,8 +50,11 @@ fn decode(reader: impl Read) -> Option<String> {
 
 fn main() {
     match decode(io::stdin().lock()) {
-        Some(record) => println!("{record}"),
-        None => std::process::exit(1),
+        Ok(record) => println!("{record}"),
+        Err(record) => {
+            println!("{record}");
+            std::process::exit(1);
+        }
     }
 }
 
@@ -36,7 +64,36 @@ fn only_a_complete_response_can_release_counts() {
     assert_eq!(decode(s.as_bytes()).unwrap(), "matched 35 12 10 4");
     let other = s.replace("\"5\"", "\"private\"");
     assert_eq!(decode(other.as_bytes()).unwrap(), "mismatch 35 12 10 4");
-    assert!(decode(&s.as_bytes()[..s.len() / 2]).is_none());
-    assert!(decode(s.replace("6.3-astra", "other").as_bytes()).is_none());
-    assert!(decode(&vec![b' '; 262145][..]).is_none());
+    assert!(decode(&s.as_bytes()[..s.len() / 2]).is_err());
+    assert!(decode(s.replace("6.3-astra", "other").as_bytes()).is_err());
+    assert!(decode(&vec![b' '; 262145][..]).is_err());
+}
+
+#[test]
+fn failures_only_report_categories_and_progress() {
+    let s = concat!(include_str!("../../fixtures/qualification.sse"), "\n");
+    assert_eq!(
+        decode(s.replace("6.3-astra", "private").as_bytes()).unwrap_err(),
+        "invalid protocol initial response.created none 0"
+    );
+    assert_eq!(
+        decode(
+            s.replace("\"total_tokens\":47", "\"total_tokens\":0")
+                .as_bytes()
+        )
+        .unwrap_err(),
+        "invalid usage item_done response.completed none 8"
+    );
+    let prefix = s
+        .split("data: {\"type\":\"response.completed\"")
+        .next()
+        .unwrap();
+    assert_eq!(
+        decode(prefix.as_bytes()).unwrap_err(),
+        "invalid missing_terminal item_done response.output_item.done message 8"
+    );
+    assert_eq!(
+        decode(b"data: private\n\n".as_slice()).unwrap_err(),
+        "invalid json initial unparsed none 0"
+    );
 }

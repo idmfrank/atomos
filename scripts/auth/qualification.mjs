@@ -5,6 +5,7 @@ import {createHash, randomBytes, randomUUID} from 'node:crypto';
 import {openRead, withStore} from './store.mjs';
 import {seal, unseal} from './vault.mjs';
 import {catalogAllowed, require} from './protocol.mjs';
+import {safeDecoderDiagnostic} from './qualification-http.mjs';
 import {preview} from './proposal.mjs';
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -62,6 +63,10 @@ function result(reply) {
   const diagnostic = safeMedia(reply?.media_diagnostic);
   if (diagnostic && (settled.outcome === 'media' || diagnostic.inspection))
     settled.media_diagnostic = diagnostic;
+  if (settled.outcome === 'invalid_stream') {
+    const detail = safeDecoderDiagnostic(reply?.decoder_diagnostic);
+    if (detail) settled.decoder_diagnostic = detail;
+  }
   return settled;
 }
 

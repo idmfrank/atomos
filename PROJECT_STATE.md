@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**Step 9d adds optional owner-limited checks for streams with missing headers. Live verification remains unproven.** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
+**Step 9d reports bounded stream rejection details and recognizes a final transport marker. Live verification remains unproven.** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
 
 ## Progress
 
@@ -28,7 +28,7 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 
 ## Candidate validation
 
-The [bounded stream baseline](https://github.com/idmfrank/atomos/commit/665f5066ae3c28b6dab07b612a13f2d94eaa9e7c) passed the [manual offline release suite](https://github.com/idmfrank/atomos/actions/runs/49194585811/job/151337438084), including browser, disposable PAM, provider, account, benchmark and compiler checks. That run covers the baseline only. The [stream policy](docs/inference-architecture.md#stream-check-policy) preserves the closed qualification and diagnostic records. After an eligible pair of media rejections, the owner can select a ceiling of one or two additional fixed tests. Each requires its own approval. Synthetic fixtures exercise accounting, restart, replay rejection and interruption. Run `node --test --test-concurrency=3 scripts/auth/protocol.test.mjs scripts/auth/diagnostic.test.mjs scripts/auth/stream-policy.test.mjs` and qualify the exact candidate separately before deployment.
+The [owner-limited baseline](https://github.com/idmfrank/atomos/commit/89d8c3475267d84e45f2a0a40117bc04da16e97f) passed the [manual offline release suite](https://github.com/idmfrank/atomos/actions/runs/49196359184/job/151343171863), including browser, disposable PAM, provider, account, benchmark and compiler checks. That evidence covers the baseline only. The candidate accepts one optional unnamed `[DONE]` after validated completion in the model-bound reader. It preserves strict replay behavior and adds [fixed diagnostics](docs/owner-auth.md#response-diagnostics) to new rejected streams. Existing receipts cannot establish why a response was rejected. No change to requests, identity, holds, approval limits or server evidence. Run the [offline checks](docs/resource-budget.md#offline-checks) and qualify the exact candidate before promotion.
 
 The [provider test peer](crates/atomos-provider/src/tests.rs) verifies the exact preview body digest, TLS identity and streamed outcomes against a disposable ledger. The adapter accepts an in-memory stream and a test certificate. It has no network dialer, vault access or browser entry point. It can verify the fixed answer only after successful settlement and a committed delivery. Keep external authorization and accounting independent of test results.
 
