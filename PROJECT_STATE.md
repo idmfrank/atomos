@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**Step 9 is in offline review. Live qualification is blocked.** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
+**Step 9b supports owner-run account continuity. Live inference remains blocked.** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
 
 ## Progress
 
@@ -28,9 +28,9 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 
 ## Candidate validation
 
-The [reviewed offline source](https://github.com/idmfrank/atomos/commit/653bde6e04c55f796724e37de1209af51234e7c2) passed the [manual release suite](https://github.com/idmfrank/atomos/actions/runs/49179351647/job/151288269072), including Chromium, disposable PAM, local and mock tasks, accounting, benchmarks and compiler checks. This evidence covers that source only. The current change adds a separate review command and synthetic tests. Run `node --test scripts/auth/protocol.test.mjs` for the focused check.
+The [reviewed offline source](https://github.com/idmfrank/atomos/commit/653bde6e04c55f796724e37de1209af51234e7c2) passed the [manual release suite](https://github.com/idmfrank/atomos/actions/runs/49179351647/job/151288269072), including Chromium, disposable PAM, local and mock tasks, accounting, benchmarks and compiler checks. This evidence covers that source only. The [offline review baseline](https://github.com/idmfrank/atomos/commit/690397594f9f370b86ae9d723904433784336021) passed the [publication check](https://github.com/idmfrank/atomos/actions/runs/49182130354). Its tree passed the [PR workspace checks](https://github.com/idmfrank/atomos/actions/runs/49181882229). The current change adds owner-operated continuity and synthetic tests. Run `node --test scripts/auth/protocol.test.mjs` for the focused check.
 
-The preview identifies a [plan route constraint](docs/inference-architecture.md#proposed-qualification-sequence). A per-request output token limit is unsupported. Local byte and time limits cannot guarantee a provider generation ceiling. The optional read-only inspection checks linked reservation records without opening credentials. Neither operation establishes the account, settles usage, registers a host, grants a request or changes the running service. Live transport, durable approval and provider usage validation remain open. Keep real installation, account and recovery evidence private.
+The preview identifies a [plan route constraint](docs/inference-architecture.md#proposed-qualification-sequence). A per-request output token limit is unsupported. Local byte and time limits cannot guarantee a provider generation ceiling. The optional read-only inspection checks linked reservation records without opening credentials. Neither operation establishes the account, settles usage, registers a host, grants a request or changes the running service. [Account continuity](docs/owner-auth.md#returning-account-on-a-new-host) checks the unlocked identity against the original chain. A separate destination starts signed out with a distinct host ID and the outstanding reservation summary. Fresh returning authentication must verify the same client and subject. Offline tests cannot establish actual provider access. Live transport, durable approval and provider usage validation remain open. Keep real installation, account and recovery evidence private.
 
 ## Operations and remaining gates
 

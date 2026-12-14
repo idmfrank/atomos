@@ -9,7 +9,7 @@ AtomOS is a local-first agent runtime for Linux. One owner uses a private browse
 - The [LAN web interface](docs/lan-web.md) supports HTTPS, OS authentication through PAM, protected sessions, task history, cancellation and reconnect.
 - The [worker](docs/worker-service.md) runs a synthetic task or, when explicitly configured, [typed local actions](docs/durable-local-tasks.md). Local mode uses a separate store, a scoped workspace and [isolated file tools](docs/local-tools.md). It records intent before execution and verifies results before reporting success.
 - [Graph memory](docs/amg-architecture.md) supports scoped retrieval, provenance, corrections, deletion and recovery. The [maintenance CLI](docs/cli-session-contract.md) supports bounded local and mock sessions.
-- [Inference foundations](docs/inference-architecture.md) support offline response replay, request admission and usage accounting. The [owner utility](docs/owner-auth.md) handles authentication and model discovery separately.
+- [Inference foundations](docs/inference-architecture.md) support offline response replay, request admission and usage accounting. The [owner utility](docs/owner-auth.md) handles authentication, [account continuity](docs/owner-auth.md#returning-account-on-a-new-host) and model discovery separately.
 
 The current browser submits explicit actions. Free-form planning, automatic learning, service administration and live model calls are pending.
 

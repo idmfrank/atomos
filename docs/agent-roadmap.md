@@ -28,7 +28,7 @@ The offline demonstration verifies a useful task with provider credentials absen
 Step 9 begins with [offline review](owner-auth.md#offline-qualification-review). The [release suite](https://github.com/idmfrank/atomos/actions/runs/49179351647) covers the offline demonstration. Keep [backup, restore, promotion and rollback](lan-web.md#release-and-recovery) as release checks.
 
 1. Review the exact synthetic request and its limits. Preserve the original account and any unresolved reservations across installations.
-2. Verify identity continuity, provider entitlement, model support, price bounds and aggregate headroom. Stop if any evidence is missing. Never create a fresh registration to escape a limit.
+2. Establish [account continuity](owner-auth.md#returning-account-on-a-new-host) with the existing issued registration and a fresh sign-in. Independently verify provider entitlement, model support, price bounds and aggregate headroom. Stop if any evidence is missing. Never create a fresh registration to escape a limit.
 3. Test the bounded transport and terminal decoder offline, including interruption and ambiguous usage. Require durable one-use approval before any send.
 4. Only after separate owner approval, attempt one request. Record the request reference, terminal status, verified answer and usage certainty separately. Never retry automatically or proceed to tool use under the same approval.
 

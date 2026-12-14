@@ -270,14 +270,7 @@ test('retained review counts linked unknown usage without opening a profile or w
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'atomos-review-')));
   const file = name => path.join(dir, name);
   const write = (name, value) => fs.writeFileSync(file(name), JSON.stringify(value) + '\n', {mode: 0o600});
-  const hash = x => createHash('sha256').update(JSON.stringify(x)).digest('hex');
-  const first = {version: 1, created_ms: 1, binding: 'c'.repeat(64), request_sha256: 'a'.repeat(64),
-    model: 'fixture-model', state: 'unknown', outcome: 'unvalidated', unknown_usage: true,
-    reported_tokens: null, reserved_planning_tokens: 1024, charged_planning_units: 1024};
-  const second = {...first, attempt: 2, created_ms: 2, previous_record_sha256: hash(first),
-    prior_usage_unknown: true, prior_retained_planning_units: 1024, cumulative_planning_units: 2048};
-  const third = {...second, attempt: 3, created_ms: 3, original_record_sha256: hash(first),
-    previous_record_sha256: hash(second), prior_retained_planning_units: 2048, cumulative_planning_units: 3072};
+  const {hash, first, second, third} = reservationFixture('c'.repeat(64));
   const check = () => blockedReview('retained', dir);
   const last = 'm2-4-compat.json';
   try {
@@ -318,5 +311,130 @@ test('retained review counts linked unknown usage without opening a profile or w
     check();
   } finally {
     fs.rmSync(dir, {recursive:true, force:true});
+  }
+});
+
+import {prepare, accept} from './continuity.mjs';
+
+function reservationFixture(binding) {
+  const hash = x => createHash('sha256').update(JSON.stringify(x)).digest('hex');
+  const first = {version: 1, created_ms: 1, binding, request_sha256: 'a'.repeat(64),
+    model: 'fixture-model', state: 'unknown', outcome: 'unvalidated', unknown_usage: true,
+    reported_tokens: null, reserved_planning_tokens: 1024, charged_planning_units: 1024};
+  const second = {...first, attempt: 2, created_ms: 2, previous_record_sha256: hash(first),
+    prior_usage_unknown: true, prior_retained_planning_units: 1024, cumulative_planning_units: 2048};
+  const third = {...second, attempt: 3, created_ms: 3, original_record_sha256: hash(first),
+    previous_record_sha256: hash(second), prior_retained_planning_units: 2048, cumulative_planning_units: 3072};
+  return {hash, first, second, third};
+}
+
+function seedHistory(dir, host, user = subject) {
+  const binding = createHash('sha256').update(JSON.stringify([host,client,user])).digest('hex');
+  const {first, second, third, hash} = reservationFixture(binding);
+  for (const [key, value] of [['probe', first], ['followup', second], ['compat', third]]) {
+    fs.writeFileSync(path.join(dir, 'm2-4-' + key + '.json'), JSON.stringify(value) + '\n', {mode:0o600});
+  }
+  return hash(third);
+}
+
+const destinationPass = Buffer.from('synthetic destination passphrase');
+test('registration handoff carries identity and retained charges without session credentials', async t => {
+  const source = fixture(t), parent = fixture(t);
+  const file = path.join(parent, 'bundle'), target = path.join(parent, 'new');
+  const original = await withStore(source, s => {
+    const p = {...profile(s.host),email:'fixture@example.invalid'};
+    s.save(p);
+    return p;
+  });
+  const chain = seedHistory(source,original.host);
+  const snapshot = () => fs.readdirSync(source).sort().map(n => fs.readFileSync(path.join(source,n)));
+  const before = snapshot();
+  await prepare(source,file,pass,destinationPass);
+  assert.deepEqual(snapshot(), before);
+  const wire = fs.readFileSync(file,'utf8');
+  assert.equal(fs.statSync(file).mode & 0o777,0o600);
+  for (const v of [subject,client,original.host,original.email,chain,original.access_token,original.refresh_token])
+    assert.ok(!wire.includes(v));
+  const packet = unseal(JSON.parse(wire),destinationPass,'registration-continuity-v1');
+  const usage = {records:3,retained_planning_units:3072,provider_usage:'unknown',chain_sha256:chain};
+  assert.deepEqual(packet,{client_id:client,subject,usage,created_ms:packet.created_ms});
+  assert.throws(()=>accept(target,file,pass));
+  assert.equal(fs.existsSync(target),false);
+  accept(target,file,destinationPass);
+  assert.throws(()=>accept(target,file,destinationPass),/EEXIST/);
+  await assert.rejects(prepare(source,file,pass,destinationPass),/EEXIST/);
+  assert.equal(fs.readFileSync(file,'utf8'),wire);
+  const reopen = fn => openStore(target,destinationPass,fn,{existing:true});
+  const id = await reopen(s => {
+    assert.notEqual(s.host,original.host);
+    assert.deepEqual(s.profile,{version:1,host:s.host,status:'signed_out',scopes:[],
+      client_id:client,subject,continuity:usage});
+    assert.equal(planGranted(s.profile),false);
+    const attempt = begin(s.host,1455,s.profile,now*1000);
+    const query = new URL(attempt.url).searchParams;
+    assert.equal(query.get('client_id'),client);
+    assert.equal(query.get('ext_agent_host_id'),s.host);
+    for (const hint of ['id_token_hint','login_hint','agent_name_hint']) assert.equal(query.has(hint),false);
+    assert.throws(()=>callback(attempt,cb(attempt,{client_id:'oaiapp_wrong'}),now*1000),/registration_mismatch/);
+    const fresh=begin(s.host,1455,s.profile,now*1000);
+    const wrong=tokens(fresh,{id_token:jwt(claims(fresh,{sub:'wrong'}))});
+    assert.throws(()=>tokenRecord(wrong,fresh,client,jwks,s.host,now),/subject_mismatch/);
+    assert.throws(()=>s.markRegistration(client));
+    const record=tokenRecord(tokens(fresh),fresh,client,jwks,s.host,now);
+    assert.throws(()=>s.save({...record,subject:'wrong'}),/profile_binding/);
+    s.save(record);
+    return s.host;
+  });
+  await reopen(s => {
+    assert.equal(s.host,id);
+    assert.ok(planGranted(s.profile));
+    assert.deepEqual(s.profile.continuity,usage);
+    s.save({...signedOut(s.profile),status:'pending'});
+  });
+  await reopen(s => {
+    assert.equal(s.profile.status,'pending');
+    assert.deepEqual(s.profile.continuity,usage);
+    s.save(signedOut(s.profile));
+  });
+  await reopen(s => assert.deepEqual(s.profile.continuity,usage));
+  fs.unlinkSync(path.join(target,'profile.json'));
+  await assert.rejects(openStore(target,destinationPass,()=>assert.fail()),/continuity_required/);
+  assert.deepEqual(snapshot(),before);
+});
+
+test('handoff rejects missing, pending, mismatched and expired state before installation',async t=>{
+  const source=fixture(t), parent=fixture(t), file=path.join(parent,'bundle'), target=path.join(parent,'new');
+  const attempt=()=>prepare(source,file,pass,destinationPass);
+  await assert.rejects(attempt(),/existing_registration_required/);
+  assert.deepEqual(fs.readdirSync(source),[]);
+  const host=await withStore(source,s=>{s.save(profile(s.host));return s.host;});
+  await assert.rejects(attempt());
+  seedHistory(source,host,'someone-else');
+  await assert.rejects(attempt());
+  seedHistory(source,host);
+  fs.writeFileSync(path.join(source,'unknown-ledger'), 'unresolved');
+  await assert.rejects(attempt());
+  fs.unlinkSync(path.join(source,'unknown-ledger'));
+  await assert.rejects(prepare(source,file,pass,pass),/distinct_passphrase/);
+  await withStore(source,s=>s.save({...signedOut(s.profile),status:'pending'}));
+  await assert.rejects(attempt(),/registration_not_ready/);
+  assert.equal(fs.existsSync(file),false);
+  const stale=seal({client_id:client,subject,created_ms:Date.now()-900001,usage:{}},
+    destinationPass,'registration-continuity-v1');
+  fs.writeFileSync(file,JSON.stringify(stale),{mode:0o600});
+  assert.throws(()=>accept(target,file,destinationPass),/expired_transfer/);
+  assert.equal(fs.existsSync(target),false);
+});
+
+test('registration requires an explicit offline choice and an interactive terminal',()=>{
+  for (const [args,expected] of [
+    [['prepare','source','file'],/explicit_offline_confirmation_required/],
+    [['accept','dir','file','--confirm-offline-continuity'],/interactive_tty_required/]
+  ]) {
+    const run=spawnSync(process.execPath,[fileURLToPath(new URL('./registration.mjs',import.meta.url)),...args],
+      {encoding:'utf8',timeout:5000});
+    assert.equal(run.status,1);
+    assert.equal(run.stdout,'');
+    assert.match(run.stderr,expected);
   }
 });

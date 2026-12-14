@@ -22,7 +22,7 @@ The proposed first external adapter targets [GPT-6.3 Astra](https://developers.o
 
 Future provider work should share normalized outcomes for refusal, unavailable model, authentication, denied access, rate limits, incomplete responses, cancellation and timeout. Track usage certainty separately. A mock result must be labeled in the browser and audit record.
 
-[Owner auth](owner-auth.md) is an explicit cold-path utility with encrypted credentials. No runtime credential bridge or production inference transport exists; no unattended unlocking. Preserve account identity and existing usage; no re-registration or reset to bypass state.
+[Owner auth](owner-auth.md) is an explicit cold-path utility with encrypted credentials. No runtime credential bridge or production inference transport exists; no unattended unlocking. [Returning authentication](owner-auth.md#returning-account-on-a-new-host) carries the issued client, expected subject and a digest of unresolved accounting into a separate signed-out store. Preserve the original ledger. The summary is a snapshot, so verify current aggregate usage across hosts before admission. A host change never creates new spending authority.
 
 ## Request/accounting contract
 
