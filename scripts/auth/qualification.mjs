@@ -38,6 +38,18 @@ function journal(dir, pass, host) {
   };
 }
 
+// Project only recognized categories into the encrypted receipt and owner output.
+// Older receipts have no diagnostic. Never infer missing evidence from an outcome.
+function safeMedia(d) {
+  if (d?.http_status !== 200) return null;
+  const {content_type,content_encoding,request_id} = d;
+  if (!['absent','multiple','event_stream','unsupported_charset','unsupported_parameters',
+    'json','problem_json','html','plain_text','other'].includes(content_type) ||
+    !['absent','multiple','identity','gzip','br','deflate','zstd','other'].includes(content_encoding) ||
+    !['absent','multiple','hashed','invalid'].includes(request_id)) return null;
+  return {http_status:200,content_type,content_encoding,request_id};
+}
+
 function result(reply) {
   const ref = reply?.reference_sha256;
   const reference_sha256 = typeof ref === 'string' && /^[0-9a-f]{64}$/.test(ref) ? ref : null;
@@ -46,6 +58,10 @@ function result(reply) {
     .includes(reply?.outcome) ? reply.outcome : 'transport';
   const unknown = {outcome, reference_sha256, usage:null, usage_status:'unknown',
     retained_units:reservation, verified:false};
+  if (outcome === 'media') {
+    const diagnostic = safeMedia(reply.media_diagnostic);
+    return diagnostic ? {...unknown, media_diagnostic:diagnostic} : unknown;
+  }
   if (!reply?.usage || !['matched','mismatch','refused','failed'].includes(outcome)) return unknown;
   const {input, output, cached, reasoning} = reply.usage;
   if (![input,output,cached,reasoning,input+output].every(n => Number.isSafeInteger(n) && n >= 0)
