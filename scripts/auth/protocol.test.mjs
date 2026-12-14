@@ -441,7 +441,7 @@ test('registration requires an explicit offline choice and an interactive termin
 
 import {installReturning} from './store.mjs';
 import {qualify} from './qualification.mjs';
-import {readResponse} from './qualification-http.mjs';
+import {readResponse, safeDecoderDiagnostic} from './qualification-http.mjs';
 
 async function returning(t) {
   const dir = path.join(fixture(t),'returning');
@@ -657,4 +657,16 @@ test('only complete bounded untyped bodies reach the same event decoder', async 
   assert.equal(broken.outcome,'invalid_stream');
   assert.equal(broken.media_diagnostic.inspection,'invalid_stream');
   assert.equal(calls,3);
+});
+
+test('decoder diagnostics restrict labels and counts before disclosure', () => {
+  const valid = {reason:'usage',body_hint:'sse_like',stage:'item_done',
+    event_class:'response.completed',item_class:'none',validated_events:8};
+  assert.deepEqual(safeDecoderDiagnostic({...valid,extra:'private'}),valid);
+  for (const key of Object.keys(valid))
+    assert.equal(safeDecoderDiagnostic({...valid,[key]:'private'}),null);
+  for (const n of [-1,129,1.5,null])
+    assert.equal(safeDecoderDiagnostic({...valid,validated_events:n}),null);
+  assert.deepEqual(safeDecoderDiagnostic({...valid,reason:'decoder_timeout'}),
+    {reason:'decoder_timeout',body_hint:'sse_like'});
 });

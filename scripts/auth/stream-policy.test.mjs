@@ -99,7 +99,14 @@ test('a limit of one cannot be increased and a missing receipt never restores ca
   const dir = fixture('one');
   const run = operation => streamCheck(dir,pass,operation);
   await assert.rejects(run({...blocked,limit:3}),/stream_limit_required/);
-  await run({limit:1,confirm:approve,send:() => ({outcome:'invalid_stream'})});
+  const diag = {reason:'protocol',body_hint:'sse_like',stage:'initial',
+    event_class:'response.created',item_class:'none',validated_events:0};
+  const result = await run({limit:1,confirm:approve,send:() => ({
+    outcome:'invalid_stream',decoder_diagnostic:{...diag,private:'redact'},usage:success.usage})});
+  assert.deepEqual(result.decoder_diagnostic,diag);
+  assert.equal(result.usage,null);
+  assert.equal(result.verified,false);
+  assert.equal(result.retained_units,1050000);
   await assert.rejects(run({...blocked,limit:2}),/stream_closed/);
   fs.unlinkSync(path.join(dir,'qualification-stream-1-receipt.json'));
   const status = await run();

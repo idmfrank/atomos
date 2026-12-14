@@ -548,3 +548,53 @@ async fn untyped_stream_requires_terminal_usage_and_independent_request_referenc
         assert_eq!(s.totals().unwrap().spent, 108);
     }
 }
+
+#[test]
+fn optional_done_requires_a_complete_validated_answer_and_eof() {
+    let marker = "data: [DONE]\n\n";
+    for suffix in [marker, "data:[DONE]\r\n\r\n"] {
+        let mut stream = Stream::new(MODEL);
+        for byte in format!("{OK}{suffix}").as_bytes().chunks(1) {
+            stream.push(byte).unwrap();
+        }
+        assert_eq!(stream.diagnostics().validated_events, 9);
+        let result = stream.finish().unwrap();
+        assert_eq!(result.text, "5");
+        assert!(
+            matches!(result.terminal, ExtendedTerminal::Completed(u) if u.input == 35 && u.output == 12)
+        );
+    }
+    for bad in [
+        marker.to_string(),
+        format!("{marker}{OK}"),
+        format!("{OK}{marker}{marker}"),
+        format!("{OK}{marker}data: {{}}\n\n"),
+        format!("{OK}{marker}data: partial"),
+        format!("{OK}event: error\n{marker}"),
+        format!("{OK}data: [DONE]\n"),
+        format!("{OK}data: [DONE]extra\n\n"),
+        format!(
+            "{}{marker}",
+            OK.replace("\"total_tokens\":47", "\"total_tokens\":0")
+        ),
+        format!("{}{marker}", OK.replace(MODEL, "other")),
+    ] {
+        let mut stream = Stream::new(MODEL);
+        assert!(stream
+            .push(bad.as_bytes())
+            .and_then(|_| stream.finish())
+            .is_err());
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn done_marker_cannot_supply_a_request_reference() {
+    let dir = Fixture::new();
+    let mut s = dir.ledger();
+    let body = format!("{OK}data: [DONE]\n\n");
+    let report = exchange(&mut s, &response("HTTP/1.1 200 OK\r\n", &body)).await;
+    assert_eq!(report.outcome, Outcome::MissingReference);
+    assert!(report.reference_sha256.is_none());
+    assert_eq!(s.status(attempt(1)).unwrap().phase, Phase::Suppressed);
+    assert_eq!(s.totals().unwrap().spent, 108);
+}

@@ -369,7 +369,7 @@ impl State{
     }
 }
 #[derive(Default)]
-struct Frame{line:Vec<u8>,data:Vec<u8>,name:Option<String>,has_data:bool,skip_lf:bool}
+struct Frame{line:Vec<u8>,data:Vec<u8>,name:Option<String>,has_data:bool,skip_lf:bool,saw_done:bool}
 impl Frame{
     fn line(&mut self,state:&mut State)->Result<()>{
         let mut line=std::mem::take(&mut self.line);
@@ -377,7 +377,17 @@ impl Frame{
             let s=std::str::from_utf8(&line).map_err(|_|DecodeError::Framing)?;
             if s.is_empty(){
                 if self.has_data{
-                    state.event(&self.data,self.name.as_deref())?;
+                    // The model-bound reader permits one transport marker only
+                    // after the response and its usage have passed validation.
+                    // Continue to EOF. Never ignore data following the marker.
+                    if state.expected_model.is_some() && self.data==b"[DONE]" {
+                        require(!self.saw_done && self.name.is_none()
+                            && matches!(state.terminal,Some(Terminal::Completed(_))))?;
+                        if state.validated_events>=MAX_EVENTS{return Err(DecodeError::Limit);}
+                        self.saw_done=true;
+                    }else{
+                        state.event(&self.data,self.name.as_deref())?;
+                    }
                     self.data.clear();self.has_data=false;self.name=None;
                 }else if self.name.is_some(){return Err(DecodeError::Framing);}
                 return Ok(());

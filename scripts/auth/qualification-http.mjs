@@ -22,15 +22,55 @@ export function preflight(review) {
   fs.accessSync(decoder, fs.constants.X_OK);
 }
 
+// Shape is a hint from a bounded prefix only. Never parse an alternate format
+// or send any provider text, unknown event name or process error to a receipt.
+function bodyHint(input) {
+  const head = input.subarray(0,128).toString('latin1').trimStart();
+  if (/^(?:data:|event:|:)/.test(head)) return 'sse_like';
+  if (head.startsWith('{') || head.startsWith('[')) return 'json_like';
+  if (head.startsWith('<')) return 'markup_like';
+  return 'other';
+}
+
+export function safeDecoderDiagnostic(d) {
+  if (!['sse_like','json_like','markup_like','other'].includes(d?.body_hint)) return null;
+  const {reason,body_hint,stage,event_class,item_class,validated_events} = d;
+  if (['decoder_timeout','decoder_exit','decoder_output'].includes(reason)) return {reason,body_hint};
+  if (!['io','limit','framing','json','protocol','unsupported','missing_terminal','usage','cancelled'].includes(reason) ||
+      !['initial','created','queued','in_progress','reasoning','reasoning_done','item','part',
+        'text_done','part_done','item_done','terminal'].includes(stage) ||
+      !['none','unparsed','other','error','reasoning_event','refusal_event','response.created',
+        'response.in_progress','response.queued','response.output_text.annotation.added',
+        'response.output_item.added','response.output_item.done','response.content_part.added',
+        'response.content_part.done','response.output_text.delta','response.output_text.done',
+        'response.completed','response.failed','response.incomplete'].includes(event_class) ||
+      !['none','missing','message','reasoning','output_text','refusal','function_call','other'].includes(item_class) ||
+      !Number.isSafeInteger(validated_events) || validated_events < 0 || validated_events > 128) return null;
+  return {reason,body_hint,stage,event_class,item_class,validated_events};
+}
+
 function decode(input) {
   const run = spawnSync(decoder, [], {input, timeout:2000, maxBuffer:256, env:{},
     stdio:['pipe','pipe','ignore'], encoding:'ascii'});
-  if (run.status === 0) {
+  if (run.status === 0 && !run.error) {
     if (run.stdout === 'failed\n') return {outcome:'failed'};
     const m = /^(matched|mismatch|failed|refused) (\d+) (\d+) (\d+) (\d+)\n$/.exec(run.stdout);
     if (m) return {outcome:m[1], usage:{input:+m[2],output:+m[3],cached:+m[4],reasoning:+m[5]}};
   }
-  return {outcome:'invalid_stream'};
+  const body_hint = bodyHint(input);
+  if (run.status === 1 && !run.error) {
+    const fields = /^invalid ([a-z_]+) ([a-z_]+) ([a-z_.]+) ([a-z_]+) (\d{1,3})\n$/.exec(run.stdout);
+    if (fields) {
+      const [,reason,stage,event_class,item_class,count] = fields;
+      const diagnostic = safeDecoderDiagnostic({reason,body_hint,stage,event_class,item_class,
+        validated_events:Number(count)});
+      if (diagnostic) return {outcome:'invalid_stream',decoder_diagnostic:diagnostic};
+    }
+  }
+  let reason = 'decoder_output';
+  if (run.error || ![0,1].includes(run.status)) reason = 'decoder_exit';
+  if (run.error?.code === 'ETIMEDOUT') reason = 'decoder_timeout';
+  return {outcome:'invalid_stream',decoder_diagnostic:{reason,body_hint}};
 }
 
 // Fixed labels only. Never copy raw header values to the receipt.
