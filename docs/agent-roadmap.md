@@ -30,7 +30,7 @@ Step 9 begins with [offline review](owner-auth.md#offline-qualification-review).
 1. Review the exact synthetic request and its limits. Preserve the original account and any unresolved reservations across installations.
 2. Establish [account continuity](owner-auth.md#returning-account-on-a-new-host) with the existing issued registration and a fresh sign-in. Independently verify provider entitlement, model support, price bounds and aggregate headroom. Stop if any evidence is missing. Never create a fresh registration to escape a limit.
 3. Exercise [Step 9c transport](inference-architecture.md#offline-provider-exchange) over in-memory TLS. Prove deadline, cancellation, malformed stream handling, settlement and no replay. Keep the test ledger separate from real credentials.
-4. Review the [Step 9d owner command](owner-auth.md#one-use-qualification) and its accounting policy before separately approving one live request. Record the request reference, terminal status, verified answer and usage certainty separately. Never retry automatically or proceed to tool use under the same approval.
+4. Review the [Step 9d owner command](owner-auth.md#one-use-qualification) and its accounting policy before separately approving one live request. Record the request reference, terminal status, verified answer and usage certainty separately. Never retry automatically or proceed to tool use under the same approval. A [separate diagnostic decision](owner-auth.md#separate-media-diagnostic) can cover one additional request only for an eligible earlier media rejection without diagnostic evidence.
 
 ## Step 7 regression cases
 

@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 import {unlock} from './prompt.mjs';
 import {require, AuthError} from './protocol.mjs';
-import {qualify} from './qualification.mjs';
+import {qualify, diagnoseMedia} from './qualification.mjs';
 import {preflight, send} from './qualification-http.mjs';
 
 async function confirm(review) {
-  const challenge = 'APPROVE ' + review.approval_sha256.slice(0,16);
+  const diagnostic = review.purpose === 'diagnose_media';
+  const challenge = (diagnostic ? 'DIAGNOSE ' : 'APPROVE ') + review.approval_sha256.slice(0,16);
+  if (diagnostic) process.stderr.write(
+    'Additional diagnostic POST after a closed media rejection. All four prior holds remain.\n' +
+    'This fifth attempt repeats the synthetic prompt and can consume new plan usage.\n');
   process.stderr.write(JSON.stringify(review, null, 2) + '\n' +
     'One external request using the current grant. No per-request output cap.\n' +
     'It may consume remaining included usage. No credit spending or paid fallback.\n' +
@@ -34,14 +38,17 @@ async function confirm(review) {
 
 async function main() {
   const [cmd, dir, ...extra] = process.argv.slice(2);
-  require(['status','review'].includes(cmd) && dir && !extra.length, 'expected_status_or_review');
+  const diagnostic = cmd === 'diagnostic-status' || cmd === 'diagnostic-review';
+  const review = cmd === 'review' || cmd === 'diagnostic-review';
+  require((diagnostic || cmd === 'status' || cmd === 'review') && dir && !extra.length, 'expected_status_or_review');
   require(process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY,'interactive_tty_required');
-  preflight(cmd === 'review');
+  preflight(review);
   const pass = unlock('AtomOS vault passphrase (at least 20 characters):');
   try {
-    const result = await qualify(dir, pass, cmd === 'review' ? {confirm, send} : null);
+    const run = diagnostic ? diagnoseMedia : qualify;
+    const result = await run(dir, pass, review ? {confirm, send} : null);
     console.log(JSON.stringify(result,null,2));
-    if (cmd === 'review' && !result.verified) process.exitCode = 1;
+    if (review && !result.verified) process.exitCode = 1;
   } finally { pass.fill(0); }
 }
 main().catch(e => {

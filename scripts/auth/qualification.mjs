@@ -8,20 +8,23 @@ import {catalogAllowed, require} from './protocol.mjs';
 import {preview} from './proposal.mjs';
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const limits = Object.freeze({policy:'personal-plan-once-v1', task:'arithmetic',
+const initialLimits = Object.freeze({policy:'personal-plan-once-v1', task:'arithmetic',
   max_input:922000, max_output_including_reasoning:128000, max_tools:0,
   new_calls:1, aggregate_calls:4, aggregate_planning_units:1053072,
   incremental_spend:0, app_credits:false, app_limit_below_100_percent:true});
+const diagnosticLimits = Object.freeze({...initialLimits, policy:'personal-plan-media-once-v1',
+  task:'diagnose_media', aggregate_calls:5, aggregate_planning_units:2103072});
 const {proposal, proposal_sha256, body_sha256} = preview();
-const reservation = limits.max_input + limits.max_output_including_reasoning;
+const reservation = initialLimits.max_input + initialLimits.max_output_including_reasoning;
 const ttl = 120000;
 
 // Separate encrypted records survive sign-out and older auth-only clients.
 // An incomplete exclusive create blocks recovery instead of authorizing another send.
-function journal(dir, pass, host) {
-  const file = key => path.join(dir, 'qualification-' + key + '.json');
-  const aad = key => host + '/qualification/' + key;
+function journal(dir, pass, host, prefix = '') {
+  const file = key => path.join(dir, 'qualification-' + prefix + key + '.json');
+  const aad = key => host + '/qualification/' + prefix + key;
   return {
+    expireReview() { fs.unlinkSync(file('review')); },
     read(key) {
       const name = file(key);
       if (!fs.lstatSync(name, {throwIfNoEntry:false})) return null;
@@ -67,30 +70,65 @@ function result(reply) {
   if (![input,output,cached,reasoning,input+output].every(n => Number.isSafeInteger(n) && n >= 0)
       || cached > input || reasoning > output || !input || (outcome === 'matched' && !output))
     return unknown;
-  const over = input > limits.max_input || output > limits.max_output_including_reasoning;
+  const over = input > initialLimits.max_input || output > initialLimits.max_output_including_reasoning;
   return {outcome, reference_sha256, usage:{input,output,cached,reasoning},
     usage_status:over ? 'overrun' : 'reported', retained_units:input+output,
     verified:!over && outcome === 'matched' && !!reference_sha256};
 }
 
+// Only the original, undiagnosed media rejection qualifies. The original
+// review, intent and receipt form an authenticated chain. Never edit them.
+function mediaHistory(original, identity) {
+  const review = original.read('review'), intent = original.read('intent');
+  const receipt = original.read('receipt');
+  require(review?.state === 'waiting_approval' && review.binding === identity &&
+    review.proposal_sha256 === proposal_sha256 && review.body_sha256 === body_sha256 &&
+    hash(review.limits) === hash(initialLimits) &&
+    Number.isSafeInteger(review.created_ms) && review.created_ms > 0 &&
+    review.created_ms <= Date.now() && review.expires_ms === review.created_ms + ttl &&
+    /^[0-9a-f]{32}$/.test(review.nonce) &&
+    hash(intent) === hash({review:hash(review),state:'consumed',reserved:reservation,usage:'unknown'}) &&
+    hash(receipt) === hash({intent:hash(intent),result:result({outcome:'media'})}),
+    'original_media_receipt_required');
+  return hash([identity,receipt]);
+}
+
 export function qualify(dir, pass, operation = null) {
+  return attempt(dir, pass, operation, false);
+}
+
+export function diagnoseMedia(dir, pass, operation = null) {
+  return attempt(dir, pass, operation, true);
+}
+
+function attempt(dir, pass, operation, diagnostic) {
+  const limits = diagnostic ? diagnosticLimits : initialLimits;
   return withStore(dir, pass, async store => {
     const p = store.profile, prior = p.continuity;
     require(prior && !store.pendingRegistration, 'returning_account_required');
-    const log = journal(dir, pass, p.host);
-    if (operation) {
+    const original = journal(dir, pass, p.host);
+    const log = diagnostic ? journal(dir, pass, p.host, 'diagnostic-') : original;
+    if (operation || diagnostic) {
       const expected = new Set(['host.json','profile.json','writer.lock',
         'qualification-review.json','qualification-intent.json','qualification-receipt.json']);
+      if (diagnostic) {
+        for (const key of ['review','intent','receipt'])
+          expected.add('qualification-diagnostic-' + key + '.json');
+      }
       const entries = fs.opendirSync(dir);
       try {
         for (let entry; (entry = entries.readSync()); )
           require(expected.delete(entry.name), 'unreviewed_store_state');
       } finally { entries.closeSync(); }
     }
-    const binding = hash([p.host,p.client_id,p.subject,prior]);
+    const identity = hash([p.host,p.client_id,p.subject,prior]);
+    const binding = diagnostic ? mediaHistory(original, identity) : identity;
     const waiting = log.read('review'), intent = log.read('intent'), receipt = log.read('receipt');
-    const summary = {prior_records:prior.records, prior_provider_usage:prior.provider_usage,
-      prior_retained_units:prior.retained_planning_units, authorized_requests:0};
+    const summary = {prior_records:prior.records + (diagnostic ? 1 : 0),
+      prior_provider_usage:prior.provider_usage,
+      prior_retained_units:prior.retained_planning_units + (diagnostic ? reservation : 0),
+      authorized_requests:0};
+    if (diagnostic) summary.purpose = 'diagnose_media';
     if (waiting || intent || receipt) {
       require(waiting?.binding === binding && (!intent || intent.review === hash(waiting)) &&
         (!receipt || (intent && receipt.intent === hash(intent))), 'journal_conflict');
@@ -101,14 +139,14 @@ export function qualify(dir, pass, operation = null) {
       }
       // A stale review carries no approval. Never resume or accept its challenge.
       require(Date.now() >= waiting.expires_ms, 'review_in_progress');
-      fs.unlinkSync(path.join(dir, 'qualification-review.json'));
+      log.expireReview();
     }
     if (!operation) return {...summary, state:'unused'};
     const check = now => {
       catalogAllowed(p, Math.floor(now/1000));
       require(p.expires_at*1000 > now + proposal.deadline_ms + 5000, 'grant_too_short');
-      require(prior.records + 1 <= limits.aggregate_calls &&
-        prior.retained_planning_units + reservation <= limits.aggregate_planning_units &&
+      require(summary.prior_records + 1 === limits.aggregate_calls &&
+        summary.prior_retained_units + reservation === limits.aggregate_planning_units &&
         proposal_sha256 === '16a52cbbedfaeea323954b7ce8c59e522989d48e8645c9f49e636ea0277f7f9d',
         'policy_conflict');
     };
@@ -125,6 +163,11 @@ export function qualify(dir, pass, operation = null) {
       return now >= created_ms && now < review.expires_ms && performance.now()-start < ttl;
     };
     if (accepted !== digest || !current()) return {...summary, state:'not_approved'};
+    if (diagnostic) {
+      require(mediaHistory(original, identity) === binding && hash(log.read('review')) === digest &&
+        !log.read('receipt'), 'journal_conflict');
+      if (!current()) return {...summary, state:'not_approved'};
+    }
     check(Date.now());
     const consumed = {review:digest, state:'consumed', reserved:reservation, usage:'unknown'};
     log.write('intent', consumed);
