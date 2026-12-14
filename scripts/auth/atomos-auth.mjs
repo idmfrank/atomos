@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Explicit owner-run authentication and model discovery; no inference transport.
 import http from 'node:http';
-import {spawnSync} from 'node:child_process';
+import {unlock} from './prompt.mjs';
 import {readJsonBody} from './response-json.mjs';
 import {randomBytes} from 'node:crypto';
 import {require,AuthError,DISCOVERY,ENDPOINTS,discovery,begin,callback,tokenRecord,refreshForm,refreshed,revokeForm,signedOut,planGranted,MODEL_CATALOG,catalog,catalogAllowed} from './protocol.mjs';
@@ -14,7 +14,7 @@ async function request(url,form=null,empty=false,bearer=null){
   if(empty){require(r.status===200,'revocation_not_confirmed');for await(const b of r.body??[]){require(b.length===0,'revocation_not_confirmed');}return;}
   return readJsonBody(r.body,url===MODEL_CATALOG);
 }
-async function signIn(store){
+async function signIn(store,port=0){
   require(!store.pendingRegistration,'registration_pending_manual_recovery');
   require(!store.profile||store.profile.status==='signed_out','sign_out_first');
   const cfg=discovery(await request(DISCOVERY));
@@ -40,7 +40,7 @@ async function signIn(store){
     }
   });
   server.maxConnections=8;server.setTimeout(5000,s=>s.destroy());
-  await new Promise((ok,bad)=>{server.once('error',bad);server.listen(0,'127.0.0.1',ok);});
+  await new Promise((ok,bad)=>{server.once('error',bad);server.listen(port,'127.0.0.1',ok);});
   const timer=setTimeout(()=>reject(new AuthError('authorization_timeout')),300000);
   try{
     attempt=begin(store.host,server.address().port,store.profile);
@@ -85,18 +85,6 @@ async function signOut(store){
   store.save(signedOut(p));
   console.log(confirmed?'Signed out; remote revocation confirmed.':'Signed out locally; remote revocation unconfirmed. Disconnect app in ChatGPT Settings.');
 }
-// Use the installed OS terminal password prompt; no secret argv/env,
-// shell, agent fallback or cache. No noninteractive unlock.
-function unlock(label){
-  require(process.stdin.isTTY&&process.stderr.isTTY,'interactive_tty_required');
-  const r=spawnSync('/usr/bin/systemd-ask-password',['--timeout=60','--echo=no',label],{stdio:['inherit','pipe','inherit'],timeout:65000,maxBuffer:2048});
-  const out=r.stdout;
-  require(r.status===0&&Buffer.isBuffer(out),'vault_prompt_failed');
-  const end=out.length&&out[out.length-1]===10?out.length-1:out.length;
-  const pass=Buffer.from(out.subarray(0,end));out.fill(0);
-  require(pass.length>=20&&pass.length<=1024&&!pass.includes(0)&&!pass.includes(10)&&!pass.includes(13),'vault_passphrase_length');
-  return pass;
-}
 async function models(store){
   const p=store.profile;catalogAllowed(p);
   const list=catalog(await request(MODEL_CATALOG,null,false,p.access_token));
@@ -104,11 +92,15 @@ async function models(store){
 }
 async function main(){
   const [cmd,dir,consent,...extra]=process.argv.slice(2);
-  require(!extra.length&&['status','sign-in','refresh','sign-out','models'].includes(cmd)&&dir,'usage: node scripts/auth/atomos-auth.mjs status|sign-in|refresh|sign-out|models ABSOLUTE_PRIVATE_DIR [confirmation]');
+  require(!extra.length&&['status','sign-in','sign-in-existing','refresh','sign-out','models'].includes(cmd)&&dir,'usage: node scripts/auth/atomos-auth.mjs status|sign-in|sign-in-existing|refresh|sign-out|models ABSOLUTE_PRIVATE_DIR [confirmation]');
   require(cmd==='status'?consent===undefined:consent==='--confirm-eligible-auth-only','explicit_owner_confirmation_required');
   const pass=unlock('AtomOS vault passphrase (at least 20 characters):');
   try{
   await withStore(dir,pass,async store=>{
+    if(cmd==='sign-in-existing'){
+      require(store.profile?.continuity,'continuity_required');
+      return signIn(store,1455);
+    }
     if(cmd==='sign-in'&&!store.profile){
       const second=unlock('Confirm new AtomOS vault passphrase:');
       try{require(pass.equals(second),'vault_passphrase_mismatch');}finally{second.fill(0);}
@@ -118,8 +110,15 @@ async function main(){
     if(cmd==='refresh')return refresh(store);
     if(cmd==='sign-out')return signOut(store);
     const p=store.profile;
-    console.log(JSON.stringify({registration:!!p,pending_registration:store.pendingRegistration,status:p?.status??'unregistered',plan_scope_granted:!!p&&planGranted(p),access_expired:p?.status==='active'?p.expires_at<=Math.floor(Date.now()/1000):null,live_inference_enabled:false}));
-  });
+    console.log(JSON.stringify({
+      registration:!!p, pending_registration:store.pendingRegistration, status:p?.status??'unregistered',
+      ...(p?.continuity?{retained_planning_units:p.continuity.retained_planning_units,
+        provider_usage:p.continuity.provider_usage}:{}),
+      plan_scope_granted:!!p&&planGranted(p),
+      access_expired:p?.status==='active'?p.expires_at<=Math.floor(Date.now()/1000):null,
+      live_inference_enabled:false
+    }));
+  },{existing:cmd==='sign-in-existing'});
   }finally{pass.fill(0);}
 }
 main().catch(e=>{console.error(e instanceof AuthError?e.message:'Authentication operation failed; inspect local permissions and documented recovery without sharing credentials.');process.exitCode=1;});
