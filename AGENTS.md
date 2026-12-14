@@ -1,6 +1,6 @@
 # AtomOS engineering instructions
 
-Read PROJECT_STATE.md, [the MVP contract](docs/mvp-contract.md) and [the roadmap](docs/agent-roadmap.md) before work. For task changes also read [the task runtime](docs/task-runtime.md). Verify the actual checkout and current CI. Follow [architecture](docs/architecture.md), [memory](docs/amg-architecture.md), [security](docs/threat-model.md) and [resources](docs/resource-budget.md).
+Read PROJECT_STATE.md, [the MVP contract](docs/mvp-contract.md) and [the roadmap](docs/agent-roadmap.md) before work. For task changes also read [the task runtime](docs/task-runtime.md). Verify the actual checkout and applicable test evidence. Follow [architecture](docs/architecture.md), [memory](docs/amg-architecture.md), [security](docs/threat-model.md) and [resources](docs/resource-budget.md).
 
 ## Scope and authority
 
@@ -12,7 +12,7 @@ Routine authorized local actions should not repeatedly prompt. External effects 
 
 ## Development location
 
-Use the approved remote development checkout or hosted CI for builds, tests and Git work. Do not run Cargo builds/tests on the desktop control client or WSL unless the owner explicitly requests it. Keep SSH profiles, addresses, paths, capacity limits and credentials private and outside the repository. Use the connected GitHub account for publication when remote push authentication is unavailable; do not copy credentials to obtain it. Development checkout and release installation must remain separate.
+Use the approved remote development checkout for builds, tests, benchmarks and Git work. Run tests directly in an isolated checkout. Never register the deployment host as a workflow runner or run unreviewed contributions there. Reserve manual GitHub Actions for deployment checks that need disposable accounts or privileged mounts. Keep Cargo builds and tests off the control client, including its local Linux environments, unless the owner explicitly requests them. Keep SSH profiles, addresses, paths, capacity limits and credentials private and outside the repository. Use the connected GitHub account for publication when remote push authentication is unavailable; do not copy credentials to obtain it. Development checkout and release installation must remain separate.
 
 ## Implementation and checks
 
@@ -21,7 +21,7 @@ Use the approved remote development checkout or hosted CI for builds, tests and 
 - Keep runtime independent of interface/model. Data/model output cannot grant authority.
 - Freeze a reference before behavioral changes; compare equivalent inputs/state/durability and independent expected outputs/facts/usage. Never weaken assertions. Temporary Git-history references for tests are allowed; do not retain archives in the branch.
 - Follow the [delivery stages](docs/agent-roadmap.md#delivery-stages). Start with one verified, read-only command. Keep local, mock and approved live results distinguishable. Defer privileged administration until a specific use case has isolated acceptance evidence.
-- Use focused development checks. Run [release qualification](docs/resource-budget.md#offline-checks) on the exact reviewed candidate and record the source and run. Routine CI success alone cannot qualify a release.
+- Run focused checks locally. Follow [release qualification](docs/resource-budget.md#offline-checks) for the exact reviewed candidate. Record the tested tree, commands, results and any applicable hosted run privately. Only dispatch hosted checks for affected deployment boundaries. No routine PR or push checks run on GitHub.
 - Use synthetic offline fixtures. Never duplicate live requests/billing/side effects for verification. Run appropriate regression and scale checks on reviewed commits.
 - Identify the backing filesystem before durability measurements; tmpfs is not device evidence. Preserve synchronization; report errors, counts, pending checks and exact provenance.
 - Bytes are not tokens; retrieval correctness is not general model quality; process RSS is not whole-device memory/power.
@@ -37,4 +37,4 @@ Record exact tested commits/run links and current measurements. After validation
 
 Everything on GitHub is public, including commit history, PR titles/descriptions/comments, issues, Actions logs and artifacts. Publish project requirements, generic examples and hosted-CI fixture results only. Never publish target hostnames/domains/IPs, login/account identities, private paths, hardware/CPU/RAM/disk inventory, installed versions/release fingerprints, topology, private deployment logs or measurements that identify the deployment. Keep actual inventory and manifests outside the repository. Use placeholders for operations instructions. Do not copy private development-machine measurements into public evidence; use explicitly identified hosted CI results.
 
-Before every commit/push/PR update, scan changed source/docs, metadata and any logs/artifacts to be published. The publication checker catches common accidental patterns but is not a complete privacy classifier; manual review is mandatory. Sanitize existing public descriptions when an exposure is found. Removing current text does not erase Git history, PR edit histories, caches or clones; never claim complete erasure or rewrite shared history without explicit owner authorization.
+Before each commit, push or PR update run `python3 scripts/check-publication.py` locally. Include proposed metadata as described in [offline checks](docs/resource-budget.md#offline-checks) and review changed files, metadata, logs and artifacts before publication. The publication checker catches common accidental patterns but is not a complete privacy classifier; manual review is mandatory. Sanitize existing public descriptions when an exposure is found. Removing current text does not erase Git history, PR edit histories, caches or clones; never claim complete erasure or rewrite shared history without explicit owner authorization.

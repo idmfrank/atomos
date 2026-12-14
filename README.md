@@ -44,10 +44,13 @@ Use a prepared Linux development environment with Rust 1.95 for the workspace, S
 
 ```bash
 cargo fetch --locked
+python3 scripts/check-publication.py
 cargo test --locked --offline --workspace --features atomos-core/atomic-admission
 ```
 
-For scoped file and task changes, run `bash scripts/test-local-tasks.sh`. See [validation and benchmarks](docs/resource-budget.md#offline-checks) for the other suites. Automated checks use synthetic data and require no provider credentials. Routine pull requests avoid full release qualification.
+Run focused tests directly in the approved Linux checkout. For example, use `bash scripts/test-auth.sh` for account and stream policy changes or `bash scripts/test-local-tasks.sh` for scoped file tasks. Use synthetic data and keep credentials out of tests. Scan changes and metadata before publication.
+
+Pushes and pull requests start no GitHub Actions. For a deployment that needs disposable Linux login, browser or privileged mount tests, manually select the relevant scope in **Deployment checks**. See [validation and benchmarks](docs/resource-budget.md#offline-checks) for the decision table and local commands.
 
 ## Maintenance CLI
 

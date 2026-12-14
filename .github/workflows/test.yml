@@ -1,93 +1,57 @@
-name: AtomOS checks
+name: Deployment checks
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      scope:
+        description: Isolated checks required for this deployment
+        required: true
+        type: choice
+        options:
+          - web
+          - tools
+          - both
 
 permissions:
   contents: read
 
-concurrency:
-  group: atomos-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  offline:
-    if: github.event_name != 'workflow_dispatch'
+  isolated:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          fetch-depth: 2
-      - name: Check public text and metadata
-        run: python3 scripts/check-publication.py
-      - name: Test runtime changes on reviewable pull requests
-        if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+      - name: Prepare the reviewed revision
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SCOPE: ${{ inputs.scope }}
         run: |
-          # The PR merge checkout includes its base parent. Deletions count too.
-          if git diff --quiet --no-renames "$BASE_SHA" HEAD -- . ':(exclude)*.md' ':(exclude).github/workflows/*.yml' ':(exclude).github/workflows/*.yaml'; then
-            echo "Documentation or workflow changes only."
-            exit 0
-          fi
-          rustup toolchain install 1.95.0 --profile minimal
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libpam0g-dev libclang-dev
-          cargo +1.95.0 fetch --locked
-          cargo +1.95.0 test --locked --offline --workspace --features atomos-core/atomic-admission
-
-  release:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Toolchain
-        run: |
+          case "$SCOPE" in web|tools|both) ;; *) exit 2 ;; esac
+          git rev-parse HEAD
           rustup toolchain install 1.95.0 --profile minimal
           rustup default 1.95.0
-          rustc --version
-          cargo --version
-      - name: Public text and metadata pattern check
-        run: python3 scripts/check-publication.py
-      - name: Provision locked build dependencies
+          cargo fetch --locked
+          cargo build --locked --offline -p atomos-tools --bin atomos-tools
+      - name: Privileged mount and capability checks
+        if: inputs.scope == 'tools' || inputs.scope == 'both'
+        run: timeout --kill-after=5s 120s python3 -u scripts/test-tools-mount.py
+      - name: Prepare the web service and browser
+        if: inputs.scope == 'web' || inputs.scope == 'both'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libpam0g-dev libclang-dev
           pkg-config --modversion sqlite3
-          cargo fetch --locked
-      - name: Test and smoke
-        run: bash scripts/test.sh
-      - name: Durable synthetic task measurement
-        run: timeout --kill-after=5s 90s bash scripts/benchmark-tasks.sh
-      - name: Bounded worker and service lifecycle
-        run: timeout --kill-after=5s 120s bash scripts/test-task-service.sh
-      - name: Bounded local tool isolation and effects
-        run: timeout --kill-after=5s 90s bash scripts/test-tools.sh
-      - name: Durable local actions, authenticated API and child supervision
-        run: timeout --kill-after=5s 180s bash scripts/test-local-tasks.sh
-      - name: Durable real-file task measurement
-        run: timeout --kill-after=5s 120s bash scripts/benchmark-local-tasks.sh
-      - name: Equivalent isolated tool read measurement
-        run: timeout --kill-after=5s 120s bash scripts/benchmark-tools.sh
-      - name: Isolated browser test tools
-        run: |
+          cargo build --locked --offline -p atomos-web -p atomos-tasks --bin atomos-web --bin atomos-taskd
           python3 -m venv "$RUNNER_TEMP/atomos-browser"
           "$RUNNER_TEMP/atomos-browser/bin/python" -m pip install playwright==1.65.2
           "$RUNNER_TEMP/atomos-browser/bin/python" -m playwright install --with-deps chromium
-      - name: Authenticated HTTPS, disposable OS login and real browser
+      - name: Disposable OS login, HTTPS and browser journeys
+        if: inputs.scope == 'web' || inputs.scope == 'both'
         run: |
           export PATH="$RUNNER_TEMP/atomos-browser/bin:$PATH"
-          WEB_BROWSER_TEST=1 timeout --kill-after=5s 240s bash scripts/test-web.sh
+          WEB_BROWSER_TEST=1 timeout --kill-after=5s 240s python3 -u scripts/test-web-pam.py
       - name: Hosted synthetic browser screenshots
+        if: inputs.scope == 'web' || inputs.scope == 'both'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: synthetic-web-layout
@@ -98,41 +62,3 @@ jobs:
             web-local-mobile.png
           if-no-files-found: error
           retention-days: 7
-      - name: Responses replay tests and parser benchmark
-        run: timeout --kill-after=5s 120s bash scripts/test-responses.sh
-      - name: Offline authentication protocol and storage tests
-        run: |
-          node --version
-          timeout --kill-after=5s 30s node --test --test-concurrency=3 scripts/auth/protocol.test.mjs scripts/auth/diagnostic.test.mjs scripts/auth/stream-policy.test.mjs
-          node --check scripts/auth/atomos-auth.mjs
-          # Validate password prompt flags without prompting for a secret.
-          /usr/bin/systemd-ask-password --timeout=60 --echo=no --help >/dev/null
-      - name: Atomic admission candidate tests and durable benchmark
-        run: |
-          command -v strace || (sudo apt-get update && sudo apt-get install -y strace)
-          timeout --kill-after=5s 120s bash scripts/test-atomic-admission.sh
-      - name: Frozen strict versus extended atomic outcome benchmark
-        run: timeout --kill-after=5s 180s bash scripts/benchmark-outcomes.sh
-      - name: CLI session regression and frozen legacy comparison
-        # Session tests include a separately compiled historical CLI reference.
-        # Full checkout history is already provisioned above.
-        run: |
-          timeout --kill-after=5s 180s bash scripts/test-session.sh
-      - name: Session overhead, accounting and pipe benchmark
-        run: timeout --kill-after=5s 180s bash scripts/benchmark-session.sh
-      - name: Candidate minimum compiler compatibility
-        run: |
-          rustup toolchain install 1.75.0 --profile minimal
-          # Explicit package-only provisioning: older Cargo cannot fetch the
-          # unrelated workspace's existing edition-2024 getrandom package.
-          cargo +1.75.0 check --locked -p atomos-core --features atomic-admission
-          cargo +1.75.0 test --locked --offline -p atomos-core --features atomic-admission --all-targets
-          # Existing rusqlite uses C string literals, stable since Rust 1.77.
-          rustup toolchain install 1.77.0 --profile minimal
-          cargo +1.77.0 check --locked -p atomos-tasks
-          cargo +1.77.0 test --locked --offline -p atomos-tasks --all-targets
-      - name: Text-only benchmark
-        run: bash scripts/benchmark.sh
-
-      - name: Active AMG benchmark (synthetic 1k)
-        run: AMG_SAMPLES=100 timeout --kill-after=5s 120s bash scripts/benchmark-amg.sh 1000

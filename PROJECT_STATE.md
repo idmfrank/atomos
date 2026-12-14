@@ -7,7 +7,7 @@
 | Capability | Status | What remains |
 | --- | --- | --- |
 | Durable task runtime | Implemented | Preserve queue, cancellation and restart limits as proposals are added. |
-| Authenticated LAN browser | Implemented for synthetic and opt-in local tasks | Repeat disposable PAM and Chromium checks for release candidates. |
+| Authenticated LAN browser | Implemented for synthetic and opt-in local tasks | Run isolated login and Chromium checks when deploying changes to this path. |
 | Scoped local execution | Implemented for explicit actions and the sample report command | Preserve the single-dispatch limit through interruption and recovery. |
 | Identity and policy | Report tasks bind the owner, agent, capability, limits and decision | Keep restart and post-promotion checks in the release procedure. |
 | Reasoning and accounting | Scripted proposals, replay, synthetic accounting and an [owner-only qualification path](docs/owner-auth.md#one-use-qualification) exist | Require approved identity, pricing, transport and usage evidence before any live qualification. |
@@ -28,7 +28,9 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 
 ## Candidate validation
 
-The [owner-limited baseline](https://github.com/idmfrank/atomos/commit/89d8c3475267d84e45f2a0a40117bc04da16e97f) passed the [manual offline release suite](https://github.com/idmfrank/atomos/actions/runs/49196359184/job/151343171863), including browser, disposable PAM, provider, account, benchmark and compiler checks. That evidence covers the baseline only. The candidate accepts one optional unnamed `[DONE]` after validated completion in the model-bound reader. It preserves strict replay behavior and adds [fixed diagnostics](docs/owner-auth.md#response-diagnostics) to new rejected streams. Existing receipts cannot establish why a response was rejected. No change to requests, identity, holds, approval limits or server evidence. Run the [offline checks](docs/resource-budget.md#offline-checks) and qualify the exact candidate before promotion.
+The [stream decoder baseline](https://github.com/idmfrank/atomos/commit/83678ac7028e40a3d54054cf441701cf7d25bdcb) passed the isolated deployment fixtures in the [hosted run](https://github.com/idmfrank/atomos/actions/runs/49326954805/job/151789402969). The overall run timed out during authentication testing. The interrupted suite and remaining checks passed separately on the same revision. Keep private evidence outside the repository.
+
+[Validation](docs/resource-budget.md#offline-checks) now runs in the approved development checkout. GitHub Actions is manual and limited to isolated deployment checks for web login and tool privileges. Routine changes need no hosted run. A workflow change alone does not establish that a hosted deployment check has run.
 
 The [provider test peer](crates/atomos-provider/src/tests.rs) verifies the exact preview body digest, TLS identity and streamed outcomes against a disposable ledger. The adapter accepts an in-memory stream and a test certificate. It has no network dialer, vault access or browser entry point. It can verify the fixed answer only after successful settlement and a committed delivery. Keep external authorization and accounting independent of test results.
 
