@@ -1,16 +1,16 @@
 # AtomOS current engineering state
 
-**Next deliverable is offline release qualification and rollback (Step 8).** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
+**Step 9 is in offline review. Live qualification is blocked.** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
 
 ## Progress
 
 | Capability | Status | What remains |
 | --- | --- | --- |
 | Durable task runtime | Implemented | Preserve queue, cancellation and restart limits as proposals are added. |
-| Authenticated LAN browser | Implemented for synthetic and opt-in local tasks | Exercise direct and mock report flows with disposable PAM and Chromium during release qualification. |
+| Authenticated LAN browser | Implemented for synthetic and opt-in local tasks | Repeat disposable PAM and Chromium checks for release candidates. |
 | Scoped local execution | Implemented for explicit actions and the sample report command | Preserve the single-dispatch limit through interruption and recovery. |
-| Identity and policy | Report tasks bind the owner, agent, capability, limits and decision | Verify both report routes after promotion and restart. |
-| Reasoning and accounting | Scripted proposals, replay and task-bound synthetic accounting exist | Require approved identity, pricing, transport and usage evidence before any live qualification. |
+| Identity and policy | Report tasks bind the owner, agent, capability, limits and decision | Keep restart and post-promotion checks in the release procedure. |
+| Reasoning and accounting | Scripted proposals, replay, synthetic accounting and [offline qualification review](docs/owner-auth.md#offline-qualification-review) exist | Require approved identity, pricing, transport and usage evidence before any live qualification. |
 | Graph memory | Scoped storage, retrieval, revision and recovery exist | Add bounded learning, correction and retention across derived records. |
 | Service administration | Deferred | Require a concrete task and independent disposable-service evidence before integration. |
 
@@ -28,11 +28,9 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 
 ## Candidate validation
 
-The [merged scripted report baseline](https://github.com/idmfrank/atomos/commit/f0e62c86d42babd374c95ff57bbb1bd507d6fe72) passed the [main publication check](https://github.com/idmfrank/atomos/actions/runs/49177204570). Its tree passed the [PR workspace tests](https://github.com/idmfrank/atomos/actions/runs/49177042501). The candidate adds offline task accounting and failure tests. See the PR for results.
+The [reviewed offline source](https://github.com/idmfrank/atomos/commit/653bde6e04c55f796724e37de1209af51234e7c2) passed the [manual release suite](https://github.com/idmfrank/atomos/actions/runs/49179351647/job/151288269072), including Chromium, disposable PAM, local and mock tasks, accounting, benchmarks and compiler checks. This evidence covers that source only. The current change adds a separate review command and synthetic tests. Run `node --test scripts/auth/protocol.test.mjs` for the focused check.
 
-The verified runtime baseline is [a6c964d17fb5db266c36b0e9ae8c5e0eae380f37](https://github.com/idmfrank/atomos/commit/a6c964d17fb5db266c36b0e9ae8c5e0eae380f37). Its [hosted offline job](https://github.com/idmfrank/atomos/actions/runs/46224829260/job/141227411069) passed, including the workspace lease regression, isolated tools, task recovery, browser and PAM journeys, replay, accounting and compiler checks. Twenty hosted verified file-task completions recorded zero errors, p50 15.47 ms and p95 16.82 ms. Compare equivalent fixtures only.
-
-The direct and scripted report journeys still require release qualification. Live qualification needs separate authorization. A quick PR check cannot establish release readiness. Record exact candidate checks and benchmark comparisons in the reviewed PR. Keep real installation and performance evidence private.
+The preview identifies a [plan route constraint](docs/inference-architecture.md#proposed-qualification-sequence). A per-request output token limit is unsupported. Local byte and time limits cannot guarantee a provider generation ceiling. The optional read-only inspection checks linked reservation records without opening credentials. Neither operation establishes the account, settles usage, registers a host, grants a request or changes the running service. Live transport, durable approval and provider usage validation remain open. Keep real installation, account and recovery evidence private.
 
 ## Operations and remaining gates
 

@@ -19,3 +19,11 @@ One issued registration and stable host identity bind an encrypted profile. A mi
 Refresh persists unusable pending state before requesting rotation; an uncertain outcome blocks use of old credentials. Sign-out reports whether remote revocation was confirmed; local success alone does not prove remote disconnection. Model catalog visibility is not proof of inference/spending eligibility. Never register another account/host to bypass outstanding usage. There is no credential handoff to the runtime or unattended unlock.
 
 Offline tests cover signed identity, callback/PKCE, refresh/revocation forms, encrypted storage, model catalog, removed-command rejection before vault interaction and preservation of unrecognized state. Tests use synthetic credentials only.
+
+## Offline qualification review
+
+Run `node scripts/auth/qualification-review.mjs preview` to see the fixed [qualification proposal](inference-architecture.md#proposed-qualification-sequence) and SHA-256 digests. No directory, token, model discovery or user text is needed. The command accepts no overrides. Its output identifies the unsupported generation limit on the plan route.
+
+An owner with prior unresolved usage can check the original, idle Linux store with `node scripts/auth/qualification-review.mjs retained ABSOLUTE_PRIVATE_DIR`. Use the original location. Do not copy a profile or create another registration. The checker reads only the three linked reservation markers in the supported format. It checks file safety, common binding and request hashes, ordering, hash links and cumulative charges. It never opens the profile or host record. It reports only counts, retained planning units and fixed status fields. Keep this output private.
+
+A consistent chain does not authenticate the account or prove provider consumption. A missing, busy, unsafe, incomplete or unrecognized chain returns `review_unavailable`. Preserve all records and investigate privately. Never delete a lock or infer a zero balance. Both commands always report zero authorized requests. Exit success means the requested review ran. Neither command writes state, unlocks credentials or grants permission to send.

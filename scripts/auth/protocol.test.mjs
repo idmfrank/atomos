@@ -230,3 +230,93 @@ test('missing host never reinitializes a directory containing unrecognized state
     assert.equal(fs.existsSync(path.join(dir,'writer.lock')),false);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+const reviewTool = fileURLToPath(new URL('./qualification-review.mjs', import.meta.url));
+function review(...args) {
+  return spawnSync(process.execPath, [reviewTool, ...args], {encoding: 'utf8', timeout: 5000});
+}
+function blockedReview(...args) {
+  const run = review(...args);
+  assert.equal(run.status, 1);
+  assert.equal(run.stdout, '');
+  assert.deepEqual(JSON.parse(run.stderr), {
+    live_inference_enabled: false, authorized_requests: 0, error: 'review_unavailable'
+  });
+}
+
+test('qualification preview pins the entire synthetic proposal and cannot send', () => {
+  const run = review('preview');
+  assert.equal(run.status, 0);
+  const result = JSON.parse(run.stdout);
+  assert.equal(result.live_inference_enabled, false);
+  assert.equal(result.authorized_requests, 0);
+  assert.equal(result.proposal_sha256, '16a52cbbedfaeea323954b7ce8c59e522989d48e8645c9f49e636ea0277f7f9d');
+  assert.equal(result.body_sha256, 'a49e66054add723e9539fa843274f3d2f58c6d8426989a004b282099f5f3ca79');
+  const hash = x => createHash('sha256').update(JSON.stringify(x)).digest('hex');
+  assert.equal(hash(result.proposal), result.proposal_sha256);
+  assert.equal(hash(result.proposal.body), result.body_sha256);
+  assert.equal(result.proposal.body.store, false);
+  assert.equal(result.proposal.body.stream, true);
+  assert.equal(Object.hasOwn(result.proposal.body, 'max_output_tokens'), false);
+  assert.equal(result.proposal.provider_output_token_cap, null);
+  assert.deepEqual(result.blockers, ['provider_output_limit_unsupported']);
+  assert.equal(result.proposal.retries, 0);
+  assert.equal(result.proposal.tools, 0);
+  blockedReview('preview', 'arbitrary input');
+  blockedReview('send');
+});
+
+test('retained review counts linked unknown usage without opening a profile or writing', () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'atomos-review-')));
+  const file = name => path.join(dir, name);
+  const write = (name, value) => fs.writeFileSync(file(name), JSON.stringify(value) + '\n', {mode: 0o600});
+  const hash = x => createHash('sha256').update(JSON.stringify(x)).digest('hex');
+  const first = {version: 1, created_ms: 1, binding: 'c'.repeat(64), request_sha256: 'a'.repeat(64),
+    model: 'fixture-model', state: 'unknown', outcome: 'unvalidated', unknown_usage: true,
+    reported_tokens: null, reserved_planning_tokens: 1024, charged_planning_units: 1024};
+  const second = {...first, attempt: 2, created_ms: 2, previous_record_sha256: hash(first),
+    prior_usage_unknown: true, prior_retained_planning_units: 1024, cumulative_planning_units: 2048};
+  const third = {...second, attempt: 3, created_ms: 3, original_record_sha256: hash(first),
+    previous_record_sha256: hash(second), prior_retained_planning_units: 2048, cumulative_planning_units: 3072};
+  const check = () => blockedReview('retained', dir);
+  const last = 'm2-4-compat.json';
+  try {
+    fs.chmodSync(dir, 0o700);
+    check();
+    assert.deepEqual(fs.readdirSync(dir), []);
+    write('m2-4-probe.json', first);
+    write('m2-4-followup.json', second);
+    check();
+    write(last, third);
+    const snapshot = () => fs.readdirSync(dir).sort().map(n =>
+      [n, fs.statSync(file(n), {bigint: true}).ctimeNs, fs.readFileSync(file(n))]);
+    const before = snapshot();
+    const run = review('retained', dir);
+    assert.equal(run.status, 0);
+    assert.equal(run.stderr, '');
+    assert.deepEqual(JSON.parse(run.stdout), {live_inference_enabled: false, authorized_requests: 0,
+      records: 3, retained_planning_units: 3072, provider_usage: 'unknown', account_verified: false});
+    assert.deepEqual(snapshot(), before);
+    for (const edit of [{binding:'f'.repeat(64)}, {state:'settled'}, {unknown_usage:false},
+      {previous_record_sha256:hash(first)}, {original_record_sha256:hash(second)}, {charged_planning_units:0}]) {
+      write(last, {...third, ...edit});
+      check();
+    }
+    fs.writeFileSync(file(last), '{"state":"unknown","state":"unknown"}');
+    check();
+    write(last, third);
+    fs.mkdirSync(file('writer.lock'));
+    check();
+    fs.rmdirSync(file('writer.lock'));
+    fs.chmodSync(file(last), 0o644);
+    check();
+    fs.chmodSync(file(last), 0o600);
+    fs.linkSync(file(last), file('alias'));
+    check();
+    fs.unlinkSync(file(last));
+    fs.symlinkSync('alias', file(last));
+    check();
+  } finally {
+    fs.rmSync(dir, {recursive:true, force:true});
+  }
+});

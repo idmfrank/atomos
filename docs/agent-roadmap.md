@@ -6,7 +6,7 @@ One owner uses an authenticated LAN browser to request work and inspect the resu
 
 ## MVP definition
 
-The next milestone is a useful task that succeeds with credentials absent. The broader [MVP contract](mvp-contract.md) still requires local reasoning quality, service tasks, learning and sustained recovery under A01–A13. A mock answer or a successful provider call cannot satisfy those gates.
+The offline demonstration verifies a useful task with provider credentials absent. The broader [MVP contract](mvp-contract.md) still requires local reasoning quality, service tasks, learning and sustained recovery under A01–A13. A mock answer or a successful provider call cannot satisfy those gates.
 
 ## Delivery stages
 
@@ -25,12 +25,12 @@ The next milestone is a useful task that succeeds with credentials absent. The b
 
 ## Immediate next step
 
-Step 8 is the [offline release](resource-budget.md#offline-checks). Keep provider credentials absent throughout.
+Step 9 begins with [offline review](owner-auth.md#offline-qualification-review). The [release suite](https://github.com/idmfrank/atomos/actions/runs/49179351647) covers the offline demonstration. Keep [backup, restore, promotion and rollback](lan-web.md#release-and-recovery) as release checks.
 
-1. Review the exact candidate and run manual offline qualification, including the disposable PAM and Chromium journeys. Record the source and run.
-2. Rehearse [backup, restore and rollback](lan-web.md#release-and-recovery) on isolated copies. Preserve the current installation, task history, account state and unresolved usage.
-3. After approval, promote the checksummed build with a separate local workspace and store. Verify login, a direct read, an allowed simulation and a denied substitution.
-4. Confirm restart, saved evidence, one dispatch per allowed read and no external inference. Keep installation details and device measurements private.
+1. Review the exact synthetic request and its limits. Preserve the original account and any unresolved reservations across installations.
+2. Verify identity continuity, provider entitlement, model support, price bounds and aggregate headroom. Stop if any evidence is missing. Never create a fresh registration to escape a limit.
+3. Test the bounded transport and terminal decoder offline, including interruption and ambiguous usage. Require durable one-use approval before any send.
+4. Only after separate owner approval, attempt one request. Record the request reference, terminal status, verified answer and usage certainty separately. Never retry automatically or proceed to tool use under the same approval.
 
 ## Step 7 regression cases
 
