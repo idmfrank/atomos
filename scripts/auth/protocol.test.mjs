@@ -562,3 +562,58 @@ test('HTTP status, media, final framing, reference and size precede answer verif
     assert.equal((await read(patch)).outcome,'invalid_stream');
   assert.equal(decodes,2);
 });
+
+test('media rejection classifies headers independently without reading or echoing data', async () => {
+  const sse = ['text/event-stream'];
+  const cases = [
+    [undefined,undefined,undefined,'absent','absent','absent'],
+    [[...sse,...sse],['identity'],['a','b'],'multiple','identity','multiple'],
+    [['text/event-stream; charset=private'],['GZip'],['bad id'],'unsupported_charset','gzip','invalid'],
+    [['text/event-stream; private=secret'],['gzip','br'],undefined,'unsupported_parameters','multiple','absent'],
+    [['Application/JSON; charset=utf-8'],['br'],['fixture-id'],'json','br','hashed'],
+    [['application/problem+json'],['deflate'],undefined,'problem_json','deflate','absent'],
+    [['text/html'],['zstd'],undefined,'html','zstd','absent'],
+    [['text/plain'],['gzip, br'],undefined,'plain_text','multiple','absent'],
+    [['private'],['secret'],undefined,'other','other','absent'],
+    [sse,['gzip'],undefined,'event_stream','gzip','absent'],
+    [sse,['identity','identity'],undefined,'event_stream','multiple','absent']
+  ];
+  for (const [type,encoding,id,content_type,content_encoding,request_id] of cases) {
+    const headersDistinct = {};
+    if (type) headersDistinct['content-type'] = type;
+    if (encoding) headersDistinct['content-encoding'] = encoding;
+    if (id) headersDistinct['x-request-id'] = id;
+    let reads = 0;
+    const reply = await readResponse({statusCode:200,headersDistinct,
+      async *[Symbol.asyncIterator]() { reads++; yield Buffer.from('private'); }});
+    assert.equal(reads,0);
+    assert.deepEqual(reply,{outcome:'media',reference_sha256:request_id === 'hashed'
+      ? createHash('sha256').update('fixture-id').digest('hex') : null,
+      media_diagnostic:{http_status:200,content_type,content_encoding,request_id}});
+    const denied = await readResponse({statusCode:429,headersDistinct});
+    assert.equal(denied.outcome,'rate_limited');
+    assert.equal(Object.hasOwn(denied,'media_diagnostic'),false);
+  }
+});
+
+test('media evidence survives reopening with full usage hold and one-use protection', async t => {
+  const dir = await returning(t);
+  const reply = await readResponse({statusCode:200,headersDistinct:{
+    'content-type':['text/html; private=secret'],'x-request-id':['private id']}});
+  reply.media_diagnostic.extra = 'secret';
+  reply.usage = matched.usage;
+  const result = await qualify(dir,pass,{confirm:approve,send:() => reply});
+  assert.deepEqual(result.media_diagnostic,{http_status:200,content_type:'html',
+    content_encoding:'absent',request_id:'invalid'});
+  assert.equal(result.state,'closed');
+  assert.equal(result.outcome,'media');
+  assert.equal(result.verified,false);
+  assert.equal(result.authorized_requests,0);
+  assert.equal(result.usage_status,'unknown');
+  assert.equal(result.usage,null);
+  assert.equal(result.prior_retained_units,3072);
+  assert.equal(result.retained_units,1050000);
+  assert.doesNotMatch(JSON.stringify(result),/private|secret/);
+  assert.deepEqual(await qualify(dir,pass),result);
+  await assert.rejects(qualify(dir,pass,{confirm:approve,send:assert.fail}),/already_consumed/);
+});

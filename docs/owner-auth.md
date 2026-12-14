@@ -59,3 +59,16 @@ This optional procedure can send one real request. It is separate from login, th
 3. In [ChatGPT usage settings](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites) check that the app is enabled with a weekly limit below 100%, connected-app credit use is off and both the app and overall plan have included usage left. Automatic purchases are a separate control. Keep settings unchanged through the request. These are owner checks. The command cannot read those settings or convert local reservations into a percentage of plan usage. Stop if any check fails.
 4. Only for a separately reviewed live test, run `node scripts/auth/qualify-once.mjs review ABSOLUTE_PRIVATE_DIR`. Inspect the exact prompt, destination, limits and expiry. Enter cancels. Typing the displayed challenge within two minutes attests to the checks and accepts the proposed one-use policy, including all retained holds. **This sends the request immediately.** Never paste credentials or the challenge into a chat.
 5. Keep the result private. If interrupted, inspect status when safe. Preserve the encrypted review, intent, receipt and any stale lock. A consumed intent without a receipt is unresolved even if no answer appeared. Stop on incomplete files or a lock conflict for manual recovery. Never replay, restore older accounting or infer that failure was free. Even a verified result conveys no browser, tool or further request authority.
+
+### Response diagnostics
+
+A closed `media` result means the HTTP client saw status 200 and rejected the response headers before decoding any events. It cannot confirm an answer or consumption. New receipts include `media_diagnostic` with fixed categories only.
+
+| Field | Interpretation |
+| --- | --- |
+| `http_status` | Always 200 for this result. Other HTTP statuses take a separate path. |
+| `content_type` | Only `event_stream` passes. The client distinguishes an absent or repeated field, unsupported charset or parameters, JSON, problem JSON, HTML, plain text and other types. |
+| `content_encoding` | Only `absent` or `identity` passes. Separate labels identify multiple codings, gzip, br, deflate, zstd or other values. |
+| `request_id` | A single valid reference is `hashed`. Absent, multiple or invalid references have no digest. This check is independent of media acceptance. |
+
+Inspect the saved result with `status` only. Do not repeat the request. Prior receipts without these fields cannot reveal the specific rejection. Keep the full unresolved reservation and original records. Never collect raw headers, response bodies or authorization material for troubleshooting.

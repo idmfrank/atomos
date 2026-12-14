@@ -33,6 +33,34 @@ function decode(input) {
   return {outcome:'invalid_stream'};
 }
 
+// Fixed labels only. Classifying rejected values must never broaden acceptance.
+function classify(values, classifyOne) {
+  if (values === undefined) return 'absent';
+  if (values.length !== 1) return 'multiple';
+  return classifyOne(values[0]);
+}
+
+function contentType(value) {
+  if (media.test(value)) return 'event_stream';
+  const base = value.split(';',1)[0].trim().toLowerCase();
+  if (base === 'text/event-stream') {
+    return /^text\/event-stream\s*;\s*charset\s*=\s*[^;]+$/i.test(value)
+      ? 'unsupported_charset' : 'unsupported_parameters';
+  }
+  if (base === 'application/json') return 'json';
+  if (base === 'application/problem+json') return 'problem_json';
+  if (base === 'text/html') return 'html';
+  if (base === 'text/plain') return 'plain_text';
+  return 'other';
+}
+
+function contentEncoding(value) {
+  if (/^identity$/i.test(value)) return 'identity';
+  if (value.includes(',')) return 'multiple';
+  const coding = value.toLowerCase();
+  return ['gzip','br','deflate','zstd'].includes(coding) ? coding : 'other';
+}
+
 function reference(res) {
   const values = res.headersDistinct['x-request-id'];
   const id = values?.length === 1 && values[0];
@@ -41,7 +69,6 @@ function reference(res) {
 }
 
 export async function readResponse(res, decodeBody = decode) {
-  const single = key => res.headersDistinct[key]?.length === 1 ? res.headersDistinct[key][0] : null;
   const reference_sha256 = reference(res);
   const fail = outcome => ({outcome,reference_sha256});
   const code = res.statusCode;
@@ -49,8 +76,13 @@ export async function readResponse(res, decodeBody = decode) {
   if (code === 429) return fail('rate_limited');
   if ([400,404,422].includes(code)) return fail('unsupported');
   if (code !== 200) return fail(code >= 500 ? 'unavailable' : 'http');
-  if (!media.test(single('content-type')) || ('content-encoding' in res.headersDistinct &&
-    !/^identity$/i.test(single('content-encoding')))) return fail('media');
+  const headers = res.headersDistinct;
+  const content_type = classify(headers['content-type'], contentType);
+  const content_encoding = classify(headers['content-encoding'], contentEncoding);
+  if (content_type !== 'event_stream' || !['absent','identity'].includes(content_encoding)) {
+    const request_id = classify(headers['x-request-id'], () => reference_sha256 ? 'hashed' : 'invalid');
+    return {...fail('media'), media_diagnostic:{http_status:code,content_type,content_encoding,request_id}};
+  }
   const data = Buffer.alloc(proposal.response_byte_limit);
   let count = 0;
   try {

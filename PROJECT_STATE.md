@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**Step 9d adds an owner-operated one-use qualification command. Live verification is pending.** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
+**Step 9d includes one-use qualification and redacted response diagnostics. Live verification remains unproven.** The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
 
 ## Progress
 
@@ -28,7 +28,7 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 
 ## Candidate validation
 
-The [reviewed offline source](https://github.com/idmfrank/atomos/commit/653bde6e04c55f796724e37de1209af51234e7c2) passed the [manual release suite](https://github.com/idmfrank/atomos/actions/runs/49179351647/job/151288269072), including Chromium, disposable PAM, local and mock tasks, accounting, benchmarks and compiler checks. This evidence covers that source only. The [provider rehearsal baseline](https://github.com/idmfrank/atomos/commit/43a124362de855336c1e7af7539d20646619184a) passed the [publication check](https://github.com/idmfrank/atomos/actions/runs/49185816374). Its tree passed the [PR checks](https://github.com/idmfrank/atomos/actions/runs/49185604608). For the current change run `cargo test --locked --offline -p atomos-provider` and `node --test scripts/auth/protocol.test.mjs`. The baseline does not qualify this change.
+The [one-use qualification baseline](https://github.com/idmfrank/atomos/commit/fffe4dc7c1225a3827863ac7b017620a86b5a601) passed the [manual offline release suite](https://github.com/idmfrank/atomos/actions/runs/49187425493/job/151314313605), including the browser, disposable PAM, provider, account, benchmark and compiler checks. That run covers the baseline only. The current change distinguishes [media rejection categories](docs/owner-auth.md#response-diagnostics) on new receipts. Run `node --test scripts/auth/protocol.test.mjs` with synthetic fixtures. Existing receipts and reservations stay unchanged.
 
 The [provider test peer](crates/atomos-provider/src/tests.rs) verifies the exact preview body digest, TLS identity and streamed outcomes against a disposable ledger. The adapter accepts an in-memory stream and a test certificate. It has no network dialer, vault access or browser entry point. It can verify the fixed answer only after successful settlement and a committed delivery. Keep external authorization and accounting independent of test results.
 
