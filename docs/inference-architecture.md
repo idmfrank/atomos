@@ -1,14 +1,14 @@
 # Reasoning and inference
 
-Inference is optional; identity, memory, tasks and permissions belong to the agent. [Roadmap](agent-roadmap.md).
+ChatGPT or Codex supplies interactive reasoning in an owner-initiated session. The host runs deterministic work. It does not need a model or API credentials. [Roadmap](agent-roadmap.md).
 
 ## Local first
 
-Use deterministic commands, scoped retrieval and validated procedures. Benchmark local models on the actual hardware for task quality, latency and memory before selecting one. Fitting in RAM does not qualify reasoning. Learning means retained knowledge/evaluated procedures, not automatic training or constant inference.
+Resolve a request using fresh verified evidence, scoped retrieval and approved procedures. When judgment is needed, save a bounded question for the next authorized session. Send only approved context. Distinguish chat usage from model calls initiated by the worker. Reconsider a specialist only after measuring a specific gap on independent tasks.
 
 ## Scripted report proposals
 
-Mock mode is opt-in on the local report form. The in-process script receives only a scenario selector. It returns one JSON object of at most 512 bytes. The decoder admits exactly three string fields. The tool is `read`, the resource is `sample_report` or the negative fixture `other_report`, and the explanation template is `compare_counts`. Reject duplicate or extra fields, unknown values, arrays, trailing objects and oversized frames. This decoder is separate from text replay and has no network or credential adapter.
+The local worker accepts explicit `MockReport` commands. The in-process script receives only a scenario selector. It returns one JSON object of at most 512 bytes. The decoder admits exactly three string fields. The tool is `read`, the resource is `sample_report` or the negative fixture `other_report`, and the explanation template is `compare_counts`. Reject duplicate or extra fields, unknown values, arrays, trailing objects and oversized frames. This decoder is separate from text replay and has no network or credential adapter.
 
 The [report policy](durable-local-tasks.md#report-identity-and-policy) still checks the owner's command. Only the registered sample can enter the existing isolated read and verification path. A proposed substitution yields a durable refusal. The comparison sentence is a fixed simulation for this frozen sample. It appears only in a completed result, separately from the locally verified status and evidence. Zero model calls apply to both scenarios.
 
@@ -16,11 +16,11 @@ Retries and restart use the saved normalized proposal. No script output can set 
 
 ## External augmentation
 
-Live inference is disabled by default. Current policy permits zero incremental spend. Any paid use requires an explicit policy change, approved credentials, a disclosure scope and a spending ceiling. Never switch to a paid fallback, purchase credits automatically or assume that successful login or model discovery grants API access.
+Unattended escalation and live qualification are paused. Live inference is disabled by default. Current policy permits zero incremental spend. Any paid use requires an explicit policy change, approved credentials, a disclosure scope and a spending ceiling. Never switch to a paid fallback, purchase credits automatically or assume that successful login or model discovery grants API access.
 
-The owner qualification command targets [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) through the OpenAI Responses API. Make the model identifier, supported reasoning effort, request deadline, output limit and enablement explicit. Verify supported options and account access at qualification time. Keep provider-side persistent reasoning outside this milestone.
+The owner qualification command targets [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) through the OpenAI Responses API. Make the model identifier, supported reasoning effort, request deadline, output limit and enablement explicit. Verify supported options and account access at qualification time. Keep this utility separate from the worker.
 
-Future provider work should share normalized outcomes for refusal, unavailable model, authentication, denied access, rate limits, incomplete responses, cancellation and timeout. Track usage certainty separately. A mock result must be labeled in the browser and audit record.
+Future provider work should share normalized outcomes for refusal, unavailable model, authentication, denied access, rate limits, incomplete responses, cancellation and timeout. Track usage certainty separately. A mock result must be labeled in the result and audit record.
 
 [Owner auth](owner-auth.md) is an explicit cold-path utility with encrypted credentials. Runtime credentials and unattended unlocking are unavailable. [Returning authentication](owner-auth.md#returning-account-on-a-new-host) carries the issued client, expected subject and a digest of unresolved accounting into a separate signed-out store. Preserve the original ledger. The summary is a snapshot, so verify current aggregate usage across hosts before admission. A host change never creates new spending authority.
 
@@ -100,7 +100,7 @@ The two hashes cover compact UTF-8 JSON in the emitted property order without a 
 
 1. Prove credential-free operation, one deterministic read and one mock proposal. Reject unregistered tools and unapproved arguments before execution.
 2. Reserve conservative input, cache, output including reasoning, and applicable tool costs against task and aggregate limits atomically. Stop when price bounds, authorization or budget are unavailable. Distinguish reported usage from estimates and unresolved reservations. Local checks cannot guarantee a provider billing ceiling.
-3. After owner review, qualify one minimal synthetic request. Record its outcome and request reference. Require separate authorization for a complete two-request exchange with one local tool call. Recheck the exact follow-up evidence before sending it. Stop on cancellation or ambiguous usage.
+3. Any future live work needs a separate reviewed decision. Preserve consumed approvals and uncertain usage. Never infer permission from a successful simulation or send follow-up evidence automatically.
 
 ## Validation
 

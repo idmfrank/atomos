@@ -1,5 +1,7 @@
 # Owner authentication
 
+**Live qualification is paused.** This standalone utility is outside the chat and SSH workflow. Preserve the existing store and consumed decisions. No procedure on this page grants permission to send a request.
+
 The owner-run Node utility manages official authorization, account continuity and model discovery. It does not send inference or expose obsolete qualification commands. Credentials are separate from AMG and task state. [Inference](inference-architecture.md) | [Security](threat-model.md).
 
 ## Existing utility
@@ -12,7 +14,7 @@ node scripts/auth/atomos-auth.mjs models ABSOLUTE_PRIVATE_DIR --confirm-eligible
 node scripts/auth/atomos-auth.mjs sign-out ABSOLUTE_PRIVATE_DIR --confirm-eligible-auth-only
 ```
 
-These are owner-operated commands, not authorization for an agent to run them. Use only the reviewed existing store; a new host enrollment needs its own review. The absolute canonical Linux directory must already exist, be owned by the user and private (0700). Do not put tokens or passphrases in arguments, environment, screenshots or logs. The utility prompts through systemd-ask-password on an interactive terminal; passphrase length is at least 20 bytes. New vault creation requires confirmation. The browser authorization callback is loopback-only and separate from the LAN agent interface.
+These are owner-operated commands, not authorization for an agent to run them. Use only the reviewed existing store; a new host enrollment needs its own review. The absolute canonical Linux directory must already exist, be owned by the user and private (0700). Do not put tokens or passphrases in arguments, environment, screenshots or logs. The utility prompts through systemd-ask-password on an interactive terminal; passphrase length is at least 20 bytes. New vault creation requires confirmation. The browser authorization callback is loopback-only and limited to owner authentication.
 
 Each encrypted profile binds an issued registration to a stable host identity. A missing host can be initialized only in an otherwise empty store; unknown files are preserved and block identity replacement. Read/write ownership, mode, symlink, size and writer-lock checks remain enforced. Do not delete locks or state to retry an ambiguous operation.
 
@@ -52,13 +54,13 @@ Use only after reviewing both installations. Follow the [registration rules](htt
 
 ## One-use qualification
 
-This optional procedure can send one real request. It is separate from login, the offline preview and the browser. Review the exact source, [request and limits](inference-architecture.md#one-use-policy), release checks and private recovery plan first. Use a trusted, clean Linux terminal with logging and debug injection disabled. From that reviewed source, build `cargo build --locked --offline --release -p atomos-provider --bin qualification-decode`. In a private installation place that executable beside the matching auth modules. Verify the installed files against the reviewed build. Never run this operation in CI.
+This optional procedure can send one real request. It is separate from login and the offline preview. Review the exact source, [request and limits](inference-architecture.md#one-use-policy), release checks and private recovery plan first. Use a trusted, clean Linux terminal with logging and debug injection disabled. From that reviewed source, build `cargo build --locked --offline --release -p atomos-provider --bin qualification-decode`. In a private installation place that executable beside the matching auth modules. Verify the installed files against the reviewed build. Never run this operation in CI.
 
 1. Check `node scripts/auth/qualify-once.mjs status ABSOLUTE_PRIVATE_DIR` against the existing returning store. Status unlocks locally without contacting the provider. A consumed intent permanently closes that operation. A review that expired without intent grants nothing and must be replaced by a fresh review. Never delete state or switch stores to retry.
 2. Verify the original ledger, every installation and current aggregate reservations privately. Only this installation may send. Preserve all previous unresolved usage. Stop on other activity, ambiguous installation history or changed bounds. Verify the same personal account, fresh plan grant and listed model using the separately authorized catalog check.
 3. In [ChatGPT usage settings](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites) check that the app is enabled with a weekly limit below 100%, connected-app credit use is off and both the app and overall plan have included usage left. Automatic purchases are a separate control. Keep settings unchanged through the request. These are owner checks. The command cannot read those settings or convert local reservations into a percentage of plan usage. Stop if any check fails.
 4. Only for a separately reviewed live test, run `node scripts/auth/qualify-once.mjs review ABSOLUTE_PRIVATE_DIR`. Inspect the exact prompt, destination, limits, expiry and randomly generated X-Client-Request-Id. Keep that ID private for support if needed. Enter cancels. Typing the displayed challenge within two minutes attests to the checks and accepts the proposed one-use policy, including all retained holds. **This sends the request immediately.** Never paste credentials or the challenge into a chat.
-5. Keep the result private. If interrupted, inspect status when safe. Preserve the encrypted review, intent, receipt and any stale lock. A consumed intent without a receipt is unresolved even if no answer appeared. Stop on incomplete files or a lock conflict for manual recovery. Never replay, restore older accounting or infer that failure was free. Even a verified result conveys no browser, tool or further request authority.
+5. Keep the result private. If interrupted, inspect status when safe. Preserve the encrypted review, intent, receipt and any stale lock. A consumed intent without a receipt is unresolved even if no answer appeared. Stop on incomplete files or a lock conflict for manual recovery. Never replay, restore older accounting or infer that failure was free. Even a verified result conveys no tool or further request authority.
 
 ### Response diagnostics
 

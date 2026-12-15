@@ -1,6 +1,6 @@
 # Durable synthetic task runtime
 
-The `atomos-tasks` Rust library implements the persistence foundation for [MVP gates A05-A07](mvp-contract.md#acceptance-gates). The [worker/service](worker-service.md) now builds on it. It is not a planner, real executor, external approval system. The [web adapter](lan-web.md) adds the synthetic LAN control plane. The text CLI is unchanged.
+The `atomos-tasks` Rust library implements the persistence foundation for [A05–A07](mvp-contract.md#acceptance-gates). The [synthetic supervisor](worker-service.md) exercises the lifecycle. Planning and external approvals are separate.
 
 ## Interfaces and state
 
@@ -12,7 +12,7 @@ The `atomos-tasks` Rust library implements the persistence foundation for [MVP g
 
 `prepare` commits immutable synthetic action intent before effects and increments the dispatch count. Only built-in `Add` and `Assert` operations on private fixture counters exist. There are no arbitrary callbacks, subprocesses, commands, credentials or network calls. `apply` commits a fixture effect and its result separately from `verify`; duplicate application fails. `verify` uses that durable fixture result, not a model claim or arbitrary command exit code. `complete` requires verified fixture actions. It does not interpret or independently prove an arbitrary natural-language goal; real goal verification is later work.
 
-`cancel` commits the stop state before acknowledging. Further prepare/apply calls fail. `finish_cancel` closes unresolved intents without executing them; existing effects remain visible through bounded `actions` status. Cancellation is not rollback. The Runtime primitive is synchronous; the separate worker serializes cancellation and cooperative stop. Process fixture tests qualify that implementation subset, not device/load/browser cancellation.
+`cancel` commits the stop state before acknowledging. Further prepare/apply calls fail. `finish_cancel` closes unresolved intents without executing them; existing effects remain visible through bounded `actions` status. Cancellation is not rollback. The Runtime primitive is synchronous; the separate worker serializes cancellation and cooperative stop. Process fixture tests qualify that implementation subset, not cancellation on a deployed system under load.
 
 ## Recovery and concurrency
 
@@ -20,7 +20,7 @@ The main SQLite database uses DELETE journal mode and FULL synchronous transacti
 
 After every open, mutating calls are blocked until explicit `recover`. Recovery marks active work interrupted, preserves cancellation intent and reconciles no effects automatically. It conservatively counts time since the last running checkpoint, including downtime. An interrupted action with a known fixture effect can be verified without reexecution; an intent with no durable effect proof stays ambiguous and cannot be requeued. It can be cancelled. This is a synthetic guarantee, not exactly-once execution for arbitrary future tools.
 
-Caller-supplied nonnegative timestamps must not precede the last durable accepted timestamp. They make tests deterministic but are not an authenticated clock. Production adapters must supply reviewed time/policy inputs, not browser-provided timestamps. Task execution limit: 32 dispatches and 600,000 ms; ordinary fixture effect deadline: 60,000 ms from intent. Approval waiting is excluded. Task-time, dispatch-limit, action-deadline and fixture-mismatch failures retain their category across restart. Budget exhaustion fails durably before further effect; already committed effects are not refunded.
+Caller-supplied nonnegative timestamps must not precede the last durable accepted timestamp. They make tests deterministic but are not an authenticated clock. Production adapters must supply reviewed time/policy inputs, independently of request timestamps. Task execution limit: 32 dispatches and 600,000 ms; ordinary fixture effect deadline: 60,000 ms from intent. Approval waiting is excluded. Task-time, dispatch-limit, action-deadline and fixture-mismatch failures retain their category across restart. Budget exhaustion fails durably before further effect; already committed effects are not refunded.
 
 ## Synthetic attempt recovery
 
@@ -34,7 +34,7 @@ Linux canonical owner-private directory (0700), regular owner-private files (060
 
 Any SQL persistence/commit failure poisons the runtime: it will not report unconfirmed state or perform further actions. Reopening requires file/integrity checks and recovery. Same-UID/root modification, filesystem rollback, power-loss durability, backup deletion and privileged/network confinement are not solved by this library. No private AMG or inference journal is touched.
 
-`events` provides at most 64 metadata transitions after a durable cursor, rejects future/invalid cursors and never resubmits work. `actions` returns at most 32 statuses, including committed-effect presence after cancellation. The worker exposes bounded state inspection through a Rust handle and local stdio process. The web adapter adds authenticated cookie sessions and cursor polling, plus bounded task/action inspection. Streaming, event expiry and bulk snapshots remain unimplemented.
+`events` provides at most 64 metadata transitions after a durable cursor, rejects future/invalid cursors and never resubmits work. `actions` returns at most 32 statuses, including committed-effect presence after cancellation. The worker exposes bounded state inspection through a Rust handle and local stdio process. Streaming, event expiry and bulk snapshots remain unimplemented.
 
 ## Validation and measurement
 
@@ -49,7 +49,7 @@ bash scripts/benchmark-tasks.sh
 
 The benchmark requires private persistent TMPDIR and reports 200 submissions/intents, 100 effects/verifications, 100 cancellations, one open/recovery sample, p50/p95/p99, process RSS, binary and apparent store bytes. Independent assertions require 100 completed, 100 cancelled, counter 100, 700 transition events and zero real calls. It is an initial measurement with no equivalent prior task engine or optimization claim. [Resource method](resource-budget.md).
 
-The bounded worker/service loop is implemented. A thin authenticated LAN adapter now uses these APIs. Preserve synthetic testing until a separately reviewed real executor and permission boundary exist. Natural-language intelligence, external approvals, learning/retention and MVP gates remain pending beyond their tested persistence subsets.
+The bounded service loop is implemented. The proposed workspace command must preserve these guarantees across disconnects. Learning, integration and deployment acceptance remain pending.
 
 ## Real tool integration boundary
 

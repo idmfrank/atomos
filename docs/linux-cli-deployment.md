@@ -1,44 +1,23 @@
-# Current deployment and agent operations
+# Linux operations and recovery
 
-Current source includes a maintenance local/mock CLI and an authenticated web service with synthetic and opt-in typed file tasks. Deployment state is private; source changes do not install or activate capabilities. [State](../PROJECT_STATE.md) | [Roadmap](agent-roadmap.md).
+Use authorized SSH for interactive work. Keep connection details, account configuration and deployment manifests private. No host model or application listener is required. The integrated [workspace command](agent-roadmap.md#immediate-next-step) is planned.
 
 ## Installed layout
 
-Use a private versioned release directory, a selected-current link and owner-local launchers. Resolve actual paths and installed versions from a private deployment manifest; do not publish that manifest or target inventory. Default builds have no replay/provider enabled. Reuse existing private memory; never seed fixtures into owner data or infer permission to unlock credentials.
-
-Existing tmux can retain a CLI across SSH disconnects. Ctrl-b then d detaches; `/quit` exits and may end the last pane. The separate worker/web runtime supplies durable synthetic tasks and supervision; tmux alone does not.
+Use a private, versioned release with a selected-current link and owner-local launchers. Keep task stores, graph, approval records and credentials outside the development checkout and execution workspace. Never seed fixtures into owner stores. A Git merge does not change installed software.
 
 ## Development and release
 
-Follow the [release checks](resource-budget.md#offline-checks) and [web activation and rollback procedure](lan-web.md#release-and-recovery). Record the tested source, build flags, artifact checksum and recovery point in a private manifest.
-
-Prepared Linux needs current Rust/Cargo (task library minimum 1.77), compiler, pkg-config, SQLite development libraries, Python, Node and measurement tools. No speech engines, desktop stack or extra resident service. Provision dependencies explicitly, then run offline regressions and scale/recovery on the reviewed commit. Node auth tests use synthetic fixtures, not accounts or a decoder executable.
-
-Keep source separate from installation. Fetch the reviewed commit, build a versioned release, verify hashes and smoke-test synthetic data before switching the current symlink. Retain a recoverable deployment and SSH access. Merge/deployment are separately owner-authorized. Do not copy decrypted credentials or replace issued identity to bypass accounting.
-
-## Agent deployment requirements
-
-Define service identity, administrative mediation, egress enforcement, resource/storage limits and task recovery. Verify LAN address/subnet, IPv4/IPv6 firewall exposure, trusted HTTPS and owner login. No public forwarding/proxy/tunnel. Startup/reconnect must not duplicate ambiguous effects.
-
-Identify backing filesystem before durability testing; `/tmp` may be tmpfs. Use private TMPDIR on persistent disk and label RAM-backed runs separately. Bound/redact logs; keep credentials outside memory. Verify capacity/free space before capture/learning quotas. Source tests install no deployment service, privileges or capture configuration.
-
+1. Build in an isolated Linux checkout. Prepare locked dependencies and frozen Git references first. Run [affected checks](resource-budget.md#offline-checks) locally. Reserve manual Actions for isolated privileged tool qualification.
+2. Record the reviewed tree, release hashes, tool policy and test results privately. Keep the previous working release available. Verify independent SSH access, free space and recovery before promotion.
+3. Drain active work. Stop the affected writer cleanly. Back up consistent stores and their required journals with private permissions. Verify restoration on isolated copies. Never restore spent approvals or replace newer usage records.
+4. After owner review, install a protected release, test with synthetic data and switch the release pointer. Check readiness and restart recovery. Do not change SSH, login or network policy as a side effect.
+5. On failure, stop the new writer, retain evidence and roll back only to a compatible release. Reconcile interrupted work and preserve new receipts, deletions and unknown usage. Never replay an ambiguous effect or open a store with an incompatible binary.
 
 ## Synthetic worker supervision
 
-The worker/service implementation is merged; deployment inventory remains private. Use the generic user-service template and private values described in [worker/service operations](worker-service.md). Initialization must be explicit and is never included in automatic restart. Daemon mode ignores stdin EOF and quiesces on TERM/INT; stdio EOF stops its process. Successful process exit acknowledges quiescence. A forced supervisor kill retains interruption/ambiguity for the next start.
+[Worker operations](worker-service.md) describe the user-service template. Only the synthetic recipe is available through this supervisor. Initialization is explicit. Daemon mode ignores stdin EOF and quiesces on termination. Closing a foreground stdin session stops its process. Install no service from a test run.
 
-Use the approved remote development checkout for builds, local tests and Git preparation. Reserve [manual deployment checks](resource-budget.md#which-checks-run-when) for the isolated fixtures that require them. Keep the control client free of Cargo workloads. Do not publish connection profiles, rendered units, resource inventory, private logs or installed-version manifests. GitHub publication may use the connected account when server push authentication is unavailable; credentials need not be copied.
+## Scoped local work
 
-## HTTPS/PAM control plane
-
-[Web operations and configuration](lan-web.md#configuration-and-operations) describes the generic unprivileged service/PAM templates, private configuration/certificates, owner OS login and explicit LAN restrictions. Local tests leave the running service and system login policies alone. Trust the host certificate through the existing trusted recovery channel before entering a password. Keep actual owner/addresses/paths/certificate fingerprints and device measurements outside GitHub.
-
-## Local tools and standard HTTPS
-
-Use standard HTTPS port 443 when deployment policy permits. Grant only the narrow bind capability to the unprivileged web service; verify intended private-address binding and IPv4/IPv6 firewall restrictions without exposing owner credentials. Never grant root to the browser service. Keep actual rendered units/certificates and results private.
-
-The [local tool executor](local-tools.md) and durable integration are not activated by merge or service restart. Prepare a separate empty private workspace and explicit limits only during a reviewed deployment. Do not grant the executor the web bind capability: it must reject all inherited capabilities, close unrelated descriptors and use pipe transport. Kernel/filesystem support is mandatory. [Durable task/launcher integration](durable-local-tasks.md) is implemented in opt-in source; actual deployment still requires reviewed private setup and qualification.
-
-## Opt-in durable local actions
-
-[Local-task setup](durable-local-tasks.md#authority-and-configuration) requires a protected executable copy, explicitly registered workspace/limits and a separate initialized local-worker task store. Preserve the synthetic store and owner memory. Standard HTTPS/PAM remains unprivileged; the tool child drops listener capabilities without changing the parent login policy. Merge/source tests do not activate this mode or deploy binaries. Qualify actual resource, restart and cancel behavior before owner use.
+The [local worker library](durable-local-tasks.md#authority-and-configuration) requires a protected tool, private workspace and separate store. Test scope and resource bounds in isolation. A new session should query the original task before resubmitting anything. A successful shell exit alone cannot establish a verified task outcome.

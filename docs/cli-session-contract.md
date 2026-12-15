@@ -1,6 +1,6 @@
 # Maintenance text session
 
-The CLI maintains shared Rust components; the primary planned interface is LAN web. [Roadmap](agent-roadmap.md) | [Architecture](architecture.md).
+The text session is a maintenance tool. The owner uses chat and an authorized SSH connection for interactive work. [Roadmap](agent-roadmap.md) · [Architecture](architecture.md).
 
 ## Commands
 
@@ -18,6 +18,6 @@ Durable admission precedes reading; known usage settles before delivery, unknown
 
 ## Termination/checks
 
-EOF or `/quit` exits. Ctrl-C terminates; crash may leave a lock requiring investigation. Closure does not prove remote cancellation/refund. Service/task recovery is separate planned work.
+EOF or `/quit` exits. Ctrl-C terminates; crash may leave a lock requiring investigation. Closure does not prove remote cancellation/refund. The worker handles task recovery separately.
 
 Tests compare default/single-turn/text-memory with temporary Git-history reference and explicitly reject removed modes. Cover UTF-8/raw limits, local commands/memory correction/deletion, bounded history, output/stale failures and ledger accounting. [Validation](resource-budget.md).
