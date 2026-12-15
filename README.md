@@ -19,7 +19,7 @@ In [local mode with the sample installed](docs/durable-local-tasks.md#sample-rep
 
 The sample export **failed**. It expected 12 records and received 9. The task **completed** when AtomOS independently verified that finding. The browser shows the supporting line, one local dispatch and zero model calls. Reload and choose **Inspect** to retrieve the saved result. Try “Status?” to see a clarification with no dispatch.
 
-The [capability registry](docs/durable-local-tasks.md#report-identity-and-policy) has one entry for the fixed sample read. Direct commands and simulations use the same limits. Other typed file actions remain separate.
+The [capability registry](docs/durable-local-tasks.md#report-identity-and-policy) has one active entry for the fixed sample read. Direct commands and simulations use the same limits. Other typed file actions remain separate.
 
 **Inspect** shows who requested the read, the task agent ID, policy version and the reason for permission or denial. A permitted read can still fail if the sample changes. [Report policy](docs/durable-local-tasks.md#report-identity-and-policy) describes how retries retain the original decision.
 
@@ -33,6 +33,10 @@ In the same local workspace, enter **Sample report status** and choose **Run sim
 | **Mock · Test a different report** | The policy refuses the proposed substitution. No read or explanation follows. |
 
 Both scenarios use a fixed [offline script](docs/inference-architecture.md#scripted-report-proposals) with zero model calls. **Inspect** keeps the proposal, permission decision and actual outcome distinct across reloads.
+
+## Offline record counts
+
+The [shortfall fixture](docs/durable-local-tasks.md#offline-shortfall-candidate) checks missing records from a single batch. It verifies the answer independently and withholds a number if recoveries may overlap. Only the evaluation build includes this candidate. The browser and worker have no new command.
 
 ## Offline accounting
 

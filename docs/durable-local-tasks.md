@@ -76,7 +76,7 @@ The sample check rejects unfamiliar bytes, including embedded instructions. It d
 
 ## Report identity and policy
 
-The worker owns a closed [Rust registry](../crates/atomos-tasks/src/local/registry.rs). Its only entry, `report.sample.status@1`, selects the typed `SampleReport` request and holds the command vocabulary, policy, audit labels and limits. The worker evaluates the entire command before checking the scripted proposal. A substituted target cannot change the registered resource. The same evaluator runs when the worker reconstructs the expected binding. The executable and independent verifier still enforce the fixed sample contract.
+The worker owns a closed [Rust registry](../crates/atomos-tasks/src/local/registry.rs). Its only active entry, `report.sample.status@1`, selects the typed `SampleReport` request and holds the command vocabulary, policy, audit labels and limits. The worker evaluates the entire command before checking the scripted proposal. A substituted target cannot change the registered resource. The same evaluator runs when the worker reconstructs the expected binding. The executable and independent verifier still enforce the fixed sample contract.
 
 The registry name is internal. The durable policy remains `sample-read-v1`. Request fields, receipt format, store schema and submission keys are unchanged. Explicit workspace operations keep their existing validation path. Callers cannot register tools, choose policy fields or request a model fallback.
 
@@ -94,6 +94,24 @@ For each new report task the worker creates a private nonce and derives an opaqu
 A queued report whose binding fails revalidation terminates without a new dispatch. Other work can proceed. Completed records remain inspectable after a scope change. Existing records without a report decision retain their history and receive no retroactive grant. Drain pending work before an upgrade. Never reset an existing store to enable this feature.
 
 The optional `report_policy.mock` records the selected scenario and normalized proposal. The proposer is `scripted_provider` for simulations and `authenticated_owner` for direct commands. The worker includes the mock trace in the private input digest. Direct commands retain their original digest and response format. Reusing a submission key for a different route or scenario conflicts before dispatch.
+
+## Offline shortfall candidate
+
+The [count evaluator](../crates/atomos-tasks/src/local/registry/shortfall.rs) is available only with `local-tools-tests`. Run the fixed synthetic cases from the repository root.
+
+```sh
+cargo run --locked --offline -p atomos-tasks --features local-tools-tests --example shortfall_fixture
+```
+
+Policy `count-v1` accepts one object of at most 512 bytes. The fixture supplies the batch relationship separately. A caller cannot add a batch grant, a result or an action to the object.
+
+```json
+{"op":"count.shortfall@1","expected":320,"first":286,"additional_unique":17,"disjoint":true}
+```
+
+Counts are unsigned 32-bit integers. The expected count must be positive. The fixture assumes unique records within each set. Only confirmed, disjoint sets from the same batch support subtraction. Counts alone cannot prove uniqueness. Missing or uncertain overlap evidence requires clarification. Different batches or excess counts conflict. Duplicate keys, additional fields, compound actions and malformed inputs invalidate the whole request.
+
+The evaluator subtracts each group with checked arithmetic. A separate check adds the groups and proposed answer using 64-bit integers and requires the original expected count. The example yields 17 missing. Recovering 34 instead yields zero. The evaluator withholds the result if one second has elapsed. There is no tool dispatch, retry, external request, model call or persistence. A fixture decision grants no authority to submit work.
 
 ## Browser and typed API
 
