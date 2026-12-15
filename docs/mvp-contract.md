@@ -110,4 +110,4 @@ The corpus is proposed. Freeze new, unseen requests separately when qualifying a
 
 ## Next implementation
 
-Exercise [project memory](agent-roadmap.md#immediate-next-step) with a synthetic verified receipt. Preserve existing stores and all outstanding accounting.
+Exercise a [versioned procedure](agent-roadmap.md#immediate-next-step) using the fixed report. Project memory cannot authorize execution. Preserve existing stores and all outstanding accounting.

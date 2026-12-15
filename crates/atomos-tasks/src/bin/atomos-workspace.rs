@@ -24,6 +24,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "atomos-workspace/project.rs"]
+mod project;
+
 const SOCKET: &str = "worker.sock";
 const LIMIT: usize = 1024;
 const GOAL: &str = "Show the status in the sample report.";
@@ -83,6 +86,7 @@ fn initialize(owner: &str) -> Result<()> {
         POLICY,
         4 << 20,
     )?);
+    project::initialize(owner)?;
     fs::File::open(root)?.sync_all()?;
     Ok(())
 }
@@ -114,16 +118,22 @@ fn task(h: &Handle, c: Command) -> Result<Task> {
     }
 }
 
-fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
-    let q: Query = serde_json::from_slice(data)?;
+fn sample_key(key: &str) -> Result<String> {
     check(
-        q.scope == scope
-            && q.key.len() == 32
-            && q.key
+        key.len() == 32
+            && key
                 .bytes()
                 .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
     )?;
-    let key = format!("sample:{}", q.key);
+    Ok(format!("sample:{key}"))
+}
+
+fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
+    let Ok(q) = serde_json::from_slice::<Query>(data) else {
+        return project::query(h, scope, data);
+    };
+    check(q.scope == scope)?;
+    let key = sample_key(&q.key)?;
     let mut t = if matches!(q.op, Operation::Submit) {
         task(
             h,

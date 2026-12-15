@@ -39,6 +39,9 @@ pub enum Command {
     /// Query only a direct report under the current workspace binding.
     #[cfg(feature = "local-tools")]
     ReportByKey { key: String },
+    /// Recheck a completed, direct sample without another tool invocation.
+    #[cfg(feature = "local-tools")]
+    ReportProof(i64),
     Status(i64),
     Actions(i64),
     Cancel(i64),
@@ -51,6 +54,8 @@ pub enum Response {
     Actions(Vec<ActionStatus>),
     #[cfg(feature = "local-tools")]
     LocalResult(Option<String>),
+    #[cfg(feature = "local-tools")]
+    ReportProof { binding: String, completed_ms: i64, checked_ms: i64 },
 }
 pub(crate) struct Envelope {
     pub(crate) command: Command,
@@ -274,7 +279,7 @@ fn command(
     Ok(match c {
         #[cfg(feature = "local-tools")]
         Command::LocalSubmit { .. } | Command::MockReport { .. } | Command::Result(_)
-        | Command::ReportByKey { .. } => return Err(ServiceError::Invalid),
+        | Command::ReportByKey { .. } | Command::ReportProof(_) => return Err(ServiceError::Invalid),
         Command::Submit { key, goal } => Response::Task(r.submit(&key, &goal, now)?),
         Command::Status(id) => Response::Task(r.get(id)?),
         Command::Actions(id) => Response::Actions(r.actions(id, 0, 32)?),

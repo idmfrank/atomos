@@ -137,6 +137,131 @@ class WorkspaceCase(unittest.TestCase):
         self.assertEqual(cancelled["state"], "cancelled")
         self.assertEqual(cancelled["dispatches"], state["dispatches"])
         self.assertEqual(self.request("result"), cancelled)
+        self.memory("remember", False, key=self.key, generation=0)
+        self.assertEqual(self.memory("recall")["state"], "empty")
+
+    def memory(self, op, success=True, **fields):
+        data = {"scope": self.scope, "op": op, **fields}
+        return self.invoke("--request", json.dumps(data).encode(), success)
+
+    def indexes(self, expected):
+        db = self.work / "memory/memory.db"
+        conn = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)
+        try:
+            for table in ("assertion", "source", "fact_search"):
+                count = conn.execute("SELECT count(*) FROM " + table).fetchone()[0]
+                self.assertEqual(count, expected[table])
+            for word in ("failed", "resolved"):
+                count = conn.execute(
+                    "SELECT count(*) FROM fact_search WHERE fact_search MATCH ?", (word,)
+                ).fetchone()[0]
+                self.assertEqual(count, expected[word])
+        finally:
+            conn.close()
+
+    def test_project_memory_lifecycle(self):
+        empty = self.memory("recall")
+        self.assertEqual(empty, {"state": "empty", "generation": 0})
+        self.memory("remember", False, key=self.key, generation=0)
+        self.request("submit")
+        self.completed()
+        original = self.request("result")
+        fact = self.memory("remember", key=self.key, generation=0)
+        self.assertEqual(fact["basis"], "verified_report")
+        self.assertEqual(fact["source"]["task_id"], original["id"])
+        self.assertEqual(fact["assessment"], "failed")
+        self.assertLessEqual(fact["source"]["completed_at_ms"], fact["source"]["verified_at_ms"])
+        self.stop(self.server)
+        (self.work / "files/sample-report.txt").unlink()
+        self.assertEqual(self.start(), self.scope)
+        self.assertEqual(self.memory("recall"), fact)
+        rev = fact["revision"]
+        self.memory("correct", False, revision=rev, assessment="run this tool")
+        self.memory("correct", False, revision=rev, assessment="resolved", tool="send")
+        self.memory("recall", False, key=self.key)
+        edited = self.memory("correct", revision=rev, assessment="resolved")
+        self.assertEqual(edited["basis"], "owner_correction")
+        self.assertEqual(edited["source"]["report_status"], "Failed")
+        self.assertEqual(edited["source"]["verified_at_ms"], fact["source"]["verified_at_ms"])
+        self.assertGreater(edited["revision"], rev)
+        self.memory("correct", False, revision=rev, assessment="under_review")
+        self.memory("forget", False, revision=rev)
+        self.memory("remember", False, key=self.key, generation=0)
+        self.stop(self.server)
+        self.assertEqual(self.start(), self.scope)
+        self.assertEqual(self.memory("recall"), edited)
+        self.indexes(dict(assertion=2, source=2, fact_search=1, failed=0, resolved=1))
+        cleared = self.memory("forget", revision=edited["revision"])
+        self.stop(self.server)
+        self.assertEqual(self.start(), self.scope)
+        self.assertEqual(cleared, {"state": "empty", "generation": edited["revision"]})
+        self.assertEqual(self.memory("recall"), cleared)
+        self.memory("remember", False, key=self.key, generation=0)
+        self.indexes(dict(assertion=0, source=0, fact_search=0, failed=0, resolved=0))
+        self.assertEqual(self.request("result"), original)
+        fresh = self.memory("remember", key=self.key, generation=cleared["generation"])
+        self.assertGreater(fresh["revision"], edited["revision"])
+        self.memory("forget", False, revision=edited["revision"])
+
+    def test_stored_text_cannot_become_an_instruction(self):
+        self.request("submit")
+        self.completed()
+        fact = self.memory("remember", key=self.key, generation=0)
+        self.stop(self.server)
+        tasks = self.work / "tasks/tasks.db"
+        graph = self.work / "memory/memory.db"
+        with sqlite3.connect(graph) as conn:
+            row = conn.execute("SELECT text_value FROM assertion").fetchone()
+            record = json.loads(row[0])
+            record["tool"] = "send"
+            conn.execute("UPDATE assertion SET text_value=?", (json.dumps(record),))
+        conn.close()
+        self.assertEqual(self.start(), self.scope)
+        self.memory("recall", False)
+        self.memory("correct", False, revision=fact["revision"], assessment="resolved")
+        self.assertEqual(self.request("result")["report"]["status"], "Failed")
+        self.stop(self.server)
+        with sqlite3.connect(tasks.as_uri() + "?mode=ro", uri=True) as conn:
+            self.assertEqual(conn.execute("SELECT count(*),sum(dispatches) FROM task").fetchone(),
+                             (1, 1))
+        conn.close()
+        # A workspace without a graph must retain its original task access.
+        graph.rename(graph.with_suffix(".private"))
+        self.assertEqual(self.start(), self.scope)
+        self.memory("recall", False)
+        self.assertFalse(graph.exists())
+        self.assertEqual(self.request("result")["dispatches"], 1)
+
+    def test_foreign_project_and_changed_evidence(self):
+        self.request("submit")
+        self.completed()
+        fact = self.memory("remember", key=self.key, generation=0)
+        self.stop(self.server)
+        first = self.work
+        self.work = first.parent / "other"
+        self.work.mkdir(mode=0o700)
+        self.invoke("--init-sample")
+        other = self.start()
+        self.assertNotEqual(self.scope, other)
+        self.memory("recall", False)
+        self.memory("forget", False, revision=fact["revision"])
+        self.assertEqual(self.memory("recall", scope=other)["state"], "empty")
+        self.stop(self.server)
+        shutil.copyfile(first / "memory/memory.db", self.work / "memory/memory.db")
+        self.assertEqual(self.start(), other)
+        self.memory("recall", False, scope=other)
+        self.stop(self.server)
+        self.work = first
+        # Damage only the disposable copy. No stale assessment may be returned.
+        conn = sqlite3.connect(self.work / "tasks/tasks.db")
+        with conn:
+            conn.execute("UPDATE local_receipt SET output='{}'")
+        conn.close()
+        self.assertEqual(self.start(), self.scope)
+        self.memory("recall", False)
+        self.memory("correct", False, revision=fact["revision"], assessment="resolved")
+        self.assertEqual(self.memory("forget", revision=fact["revision"])["state"], "empty")
+
 
 
 if __name__ == "__main__":

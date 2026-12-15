@@ -64,6 +64,7 @@ dependencies = [
 name = "atomos-tasks"
 version = "0.1.0"
 dependencies = [
+ "atomos-memory",
  "atomos-tools",
  "rusqlite",
  "rustix",

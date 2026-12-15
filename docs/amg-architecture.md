@@ -4,9 +4,15 @@ Local temporal knowledge graph backed by SQLite/FTS5 through typed Rust interfac
 
 ## Implemented
 
-Owner-scoped identity, entities, typed facts/relationships, source IDs, revision history, exact recall, scoped graph/FTS retrieval and ranked bounded context. Transactional correction/forgetting, integrity checks, explicit migrations, logical export/restore and search rebuild. Conversation is read-only; atomos-memory owns explicit writes. Automatic ingestion/consolidation is not implemented.
+Owner-scoped identity, entities, typed facts/relationships, source IDs, revision history, exact recall, scoped graph/FTS retrieval and ranked bounded context. Transactional correction/forgetting, integrity checks, explicit migrations, logical export/restore and search rebuild. The maintenance conversation remains read-only. The [sample workspace](ssh-workspace.md#project-memory) uses the graph library for explicit project updates. Automatic ingestion/consolidation is not implemented.
 
 Keep values on stdin, not shell arguments. Parameterized SQL, application-controlled queries, bounded traversal and short transactions. Never hold a transaction across inference or external actions. Models cannot author SQL or gain tool permissions through facts.
+
+## Project assessment
+
+Each new sample workspace initializes its own graph. One subject and predicate hold a typed record with a task reference, verification times, project binding and assessment. The graph records each explicit write as a local source. The response distinguishes a verified observation from an owner correction. No task key or transcript is stored in the graph.
+
+The assertion sequence supplies an empty-store generation. A guarded save checks it and the absence of a current fact within the same write transaction. Correction and deletion require the current revision. Deletion removes all revisions for the property and uses the existing search and source cleanup triggers. The sequence survives deletion, so an earlier save cannot silently repopulate memory. This protection assumes the current store. Restoring a stale backup can roll back the sequence and remains outside the guarantee.
 
 ## Learning target
 

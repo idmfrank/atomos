@@ -8,7 +8,7 @@ AtomOS is a persistent execution and memory platform for one Linux owner. ChatGP
 
 With the [sample workspace](docs/ssh-workspace.md) running, submit a report check over authorized SSH. A fresh session can use the original key to retrieve the verified result after disconnect or restart. The supervisor runs independently of the SSH client. A foreground process alone cannot guarantee continuity.
 
-Only the fixed report read is available through this interface. Keep the project scope and key private. Scheduling, automatic chat contact and project memory retrieval through this command remain outside the current implementation.
+The sample workspace can [remember one project assessment](docs/ssh-workspace.md#project-memory). Once saved, a new session can recall it with the project scope alone. For example, an owner can mark an issue resolved while the original report still shows a failed export. Forgetting clears the assessment history and search entries. The task receipt stays intact. Scheduling and automatic chat contact remain planned.
 
 ## What works today
 
