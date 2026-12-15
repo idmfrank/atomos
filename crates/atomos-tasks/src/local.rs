@@ -666,6 +666,38 @@ impl Runtime {
    let aid=c.last_insert_rowid();c.execute("UPDATE task SET dispatches=dispatches+1 WHERE id=?1",[id])?;Ok(aid)
   }).and_then(|a|if a==0{Err(Error::Budget)}else{Ok(a)})
     }
+    fn report_proof(&self, id: i64, scope: &Scope, now: i64) -> Result<Response> {
+        scope.check()?;
+        let task = self.get(id)?;
+        if task.state != State::Completed || task.dispatches != 1
+            || !matches!(self.plan(id, scope)?, Request::SampleReport {})
+        {
+            return Err(Error::State);
+        }
+        let audit = report::saved(&self.conn, id)?.ok_or(Error::Invalid)?;
+        if audit.mock.is_some() || audit.decision != "allow" {
+            return Err(Error::Conflict);
+        }
+        let (completed_ms, saved): (i64, String) = self.conn.query_row(
+            "SELECT e.time, r.output FROM action a
+             JOIN local_receipt r ON r.action_id=a.id
+             JOIN event e ON e.task_id=a.task_id AND e.state='completed'
+             WHERE a.task_id=?1 AND a.kind='tool' AND a.state='verified'
+             AND a.intent_time <= e.time AND e.time <= ?2",
+            params![id, now],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        ).optional()?.ok_or(Error::Ambiguous)?;
+        let wire: Value = serde_json::from_str(&saved).map_err(|_| Error::Invalid)?;
+        if wire != json!({"ok":true, "policy":atomos_tools::POLICY, "output":{
+            "result":"sample_report", "status":"Failed",
+            "evidence":"Expected 12 records, received 9."
+        }}) {
+            return Err(Error::Ambiguous);
+        }
+        let binding = digest(json!([audit.agent, id, completed_ms, saved]).to_string().as_bytes());
+        Ok(Response::ReportProof { binding, completed_ms, checked_ms: now })
+    }
+
     fn receipt(&self, id: i64) -> Result<Option<String>> {
         if !self.healthy {
             return Err(Error::Unhealthy);
@@ -1001,6 +1033,7 @@ fn run(
                                 }
                                 Response::Task(r.get(id)?)
                             }
+                            Command::ReportProof(id) => r.report_proof(id, &scope, now)?,
                             Command::Actions(id) => Response::Actions(r.actions(id, 0, 32)?),
                             Command::Events { after, limit } => {
                                 Response::Events(r.events(after, limit)?)

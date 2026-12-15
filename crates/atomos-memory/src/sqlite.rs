@@ -140,12 +140,25 @@ impl SqliteMemory {
         conn.query_row("SELECT count(*) FROM fact_search WHERE rowid=-1",[],|r| r.get::<_,i64>(0))?;
         Ok(Self { conn, identity })
     }
-    fn write_fact(&mut self, subject: &str, predicate: &str, expected: Option<i64>, value: Value) -> Result<Fact> {
+    /// A store-local generation survives deletion without retaining any fact payload.
+    pub fn generation(&self) -> Result<i64> {
+        generation(&self.conn)
+    }
+
+    /// Reject a delayed create even when its previous fact has since been forgotten.
+    pub fn remember_after(&mut self, s: &str, p: &str, after: i64, value: Value) -> Result<Fact> {
+        self.write_fact(s, p, None, value, Some(after))
+    }
+
+    fn write_fact(&mut self, subject: &str, predicate: &str, expected: Option<i64>, value: Value, after: Option<i64>) -> Result<Fact> {
         key(subject)?; key(predicate)?;
         if let Value::Text(s) = &value { text(s,1024)?; }
         let owner = &self.identity.owner_scope;
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let sid = entity_id(&tx,owner,subject)?;
+        if let Some(seq) = after {
+            if generation(&tx)? != seq { return Err(Error::Conflict); }
+        }
         let old = current(&tx,owner,sid,predicate)?;
         if old.as_ref().map(|f| f.revision) != expected { return Err(Error::Conflict); }
         let (kind, t, i, target) = match &value {
@@ -169,6 +182,37 @@ impl SqliteMemory {
     }
 }
 
+fn generation(conn: &Connection) -> Result<i64> {
+    Ok(conn.query_row(
+        "SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name='assertion'),0)",
+        [], |row| row.get(0),
+    )?)
+}
+
+impl SqliteMemory {
+    /// Check the caller's revision in the same transaction that deletes its history.
+    pub fn forget_revision(&mut self, s: &str, p: &str, revision: i64) -> Result<usize> {
+        self.delete_fact(s, p, Some(revision))
+    }
+
+    fn delete_fact(&mut self, s: &str, p: &str, expected: Option<i64>) -> Result<usize> {
+        key(p)?;
+        let o=&self.identity.owner_scope;
+        let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let sid=entity_id(&tx,o,s)?;
+        if let Some(revision) = expected {
+            if current(&tx, o, sid, p)?.map(|f| f.revision) != Some(revision) {
+                return Err(Error::Conflict);
+            }
+        }
+        let n=tx.execute("DELETE FROM assertion WHERE owner_scope=?1 AND subject_id=?2 AND predicate=?3",params![o,sid,p])?;
+        // Schema v3 trigger cleans only sources associated with deleted assertions.
+        // No global source scan; shared provenance survives until its final reference.
+        tx.commit()?;
+        Ok(n)
+    }
+}
+
 impl MemoryStore for SqliteMemory {
     fn identity(&self) -> &Identity { &self.identity }
     fn add_entity(&mut self, k: &str, label: &str, kind: &str) -> Result<()> {
@@ -178,23 +222,15 @@ impl MemoryStore for SqliteMemory {
         if n != 1 { return Err(Error::Conflict); }
         Ok(())
     }
-    fn remember(&mut self, s:&str, p:&str, v:Value) -> Result<Fact> { self.write_fact(s,p,None,v) }
-    fn correct(&mut self, s:&str,p:&str,expected:i64,v:Value) -> Result<Fact> { self.write_fact(s,p,Some(expected),v) }
+    fn remember(&mut self, s:&str, p:&str, v:Value) -> Result<Fact> { self.write_fact(s,p,None,v,None) }
+    fn correct(&mut self, s:&str,p:&str,expected:i64,v:Value) -> Result<Fact> { self.write_fact(s,p,Some(expected),v,None) }
     fn recall(&self, s:&str,p:&str) -> Result<Option<Fact>> {
         key(p)?;
         let o=&self.identity.owner_scope;
         current(&self.conn,o,entity_id(&self.conn,o,s)?,p)
     }
     fn forget(&mut self,s:&str,p:&str) -> Result<usize> {
-        key(p)?;
-        let o=&self.identity.owner_scope;
-        let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let sid=entity_id(&tx,o,s)?;
-        let n=tx.execute("DELETE FROM assertion WHERE owner_scope=?1 AND subject_id=?2 AND predicate=?3",params![o,sid,p])?;
-        // Schema v3 trigger cleans only sources associated with deleted assertions.
-        // No global source scan; shared provenance survives until its final reference.
-        tx.commit()?;
-        Ok(n)
+        self.delete_fact(s, p, None)
     }
     fn history(&self,s:&str,p:&str) -> Result<Retrieval> {
         key(p)?;

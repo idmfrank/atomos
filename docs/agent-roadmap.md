@@ -16,7 +16,7 @@ A second authorized session can recover the last verified result and project con
 | 6 | Offline interpretation evaluation | Keep the [synthetic replay](durable-local-tasks.md#shortfall-observation) for regression testing. No interpreter has authority to dispatch. |
 | 7 | Chat-led hybrid design | Align the release contract, retire the dedicated application interface and keep the offline worker and recovery tests passing. |
 | 8 | [Persistent workspace over SSH](ssh-workspace.md) | Retrieve one scoped, verified result from a new authorized session without another dispatch. |
-| 9 | Cross-session project memory | Retrieve a relevant fact with its source, correct it and forget it across restart. Reject cross-project reads. |
+| 9 | [Cross-session project memory](ssh-workspace.md#project-memory) | Retrieve a relevant fact with its source, correct it and forget it across restart. Reject cross-project reads. |
 | 10 | Reusable procedures | Turn one reviewed task into a versioned procedure with fixed inputs, limits and independent verification. Refuse changed authority. |
 | 11 | Scheduling and recovery | Run one authorized procedure after disconnect. Reconcile restart, cancellation and missed schedules without duplicate effects. Queue exceptions for the owner. |
 | 12 | Selective external reasoning | Start with a minimal owner-reviewed summary for chat. Treat unattended provider access as a separate optional qualification. |
@@ -25,12 +25,12 @@ A second authorized session can recover the last verified result and project con
 
 ## Immediate next step
 
-Step 9 connects one verified task to one scoped project fact.
+Step 10 turns the fixed sample check into one reusable procedure.
 
-1. Start with a synthetic project and the [saved report outcome](ssh-workspace.md). Keep the source task, project identity and verification time. Do not ingest the full conversation.
-2. Retrieve that fact and its provenance from a fresh authorized session. Refuse other projects and stale or unverified evidence.
-3. Exercise correction, forgetting, restart and dependent indexes without altering the original task receipt or accounting.
-4. Verify that stored text cannot request work or widen disclosure. Review separately before any use of owner data.
+1. Define a versioned procedure with a fixed capability, input types, preconditions, resource limits and an independent success check.
+2. Resolve a requested procedure from reviewed definitions only. Treat project assessments as context. A remembered value cannot register, run or change a procedure.
+3. Recheck the owner, project, policy and tool binding at execution. Refuse stale versions and changed arguments without dispatch.
+4. Verify one run and one duplicate request across restart with no model calls. Keep scheduling separate.
 
 ## Regression and release gates
 

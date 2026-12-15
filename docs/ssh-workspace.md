@@ -1,6 +1,6 @@
 # Sample workspace over SSH
 
-Use a trusted Linux account and one private project directory. The [command](../crates/atomos-tasks/src/bin/atomos-workspace.rs) supports only the [fixed sample report](durable-local-tasks.md#sample-report-command). It never accepts paths, goals, arbitrary commands, owner fields or tool selections. A private Unix socket connects short-lived clients to an independent worker. The command adds no network listener or model.
+Use a trusted Linux account and one private project directory. The [command](../crates/atomos-tasks/src/bin/atomos-workspace.rs) supports the [fixed sample report](durable-local-tasks.md#sample-report-command) and one explicit project assessment. It never accepts paths, goals, arbitrary commands, owner fields or tool selections. A private Unix socket connects short-lived clients to an independent worker. The command adds no network listener or model.
 
 ## Prepare an isolated trial
 
@@ -11,7 +11,7 @@ cargo build --locked --offline -p atomos-tools --bin atomos-tools -p atomos-task
 ```
 
 1. Copy both binaries side by side into a protected release directory outside the project. Preserve execute permission and use regular, single-link files. Cargo outputs may be hard-linked. Set private permissions and use the absolute path of the copied command.
-2. As the intended non-root user, enter a new empty local directory with mode `0700`. Use that same working directory for every operation. Run `atomos-workspace --init-sample` once. It initializes only a new sample with a 4 MiB task database cap and a 1 MiB, 16-entry file workspace with a 1 MiB reserve. Leave a failed initialization for inspection. Never point this command at an owner store.
+2. As the intended non-root user, enter a new empty local directory with mode `0700`. Use that same working directory for every operation. Run `atomos-workspace --init-sample` once. It initializes only a new sample with a 4 MiB task database cap and a 1 MiB, 16-entry file workspace with a 1 MiB reserve. It also creates a separate private graph in `memory`. An existing workspace without a graph keeps task access. Memory operations fail closed there. Never reinitialize a populated workspace. Leave a failed initialization for inspection. Never point this command at an owner store.
 3. Run `atomos-workspace --serve` under a separate supervisor with that working directory. Give it an independent lifetime, private umask and bounded restart policy. It holds the store lease and creates `worker.sock` with mode `0600`. A stale socket may remain after stop. A successful `--scope` query signals readiness. Use a bounded startup wait.
 4. From an authorized SSH session, run `atomos-workspace --scope` in the project. Save the returned scope privately. Generate 16 random bytes as 32 lowercase hexadecimal characters for each new submission. Save the scope and key together **before** sending, outside the tool workspace. Reuse that private record across sessions. Treat a scope change as a reason to stop and review.
 
@@ -42,6 +42,23 @@ A completed sample result can look like this.
 
 The export failed. The task completed because it verified that finding. The result never exposes the key, goal, storage path, raw receipt or arbitrary text.
 
+## Project memory
+
+A new sample project starts empty. Use the same stdin command with exactly the fields shown below. Supply the private project scope from `--scope` and the existing submission key from the saved task record. The example numbers assume a new graph. Use the actual values returned for your project.
+
+| Request | Effect |
+| --- | --- |
+| `{"op":"recall","scope":"<scope>"}` | Return one assessment and its source, or `{"state":"empty","generation":0}` on a fresh graph. No submission key is needed. |
+| `{"op":"remember","scope":"<scope>","key":"<key>","generation":0}` | Save the verified failed export using the current empty generation. No second tool read. |
+| `{"op":"correct","scope":"<scope>","revision":1,"assessment":"resolved"}` | Update the assessment using its current revision. Allowed values are `failed`, `under_review` and `resolved`. |
+| `{"op":"forget","scope":"<scope>","revision":2}` | Delete the property history, its search entries and unshared sources. Return the new empty generation. |
+
+Use `recall` after a lost reply. Reusing a stale generation or revision fails. No automatic restore follows deletion. Saving the same receipt again requires a deliberate request using the new generation.
+
+A verified fact starts with `basis=verified_report`. A correction sets `basis=owner_correction` and keeps the original report status and task reference. The source includes the graph source ID for this revision, task ID, task completion time and the time the worker checked the saved evidence for memory. Both source timestamps use Unix milliseconds. The graph records each revision in Unix seconds. The times describe historical evidence. They do not establish current file contents.
+
+Recall rechecks the saved binding, verified action and receipt without dispatching a task. Missing or changed evidence blocks recall and correction. Forgetting is still available with the current revision. It leaves task records and usage accounting untouched. Deletion is logical and does not erase unmanaged copies or backups.
+
 ## Trust and limits
 
 The directory must belong to the non-root OS user with matching real and effective IDs. Store identity includes that user and the project directory device and inode. Both ends check the kernel peer UID. Scope covers that identity and the worker binding, including the tool digest, limits and file workspace. Moving or restoring a directory can invalidate identity. Preserve the original until recovery is reviewed. Same-user processes and root remain trusted. A key alone cannot grant access.
@@ -57,6 +74,9 @@ Requests and replies are limited to 1 KiB each. The client waits up to five seco
 | The sender closes before reading the acknowledgement | A fresh client retrieves one completed task with exactly one dispatch. |
 | The source disappears after verification and the supervisor restarts | The same key returns the saved evidence without a new source read. |
 | A caller supplies another scope, forged fields, invalid framing or an extra action | No new task is created. The original result stays private. |
+| Another session recalls a saved assessment | The source task and verification time survive restart. A correction leaves the receipt intact. |
+| A caller presents a stale edit, foreign project, invalid source or stored instruction | Reject the request without executing any new work. |
+| The owner forgets the current revision | Search, source and revision rows disappear. The original task remains retrievable and an old save cannot restore the fact. |
 | A worker is killed during execution | Recovery shows interruption. An identical submission cannot restart it. Cancellation returns no success evidence. |
 
 Identity comparison also has a synthetic UID test. Deployment qualification still needs independent checks of account isolation, service lifetime and recovery. Keep the project directory, submitted identifiers and measurements private.
