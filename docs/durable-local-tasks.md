@@ -76,6 +76,10 @@ The sample check rejects unfamiliar bytes, including embedded instructions. It d
 
 ## Report identity and policy
 
+The worker owns a closed [Rust registry](../crates/atomos-tasks/src/local/registry.rs). Its only entry, `report.sample.status@1`, selects the typed `SampleReport` request and holds the command vocabulary, policy, audit labels and limits. The worker evaluates the entire command before checking the scripted proposal. A substituted target cannot change the registered resource. The same evaluator runs when the worker reconstructs the expected binding. The executable and independent verifier still enforce the fixed sample contract.
+
+The registry name is internal. The durable policy remains `sample-read-v1`. Request fields, receipt format, store schema and submission keys are unchanged. Explicit workspace operations keep their existing validation path. Callers cannot register tools, choose policy fields or request a model fallback.
+
 The local worker opens a single-owner store. The web adapter refuses to start with a different configured owner. Only an authenticated session with the correct scope and CSRF token can submit a browser request. Identity and policy fields are server-owned. Malformed requests, forged fields and conflicting keys fail before a new proposal exists.
 
 For each new report task the worker creates a private nonce and derives an opaque agent ID from the owner, task ID and nonce. The owner, input digest, workspace binding digest and audit fields occupy the existing bounded `local_plan.binding` slot. They commit with the task, canonical request and first event. A supported direct command receives an allow decision. In [mock mode](inference-architecture.md#scripted-report-proposals) the typed proposal must also match the registered read. Other well-formed report goals receive a durable denial with zero dispatches. An identical retry under the same policy returns the original decision and agent ID. A corrected command requires a new submission key.

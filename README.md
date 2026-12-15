@@ -19,6 +19,8 @@ In [local mode with the sample installed](docs/durable-local-tasks.md#sample-rep
 
 The sample export **failed**. It expected 12 records and received 9. The task **completed** when AtomOS independently verified that finding. The browser shows the supporting line, one local dispatch and zero model calls. Reload and choose **Inspect** to retrieve the saved result. Try “Status?” to see a clarification with no dispatch.
 
+The [capability registry](docs/durable-local-tasks.md#report-identity-and-policy) has one entry for the fixed sample read. Direct commands and simulations use the same limits. Other typed file actions remain separate.
+
 **Inspect** shows who requested the read, the task agent ID, policy version and the reason for permission or denial. A permitted read can still fail if the sample changes. [Report policy](docs/durable-local-tasks.md#report-identity-and-policy) describes how retries retain the original decision.
 
 ## Try a scripted proposal

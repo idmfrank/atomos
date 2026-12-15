@@ -23,7 +23,7 @@ Keep web handling unprivileged. Separate administrative execution and external a
 
 ## Local command and scripted reasoning path
 
-In local mode, the browser pairs a goal with the typed `sample_report` request. The worker matches the complete goal before queueing. The isolated tool chooses a fixed filename and checks its contents against the bundled sample. The coordinator verifies the saved receipt with a fresh read. Inspection of a completed task uses the durable result.
+In local mode, the browser pairs a goal with the typed `sample_report` request. The [compiled capability registry](durable-local-tasks.md#report-identity-and-policy) matches the typed request and evaluates the complete goal before queueing. The worker uses the same definition when revalidating the stored decision. The isolated tool chooses a fixed filename and checks its contents against the bundled sample. The coordinator verifies the saved receipt with a fresh read. Inspection of a completed task uses the durable result.
 
 The local web adapter requires the authenticated owner configuration to match the worker's store owner. The worker records a [task-scoped report decision](durable-local-tasks.md#report-identity-and-policy) with the request and revalidates it before intent, launch and resume. The decision and the execution outcome remain distinct. Explicit [mock mode](inference-architecture.md#scripted-report-proposals) supplies one typed read proposal to this decision. The runtime owns the target, identity and limits. The executable receives only the existing sample read operation. External reasoning requires separate qualification.
 

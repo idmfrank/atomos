@@ -15,7 +15,7 @@ The offline demonstration verifies a useful task with provider credentials absen
 | 1 | Authenticated browser access | Verify HTTPS, account login and denial of unauthenticated requests. |
 | 2 | Reliable startup | Exercise delayed network readiness and confirm automatic recovery after reboot. |
 | 3 | Engineering baseline | Test locally in a separate checkout. Record the reviewed source and reserve hosted tests for isolated deployment checks. |
-| 4 | One useful local task | Resolve a supported report command to a single verified read. Reload retrieves the same task with zero model requests. |
+| 4 | One useful local task | Resolve a supported report command through the registry to a single verified read. Reload retrieves the same task with zero model requests. |
 | 5 | Task identity and policy | Bind the owner and task-scoped agent to a fixed capability, arguments and limits. Attribute every allow and deny decision. |
 | 6 | Mock reasoning | Accept one typed proposal from a scripted provider. Validate it, execute only an allowed read and label the simulated explanation. |
 | 7 | Accounting and recovery | Test call limits, cost reservations, cancellation and interruption. Reconcile unknown usage without replay or refund. |
