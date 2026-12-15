@@ -11,7 +11,7 @@ signal-hook = { version = "=0.3.18", default-features = false }
 atomos-tools = { path = "../atomos-tools", optional = true }
 serde = { version = "=1.0.228", features = ["derive"], optional = true }
 serde_json = { version = "=1.0.145", optional = true }
-rustix = { version = "=1.1.6", features = ["fs", "process"], optional = true }
+rustix = { version = "=1.1.6", features = ["fs", "process", "net", "event"], optional = true }
 
 [features]
 local-tools = ["dep:atomos-tools", "dep:serde", "dep:serde_json", "dep:rustix"]
@@ -31,4 +31,8 @@ required-features = ["local-tools-tests"]
 
 [[example]]
 name = "local_task_bench"
+required-features = ["local-tools"]
+
+[[bin]]
+name = "atomos-workspace"
 required-features = ["local-tools"]

@@ -12,7 +12,7 @@ External effects include outbound disclosure/requests, package downloads, Git pu
 
 ## Chat and SSH boundary
 
-Use a trusted connection to the approved OS account. The planned command must map that identity to one owner and project independently of request fields. Require bounded typed input, a current scope and an idempotency key. Never evaluate model-generated shell text as a worker command. Read-only result queries must reject foreign IDs and redact secrets and unrelated evidence.
+Use a trusted connection to the approved OS account. The [workspace command](ssh-workspace.md) maps the OS user and private project directory to a store owner. Both Unix socket peers check kernel credentials. The caller must still select a trusted installation and private directory. Other processes with the same UID can access that user's data. Scope and key are identifiers, never independent authorization. Require bounded typed input, a current scope and an idempotency key. Never evaluate model-generated shell text as a worker command. Read-only result queries must reject foreign IDs and redact secrets and unrelated evidence.
 
 A disconnected session cannot approve a new effect. Record ambiguity and wait. Returning evidence to chat is a disclosure. Minimize it to the approved task and do not copy vault contents, credentials, raw logs or entire graphs. Treat all retrieved text as untrusted. No inbound application endpoint or automatic model contact is required.
 

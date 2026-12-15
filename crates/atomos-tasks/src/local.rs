@@ -988,6 +988,19 @@ fn run(
                             ),
                             Command::Submit { .. } => return Err(Error::Invalid),
                             Command::Status(id) => Response::Task(r.get(id)?),
+                            Command::ReportByKey { key } => {
+                                let id = r.conn.query_row(
+                                    "SELECT id FROM task WHERE submission_key=?1",
+                                    [key],
+                                    |row| row.get::<_, i64>(0),
+                                ).optional()?.ok_or(Error::Missing)?;
+                                if !matches!(r.plan(id, &scope)?, Request::SampleReport {})
+                                    || report::saved(&r.conn, id)?.ok_or(Error::Invalid)?.mock.is_some()
+                                {
+                                    return Err(Error::Conflict);
+                                }
+                                Response::Task(r.get(id)?)
+                            }
                             Command::Actions(id) => Response::Actions(r.actions(id, 0, 32)?),
                             Command::Events { after, limit } => {
                                 Response::Events(r.events(after, limit)?)

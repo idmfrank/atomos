@@ -1,0 +1,352 @@
+#![forbid(unsafe_code)]
+//! Single-owner sample workspace. SSH carries a bounded request, never a worker lifetime.
+use atomos_tasks::{
+    local::{Config, POLICY},
+    worker::{Command, Handle, Response, ServiceError, Worker},
+    Error, Runtime, State, Task,
+};
+use atomos_tools::{digest, Budget, Limits, Request, Workspace};
+use rustix::event::{poll, PollFd, PollFlags, Timespec};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{
+    env, fs,
+    io::{self, Read, Write},
+    net::Shutdown,
+    os::unix::{
+        fs::{DirBuilderExt, FileTypeExt, MetadataExt, PermissionsExt},
+        net::{UnixListener, UnixStream},
+    },
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    time::{Duration, Instant},
+};
+
+const SOCKET: &str = "worker.sock";
+const LIMIT: usize = 1024;
+const GOAL: &str = "Show the status in the sample report.";
+const SAMPLE: &[u8] = include_bytes!("../../../atomos-tools/fixtures/sample-report.txt");
+const RESERVE: u64 = 1 << 20;
+const QUOTA: u64 = 1 << 20;
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+fn check(ok: bool) -> Result<()> {
+    if ok {
+        Ok(())
+    } else {
+        Err("invalid workspace".into())
+    }
+}
+
+fn uid() -> u32 {
+    rustix::process::geteuid().as_raw()
+}
+
+fn identity() -> Result<String> {
+    let m = fs::metadata(".")?;
+    check(
+        uid() != 0
+            && uid() == rustix::process::getuid().as_raw()
+            && m.uid() == uid()
+            && m.mode() & 0o777 == 0o700,
+    )?;
+    Ok(format!("u{}-{}-{}", uid(), m.dev(), m.ino()))
+}
+
+fn initialize(owner: &str) -> Result<()> {
+    check(fs::read_dir(".")?.next().is_none())?;
+    let root = env::current_dir()?;
+    atomos_tools::check_local_filesystem(&root).map_err(|_| "filesystem")?;
+    let dir = root.join("files");
+    fs::DirBuilder::new().mode(0o700).create(&dir)?;
+    let limits = Limits {
+        bytes: QUOTA,
+        entries: 16,
+        reserve_bytes: RESERVE,
+    };
+    let budget = Budget::new(Arc::new(AtomicBool::new(false)), Duration::from_secs(4))
+        .map_err(|_| "budget")?;
+    Workspace::open(&dir, limits)
+        .map_err(|_| "workspace")?
+        .execute(Request::Initialize {}, &budget)
+        .map_err(|_| "initialize")?;
+    let mut sample = fs::File::create_new(dir.join("sample-report.txt"))?;
+    sample.set_permissions(fs::Permissions::from_mode(0o600))?;
+    sample.write_all(SAMPLE)?;
+    sample.sync_all()?;
+    fs::File::open(&dir)?.sync_all()?;
+    drop(Runtime::initialize(
+        &root.join("tasks"),
+        owner,
+        POLICY,
+        4 << 20,
+    )?);
+    fs::File::open(root)?.sync_all()?;
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Query {
+    op: Operation,
+    scope: String,
+    key: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Operation {
+    Submit,
+    Status,
+    Result,
+    Cancel,
+}
+
+fn task(h: &Handle, c: Command) -> Result<Task> {
+    match h.request(c) {
+        Ok(Response::Task(t)) => Ok(t),
+        Err(ServiceError::Unconfirmed | ServiceError::Stopped) => {
+            Err(io::Error::from(io::ErrorKind::TimedOut).into())
+        }
+        _ => Err("refused".into()),
+    }
+}
+
+fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
+    let q: Query = serde_json::from_slice(data)?;
+    check(
+        q.scope == scope
+            && q.key.len() == 32
+            && q.key
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
+    )?;
+    let key = format!("sample:{}", q.key);
+    let mut t = if matches!(q.op, Operation::Submit) {
+        task(
+            h,
+            Command::LocalSubmit {
+                key,
+                goal: GOAL.into(),
+                request: Request::SampleReport {},
+            },
+        )?
+    } else {
+        match h.request(Command::ReportByKey { key }) {
+            Ok(Response::Task(t)) => t,
+            Err(ServiceError::Runtime(Error::Missing)) => return Ok(json!({"state":"missing"})),
+            _ => return Err("refused".into()),
+        }
+    };
+    check(
+        t.goal == GOAL
+            && t.report
+                .as_ref()
+                .is_some_and(|a| a.mock.is_none() && a.decision == "allow"),
+    )?;
+    if matches!(q.op, Operation::Cancel) {
+        t = task(h, Command::Cancel(t.id))?;
+    }
+    let mut summary = json!({"id":t.id,"state":match t.state {
+            State::Queued=>"queued", State::Running=>"running", State::WaitingApproval=>"waiting_approval",
+            State::Cancelling=>"cancelling", State::Interrupted=>"interrupted", State::Completed=>"completed",
+            State::Failed=>"failed", State::Cancelled=>"cancelled",
+        },
+        "dispatches":t.dispatches,"model_calls":0,"route":"local"});
+    if matches!(q.op, Operation::Result) && t.state == State::Completed {
+        let Ok(Response::LocalResult(Some(saved))) = h.request(Command::Result(t.id)) else {
+            return Err("missing receipt".into());
+        };
+        let wire: Value = serde_json::from_str(&saved)?;
+        let out = &wire["output"];
+        check(
+            t.dispatches == 1
+                && wire["action"]["route"] == "local"
+                && wire["action"]["model_calls"] == 0
+                && out["result"] == "sample_report"
+                && out["status"] == "Failed"
+                && out["evidence"] == "Expected 12 records, received 9.",
+        )?;
+        // Only the two verified fields may cross the session boundary.
+        summary["report"] = json!({"status":out["status"],"evidence":out["evidence"]});
+    }
+    Ok(summary)
+}
+
+fn same_owner(owner: u32, other: u32) -> bool {
+    owner != 0 && owner == other
+}
+
+fn peer(s: &UnixStream) -> Result<()> {
+    check(same_owner(
+        uid(),
+        rustix::net::sockopt::socket_peercred(s)?.uid.as_raw(),
+    ))
+}
+
+// EOF frames one message. A trickle of bytes cannot renew the overall deadline.
+fn receive(s: &mut UnixStream, timeout: Duration) -> Result<Vec<u8>> {
+    let end = Instant::now() + timeout;
+    let mut buf = [0; LIMIT + 1];
+    let mut used = 0;
+    loop {
+        s.set_read_timeout(Some(end.saturating_duration_since(Instant::now())))?;
+        let n = s.read(&mut buf[used..])?;
+        if n == 0 {
+            return Ok(buf[..used].to_vec());
+        }
+        used += n;
+        check(used <= LIMIT)?;
+    }
+}
+
+fn respond(mut s: UnixStream, h: &Handle, scope: &str) -> Result<()> {
+    peer(&s)?;
+    s.set_write_timeout(Some(Duration::from_secs(1)))?;
+    let data = receive(&mut s, Duration::from_secs(1))?;
+    let answer = if data == b"scope" {
+        json!({"scope":scope})
+    } else {
+        match query(h, scope, &data) {
+            Ok(value) => value,
+            Err(e)
+                if e.downcast_ref::<io::Error>()
+                    .is_some_and(|e| e.kind() == io::ErrorKind::TimedOut) =>
+            {
+                json!({"error":"unconfirmed"})
+            }
+            Err(_) => json!({"error":"refused"}),
+        }
+    };
+    let bytes = serde_json::to_vec(&answer)?;
+    check(bytes.len() <= LIMIT)?;
+    s.write_all(&bytes)?;
+    Ok(())
+}
+
+fn serve(owner: &str) -> Result<()> {
+    let root = env::current_dir()?;
+    let config = Config {
+        workspace: root.join("files"),
+        binary: env::current_exe()?.with_file_name("atomos-tools"),
+        max_bytes: QUOTA,
+        max_entries: 16,
+        reserve_bytes: RESERVE,
+    };
+    let worker = Worker::start_local(&root.join("tasks"), owner, config).map_err(|_| "startup")?;
+    let handle = worker.handle();
+    check(handle.matches_local_owner(owner))?;
+    let scope =
+        digest(format!("sample-v1:{owner}:{}", handle.local_scope().ok_or("scope")?).as_bytes());
+    let stop = handle.stop_flag();
+    for sig in [signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT] {
+        signal_hook::flag::register(sig, stop.clone())?;
+    }
+    // The exclusive worker lease must precede cleanup of a stale socket.
+    match fs::symlink_metadata(SOCKET) {
+        Ok(m) => {
+            check(m.file_type().is_socket() && m.uid() == uid())?;
+            fs::remove_file(SOCKET)?;
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.into()),
+    }
+    let listener = UnixListener::bind(SOCKET)?;
+    fs::set_permissions(SOCKET, fs::Permissions::from_mode(0o600))?;
+    listener.set_nonblocking(true)?;
+    let interval = Timespec {
+        tv_sec: 0,
+        tv_nsec: 100_000_000,
+    };
+    while !stop.load(Ordering::SeqCst) {
+        match poll(
+            &mut [PollFd::new(&listener, PollFlags::IN)],
+            Some(&interval),
+        ) {
+            Ok(0) | Err(rustix::io::Errno::INTR) => continue,
+            Ok(_) => {}
+            Err(e) => return Err(e.into()),
+        }
+        match listener.accept() {
+            Ok((s, _)) => {
+                let _ = respond(s, &handle, &scope);
+            }
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => continue,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    worker.shutdown()?;
+    Ok(())
+}
+
+fn request(scope_only: bool) -> Result<()> {
+    let mut input = Vec::new();
+    if scope_only {
+        input.extend_from_slice(b"scope");
+    } else {
+        let stdin = io::stdin();
+        let mut lock = stdin.lock();
+        let end = Instant::now() + Duration::from_secs(5);
+        // Read one frame through EOF without allowing an idle pipe to block forever.
+        let mut buf = [0; LIMIT + 1];
+        while input.len() <= LIMIT {
+            let remaining = end
+                .checked_duration_since(Instant::now())
+                .ok_or("timeout")?;
+            let wait = Timespec {
+                tv_sec: remaining.as_secs() as _,
+                tv_nsec: remaining.subsec_nanos() as _,
+            };
+            check(poll(&mut [PollFd::new(&stdin, PollFlags::IN)], Some(&wait))? != 0)?;
+            let n = lock.read(&mut buf[..LIMIT + 1 - input.len()])?;
+            if n == 0 {
+                break;
+            }
+            input.extend_from_slice(&buf[..n]);
+        }
+        check(input.len() <= LIMIT && input != b"scope")?;
+    }
+    let mut socket = UnixStream::connect(SOCKET)?;
+    peer(&socket)?;
+    socket.set_write_timeout(Some(Duration::from_secs(1)))?;
+    socket.write_all(&input)?;
+    socket.shutdown(Shutdown::Write)?;
+    let data = receive(&mut socket, Duration::from_secs(12))?;
+    let reply: Value = serde_json::from_slice(&data)?;
+    println!("{}", reply);
+    if reply.get("error").is_some() {
+        std::process::exit(2)
+    }
+    Ok(())
+}
+
+fn run() -> Result<()> {
+    let owner = identity()?;
+    match env::args_os().skip(1).collect::<Vec<_>>().as_slice() {
+        [mode] if mode == "--init-sample" => initialize(&owner),
+        [mode] if mode == "--serve" => serve(&owner),
+        [mode] if mode == "--request" => request(false),
+        [mode] if mode == "--scope" => request(true),
+        _ => Err("mode".into()),
+    }
+}
+fn main() {
+    if run().is_err() {
+        eprintln!("Workspace unavailable or outcome unconfirmed. Query the original key.");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn owner_must_match_the_kernel_identity() {
+        assert!(super::same_owner(1001, 1001));
+        assert!(!super::same_owner(1001, 1002));
+        assert!(!super::same_owner(0, 0));
+        assert!(!super::same_owner(1001, 0));
+    }
+}

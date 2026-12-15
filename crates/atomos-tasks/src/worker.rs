@@ -36,6 +36,9 @@ pub enum Command {
     MockReport { key: String, goal: String, scenario: crate::local::MockScenario },
     #[cfg(feature = "local-tools")]
     Result(i64),
+    /// Query only a direct report under the current workspace binding.
+    #[cfg(feature = "local-tools")]
+    ReportByKey { key: String },
     Status(i64),
     Actions(i64),
     Cancel(i64),
@@ -92,6 +95,10 @@ impl Handle {
             if key.len() > 128 || goal.len() > 8192 {
                 return Err(ServiceError::Invalid);
             }
+        }
+        #[cfg(feature = "local-tools")]
+        if let Command::ReportByKey { key } = &command {
+            crate::token(key, 128)?;
         }
         let (tx, rx) = mpsc::sync_channel(1);
         self.tx
@@ -266,7 +273,8 @@ fn command(
 ) -> ServiceResult<Response> {
     Ok(match c {
         #[cfg(feature = "local-tools")]
-        Command::LocalSubmit { .. } | Command::MockReport { .. } | Command::Result(_) => return Err(ServiceError::Invalid),
+        Command::LocalSubmit { .. } | Command::MockReport { .. } | Command::Result(_)
+        | Command::ReportByKey { .. } => return Err(ServiceError::Invalid),
         Command::Submit { key, goal } => Response::Task(r.submit(&key, &goal, now)?),
         Command::Status(id) => Response::Task(r.get(id)?),
         Command::Actions(id) => Response::Actions(r.actions(id, 0, 32)?),

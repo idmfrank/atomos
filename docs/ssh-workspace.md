@@ -1,0 +1,62 @@
+# Sample workspace over SSH
+
+Use a trusted Linux account and one private project directory. The [command](../crates/atomos-tasks/src/bin/atomos-workspace.rs) supports only the [fixed sample report](durable-local-tasks.md#sample-report-command). It never accepts paths, goals, arbitrary commands, owner fields or tool selections. A private Unix socket connects short-lived clients to an independent worker. The command adds no network listener or model.
+
+## Prepare an isolated trial
+
+Run `bash scripts/test-local-tasks.sh` for disposable process checks. For a manual trial, use a reviewed checkout with locked dependencies. Build the two binaries on Linux.
+
+```sh
+cargo build --locked --offline -p atomos-tools --bin atomos-tools -p atomos-tasks --features local-tools --bin atomos-workspace
+```
+
+1. Copy both binaries side by side into a protected release directory outside the project. Preserve execute permission and use regular, single-link files. Cargo outputs may be hard-linked. Set private permissions and use the absolute path of the copied command.
+2. As the intended non-root user, enter a new empty local directory with mode `0700`. Use that same working directory for every operation. Run `atomos-workspace --init-sample` once. It initializes only a new sample with a 4 MiB task database cap and a 1 MiB, 16-entry file workspace with a 1 MiB reserve. Leave a failed initialization for inspection. Never point this command at an owner store.
+3. Run `atomos-workspace --serve` under a separate supervisor with that working directory. Give it an independent lifetime, private umask and bounded restart policy. It holds the store lease and creates `worker.sock` with mode `0600`. A stale socket may remain after stop. A successful `--scope` query signals readiness. Use a bounded startup wait.
+4. From an authorized SSH session, run `atomos-workspace --scope` in the project. Save the returned scope privately. Generate 16 random bytes as 32 lowercase hexadecimal characters for each new submission. Save the scope and key together **before** sending, outside the tool workspace. Reuse that private record across sessions. Treat a scope change as a reason to stop and review.
+
+The supervisor owns the work. An interactive shell or a user manager that terminates on last logout cannot guarantee availability. Test last logout and reboot separately before claiming unattended operation. Do not change SSH policy or enable persistent services during a trial.
+
+## Requests
+
+Use a fixed trusted command and directory on the remote side. Pass one JSON object to `atomos-workspace --request` on stdin, then close stdin. Example with placeholders for the stored scope and key follows.
+
+```json
+{"op":"submit","scope":"<project scope>","key":"<32 lowercase hex digits>"}
+```
+
+| Operation | Behavior |
+| --- | --- |
+| `submit` | Submit the fixed read. An identical key retrieves the existing task. |
+| `status` | Retrieve the saved task summary. A missing key returns `{"state":"missing"}`. |
+| `result` | Return status plus the two allowed report fields only after verified completion. |
+| `cancel` | Request cancellation by key. Already completed effects and uncertainty are preserved. |
+
+After a disconnect, change only `op` to `status` or `result`. No lookup creates a task. If the command exits unsuccessfully, check readiness and query the original key. Do not invent a replacement key or automatically replay a submission. An interrupted task needs separate reconciliation. This command has no resume operation.
+
+A completed sample result can look like this.
+
+```json
+{"id":1,"state":"completed","dispatches":1,"model_calls":0,"route":"local","report":{"status":"Failed","evidence":"Expected 12 records, received 9."}}
+```
+
+The export failed. The task completed because it verified that finding. The result never exposes the key, goal, storage path, raw receipt or arbitrary text.
+
+## Trust and limits
+
+The directory must belong to the non-root OS user with matching real and effective IDs. Store identity includes that user and the project directory device and inode. Both ends check the kernel peer UID. Scope covers that identity and the worker binding, including the tool digest, limits and file workspace. Moving or restoring a directory can invalidate identity. Preserve the original until recovery is reviewed. Same-user processes and root remain trusted. A key alone cannot grant access.
+
+Requests and replies are limited to 1 KiB each. The client waits up to five seconds for stdin and twelve seconds for the socket reply. The supervisor accepts one connection at a time with a one-second input deadline. The [worker](durable-local-tasks.md) independently enforces bounded admission, intent, task timing, verification and cancellation. Treat transport failure as an uncertain outcome.
+
+## Acceptance scenarios
+
+[Process tests](../scripts/test-workspace.py) exercise the following cases on disposable data.
+
+| When | Expected evidence |
+| --- | --- |
+| The sender closes before reading the acknowledgement | A fresh client retrieves one completed task with exactly one dispatch. |
+| The source disappears after verification and the supervisor restarts | The same key returns the saved evidence without a new source read. |
+| A caller supplies another scope, forged fields, invalid framing or an extra action | No new task is created. The original result stays private. |
+| A worker is killed during execution | Recovery shows interruption. An identical submission cannot restart it. Cancellation returns no success evidence. |
+
+Identity comparison also has a synthetic UID test. Deployment qualification still needs independent checks of account isolation, service lifetime and recovery. Keep the project directory, submitted identifiers and measurements private.

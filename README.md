@@ -6,9 +6,9 @@ AtomOS is a persistent execution and memory platform for one Linux owner. ChatGP
 
 ## How work continues
 
-The goal is to ask for a report check here, close the session and return later for the verified result. A new authorized session should be able to look up the same task, including any unresolved effects, without resubmitting it. If judgment is needed, the worker should leave a question for the next interaction. An ordinary SSH command can end on disconnect. Only work durably accepted by a supervised worker can offer continuity.
+With the [sample workspace](docs/ssh-workspace.md) running, submit a report check over authorized SSH. A fresh session can use the original key to retrieve the verified result after disconnect or restart. The supervisor runs independently of the SSH client. A foreground process alone cannot guarantee continuity.
 
-**Today**, an authorized assistant can operate existing tools over SSH. The integrated [workspace interface](docs/agent-roadmap.md#immediate-next-step) is next. No automatic connection to a chat, background reasoning, or unrestricted command API is included.
+Only the fixed report read is available through this interface. Keep the project scope and key private. Scheduling, automatic chat contact and project memory retrieval through this command remain outside the current implementation.
 
 ## What works today
 
@@ -25,7 +25,7 @@ In a prepared Linux development checkout with locked dependencies and the [compa
 bash scripts/test-local-tasks.sh
 ```
 
-The sample export expected 12 records and received 9. Its status is **failed**. The task succeeds when the worker verifies that finding with one local dispatch and zero model calls. An ambiguous command or a substituted resource produces no dispatch. Use synthetic data only.
+The suite also exercises the [SSH command protocol](docs/ssh-workspace.md#requests) through separate local processes. The sample export expected 12 records and received 9. Its status is **failed**. The task succeeds when the worker verifies that finding with one local dispatch and zero model calls. An ambiguous command or a substituted resource produces no dispatch. Use synthetic data only.
 
 ## Development and operations
 

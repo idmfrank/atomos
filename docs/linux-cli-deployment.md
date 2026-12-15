@@ -1,6 +1,6 @@
 # Linux operations and recovery
 
-Use authorized SSH for interactive work. Keep connection details, account configuration and deployment manifests private. No host model or application listener is required. The integrated [workspace command](agent-roadmap.md#immediate-next-step) is planned.
+Use authorized SSH for interactive work. Keep connection details, account configuration and deployment manifests private. No host model or network listener beyond SSH is required. The [sample workspace](ssh-workspace.md) uses a private Unix socket. Supervise it separately from the login shell. Test user-manager lifetime and startup before claiming unattended availability.
 
 ## Installed layout
 

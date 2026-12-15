@@ -8,16 +8,16 @@
 | --- | --- | --- |
 | ChatGPT or Codex | Discuss goals, investigate exceptions and review proposed procedures | Owner-initiated sessions with authorized tools |
 | SSH | Reach the host on demand with the approved OS account | Existing operator channel. Access depends on the session. |
-| Workspace command | Accept typed requests and return limited evidence for one project | Planned for [Step 8](agent-roadmap.md#immediate-next-step) |
+| Workspace command | Accept typed requests and return limited evidence for one project | [Sample workspace](ssh-workspace.md) only |
 | Rust worker | Enforce task identity, limits, intent, execution and verification | [Local library](durable-local-tasks.md) and separate [synthetic supervisor](worker-service.md) |
 | SQLite and FTS5 | Keep tasks and scoped, sourced knowledge across sessions | [Task stores](task-runtime.md) and [graph](amg-architecture.md) implemented separately |
 | Procedures and scheduler | Reuse approved work with no open chat or host model | Planned |
 
-SSH authenticates a connection. It cannot prove that a request was approved or that an arbitrary shell command used AtomOS policy. Keep the proposed task command narrow. Trusted configuration supplies identity, workspace, executable and limits. Chat suggestions, retrieved facts and tool output cannot set them.
+SSH authenticates a connection. It cannot prove that a request was approved or that an arbitrary shell command used AtomOS policy. The workspace command accepts only a fixed report operation and its lifecycle queries. Trusted configuration supplies identity, workspace, executable and limits. Chat suggestions, retrieved facts and tool output cannot set them.
 
 ## Task lifecycle
 
-The target flow is chat → authorized SSH command → durable queue → supervised worker → verified receipt. Querying the receipt returns only a permitted projection. Use stdin for structured input and bounded, machine-readable output. Do not install a network listener or put credentials in arguments.
+The sample uses an SSH client command, a private Unix socket and an independently supervised worker that owns the durable queue. Querying the receipt returns only a permitted projection. Use stdin for structured input and bounded, machine-readable output. Do not install a network listener or put credentials in arguments.
 
 Commit the submission key, task identity and policy before acknowledgement. Persist intent before each effect. On a lost reply, query the existing key. End the SSH session independently of worker lifetime. A shell running in the foreground alone cannot provide this guarantee. Reconcile uncertain effects by reading local state, never by repeating them. An unresolved question waits for a later authorized session. No process can summon a chat or assume an approval from silence.
 
