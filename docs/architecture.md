@@ -9,7 +9,7 @@ One always-running local agent on existing Linux, with one owner using authentic
 | Executor | Local policy checks, bounded tools, mediated administration, verification/recovery | Isolated workspace tools and durable task/browser wiring implemented; administration pending |
 | Learning | Scoped observations, consolidation, provenance, retention/derived deletion | Planned |
 | Memory | SQLite/FTS5 identity, typed facts/relationships, source/revisions, retrieval/recovery | Foundations implemented; automatic learning planned |
-| Local reasoning | Commands, reusable procedures, useful local model | Fixed sample command and [offline count evaluation](durable-local-tasks.md#offline-shortfall-candidate) implemented. No model routing |
+| Local reasoning | Commands, reusable procedures, useful local model | Fixed sample command, offline count evaluation and [interpretation replay](durable-local-tasks.md#shortfall-observation). No model routing |
 | External reasoning | Complete context binding, admission, approved transport, settlement | Offline fixtures and [one-use owner qualification](owner-auth.md#one-use-qualification) only. Runtime integration pending |
 | CLI | Local/mock text, bounded session, memory administration | Implemented |
 

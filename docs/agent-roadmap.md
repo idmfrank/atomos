@@ -25,7 +25,7 @@ The offline demonstration verifies a useful task with provider credentials absen
 
 ## Local capability evaluation
 
-The [shortfall candidate](durable-local-tasks.md#offline-shortfall-candidate) exercises checked counts independently of the provider stages. Next, compare proposed interpretations with confirmed fields offline, including missing evidence and additional effects. Keep dispatch disabled during that comparison.
+The [shortfall candidate](durable-local-tasks.md#offline-shortfall-candidate) exercises checked counts independently of the provider stages. The [observation replay](durable-local-tasks.md#shortfall-observation) compares interpretations with confirmed fields and tracks missed effects. Keep dispatch disabled. Before activation, support owner correction of proposed inputs and qualify on fresh cases with independent evidence.
 
 ## Immediate next step
 

@@ -42,7 +42,7 @@ Local workspace registration rejects owner-home/standard SSH scopes and overlap 
 
 ## Command boundary and planned provider checks
 
-The [shortfall fixture](durable-local-tasks.md#offline-shortfall-candidate) tests arithmetic on synthetic counts. It relies on separately supplied batch evidence. A correct sum cannot establish record identity or authorize a read, write or send. The worker accepts no count operation.
+The [shortfall fixture](durable-local-tasks.md#offline-shortfall-candidate) tests arithmetic on synthetic counts. It relies on separately supplied batch evidence. A correct sum cannot establish record identity or authorize a read, write or send. The worker accepts no count operation. The observation replay compares untrusted suggestions against a fixed synthetic key. Only the key supplies calculator arguments. Neither a matching suggestion nor a replay fingerprint is evidence of owner authorization.
 
 The [sample report command](durable-local-tasks.md#sample-report-command) accepts no caller-supplied file arguments. The coordinator checks the whole goal against the worker’s fixed registry entry before dispatch. No browser or scripted input can add an entry or widen the read. The isolated tool pins a fixed workspace file and requires an exact match with the synthetic report before returning evidence. Unknown contents cannot supply instructions or appear in the report output. Other explicitly selected workspace actions remain available to the authenticated owner.
 
