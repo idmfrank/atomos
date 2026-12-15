@@ -1,6 +1,6 @@
 # Durable local task execution
 
-The Rust worker library connects [isolated tools](local-tools.md) to persistent typed file tasks. [State](../PROJECT_STATE.md) · [Task store](task-runtime.md) · [Planned workspace command](agent-roadmap.md#immediate-next-step).
+The Rust worker library connects [isolated tools](local-tools.md) to persistent typed file tasks. [State](../PROJECT_STATE.md) · [Task store](task-runtime.md) · [Sample workspace command](ssh-workspace.md).
 
 ## Authority and configuration
 
@@ -8,7 +8,7 @@ Trusted operator configuration supplies a private workspace, protected tool exec
 
 Enable `local-tools` to use `Worker::start_local` with an existing, separately initialized `local-worker-v1` store and `local::Config`. The executable must be a protected regular single-link ELF file with no set-ID or group/world write permissions. Initialize the workspace through the [tool protocol](local-tools.md#registration-and-transport). Never convert or repair an existing synthetic store implicitly. The stdio supervisor only supports synthetic tasks.
 
-The worker binds actions to workspace identity, tool digest, policy and limits. The caller must authenticate the owner and check scope before passing a command to the handle. A submission key binds the label, typed request and scope in one FULL-synchronous transaction. Identical retries return the original task. A conflict cannot dispatch.
+The worker binds actions to workspace identity, tool digest, policy and limits. The caller must authenticate the owner and check scope before passing a command to the handle. `ReportByKey` looks up a direct sample request under the current binding and excludes simulated proposals. This lookup never creates work. A submission key binds the label, typed request and scope in one FULL-synchronous transaction. Identical retries return the original task. A conflict cannot dispatch.
 
 ## Dispatch, verification and interruption
 

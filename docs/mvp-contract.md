@@ -110,4 +110,4 @@ The corpus is proposed. Freeze new, unseen requests separately when qualifying a
 
 ## Next implementation
 
-Build the [workspace interface](agent-roadmap.md#immediate-next-step) in small increments. Start read-only. Preserve existing stores and all outstanding accounting.
+Exercise [project memory](agent-roadmap.md#immediate-next-step) with a synthetic verified receipt. Preserve existing stores and all outstanding accounting.

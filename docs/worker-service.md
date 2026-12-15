@@ -22,7 +22,7 @@ The loop sleeps on a bounded channel/deadline. Idle stop polling is at most 100 
 
 ## Local control process
 
-The optional `atomos-taskd` process supervises fixtures and provides local maintenance commands. A separate, supervised workspace interface is planned.
+The optional `atomos-taskd` process supervises fixtures and provides local maintenance commands. Use the separate [workspace supervisor](ssh-workspace.md) for the sample read.
 
 Arguments, validated before file access:
 

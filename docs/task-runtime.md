@@ -49,7 +49,7 @@ bash scripts/benchmark-tasks.sh
 
 The benchmark requires private persistent TMPDIR and reports 200 submissions/intents, 100 effects/verifications, 100 cancellations, one open/recovery sample, p50/p95/p99, process RSS, binary and apparent store bytes. Independent assertions require 100 completed, 100 cancelled, counter 100, 700 transition events and zero real calls. It is an initial measurement with no equivalent prior task engine or optimization claim. [Resource method](resource-budget.md).
 
-The bounded service loop is implemented. The proposed workspace command must preserve these guarantees across disconnects. Learning, integration and deployment acceptance remain pending.
+The bounded service loop is implemented. The [workspace command](ssh-workspace.md) uses the existing submission key and reads saved results across disconnects. Learning, integration and deployment acceptance remain pending.
 
 ## Real tool integration boundary
 

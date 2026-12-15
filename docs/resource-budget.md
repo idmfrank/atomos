@@ -67,6 +67,8 @@ Record the source commit and tree, checks, results, pending work and applicable 
 
 Run the affected fixture during development. For offline accounting, `cargo test --locked --offline -p atomos-tasks --test attempts` covers limits, failed writes, cancellation and process death. The parent test runs the subprocess-only helper at each durable boundary. The suite already runs under workspace tests. Before release, require successful qualification on the reviewed revision and the applicable scale and recovery evidence. Verify the promoted source tree matches the tested tree. Requalify after relevant changes. Keep private measurements separate from hosted fixture results. [Task measurements](task-runtime.md#validation-and-measurement) cover synthetic persistence and library cancellation acknowledgement.
 
+The [sample workspace](ssh-workspace.md) adds one local client per request, one bounded socket exchange and no new network listener. The local task suite checks separate clients and a restarted supervisor with disposable data. Measure client and worker time separately before making latency claims.
+
 The local task suite exercises one direct read followed by five mock submissions with one active worker. The test records acceptance and observed completion time, including queue and polling delay. Five observations are a functional check. For release measurements, use repeated trials. Record errors, p50/p95, CPU, peak RSS, persistence overhead, idle application memory and OS memory separately. Require zero idle provider traffic and attribution for every decision. Measure the share of routine commands served locally against a fixed corpus.
 
 ## Worker/service scope

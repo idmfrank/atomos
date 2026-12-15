@@ -15,7 +15,7 @@ A second authorized session can recover the last verified result and project con
 | 1–5 | Foundation | Preserve durable identity and recovery, scoped file tools, the capability registry and independent verification. |
 | 6 | Offline interpretation evaluation | Keep the [synthetic replay](durable-local-tasks.md#shortfall-observation) for regression testing. No interpreter has authority to dispatch. |
 | 7 | Chat-led hybrid design | Align the release contract, retire the dedicated application interface and keep the offline worker and recovery tests passing. |
-| 8 | Persistent workspace over SSH | Retrieve one scoped, verified result from a new authorized session without another dispatch. |
+| 8 | [Persistent workspace over SSH](ssh-workspace.md) | Retrieve one scoped, verified result from a new authorized session without another dispatch. |
 | 9 | Cross-session project memory | Retrieve a relevant fact with its source, correct it and forget it across restart. Reject cross-project reads. |
 | 10 | Reusable procedures | Turn one reviewed task into a versioned procedure with fixed inputs, limits and independent verification. Refuse changed authority. |
 | 11 | Scheduling and recovery | Run one authorized procedure after disconnect. Reconcile restart, cancellation and missed schedules without duplicate effects. Queue exceptions for the owner. |
@@ -25,13 +25,12 @@ A second authorized session can recover the last verified result and project con
 
 ## Immediate next step
 
-Step 8 starts with a single read-only capability.
+Step 9 connects one verified task to one scoped project fact.
 
-1. Define a private workspace identity and an owner-bound, size-limited request and result format. Map the authenticated operating-system identity to the configured owner. Keep control data outside the tool workspace.
-2. Use an SSH-invoked command with structured input on stdin. First expose status and verified results from an isolated store. Exclude arbitrary commands, secrets, unrelated records and unbounded logs.
-3. Connect the fixed sample read to the [local worker](durable-local-tasks.md). Preserve one submission key across disconnect. Run the worker independently of the SSH process before claiming continued execution.
-4. Reconnect from a clean session. Prove the same ID, one dispatch, a verified finding and zero host model calls. Exercise wrong owner, wrong scope, altered arguments, cancellation and interrupted work. Never resubmit to recover a result.
-5. Review the change before installation. Use [synthetic stores](linux-cli-deployment.md) and leave owner state untouched.
+1. Start with a synthetic project and the [saved report outcome](ssh-workspace.md). Keep the source task, project identity and verification time. Do not ingest the full conversation.
+2. Retrieve that fact and its provenance from a fresh authorized session. Refuse other projects and stale or unverified evidence.
+3. Exercise correction, forgetting, restart and dependent indexes without altering the original task receipt or accounting.
+4. Verify that stored text cannot request work or widen disclosure. Review separately before any use of owner data.
 
 ## Regression and release gates
 
