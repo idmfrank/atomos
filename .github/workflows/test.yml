@@ -1,15 +1,6 @@
 name: Deployment checks
 on:
   workflow_dispatch:
-    inputs:
-      scope:
-        description: Isolated checks required for this deployment
-        required: true
-        type: choice
-        options:
-          - web
-          - tools
-          - both
 
 permissions:
   contents: read
@@ -23,42 +14,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Prepare the reviewed revision
-        env:
-          SCOPE: ${{ inputs.scope }}
         run: |
-          case "$SCOPE" in web|tools|both) ;; *) exit 2 ;; esac
           git rev-parse HEAD
           rustup toolchain install 1.95.0 --profile minimal
           rustup default 1.95.0
           cargo fetch --locked
           cargo build --locked --offline -p atomos-tools --bin atomos-tools
       - name: Privileged mount and capability checks
-        if: inputs.scope == 'tools' || inputs.scope == 'both'
         run: timeout --kill-after=5s 120s python3 -u scripts/test-tools-mount.py
-      - name: Prepare the web service and browser
-        if: inputs.scope == 'web' || inputs.scope == 'both'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libpam0g-dev libclang-dev
-          pkg-config --modversion sqlite3
-          cargo build --locked --offline -p atomos-web -p atomos-tasks --bin atomos-web --bin atomos-taskd
-          python3 -m venv "$RUNNER_TEMP/atomos-browser"
-          "$RUNNER_TEMP/atomos-browser/bin/python" -m pip install playwright==1.65.2
-          "$RUNNER_TEMP/atomos-browser/bin/python" -m playwright install --with-deps chromium
-      - name: Disposable OS login, HTTPS and browser journeys
-        if: inputs.scope == 'web' || inputs.scope == 'both'
-        run: |
-          export PATH="$RUNNER_TEMP/atomos-browser/bin:$PATH"
-          WEB_BROWSER_TEST=1 timeout --kill-after=5s 240s python3 -u scripts/test-web-pam.py
-      - name: Hosted synthetic browser screenshots
-        if: inputs.scope == 'web' || inputs.scope == 'both'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: synthetic-web-layout
-          path: |
-            web-desktop.png
-            web-mobile.png
-            web-local-desktop.png
-            web-local-mobile.png
-          if-no-files-found: error
-          retention-days: 7

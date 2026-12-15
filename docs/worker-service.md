@@ -1,6 +1,6 @@
 # Bounded synthetic worker and service
 
-This completes the source/test portion of MVP Step 2. It does not add a LAN listener, model, real tool executor, approval grant, learning pipeline or deployment. [Contract](mvp-contract.md) | [Task store](task-runtime.md) | [Current state](../PROJECT_STATE.md).
+This supervisor runs only a synthetic recipe. It cannot execute real workspace actions. [Contract](mvp-contract.md) · [Task store](task-runtime.md) · [Current state](../PROJECT_STATE.md)
 
 ## Actor and fixed policy
 
@@ -22,7 +22,7 @@ The loop sleeps on a bounded channel/deadline. Idle stop polling is at most 100 
 
 ## Local control process
 
-atomos-taskd is an optional fixture supervisor/maintenance process. A future Rust web service can own Worker directly; an additional resident process or cross-language bridge is not required.
+The optional `atomos-taskd` process supervises fixtures and provides local maintenance commands. A separate, supervised workspace interface is planned.
 
 Arguments, validated before file access:
 
@@ -51,7 +51,7 @@ deploy/atomos-taskd.service.in is a user-service template with placeholders only
 
 Render/escape the binary, store and owner values privately; never commit rendered inventory. Validate the actual service identity, filesystem permissions and sandbox/user-namespace support before installing. Do not silently remove isolation settings to obtain a start. Enabling a user service at boot needs a separately reviewed session/linger or service-account policy. No unit is installed/enabled by this slice.
 
-Tests parse a rendered template with a dummy executable, not a running service. Process tests exercise the real taskd binary but do not qualify supervisor boot behavior, privilege confinement, LAN authentication or a deployment. Those remain later acceptance/deployment work.
+Tests parse a rendered template with a dummy executable, not a running service. Process tests exercise the real taskd binary but do not qualify supervisor boot behavior, privilege confinement, SSH integration or a deployment. Those remain later acceptance/deployment work.
 
 ## Validation
 
@@ -62,10 +62,6 @@ bash scripts/test-task-service.sh
 ```
 
 The existing task/store and other regressions remain required. Performance claims may use explicitly identified hosted-CI fixture results only; no target inventory or private-environment measurements are published. [Resource method](resource-budget.md).
-
-## Browser adapter
-
-The [HTTPS/PAM web process](lan-web.md) owns Worker directly; the stdio process is not required alongside it. The typed Actions request returns at most 32 durable synthetic action statuses. The maintenance protocol also supports ACTIONS id, ending with END count. This read adds no dispatch/authority. Existing process/recovery/cancellation behavior remains required.
 
 ## Real tool integration boundary
 
