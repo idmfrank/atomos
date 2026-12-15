@@ -1,6 +1,6 @@
 //! A report binding lives in the same transaction as its task and immutable request.
 //! This is an attribution record, never a bearer token or a new login identity.
-use super::{report_command, MockScenario, MockTrace, Scope};
+use super::{registry::SAMPLE_REPORT, MockScenario, MockTrace, Scope};
 use crate::{task, Error, Result, Task};
 use atomos_tools::digest;
 use rusqlite::{Connection, OptionalExtension};
@@ -8,8 +8,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 const PREFIX: &str = "report:";
-const POLICY: &str = "sample-read-v1";
-pub(super) const DEADLINE_MS: i64 = 5000;
 
 #[derive(Serialize, Deserialize, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -52,13 +50,7 @@ fn expected(
         [],
         |r| r.get(0),
     )?;
-    let (decision, reason) = if !report_command(&t.goal) {
-        ("deny", "unsupported_command")
-    } else if let Some(reason) = mock.and_then(MockTrace::denial) {
-        ("deny", reason)
-    } else {
-        ("allow", "supported_command")
-    };
+    let result = SAMPLE_REPORT.evaluate(&t.goal, mock);
     let identity = json!(["report-agent", owner, t.id, nonce]).to_string();
     let input = match mock {
         Some(trace) => json!([t.submission_key, t.goal, trace]),
@@ -73,21 +65,16 @@ fn expected(
         audit: ReportAudit {
             task_id: t.id,
             agent: digest(identity.as_bytes())[..32].to_owned(),
-            proposer: if mock.is_some() {
-                "scripted_provider"
-            } else {
-                "authenticated_owner"
-            }
-            .into(),
+            proposer: result.proposer.into(),
             mock,
-            policy: POLICY.into(),
-            capability: "read".into(),
-            resource: "sample_report".into(),
-            max_dispatches: 1,
-            deadline_ms: DEADLINE_MS,
-            max_model_calls: 0,
-            decision: decision.into(),
-            reason: reason.into(),
+            policy: SAMPLE_REPORT.policy.into(),
+            capability: SAMPLE_REPORT.capability.into(),
+            resource: SAMPLE_REPORT.resource.into(),
+            max_dispatches: SAMPLE_REPORT.max_dispatches,
+            deadline_ms: SAMPLE_REPORT.deadline_ms,
+            max_model_calls: SAMPLE_REPORT.max_model_calls,
+            decision: result.decision.into(),
+            reason: result.reason.into(),
         },
     })
 }

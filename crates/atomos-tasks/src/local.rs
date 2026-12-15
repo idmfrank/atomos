@@ -27,11 +27,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod registry;
 mod report;
 mod scripted;
 pub use report::ReportAudit;
 pub use scripted::{MockScenario, MockTrace};
 
+const LOCAL_DEADLINE_MS: i64 = 5000;
 pub const POLICY: &str = "local-worker-v1";
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -485,18 +487,6 @@ pub(crate) fn request(req: &Request) -> Result<String> {
     Ok(s)
 }
 
-fn report_command(goal: &str) -> bool {
-    let normalized = goal.split_whitespace().collect::<Vec<_>>().join(" ");
-    let command = normalized.strip_suffix(['.', '?']).unwrap_or(&normalized);
-    [
-        "show the status in the sample report",
-        "what is the status of the sample report",
-        "sample report status",
-    ]
-    .iter()
-    .any(|phrase| command.eq_ignore_ascii_case(phrase))
-}
-
 impl Runtime {
     fn local_submit(
         &mut self,
@@ -531,7 +521,7 @@ impl Runtime {
             return Err(Error::Invalid);
         }
         let wire = request(req)?;
-        let report = matches!(req, Request::SampleReport {});
+        let report = registry::SAMPLE_REPORT.accepts(req);
         if scenario.is_some() && !report {
             return Err(Error::Invalid);
         }
@@ -655,7 +645,7 @@ impl Runtime {
         )?;
         let req = serde_json::from_str(&wire).map_err(|_| Error::Invalid)?;
         request(&req)?;
-        if matches!(req, Request::SampleReport {}) {
+        if registry::SAMPLE_REPORT.accepts(&req) {
             // No implicit upgrade of a pre-policy request into a new grant.
             if report::validate(&self.conn, &self.get(id)?, scope, &binding)?.decision != "allow" {
                 return Err(Error::Conflict);
@@ -692,7 +682,7 @@ impl Runtime {
             params![aid, id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
-        if state != "prepared" || now < intent || now - intent >= report::DEADLINE_MS {
+        if state != "prepared" || now < intent || now - intent >= LOCAL_DEADLINE_MS {
             return Err(Error::Budget);
         }
         Ok(())
@@ -1107,7 +1097,7 @@ fn run(
                         Phase::Run(a, Running::start(&scope, &req)?)
                     }
                     Phase::Run(a, mut process) => match process.poll() {
-                        Err(Error::Invalid) if matches!(req, Request::SampleReport {}) => {
+                        Err(Error::Invalid) if registry::SAMPLE_REPORT.accepts(&req) => {
                             let now = clock.now()?;
                             r.local_dispatch_allowed(id, a, now)?;
                             r.write(now, |c| {
