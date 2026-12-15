@@ -5,6 +5,42 @@ use super::{MockTrace, Request, LOCAL_DEADLINE_MS};
 #[cfg(feature = "local-tools-tests")]
 pub mod shortfall;
 
+pub const SAMPLE_GOAL: &str = "Show the status in the sample report.";
+
+/// A selector for one compiled procedure. No caller-supplied tool or limits.
+#[derive(Clone, serde::Serialize, serde::Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ReportProcedure {
+    name: String,
+    version: u32,
+    report: String,
+}
+
+impl ReportProcedure {
+    pub fn reviewed() -> Self {
+        Self {
+            name: "check_sample_report".into(),
+            version: 1,
+            report: "sample_report".into(),
+        }
+    }
+
+    // Changing the capability contract requires explicit procedure review.
+    pub(super) fn check_contract() -> crate::Result<()> {
+        let spec = SAMPLE_REPORT;
+        if spec.policy != "sample-read-v1"
+            || spec.capability != "read"
+            || spec.resource != Self::reviewed().report
+            || spec.max_dispatches != 1
+            || spec.deadline_ms != 5000
+            || spec.max_model_calls != 0
+        {
+            return Err(crate::Error::Conflict);
+        }
+        Ok(())
+    }
+}
+
 /// report.sample.status@1 keeps the existing on-disk policy and audit vocabulary.
 pub(super) const SAMPLE_REPORT: ReportCapability = ReportCapability {
     policy: "sample-read-v1",

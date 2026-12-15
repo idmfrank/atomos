@@ -32,6 +32,8 @@ mod report;
 mod scripted;
 #[cfg(feature = "local-tools-tests")]
 pub use registry::shortfall;
+pub use registry::{ReportProcedure, SAMPLE_GOAL};
+use report::Route;
 pub use report::ReportAudit;
 pub use scripted::{MockScenario, MockTrace};
 
@@ -498,7 +500,7 @@ impl Runtime {
         scope: &Scope,
         now: i64,
     ) -> Result<Task> {
-        self.submit_plan(key, goal, req, None, scope, now)
+        self.submit_plan(key, goal, req, Route::Direct, scope, now)
     }
 
     fn submit_plan(
@@ -506,7 +508,7 @@ impl Runtime {
         key: &str,
         goal: &str,
         req: &Request,
-        scenario: Option<MockScenario>,
+        route: Route,
         scope: &Scope,
         now: i64,
     ) -> Result<Task> {
@@ -524,7 +526,7 @@ impl Runtime {
         }
         let wire = request(req)?;
         let report = registry::SAMPLE_REPORT.accepts(req);
-        if scenario.is_some() && !report {
+        if route != Route::Direct && !report {
             return Err(Error::Invalid);
         }
         self.write(now, |c| {
@@ -549,11 +551,11 @@ impl Runtime {
                         return Err(Error::Conflict);
                     }
                     let audit = report::validate(c, &existing, scope, &binding)?;
-                    if audit.mock.map(|trace| trace.scenario) != scenario {
+                    if !route.matches(&audit) {
                         return Err(Error::Conflict);
                     }
-                } else if scenario.is_some() {
-                    // A legacy unbound report can never become a mock task.
+                } else if route != Route::Direct {
+                    // A legacy unbound report cannot acquire a new route.
                     return Err(Error::Conflict);
                 }
                 return Ok(existing);
@@ -572,7 +574,7 @@ impl Runtime {
             )?;
             let id = c.last_insert_rowid();
             let (binding, allowed) = if report {
-                report::issue(c, id, scope, scenario)?
+                report::issue(c, id, scope, route)?
             } else {
                 (scope.binding.clone(), true)
             };
@@ -649,7 +651,11 @@ impl Runtime {
         request(&req)?;
         if registry::SAMPLE_REPORT.accepts(&req) {
             // No implicit upgrade of a pre-policy request into a new grant.
-            if report::validate(&self.conn, &self.get(id)?, scope, &binding)?.decision != "allow" {
+            let audit = report::validate(&self.conn, &self.get(id)?, scope, &binding)?;
+            if audit.procedure.is_some() {
+                scope.check().map_err(|_| Error::Conflict)?;
+            }
+            if audit.decision != "allow" {
                 return Err(Error::Conflict);
             }
         } else if binding != scope.binding {
@@ -1003,7 +1009,7 @@ fn run(
                     if matches!(
                         &e.command,
                         Command::LocalSubmit { .. } | Command::MockReport { .. }
-                            | Command::Cancel(_) | Command::Resume(_)
+                            | Command::RunSampleCheck { .. } | Command::Cancel(_) | Command::Resume(_)
                     ) {
                         scan = true;
                     }
@@ -1013,9 +1019,16 @@ fn run(
                             Command::LocalSubmit { key, goal, request } => {
                                 Response::Task(r.local_submit(&key, &goal, &request, &scope, now)?)
                             }
+                            Command::RunSampleCheck { key } => {
+                                scope.check()?;
+                                Response::Task(r.submit_plan(
+                                    &key, SAMPLE_GOAL, &Request::SampleReport {}, Route::Procedure,
+                                    &scope, now,
+                                )?)
+                            }
                             Command::MockReport { key, goal, scenario } => Response::Task(
                                 r.submit_plan(
-                                    &key, &goal, &Request::SampleReport {}, Some(scenario), &scope, now,
+                                    &key, &goal, &Request::SampleReport {}, Route::Mock(scenario), &scope, now,
                                 )?,
                             ),
                             Command::Submit { .. } => return Err(Error::Invalid),
@@ -1467,6 +1480,56 @@ mod tests {
         assert!(matches!(r.plan(id, &stale), Err(Error::Conflict)));
         assert_eq!(r.get(id).unwrap().dispatches, 0);
         assert!(r.actions(id, 0, 32).unwrap().is_empty());
+    }
+
+    #[test]
+    fn stale_procedures_fail_before_intent_and_leave_the_queue_runnable() {
+        let f = Fixture::new();
+        let scope = f.scope();
+        let mut r = f.runtime();
+        let mut ids = Vec::new();
+        for (path, value) in [
+            ("/audit/procedure/name", json!("other")),
+            ("/audit/procedure/version", json!(2)),
+            ("/audit/procedure/report", json!("other")),
+            ("/audit/procedure", Value::Null),
+            ("/owner", json!("someone_else")),
+            ("/scope", json!("other")),
+            ("/audit/policy", json!("other")),
+            ("/audit/max_dispatches", json!(2)),
+            ("/audit/max_model_calls", json!(1)),
+            ("/audit/deadline_ms", json!(5001)),
+        ] {
+            let key = format!("procedure-{}", ids.len());
+            let submit = |r: &mut Runtime| {
+                r.submit_plan(&key, SAMPLE_GOAL, &Request::SampleReport {},
+                              Route::Procedure, &scope, 2)
+            };
+            let id = submit(&mut r).unwrap().id;
+            let wire: String = r.conn.query_row(
+                "SELECT binding FROM local_plan WHERE task_id=?1", [id], |row| row.get(0),
+            ).unwrap();
+            let mut record: Value =
+                serde_json::from_str(wire.strip_prefix("report:").unwrap()).unwrap();
+            *record.pointer_mut(path).unwrap() = value;
+            r.conn.execute("UPDATE local_plan SET binding=?1 WHERE task_id=?2",
+                params![format!("report:{record}"), id]).unwrap();
+            assert!(matches!(submit(&mut r), Err(Error::Conflict)), "{path}");
+            ids.push(id);
+        }
+        drop(r);
+        let w = f.worker();
+        let h = w.handle();
+        for id in ids {
+            let t = wait(&h, id);
+            assert_eq!(t.state, State::Failed);
+            assert_eq!(t.dispatches, 0);
+            assert!(matches!(h.request(Command::Actions(id)).unwrap(),
+                Response::Actions(actions) if actions.is_empty()));
+        }
+        let next = submit(&h, "next", Request::List { path: ".".into() });
+        assert_eq!(wait(&h, next.id).state, State::Completed);
+        w.shutdown().unwrap();
     }
 
     #[test]

@@ -28,11 +28,12 @@ Use a fixed trusted command and directory on the remote side. Pass one JSON obje
 | Operation | Behavior |
 | --- | --- |
 | `submit` | Submit the fixed read. An identical key retrieves the existing task. |
+| `run` | Submit the [reviewed procedure](#reusable-procedure) with its required selector. |
 | `status` | Retrieve the saved task summary. A missing key returns `{"state":"missing"}`. |
 | `result` | Return status plus the two allowed report fields only after verified completion. |
 | `cancel` | Request cancellation by key. Already completed effects and uncertainty are preserved. |
 
-After a disconnect, change only `op` to `status` or `result`. No lookup creates a task. If the command exits unsuccessfully, check readiness and query the original key. Do not invent a replacement key or automatically replay a submission. An interrupted task needs separate reconciliation. This command has no resume operation.
+After a disconnect, send only `op` (`status` or `result`), `scope` and `key`. No lookup creates a task. If the command exits unsuccessfully, check readiness and query the original key. Do not invent a replacement key or automatically replay a submission. An interrupted task needs separate reconciliation. This command has no resume operation.
 
 A completed sample result can look like this.
 
@@ -41,6 +42,20 @@ A completed sample result can look like this.
 ```
 
 The export failed. The task completed because it verified that finding. The result never exposes the key, goal, storage path, raw receipt or arbitrary text.
+
+## Reusable procedure
+
+Use a fresh key for each intentional check. The only reviewed selector takes the exact name and report strings below and integer version 1.
+
+```json
+{"op":"run","scope":"<project scope>","key":"<32 lowercase hex digits>","procedure":{"name":"check_sample_report","version":1,"report":"sample_report"}}
+```
+
+The worker checks the owner and bound project, the pinned tool and the current read policy. It allows one dispatch, a five-second tool deadline and zero model calls. The worker independently verifies the fixed report. A missing or invalid sample cannot produce a new verified finding.
+
+A procedure task includes the same `procedure` object in each summary. Keep that object out of `status`, `result` and `cancel` requests. Repeating the identical `run` returns the original task across restart. The saved finding remains historical even if the source disappears. Switching between `submit` and `run` with the same key is a conflict.
+
+No request can supply a new definition, command, path, policy or budget. An explicit `remember` can use a verified procedure result. Running the procedure never writes an assessment or reads one to decide what to do. There is no scheduler yet.
 
 ## Project memory
 
@@ -74,6 +89,9 @@ Requests and replies are limited to 1 KiB each. The client waits up to five seco
 | The sender closes before reading the acknowledgement | A fresh client retrieves one completed task with exactly one dispatch. |
 | The source disappears after verification and the supervisor restarts | The same key returns the saved evidence without a new source read. |
 | A caller supplies another scope, forged fields, invalid framing or an extra action | No new task is created. The original result stays private. |
+| A procedure is requested twice across restart | The same task and verified result return with one total dispatch and zero model calls. |
+| A version, report, authority field or submission route changes | Reject without a new dispatch. |
+| A new procedure run follows an owner correction | The result reflects the sample. The assessment stays unchanged. |
 | Another session recalls a saved assessment | The source task and verification time survive restart. A correction leaves the receipt intact. |
 | A caller presents a stale edit, foreign project, invalid source or stored instruction | Reject the request without executing any new work. |
 | The owner forgets the current revision | Search, source and revision rows disappear. The original task remains retrievable and an old save cannot restore the fact. |

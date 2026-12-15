@@ -69,7 +69,7 @@ Run the affected fixture during development. For offline accounting, `cargo test
 
 The [project graph](amg-architecture.md#project-assessment) uses the existing 128 MiB main database limit. Reserve separate journal and filesystem headroom. Only a single current assessment is exposed. Revisions consume space until the owner forgets the fact. The sample exposes no bulk export or background indexing job.
 
-The [sample workspace](ssh-workspace.md) adds one local client per request, one bounded socket exchange and no new network listener. The local task suite checks separate clients and a restarted supervisor with disposable data. Measure client and worker time separately before making latency claims.
+The [sample workspace](ssh-workspace.md) adds one local client per request, one bounded socket exchange and no new network listener. The local task suite checks separate clients and a restarted supervisor with disposable data. A procedure reuses the existing queue and verification path. An identical request after restart must add zero dispatches and zero model calls. Measure client and worker time separately before making latency claims.
 
 The local task suite exercises one direct read followed by five mock submissions with one active worker. The test records acceptance and observed completion time, including queue and polling delay. Five observations are a functional check. For release measurements, use repeated trials. Record errors, p50/p95, CPU, peak RSS, persistence overhead, idle application memory and OS memory separately. Require zero idle provider traffic and attribution for every decision. Measure the share of routine commands served locally against a fixed corpus.
 

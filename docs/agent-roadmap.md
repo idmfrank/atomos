@@ -17,7 +17,7 @@ A second authorized session can recover the last verified result and project con
 | 7 | Chat-led hybrid design | Align the release contract, retire the dedicated application interface and keep the offline worker and recovery tests passing. |
 | 8 | [Persistent workspace over SSH](ssh-workspace.md) | Retrieve one scoped, verified result from a new authorized session without another dispatch. |
 | 9 | [Cross-session project memory](ssh-workspace.md#project-memory) | Retrieve a relevant fact with its source, correct it and forget it across restart. Reject cross-project reads. |
-| 10 | Reusable procedures | Turn one reviewed task into a versioned procedure with fixed inputs, limits and independent verification. Refuse changed authority. |
+| 10 | [Reusable procedures](ssh-workspace.md#reusable-procedure) | Turn one reviewed task into a versioned procedure with fixed inputs, limits and independent verification. Refuse changed authority. |
 | 11 | Scheduling and recovery | Run one authorized procedure after disconnect. Reconcile restart, cancellation and missed schedules without duplicate effects. Queue exceptions for the owner. |
 | 12 | Selective external reasoning | Start with a minimal owner-reviewed summary for chat. Treat unattended provider access as a separate optional qualification. |
 | 13 | Optional specialist evaluation | Only reconsider a local model for a specific measured gap. Require fresh independent evidence and a useful advantage over rules. Keep the core model-free. |
@@ -25,12 +25,12 @@ A second authorized session can recover the last verified result and project con
 
 ## Immediate next step
 
-Step 10 turns the fixed sample check into one reusable procedure.
+Step 11 adds a schedule for the reviewed sample procedure.
 
-1. Define a versioned procedure with a fixed capability, input types, preconditions, resource limits and an independent success check.
-2. Resolve a requested procedure from reviewed definitions only. Treat project assessments as context. A remembered value cannot register, run or change a procedure.
-3. Recheck the owner, project, policy and tool binding at execution. Refuse stale versions and changed arguments without dispatch.
-4. Verify one run and one duplicate request across restart with no model calls. Keep scheduling separate.
+1. Require an explicit owner choice of project, procedure version, timing and limits. Keep scheduling off by default.
+2. Give each due occurrence a stable identity. Persist the decision and recover the same task after a disconnect or restart.
+3. Define what happens to missed, overlapping, cancelled and interrupted runs. Pause under resource pressure. Record exceptions for review without automatic retries.
+4. Test a closed session, restart and duplicate trigger with synthetic data and no host inference. Verify one authorized effect per occurrence and no work under changed authority.
 
 ## Regression and release gates
 

@@ -7,6 +7,25 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use super::{ReportProcedure, SAMPLE_GOAL};
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum Route {
+    Direct,
+    Mock(MockScenario),
+    Procedure,
+}
+
+impl Route {
+    pub(super) fn matches(self, audit: &ReportAudit) -> bool {
+        match self {
+            Self::Direct => audit.mock.is_none() && audit.procedure.is_none(),
+            Self::Mock(scenario) => audit.mock.map(|trace| trace.scenario) == Some(scenario),
+            Self::Procedure => audit.procedure.is_some(),
+        }
+    }
+}
+
 const PREFIX: &str = "report:";
 
 #[derive(Serialize, Deserialize, Eq, PartialEq)]
@@ -36,6 +55,8 @@ pub struct ReportAudit {
     pub reason: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mock: Option<MockTrace>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub procedure: Option<ReportProcedure>,
 }
 
 fn expected(
@@ -44,7 +65,17 @@ fn expected(
     scope: &Scope,
     nonce: String,
     mock: Option<MockTrace>,
+    procedure: bool,
 ) -> Result<Binding> {
+    let procedure = if procedure {
+        if mock.is_some() || t.goal != SAMPLE_GOAL {
+            return Err(Error::Conflict);
+        }
+        ReportProcedure::check_contract()?;
+        Some(ReportProcedure::reviewed())
+    } else {
+        None
+    };
     let owner: String = c.query_row(
         "SELECT owner FROM configuration WHERE singleton=1",
         [],
@@ -52,9 +83,11 @@ fn expected(
     )?;
     let result = SAMPLE_REPORT.evaluate(&t.goal, mock);
     let identity = json!(["report-agent", owner, t.id, nonce]).to_string();
-    let input = match mock {
-        Some(trace) => json!([t.submission_key, t.goal, trace]),
-        None => json!([t.submission_key, t.goal]),
+    // Preserve the original direct and mock digests byte for byte.
+    let input = match (mock, &procedure) {
+        (_, Some(spec)) => json!([t.submission_key, t.goal, "procedure", spec]),
+        (Some(trace), None) => json!([t.submission_key, t.goal, trace]),
+        (None, None) => json!([t.submission_key, t.goal]),
     }
     .to_string();
     Ok(Binding {
@@ -67,6 +100,7 @@ fn expected(
             agent: digest(identity.as_bytes())[..32].to_owned(),
             proposer: result.proposer.into(),
             mock,
+            procedure,
             policy: SAMPLE_REPORT.policy.into(),
             capability: SAMPLE_REPORT.capability.into(),
             resource: SAMPLE_REPORT.resource.into(),
@@ -83,10 +117,21 @@ pub(super) fn issue(
     c: &Connection,
     id: i64,
     scope: &Scope,
-    scenario: Option<MockScenario>,
+    route: Route,
 ) -> Result<(String, bool)> {
     let nonce = c.query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))?;
-    let record = expected(c, &task(c, id)?, scope, nonce, scenario.map(MockTrace::run))?;
+    let mock = match route {
+        Route::Mock(scenario) => Some(MockTrace::run(scenario)),
+        _ => None,
+    };
+    let record = expected(
+        c,
+        &task(c, id)?,
+        scope,
+        nonce,
+        mock,
+        route == Route::Procedure,
+    )?;
     let wire = serde_json::to_string(&record).map_err(|_| Error::Invalid)?;
     Ok((format!("{PREFIX}{wire}"), record.audit.decision == "allow"))
 }
@@ -104,7 +149,14 @@ pub(super) fn validate(
     binding: &str,
 ) -> Result<ReportAudit> {
     let stored = parse(binding)?;
-    let current = expected(c, t, scope, stored.nonce.clone(), stored.audit.mock)?;
+    let current = expected(
+        c,
+        t,
+        scope,
+        stored.nonce.clone(),
+        stored.audit.mock,
+        stored.audit.procedure.is_some(),
+    )?;
     if stored != current {
         return Err(Error::Conflict);
     }
