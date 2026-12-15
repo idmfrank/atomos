@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**The registry keeps the fixed sample read active and evaluates [record shortfalls](docs/durable-local-tasks.md#offline-shortfall-candidate) offline.** Direct and scripted requests share the registered policy and limits. Step 9d reports bounded stream rejection details and recognizes a final transport marker. Live verification remains unproven. The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
+**The fixed sample read remains the only active registry operation.** [Shortfall interpretation replay](docs/durable-local-tasks.md#shortfall-observation) is offline and has no dispatch path. Direct and scripted requests share the registered policy and limits. Step 9d reports bounded stream rejection details and recognizes a final transport marker. Live verification remains unproven. The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
 
 ## Progress
 
@@ -27,6 +27,8 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 [Offline task attempts](docs/inference-architecture.md#offline-task-attempts) exercise call and cost reservations, simulated send, settlement and one-time delivery. Unknown usage survives cancellation and restart. The accounting fixture creates its own capped store and leaves existing worker, replay and account data unchanged. It has no browser or provider transport.
 
 ## Candidate validation
+
+The observation example builds on the [verified shortfall calculation](https://github.com/idmfrank/atomos/commit/94dfacca50ff84783c7356dd440543e3f147eeaa). Focused offline registry and scorer tests passed. Both replay formats were checked with 40 synthetic cases each, including refusal of mismatched or incomplete replay sets. The primary replay reproduced its original scores. No language route is qualified. The standard local worker excludes the example. No hosted deployment check, external inference or service change was involved.
 
 The offline `count.shortfall@1` candidate builds on [the merged report registry](https://github.com/idmfrank/atomos/commit/de0fbfa27eadedee85662e9bb82e2dc501741572). The focused registry tests and synthetic example passed for partial and full recovery, uncertain overlap, inconsistent totals and compound-action refusal. The normal local worker build excludes the example. The local task, browser and isolation fixtures passed with `bash scripts/test-local-tasks.sh`. No hosted checks, model calls or deployment were performed.
 

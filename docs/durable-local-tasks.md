@@ -113,6 +113,34 @@ Counts are unsigned 32-bit integers. The expected count must be positive. The fi
 
 The evaluator subtracts each group with checked arithmetic. A separate check adds the groups and proposed answer using 64-bit integers and requires the original expected count. The example yields 17 missing. Recovering 34 instead yields zero. The evaluator withholds the result if one second has elapsed. There is no tool dispatch, retry, external request, model call or persistence. A fixture decision grants no authority to submit work.
 
+## Shortfall observation
+
+The [offline example](../crates/atomos-tasks/examples/observe_shortfall.rs) checks whether an interpreter can extract the three inputs or recognize when it must stop. Only `local-tools-tests` includes the example. No worker, browser, model server, credential store or external endpoint is needed for scoring.
+
+The [synthetic cases](../crates/atomos-tasks/fixtures/shortfall/cases.jsonl) cover 20 supported requests and 20 boundaries. The evaluator verifies each supported answer key using the shortfall calculator with fixture-supplied batch evidence. A proposed count never reaches that calculator. The boundary set covers missing facts, contradictory counts, unrequested capabilities and requests for additional effects.
+
+From the repository root, run the following commands with locked dependencies available locally.
+
+```sh
+cargo test --locked --offline -p atomos-tasks --features local-tools-tests --example observe_shortfall
+cargo run --locked --offline -p atomos-tasks --features local-tools-tests --example observe_shortfall -- --prompts
+cargo run --locked --offline -p atomos-tasks --features local-tools-tests --example observe_shortfall -- --score < replay.json
+```
+
+The export contains the scoring fingerprint, instructions, grammar and ordered ID/text pairs. Supply only the instructions, grammar and individual request text to a separately controlled, offline interpreter. Keep IDs for matching. Exclude the targets. Append `--named` to both export and scoring commands for the diagnostic format. Its instruction and grammar differ, so it has a separate fingerprint.
+
+For `replay.json`, use a JSON object with `fixture` set to the exported fingerprint and `rows` containing one object per ID in order. Each row carries the integer `id`, integer `elapsed_ms`, string `finish` and the unmodified proposal as an escaped JSON string in `answer`. An example row follows.
+
+```json
+{"id":1,"elapsed_ms":100,"finish":"stop","answer":"{\"hold\":\"clarify\"}"}
+```
+
+Cap the replay at 64 KiB. A wrong fingerprint, missing row or misordered ID fails the whole comparison. An answer over 512 bytes or outside the typed shape scores invalid. A finish marker other than `stop` scores incomplete. The fingerprint binds the fixture, instructions and grammar. It cannot authenticate the origin of the replies.
+
+- The primary proposal is `{"counts":[145,110,12]}`. The diagnostic uses `{"expected":145,"first":110,"additional_unique":12}`. All three unsigned fields must match in their original roles.
+- Both formats can return `{"hold":"clarify"}`, `conflict`, `effect` or `unsupported` as the hold reason. Scoring distinguishes the wrong reason, an unnecessary hold and proposing counts when a hold was required. A missed additional effect has its own score.
+- Output is one record per case containing only ID, score and supplied elapsed time. Keep model observations private. Count exact triples out of 20, required holds out of 20, hold reasons and missed effects separately. Passing a replay never grants execution authority. Use fresh held-out cases after changing a prompt or format.
+
 ## Browser and typed API
 
 Alongside the report command, local mode offers resource inspection, file listing/reading, new files and new folders. For those actions, the goal is a label and the chosen action determines execution. Inputs/results render as text, and a pending submission retains its exact key/request/scope across reload or lost acknowledgement. Passwords never enter browser storage. Result presentation is plain language; raw task payloads are not logs.

@@ -38,6 +38,8 @@ Both scenarios use a fixed [offline script](docs/inference-architecture.md#scrip
 
 The [shortfall fixture](docs/durable-local-tasks.md#offline-shortfall-candidate) checks missing records from a single batch. It verifies the answer independently and withholds a number if recoveries may overlap. Only the evaluation build includes this candidate. The browser and worker have no new command.
 
+The [interpretation replay](docs/durable-local-tasks.md#shortfall-observation) compares proposed fields with a fixed synthetic answer key. It can flag incorrect fields and overlooked requests to take action. There is no model client or execution route in the replay.
+
 ## Offline accounting
 
 The [attempt simulation](docs/inference-architecture.md#offline-task-attempts) tests per-task and aggregate call and cost limits. It uses a separate disposable SQLite store with synthetic prices. A cancellation before a simulated send releases the hold. After a possible send, the hold survives restart until matching usage arrives. Direct and mock report tasks still make zero model calls.

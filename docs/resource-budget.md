@@ -27,6 +27,7 @@ bash scripts/test-task-service.sh
 bash scripts/test-web.sh
 bash scripts/test-tools.sh
 bash scripts/test-local-tasks.sh
+cargo test --locked --offline -p atomos-tasks --features local-tools-tests --example observe_shortfall
 bash scripts/benchmark-local-tasks.sh
 bash scripts/benchmark-tools.sh
 bash scripts/benchmark-tasks.sh
