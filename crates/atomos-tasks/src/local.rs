@@ -30,6 +30,8 @@ use std::{
 mod registry;
 mod report;
 mod scripted;
+#[cfg(feature = "local-tools-tests")]
+pub use registry::shortfall;
 pub use report::ReportAudit;
 pub use scripted::{MockScenario, MockTrace};
 

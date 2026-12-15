@@ -22,5 +22,9 @@ name = "local_transport_fixture"
 required-features = ["local-tools-tests"]
 
 [[example]]
+name = "shortfall_fixture"
+required-features = ["local-tools-tests"]
+
+[[example]]
 name = "local_task_bench"
 required-features = ["local-tools"]

@@ -23,6 +23,10 @@ The offline demonstration verifies a useful task with provider credentials absen
 | 9 | Optional live qualification | With separate owner authorization, qualify the fixed synthetic request one decision at a time. Record request reference, outcome and usage status. |
 | 10 | Approved reasoning with a tool | Authorize the whole exchange. Check the proposal locally and approve the exact evidence before any follow-up. Verify the answer against the fixture. |
 
+## Local capability evaluation
+
+The [shortfall candidate](durable-local-tasks.md#offline-shortfall-candidate) exercises checked counts independently of the provider stages. Next, compare proposed interpretations with confirmed fields offline, including missing evidence and additional effects. Keep dispatch disabled during that comparison.
+
 ## Immediate next step
 
 Step 9 begins with [offline review](owner-auth.md#offline-qualification-review). Use [focused local checks](resource-budget.md#offline-checks) for the affected components. Keep [backup, restore, promotion and rollback](lan-web.md#release-and-recovery) as release checks.

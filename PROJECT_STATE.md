@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**The local capability registry covers the fixed sample report read.** Direct and scripted requests share the registered policy and limits. Step 9d reports bounded stream rejection details and recognizes a final transport marker. Live verification remains unproven. The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
+**The registry keeps the fixed sample read active and evaluates [record shortfalls](docs/durable-local-tasks.md#offline-shortfall-candidate) offline.** Direct and scripted requests share the registered policy and limits. Step 9d reports bounded stream rejection details and recognizes a final transport marker. Live verification remains unproven. The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
 
 ## Progress
 
@@ -27,6 +27,8 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 [Offline task attempts](docs/inference-architecture.md#offline-task-attempts) exercise call and cost reservations, simulated send, settlement and one-time delivery. Unknown usage survives cancellation and restart. The accounting fixture creates its own capped store and leaves existing worker, replay and account data unchanged. It has no browser or provider transport.
 
 ## Candidate validation
+
+The offline `count.shortfall@1` candidate builds on [the merged report registry](https://github.com/idmfrank/atomos/commit/de0fbfa27eadedee85662e9bb82e2dc501741572). The focused registry tests and synthetic example passed for partial and full recovery, uncertain overlap, inconsistent totals and compound-action refusal. The normal local worker build excludes the example. The local task, browser and isolation fixtures passed with `bash scripts/test-local-tasks.sh`. No hosted checks, model calls or deployment were performed.
 
 The [report registry](docs/durable-local-tasks.md#report-identity-and-policy) was compared offline with the policy at [9cb3c1a](https://github.com/idmfrank/atomos/commit/9cb3c1aa91c8146fc6dfde59d09789e66481698e) using identical synthetic task, scope and nonce inputs. Stored bindings matched for 21 direct and scripted cases. After integration, `bash scripts/test-local-tasks.sh` passed the focused worker, browser and process isolation fixtures. This change adds no provider access or new action. No hosted deployment check or live inference was run.
 

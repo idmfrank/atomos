@@ -1,6 +1,10 @@
 //! Closed, worker-owned capabilities. No configuration or model can register a tool.
 use super::{MockTrace, Request, LOCAL_DEADLINE_MS};
 
+// Evaluation builds only. This candidate has no worker request variant.
+#[cfg(feature = "local-tools-tests")]
+pub mod shortfall;
+
 /// report.sample.status@1 keeps the existing on-disk policy and audit vocabulary.
 pub(super) const SAMPLE_REPORT: ReportCapability = ReportCapability {
     policy: "sample-read-v1",
