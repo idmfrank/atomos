@@ -110,4 +110,4 @@ The corpus is proposed. Freeze new, unseen requests separately when qualifying a
 
 ## Next implementation
 
-Exercise a [versioned procedure](agent-roadmap.md#immediate-next-step) using the fixed report. Project memory cannot authorize execution. Preserve existing stores and all outstanding accounting.
+The [versioned procedure](ssh-workspace.md#reusable-procedure) covers on-demand use only. Complete A10 with [scheduling and recovery](agent-roadmap.md#immediate-next-step), including duplicate triggers and persistent exceptions. Project memory cannot authorize execution. Preserve existing stores and all outstanding accounting.

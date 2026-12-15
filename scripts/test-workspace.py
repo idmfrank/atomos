@@ -95,6 +95,51 @@ class WorkspaceCase(unittest.TestCase):
         self.key = "2" * 32
         self.assertEqual(self.request("result"), {"state": "missing"})
 
+    def test_procedure_restart_and_explicit_reuse(self):
+        spec = dict(name="check_sample_report", version=1, report="sample_report")
+        run = self.frame("run", procedure=spec)
+        self.assertEqual(self.invoke("--request", run)["id"], 1)
+        summary = dict(state="completed", id=1, dispatches=1, route="local",
+                       model_calls=0, procedure=spec)
+        self.assertEqual(self.completed(), summary)
+        self.assertEqual(self.memory("recall"), {"state": "empty", "generation": 0})
+        fact = self.memory("remember", key=self.key, generation=0)
+        edit = self.memory("correct", revision=fact["revision"], assessment="resolved")
+        self.invoke("--request", self.frame("submit"), success=False)
+        self.key = "2" * 32
+        self.invoke("--request", self.frame("run", procedure=spec))
+        self.assertEqual(self.completed(), dict(summary, id=2))
+        report = dict(status="Failed", evidence="Expected 12 records, received 9.")
+        self.assertEqual(self.request("result"), dict(summary, id=2, report=report))
+        self.stop(self.server)
+        (self.work / "files/sample-report.txt").unlink()
+        self.assertEqual(self.start(), self.scope)
+        self.key = "1" * 32
+        self.assertEqual(self.invoke("--request", run), summary)
+        self.assertEqual(self.request("result"), dict(summary, report=report))
+        self.assertEqual(self.request("cancel"), summary)
+        self.assertEqual(self.memory("recall"), edit)
+        self.assertEqual(self.request("status"), summary)
+
+    def test_procedure_refuses_substitution(self):
+        spec = dict(name="check_sample_report", version=1, report="sample_report")
+        run = self.frame("run", procedure=spec)
+        for bad in (dict(spec, version=0), dict(spec, version=2), dict(spec, version="1"),
+                    dict(spec, report="other"), dict(spec, report=1), dict(spec, name="run"),
+                    dict(spec, max_dispatches=2), dict(spec, policy="other"), {},
+                    list(spec.values()), None):
+            self.invoke("--request", self.frame("run", procedure=bad), success=False)
+        for bad in (self.frame("run"), self.frame("submit", procedure=spec),
+                    self.frame("run", procedure=spec, scope="other"),
+                    self.frame("run", procedure=spec, owner="other"),
+                    self.frame("run", procedure=spec, tool="write"),
+                    run.replace(b'"version": 1', b'"version": 2, "version": 1')):
+            self.invoke("--request", bad, success=False)
+        self.assertEqual(self.request("status"), {"state": "missing"})
+        self.assertEqual(self.request("submit")["id"], 1)
+        self.invoke("--request", run, success=False)
+        self.assertNotIn("procedure", self.completed())
+
     def test_only_a_bound_sample(self):
         frame = self.frame("submit")
         for bad in (self.frame("submit", owner="stranger"), self.frame("submit", id=1),

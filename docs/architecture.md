@@ -11,7 +11,7 @@
 | Workspace command | Accept typed requests and return limited evidence for one project | [Sample workspace](ssh-workspace.md) only |
 | Rust worker | Enforce task identity, limits, intent, execution and verification | [Local library](durable-local-tasks.md) and separate [synthetic supervisor](worker-service.md) |
 | SQLite and FTS5 | Keep tasks and scoped, sourced knowledge across sessions | [Task stores](task-runtime.md) and [graph](amg-architecture.md) implemented separately |
-| Procedures and scheduler | Reuse approved work with no open chat or host model | Planned |
+| Procedures and scheduler | Reuse approved work without a host model | One [on-demand check](ssh-workspace.md#reusable-procedure). Scheduling remains planned. |
 
 SSH authenticates a connection. It cannot prove that a request was approved or that an arbitrary shell command used AtomOS policy. The workspace command limits tool execution to the fixed report and has separate operations for its project assessment. Trusted configuration supplies identity, workspace, executable and limits. Chat suggestions, retrieved facts and tool output cannot set them.
 
@@ -27,7 +27,7 @@ The [registry](durable-local-tasks.md#report-identity-and-policy) matches the wh
 
 ## Learning and persistence
 
-[Project memory](ssh-workspace.md#project-memory) uses a dedicated graph beside the task store. The worker validates a completed direct report and its saved evidence. Graph writes occur after the worker replies. A graph failure cannot repeat the read. On recall, the current project and source must still match. An assessment describes the issue, while the receipt records the original finding.
+[Project memory](ssh-workspace.md#project-memory) uses a dedicated graph beside the task store. The worker validates a completed direct or procedure report and its saved evidence. Graph writes occur after the worker replies. A graph failure cannot repeat the read. On recall, the current project and source must still match. An assessment describes the issue, while the receipt records the original finding.
 
 Use current verified evidence first. Retrieve only relevant project facts, including their source, freshness and corrections. Recheck applicability before reusing a procedure. Keep working context short and avoid storing full transcripts. Separate task receipts, graph claims, procedure versions and unresolved usage. Transactions must end before external work. New retrieved content never extends authority.
 

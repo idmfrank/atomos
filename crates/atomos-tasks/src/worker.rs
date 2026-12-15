@@ -36,10 +36,13 @@ pub enum Command {
     MockReport { key: String, goal: String, scenario: crate::local::MockScenario },
     #[cfg(feature = "local-tools")]
     Result(i64),
-    /// Query only a direct report under the current workspace binding.
+    /// Resolve the compiled report procedure under the current workspace binding.
+    #[cfg(feature = "local-tools")]
+    RunSampleCheck { key: String },
+    /// Query a non-mock report under the current workspace binding.
     #[cfg(feature = "local-tools")]
     ReportByKey { key: String },
-    /// Recheck a completed, direct sample without another tool invocation.
+    /// Recheck a completed, non-mock sample without another tool invocation.
     #[cfg(feature = "local-tools")]
     ReportProof(i64),
     Status(i64),
@@ -102,7 +105,7 @@ impl Handle {
             }
         }
         #[cfg(feature = "local-tools")]
-        if let Command::ReportByKey { key } = &command {
+        if let Command::ReportByKey { key } | Command::RunSampleCheck { key } = &command {
             crate::token(key, 128)?;
         }
         let (tx, rx) = mpsc::sync_channel(1);
@@ -279,7 +282,7 @@ fn command(
     Ok(match c {
         #[cfg(feature = "local-tools")]
         Command::LocalSubmit { .. } | Command::MockReport { .. } | Command::Result(_)
-        | Command::ReportByKey { .. } | Command::ReportProof(_) => return Err(ServiceError::Invalid),
+        | Command::RunSampleCheck { .. } | Command::ReportByKey { .. } | Command::ReportProof(_) => return Err(ServiceError::Invalid),
         Command::Submit { key, goal } => Response::Task(r.submit(&key, &goal, now)?),
         Command::Status(id) => Response::Task(r.get(id)?),
         Command::Actions(id) => Response::Actions(r.actions(id, 0, 32)?),

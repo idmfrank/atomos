@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! Single-owner sample workspace. SSH carries a bounded request, never a worker lifetime.
 use atomos_tasks::{
-    local::{Config, POLICY},
+    local::{Config, ReportProcedure, POLICY, SAMPLE_GOAL as GOAL},
     worker::{Command, Handle, Response, ServiceError, Worker},
     Error, Runtime, State, Task,
 };
@@ -29,7 +29,6 @@ mod project;
 
 const SOCKET: &str = "worker.sock";
 const LIMIT: usize = 1024;
-const GOAL: &str = "Show the status in the sample report.";
 const SAMPLE: &[u8] = include_bytes!("../../../atomos-tools/fixtures/sample-report.txt");
 const RESERVE: u64 = 1 << 20;
 const QUOTA: u64 = 1 << 20;
@@ -103,9 +102,20 @@ struct Query {
 #[serde(rename_all = "snake_case")]
 enum Operation {
     Submit,
+    #[serde(skip)]
+    Run,
     Status,
     Result,
     Cancel,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RunQuery {
+    op: String,
+    scope: String,
+    key: String,
+    procedure: ReportProcedure,
 }
 
 fn task(h: &Handle, c: Command) -> Result<Task> {
@@ -129,12 +139,29 @@ fn sample_key(key: &str) -> Result<String> {
 }
 
 fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
-    let Ok(q) = serde_json::from_slice::<Query>(data) else {
+    let q = if let Ok(q) = serde_json::from_slice::<Query>(data) {
+        q
+    } else if let Ok(run) = serde_json::from_slice::<RunQuery>(data) {
+        // Serde structs also accept positional arrays. Require a named object
+        // while retaining duplicate-field checks on the original bytes.
+        check(
+            run.op == "run"
+                && run.procedure == ReportProcedure::reviewed()
+                && serde_json::from_slice::<Value>(data)?["procedure"].is_object(),
+        )?;
+        Query {
+            op: Operation::Run,
+            scope: run.scope,
+            key: run.key,
+        }
+    } else {
         return project::query(h, scope, data);
     };
     check(q.scope == scope)?;
     let key = sample_key(&q.key)?;
-    let mut t = if matches!(q.op, Operation::Submit) {
+    let mut t = if matches!(q.op, Operation::Run) {
+        task(h, Command::RunSampleCheck { key })?
+    } else if matches!(q.op, Operation::Submit) {
         task(
             h,
             Command::LocalSubmit {
@@ -165,6 +192,9 @@ fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
             State::Failed=>"failed", State::Cancelled=>"cancelled",
         },
         "dispatches":t.dispatches,"model_calls":0,"route":"local"});
+    if let Some(spec) = t.report.as_ref().and_then(|a| a.procedure.as_ref()) {
+        summary["procedure"] = json!(spec);
+    }
     if matches!(q.op, Operation::Result) && t.state == State::Completed {
         let Ok(Response::LocalResult(Some(saved))) = h.request(Command::Result(t.id)) else {
             return Err("missing receipt".into());

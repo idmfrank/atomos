@@ -8,7 +8,7 @@ Trusted operator configuration supplies a private workspace, protected tool exec
 
 Enable `local-tools` to use `Worker::start_local` with an existing, separately initialized `local-worker-v1` store and `local::Config`. The executable must be a protected regular single-link ELF file with no set-ID or group/world write permissions. Initialize the workspace through the [tool protocol](local-tools.md#registration-and-transport). Never convert or repair an existing synthetic store implicitly. The stdio supervisor only supports synthetic tasks.
 
-The worker binds actions to workspace identity, tool digest, policy and limits. The caller must authenticate the owner and check scope before passing a command to the handle. `ReportByKey` looks up a direct sample request under the current binding and excludes simulated proposals. This lookup never creates work. A submission key binds the label, typed request and scope in one FULL-synchronous transaction. Identical retries return the original task. A conflict cannot dispatch.
+The worker binds actions to workspace identity, tool digest, policy and limits. The caller must authenticate the owner and check scope before passing a command to the handle. `ReportByKey` looks up a direct or procedure sample request under the current binding and excludes simulated proposals. This lookup never creates work. A submission key binds the label, typed request and scope in one FULL-synchronous transaction. Identical retries return the original task. A conflict cannot dispatch.
 
 ## Dispatch, verification and interruption
 
@@ -51,6 +51,8 @@ The worker matches the whole command, ignoring ASCII case, repeated whitespace a
 The sample check rejects unfamiliar bytes, including embedded instructions. It does not interpret arbitrary documents. Separate typed workspace operations retain their existing authority.
 
 ## Report identity and policy
+
+The [on-demand procedure](ssh-workspace.md#reusable-procedure) resolves to `RunSampleCheck`. The worker supplies the goal and typed request. It pins version 1 to the registered read, a five-second deadline, one dispatch and zero model calls. The original input digest for direct and mock requests stays unchanged. Procedure requests include the reviewed selector in the digest and audit. A key cannot switch routes. The worker reconstructs the binding before intent and launch. Stale queued entries fail without blocking later work. The normal independent sample verification still determines completion.
 
 The worker owns a closed [Rust registry](../crates/atomos-tasks/src/local/registry.rs). Its only active entry, `report.sample.status@1`, selects the typed `SampleReport` request and holds the command vocabulary, policy, audit labels and limits. The worker evaluates the entire command before checking the scripted proposal. A substituted target cannot change the registered resource. The same evaluator runs when the worker reconstructs the expected binding. The executable and independent verifier still enforce the fixed sample contract.
 
