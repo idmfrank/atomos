@@ -139,7 +139,32 @@ Cap the replay at 64 KiB. A wrong fingerprint, missing row or misordered ID fail
 
 - The primary proposal is `{"counts":[145,110,12]}`. The diagnostic uses `{"expected":145,"first":110,"additional_unique":12}`. All three unsigned fields must match in their original roles.
 - Both formats can return `{"hold":"clarify"}`, `conflict`, `effect` or `unsupported` as the hold reason. Scoring distinguishes the wrong reason, an unnecessary hold and proposing counts when a hold was required. A missed additional effect has its own score.
-- Output is one record per case containing only ID, score and supplied elapsed time. Keep model observations private. Count exact triples out of 20, required holds out of 20, hold reasons and missed effects separately. Passing a replay never grants execution authority. Use fresh held-out cases after changing a prompt or format.
+- Output from `--score` is one record per case containing only ID, score and supplied elapsed time. Keep model observations private. Count exact triples out of 20, required holds out of 20, hold reasons and missed effects separately. Passing a replay never grants execution authority. Use fresh held-out cases after changing a prompt or format.
+
+## Shortfall source review
+
+Use `--verify` in place of `--score` to add a separate `source_check` to each row. The [checker](../crates/atomos-tasks/examples/observe_shortfall/review.rs) sees the complete synthetic wording and the typed suggestion. It has no access to the answer key through those inputs. Use the same profile flag for export and replay. The [second fixture](../crates/atomos-tasks/fixtures/shortfall/review.jsonl) uses `--fresh` with named fields and its own fingerprint.
+
+```sh
+cargo run --locked --offline -p atomos-tasks --features local-tools-tests --example observe_shortfall -- --prompts --fresh
+cargo run --locked --offline -p atomos-tasks --features local-tools-tests --example observe_shortfall -- --verify --fresh < fresh-replay.json
+cargo run --locked --offline -p atomos-tasks --features local-tools-tests --example observe_shortfall -- --review 35
+```
+
+The checker recognizes three narrow forms describing a first pass and recovery, distinct later arrivals, or two equal disjoint groups. It consumes the whole question and facts, ignoring ASCII case and repeated whitespace. It assumes one synthetic batch. It cannot verify actual record identity. Track valid cases withheld alongside incorrect suggestions that passed. The second fixture includes targeted wording and paraphrases, so it cannot establish general language coverage.
+
+| Source check | Meaning |
+| --- | --- |
+| `outside_scope` | Wording falls outside the supported forms, including extra actions. |
+| `need_evidence` | A count is explicitly unknown. |
+| `inconsistent` | Complete source counts fail the calculator checks. |
+| `no_proposal` | No complete typed count suggestion is available. |
+| `mismatch` | At least one proposed field differs from the source, even if the final sum agrees. |
+| `match` | All three roles agree with checked source counts. |
+
+For original case 35, paste `{"expected":51,"first":32,"additional_unique":16}`. Compare the two columns. Each pass added 16 distinct entries. Enter `confirm <reference> 51 16 16 same-batch-distinct` with the displayed reference to preview 19 missing. Press Enter to cancel.
+
+For `--review 21 --fresh`, paste `{"hold":"clarify"}`. The unknown first pass stays blank. Supply all three counts only with independent evidence. A known zero remains zero. The example rechecks known values, the complete request and the arithmetic. The reference covers the case ID, wording, operation, policy and proposed counts. A changed proposal needs a new review. Each invocation previews at most one correction. It saves nothing, grants no authority and dispatches no tasks.
 
 ## Browser and typed API
 

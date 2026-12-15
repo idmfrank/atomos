@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**The fixed sample read remains the only active registry operation.** [Shortfall interpretation replay](docs/durable-local-tasks.md#shortfall-observation) is offline and has no dispatch path. Direct and scripted requests share the registered policy and limits. Step 9d reports bounded stream rejection details and recognizes a final transport marker. Live verification remains unproven. The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
+**The fixed sample read remains the only active registry operation.** [Shortfall replay and correction](docs/durable-local-tasks.md#shortfall-source-review) are offline exercises with no dispatch path. Direct and scripted requests share the registered policy and limits. Step 9d reports bounded stream rejection details and recognizes a final transport marker. Live verification remains unproven. The [roadmap](docs/agent-roadmap.md) defines the order of work. The [MVP contract](docs/mvp-contract.md) defines the broader release criteria.
 
 ## Progress
 
@@ -27,6 +27,8 @@ Synthetic and local stores have separate policies. Explicitly initialize local m
 [Offline task attempts](docs/inference-architecture.md#offline-task-attempts) exercise call and cost reservations, simulated send, settlement and one-time delivery. Unknown usage survives cancellation and restart. The accounting fixture creates its own capped store and leaves existing worker, replay and account data unchanged. It has no browser or provider transport.
 
 ## Candidate validation
+
+The [merged observation example](https://github.com/idmfrank/atomos/commit/d9ee1e64c7d2664d7e57df0d3b2d5b6b91e2b2b0) is the baseline for source review. Focused offline example and registry tests passed. Both original replays reproduced their scores byte for byte. A separate 40-case synthetic replay exposed limited wording coverage. Interactive checks covered double counting, missing values, stale edits, conflicting totals and extra actions. Keep language routing disabled. No hosted deployment checks, external inference or service changes were needed.
 
 The observation example builds on the [verified shortfall calculation](https://github.com/idmfrank/atomos/commit/94dfacca50ff84783c7356dd440543e3f147eeaa). Focused offline registry and scorer tests passed. Both replay formats were checked with 40 synthetic cases each, including refusal of mismatched or incomplete replay sets. The primary replay reproduced its original scores. No language route is qualified. The standard local worker excludes the example. No hosted deployment check, external inference or service change was involved.
 

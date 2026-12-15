@@ -5,16 +5,26 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::io::{self, Read};
 
+#[path = "observe_shortfall/review.rs"]
+mod review;
+
+const FRESH_CASES: &str = include_str!("../fixtures/shortfall/review.jsonl");
 const CASES: &str = include_str!("../fixtures/shortfall/cases.jsonl");
 const PRIMARY: Profile = Profile {
+    cases: CASES,
     prompt: include_str!("../fixtures/shortfall/prompt.txt"),
     grammar: include_str!("../fixtures/shortfall/proposal.gbnf"),
     named: false,
 };
 const DIAGNOSTIC: Profile = Profile {
+    cases: CASES,
     prompt: include_str!("../fixtures/shortfall/named.txt"),
     grammar: include_str!("../fixtures/shortfall/named.gbnf"),
     named: true,
+};
+const FRESH: Profile = Profile {
+    cases: FRESH_CASES,
+    ..DIAGNOSTIC
 };
 const MAX_REPLAY: u64 = 64 * 1024;
 
@@ -80,6 +90,7 @@ enum Score {
 }
 
 struct Profile {
+    cases: &'static str,
     prompt: &'static str,
     grammar: &'static str,
     named: bool,
@@ -87,7 +98,7 @@ struct Profile {
 
 impl Profile {
     fn fingerprint(&self) -> String {
-        digest(format!("{CASES}\0{}\0{}", self.prompt, self.grammar).as_bytes())
+        digest(format!("{}\0{}\0{}", self.cases, self.prompt, self.grammar).as_bytes())
     }
 
     fn parse(&self, answer: &str) -> Option<Proposal> {
@@ -120,8 +131,9 @@ impl Profile {
     }
 }
 
-fn fixtures() -> Vec<Case> {
-    let cases: Vec<Case> = CASES
+fn fixtures(profile: &Profile) -> Vec<Case> {
+    let cases: Vec<Case> = profile
+        .cases
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
@@ -192,14 +204,25 @@ fn compare(profile: &Profile, cases: &[Case], replay: &Replay) -> Result<Vec<Sco
 }
 
 fn main() -> Result<(), &'static str> {
-    let cases = fixtures();
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let (command, profile) = match args.as_slice() {
-        [cmd] => (cmd, &PRIMARY),
-        [cmd, flag] if flag == "--named" => (cmd, &DIAGNOSTIC),
-        _ => return Err("use --prompts or --score, optionally followed by --named"),
+    let (args, profile) = match args.as_slice() {
+        [rest @ .., flag] if flag == "--named" => (rest, &DIAGNOSTIC),
+        [rest @ .., flag] if flag == "--fresh" => (rest, &FRESH),
+        _ => (args.as_slice(), &PRIMARY),
     };
-    match command.as_str() {
+    let cases = fixtures(profile);
+    let command = match args {
+        [command, id] if command == "--review" => {
+            let id: u32 = id.parse().map_err(|_| "expected a case ID")?;
+            let case = cases.iter().find(|c| c.id == id).ok_or("unknown ID")?;
+            return review::preview(id, &case.text);
+        }
+        [command] => command.as_str(),
+        _ => return Err(
+            "use --prompts, --score, --verify or --review ID, optionally with --named or --fresh",
+        ),
+    };
+    match command {
         "--prompts" => {
             let requests: Vec<_> = cases
                 .iter()
@@ -213,7 +236,7 @@ fn main() -> Result<(), &'static str> {
                 })
             );
         }
-        "--score" => {
+        "--score" | "--verify" => {
             let mut buf = Vec::new();
             io::stdin()
                 .take(MAX_REPLAY + 1)
@@ -224,14 +247,27 @@ fn main() -> Result<(), &'static str> {
             }
             let replay: Replay = serde_json::from_slice(&buf).map_err(|_| "invalid replay")?;
             let scores = compare(profile, &cases, &replay)?;
-            for (row, grade) in replay.rows.iter().zip(scores) {
+            for ((case, row), grade) in cases.iter().zip(&replay.rows).zip(scores) {
+                if command == "--verify" {
+                    let proposal = if row.finish == "stop" {
+                        profile.parse(&row.answer)
+                    } else {
+                        None
+                    };
+                    let check = review::check(&case.text, proposal);
+                    println!(
+                        "{}",
+                        json!({"id":row.id, "score":grade, "source_check":check, "elapsed_ms":row.elapsed_ms})
+                    );
+                    continue;
+                }
                 println!(
                     "{}",
                     json!({"id":row.id, "score":grade, "elapsed_ms":row.elapsed_ms})
                 );
             }
         }
-        _ => return Err("use --prompts or --score"),
+        _ => return Err("unknown observation command"),
     }
     Ok(())
 }
@@ -319,7 +355,7 @@ mod tests {
 
     #[test]
     fn complete_ordered_fixture_required_before_any_scores() {
-        let cases = fixtures();
+        let cases = fixtures(&PRIMARY);
         let mut replay = Replay {
             fixture: PRIMARY.fingerprint(),
             rows: cases

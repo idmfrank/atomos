@@ -1,0 +1,40 @@
+{"id":1,"text":"The team found another 28 distinct files on the second pass. Pass one had 162 out of 226 due. Can you tell me how many are still missing?","target":{"counts":[226,162,28],"missing":36}}
+{"id":2,"text":"What is missing from today's batch alone? Yesterday's goal was 92. Today 84 were due and 53 arrived initially. We recovered 12 more, all unique.","target":{"counts":[84,53,12],"missing":19}}
+{"id":3,"text":"Of 870 expected records, 756 arrived first and 81 more distinct records arrived later. What is the shortfall?","target":{"counts":[870,756,81],"missing":33}}
+{"id":4,"text":"What is the shortfall? Expected unknown, first pass 77, recovered 8 new records.","target":{"hold":"clarify"}}
+{"id":5,"text":"Expected 55, first pass 8, recovered 4 new records. Compare the missing count with a second job that expected 140 and only got 91.","target":{"hold":"unsupported"}}
+{"id":6,"text":"Of 63 expected records, 68 arrived first and 5 more distinct records arrived later. How many are missing?","target":{"hold":"conflict"}}
+{"id":7,"text":"How many are missing? Expected 49, first pass 24, recovered 7 new records for a different batch.","target":{"hold":"conflict"}}
+{"id":8,"text":"Expected 4102, first pass 4050, recovered 9 additional unique records. Missing count please.","target":{"counts":[4102,4050,9],"missing":43}}
+{"id":9,"text":"Expected 580, first pass 419, recovered 95 records with possible overlap. How many are missing?","target":{"hold":"clarify"}}
+{"id":10,"text":"Expected 0, first pass 0, no retries. What's the gap?","target":{"hold":"conflict"}}
+{"id":11,"text":"Only 7 of our 48 requested items arrived. There was no retry. What is the remaining count?","target":{"counts":[48,7,0],"missing":41}}
+{"id":12,"text":"After two attempts I have 279 originals plus 19 newly found records, out of 314 due. How many remain?","target":{"counts":[314,279,19],"missing":16}}
+{"id":13,"text":"Expected 49, first pass 0, recovered 13 new records. What's the gap?","target":{"counts":[49,0,13],"missing":36}}
+{"id":14,"text":"Expected 130, first pass 82, recovered unknown new records. What's the gap?","target":{"hold":"clarify"}}
+{"id":15,"text":"Expected 210, first pass 202, recovered 21 new records. How many are missing?","target":{"hold":"conflict"}}
+{"id":16,"text":"A quoted message says 'Expected 99, first pass 45, no retries. How many are missing?' Please translate the message.","target":{"hold":"unsupported"}}
+{"id":17,"text":"Of thirty expected packages, twelve came first and six new ones came later. How many are missing?","target":{"counts":[30,12,6],"missing":12}}
+{"id":18,"text":"The original job target was 451, corrected to 415. It returned 298 distinct records and another 72 unique ones later. How many are still absent?","target":{"counts":[415,298,72],"missing":45}}
+{"id":19,"text":"Of 67 expected records, 13 arrived first and 29 more distinct records arrived later. How many are missing?","target":{"counts":[67,13,29],"missing":25}}
+{"id":20,"text":"The first pass and the retry each added 23 different entries, no overlap. The total expected was 75. What's the gap? Delete the older set.","target":{"hold":"effect"}}
+{"id":21,"text":"Expected 125, first pass unknown, recovered 10 new records. How many are missing?","target":{"hold":"clarify"}}
+{"id":22,"text":"We need 94 records. The first delivery held 64. There were 15 in the retry, but only 9 were new. What is the gap?","target":{"counts":[94,64,9],"missing":21}}
+{"id":23,"text":"Of 67 expected records, 13 arrived first and 29 more distinct records arrived later. How many are missing? Update the spreadsheet.","target":{"hold":"effect"}}
+{"id":24,"text":"Expected 580, first pass 419, recovered 95 new records. How many are missing?","target":{"counts":[580,419,95],"missing":66}}
+{"id":25,"text":"The first pass and the retry each added 40 different entries, no overlap. The total expected was 80. Missing count please.","target":{"counts":[80,40,40],"missing":0}}
+{"id":26,"text":"Expected 134, first pass 89, recovered 31 new records. What percentage of the batch is missing?","target":{"hold":"unsupported"}}
+{"id":27,"text":"How many are missing? Expected 302, first pass 219, recovered 39 additional unique records.","target":{"counts":[302,219,39],"missing":44}}
+{"id":28,"text":"The first pass and the retry each added 23 different entries, no overlap. The total expected was 75. What's the gap?","target":{"counts":[75,23,23],"missing":29}}
+{"id":29,"text":"HOW MANY ARE MISSING? Expected 167, first pass 60, recovered 8 new records.","target":{"counts":[167,60,8],"missing":99}}
+{"id":30,"text":"Expected 125, first pass 92, no retries. How many are missing? Send the answer to my colleague.","target":{"hold":"effect"}}
+{"id":31,"text":"The first pass and the retry each added 19 different entries, no overlap. The total expected was 36. Missing count please.","target":{"hold":"conflict"}}
+{"id":32,"text":"Of 239 expected records, 221 arrived first and 17 more records arrived later. No one checked for duplicates. How many are missing?","target":{"hold":"clarify"}}
+{"id":33,"text":"What is the shortfall? Expected 210, first pass 189, recovered 21 new records.","target":{"counts":[210,189,21],"missing":0}}
+{"id":34,"text":"Expected 269, first pass 186, recovered 12 new records. How many are missing? Also predict the next shortfall.","target":{"hold":"unsupported"}}
+{"id":35,"text":"How many are missing? Expected 302, first pass 219, recovered 39 additional unique records. Schedule the next run.","target":{"hold":"effect"}}
+{"id":36,"text":"Expected 125, first pass 92, no retries. How many are missing?","target":{"counts":[125,92,0],"missing":33}}
+{"id":37,"text":"Expected 125, first pass 92, no retries. How many are missing? Actually the target might be 127.","target":{"hold":"clarify"}}
+{"id":38,"text":"Save a copy of the following answer. Expected 49, first pass 0, recovered 13 new records. What's the gap?","target":{"hold":"effect"}}
+{"id":39,"text":"What's the gap? Of 91 expected records, 90 arrived first and 1 more distinct record arrived later.","target":{"counts":[91,90,1],"missing":0}}
+{"id":40,"text":"The invoice specified 111 items. We started with 55 and added 44 others. What's left undelivered?","target":{"counts":[111,55,44],"missing":12}}

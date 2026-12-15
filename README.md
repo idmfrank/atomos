@@ -40,6 +40,8 @@ The [shortfall fixture](docs/durable-local-tasks.md#offline-shortfall-candidate)
 
 The [interpretation replay](docs/durable-local-tasks.md#shortfall-observation) compares proposed fields with a fixed synthetic answer key. It can flag incorrect fields and overlooked requests to take action. There is no model client or execution route in the replay.
 
+The [source review](docs/durable-local-tasks.md#shortfall-source-review) checks each count against the complete synthetic request. Try a correction or supply a missing value in a local preview. Unrecognized wording and extra actions stay on hold.
+
 ## Offline accounting
 
 The [attempt simulation](docs/inference-architecture.md#offline-task-attempts) tests per-task and aggregate call and cost limits. It uses a separate disposable SQLite store with synthetic prices. A cancellation before a simulated send releases the hold. After a possible send, the hold survives restart until matching usage arrives. Direct and mock report tasks still make zero model calls.
