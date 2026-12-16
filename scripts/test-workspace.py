@@ -356,6 +356,123 @@ class WorkspaceCase(unittest.TestCase):
         finally:
             conn.close()
 
+    def learn(self, op, success=True, **fields):
+        return self.memory("learning", success, action=dict(op=op, **fields))
+
+    def run_report(self):
+        spec = dict(name="check_sample_report", version=1, report="sample_report")
+        self.memory("run", key=self.key, procedure=spec)
+        return self.completed()
+
+    def test_learning_requires_verified_procedure(self):
+        empty = {"state": "empty", "generation": 0}
+        self.assertEqual(self.learn("review"), empty)
+        proposal = dict(op="propose", key=self.key, generation=0)
+        self.memory("learning", False, action=proposal)
+        self.request("submit")
+        self.completed()
+        self.memory("learning", False, action=proposal)
+        self.learn("summary", False, key=self.key)
+        self.key = "2" * 32
+        self.run_report()
+        proposal["key"] = self.key
+        self.memory("learning", False, scope="0" * 64, action=proposal)
+        for extra in (dict(approve=True), dict(expected=12), dict(task=1),
+                      dict(command="run"), dict(source="verified"), dict(generation=9)):
+            self.memory("learning", False, action=dict(proposal, **extra))
+        self.assertEqual(self.learn("review"), empty)
+        self.assertEqual(self.request("status")["dispatches"], 1)
+
+    def test_learning_review_activate_and_rollback(self):
+        original = self.run_report()
+        baseline = self.request("result")
+        plain = baseline["report"]
+        detailed = dict(plain, missing_records=3)
+        self.assertEqual(self.learn("summary", key=self.key)["report"], plain)
+        candidate = self.learn("propose", key=self.key, generation=0)
+        self.assertEqual(candidate, dict(state="pending", revision=1,
+                                         baseline=plain, candidate=detailed))
+        self.learn("propose", False, key=self.key, generation=0)
+        self.assertEqual(self.learn("summary", key=self.key)["applied"], False)
+        self.stop(self.server)
+        self.assertEqual(self.start(), self.scope)
+        review = self.learn("review")
+        self.assertEqual(review["source"]["task"], original["id"])
+        self.assertEqual(review["evaluation"], dict(metric="exact_report_with_shortfall_when_applicable",
+                                                    cases=12, baseline=8, candidate=12))
+        self.assertNotIn(self.key, json.dumps(review))
+        self.assertEqual(review["baseline"], plain)
+        self.assertEqual(review["candidate"], detailed)
+        token = review["review_digest"]
+        self.learn("approve", False, revision=1, review_digest="wrong")
+        self.learn("approve", False, revision=2, review_digest=token)
+        self.learn("rollback", False, revision=1)
+        self.assertEqual(self.learn("approve", revision=1, review_digest=token),
+                         dict(state="active", revision=2))
+        self.learn("approve", False, revision=1, review_digest=token)
+        self.learn("reject", False, revision=2)
+        self.stop(self.server)
+        self.assertEqual(self.start(), self.scope)
+        self.assertEqual(self.learn("review")["state"], "active")
+        self.assertEqual(self.learn("summary", key=self.key),
+                         dict(task=original["id"], report=detailed, applied=True, model_calls=0))
+        self.assertEqual(self.request("result"), baseline)
+        self.assertEqual(self.request("status"), original)
+        self.key = "2" * 32
+        second = self.run_report()
+        self.assertEqual(self.learn("summary", key=self.key),
+                         dict(task=second["id"], report=detailed, applied=True, model_calls=0))
+        self.learn("rollback", False, revision=1)
+        self.assertEqual(self.learn("rollback", revision=2), dict(state="rolled_back", revision=3))
+        self.assertEqual(self.learn("summary", key=self.key)["report"], plain)
+        self.learn("approve", False, revision=3, review_digest=token)
+        self.learn("forget", False, revision=2)
+        self.assertEqual(self.learn("forget", revision=3), dict(state="empty", generation=3))
+        self.indexes(dict(assertion=0, source=0, fact_search=0, failed=0, resolved=0))
+        self.learn("propose", False, key=self.key, generation=0)
+        self.assertEqual(self.request("status"), second)
+
+    def test_learning_rejection_forgetting_and_assessment(self):
+        self.run_report()
+        self.learn("propose", key=self.key, generation=0)
+        token = self.learn("review")["review_digest"]
+        self.assertEqual(self.learn("reject", revision=1), dict(state="rejected", revision=2))
+        self.learn("approve", False, revision=2, review_digest=token)
+        self.assertFalse(self.learn("summary", key=self.key)["applied"])
+        self.learn("forget", revision=2)
+        self.learn("propose", key=self.key, generation=2)
+        self.learn("approve", False, revision=3, review_digest=token)
+        self.learn("approve", revision=3, review_digest=self.learn("review")["review_digest"])
+        fact = self.memory("remember", key=self.key, generation=4)
+        corrected = self.memory("correct", revision=fact["revision"], assessment="resolved")
+        self.learn("forget", revision=4)
+        self.stop(self.server)
+        self.assertEqual(self.start(), self.scope)
+        self.assertEqual(self.learn("review"), dict(state="empty", generation=6))
+        self.assertEqual(self.memory("recall"), corrected)
+        self.assertFalse(self.learn("summary", key=self.key)["applied"])
+        self.assertEqual(self.request("result")["report"]["status"], "Failed")
+
+    def test_learning_rechecks_original_proof(self):
+        self.run_report()
+        self.learn("propose", key=self.key, generation=0)
+        self.learn("approve", revision=1, review_digest=self.learn("review")["review_digest"])
+        self.key = "2" * 32
+        self.run_report()
+        self.stop(self.server)
+        db = sqlite3.connect(self.work / "tasks/tasks.db")
+        self.addCleanup(db.close)
+        with db:
+            db.execute("UPDATE local_receipt SET output='{}' WHERE action_id="
+                       "(SELECT min(action_id) FROM local_receipt)")
+        self.assertEqual(self.start(), self.scope)
+        self.assertEqual(self.learn("review"), dict(state="blocked", revision=2))
+        self.learn("summary", False, key=self.key)
+        self.assertEqual(self.request("result")["dispatches"], 1)
+        self.learn("rollback", revision=2)
+        self.assertFalse(self.learn("summary", key=self.key)["applied"])
+        self.assertEqual(self.learn("forget", revision=3), dict(state="empty", generation=3))
+
     def test_project_memory_lifecycle(self):
         empty = self.memory("recall")
         self.assertEqual(empty, {"state": "empty", "generation": 0})

@@ -30,6 +30,8 @@ The [registry](durable-local-tasks.md#report-identity-and-policy) matches the wh
 
 [Project memory](ssh-workspace.md#project-memory) uses a dedicated graph beside the task store. The worker validates a completed direct or procedure report and its saved evidence. Graph writes occur after the worker replies. A graph failure cannot repeat the read. On recall, the current project and source must still match. An assessment describes the issue, while the receipt records the original finding.
 
+[Outcome learning](ssh-workspace.md#learning-from-a-verified-outcome) uses the existing command and graph. One compiled rule can add a missing count to an explicitly requested local summary. A fresh proof must match the approved source before use. The selected target also needs its own proof. The rule cannot enter the execution registry or alter the underlying result.
+
 Use current verified evidence first. Retrieve only relevant project facts, including their source, freshness and corrections. Recheck applicability before reusing a procedure. Keep working context short and avoid storing full transcripts. Separate task receipts, graph claims, procedure versions and unresolved usage. Transactions must end before external work. New retrieved content never extends authority.
 
 ## Boundaries

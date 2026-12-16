@@ -24,11 +24,11 @@ A second authorized session can recover the last verified result and project con
 | 14a | [Named project notes](project-memory.md) | Create a private project and reopen it from a fresh session. Reject foreign scopes, stale writes and replay after forgetting. |
 | 14b | [Decisions and unfinished work](project-memory.md#decisions-and-unfinished-work) | Track a decision with its reason and source. List open items separately and require an explicit change to close or reopen one. |
 | 14c | [Session handoff](project-memory.md#session-handoff) | Recover selected decisions, open items and the next action in a bounded summary. Flag stale evidence and exclude forgotten content. |
-| 14d | Learning from verified outcomes | Propose sourced improvements, test on held-out tasks and require review before promotion. Support rollback and forgetting. |
+| 14d | [Learning from verified outcomes](ssh-workspace.md#learning-from-a-verified-outcome) | Propose sourced improvements, test on held-out tasks and require review before promotion. Support rollback and forgetting. |
 
 ## Immediate next step
 
-Step 13 remains deferred. Try the session handoff across authorized sessions. For Step 14d, start with one proposed improvement tied to a verified outcome. Compare it against the existing procedure on independent cases. Require owner review and support rejection, rollback and forgetting. A project record alone cannot qualify an improvement or authorize execution.
+Step 13 remains deferred. Review the first proposed summary change in an isolated sample workspace. Check the retained receipt, independent examples, rejection, rollback and forgetting before considering installation. Keep any broader learning or execution change subject to separate review and the [release gates](mvp-contract.md#acceptance-gates).
 
 ## Regression and release gates
 

@@ -18,6 +18,10 @@ The [structured record commands](project-memory.md#decisions-and-unfinished-work
 
 A dedicated graph subject stores one selection using only decision and work revision numbers and the proposed next revision. The [handoff](project-memory.md#session-handoff) resolves those numbers against the current per-subject indexes under the project command lock. It reads no history. A correction or deletion removes the old revision from the current index. No saved copy of a key, source or record body can reappear through this selection. Numeric references may remain until the selection history is cleared. A stale backup could restore both a record and a selection. Review them before reuse.
 
+## Reviewed improvement
+
+The [sample outcome proposal](ssh-workspace.md#learning-from-a-verified-outcome) occupies its own predicate on the sample subject. An empty slot uses the graph generation. Subsequent transitions and deletion require the current revision. The source is a verified procedure receipt, independent of the owner assessment. Forgetting either property does not delete the other. The project handoff cannot reference or approve this rule.
+
 ## Project assessment
 
 Each new sample workspace initializes its own graph. One subject and predicate hold a typed record with a task reference, verification times, project binding and assessment. The graph records each explicit write as a local source. The response distinguishes a verified observation from an owner correction. No task key or transcript is stored in the graph.
