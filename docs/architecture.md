@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | ChatGPT or Codex | Discuss goals, investigate exceptions and review proposed procedures | Owner-initiated sessions with authorized tools |
 | SSH | Reach the host on demand with the approved OS account | Existing operator channel. Access depends on the session. |
-| Workspace command | Accept typed requests and return limited evidence for one project | [Sample workspace](ssh-workspace.md) only |
+| Workspace command | Accept typed requests and return limited evidence or a [local review draft](ssh-workspace.md#review-before-sharing) for one project | [Sample workspace](ssh-workspace.md) only |
 | Rust worker | Enforce task identity, limits, intent, execution and verification | [Local library](durable-local-tasks.md) and separate [synthetic supervisor](worker-service.md) |
 | SQLite and FTS5 | Keep tasks and scoped, sourced knowledge across sessions | [Task stores](task-runtime.md) and [graph](amg-architecture.md) implemented separately |
 | Procedures and scheduler | Reuse approved work without a host model | One sample check on demand or on a [finite schedule](ssh-workspace.md#scheduled-checks). |

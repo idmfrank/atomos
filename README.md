@@ -14,6 +14,8 @@ The sample workspace can [remember one project assessment](docs/ssh-workspace.md
 
 An owner can [schedule the same check](docs/ssh-workspace.md#scheduled-checks) for up to 24 runs. The worker must remain supervised when the session closes. A duplicate request preserves the original schedule. Missed runs, conflicts and interruptions stop the series for owner review. No schedule is enabled by default.
 
+When a check needs judgment, [preview one result or schedule exception](docs/ssh-workspace.md#review-before-sharing) in your own terminal. AtomOS summarizes what happened, what remains unknown and a question for chat. Review the text and choose what to share. No automatic message, model call or retry follows.
+
 ## What works today
 
 - The [task library](docs/task-runtime.md) stores identities, actions, events and outcomes. The [synthetic supervisor](docs/worker-service.md) exercises recovery and cancellation.

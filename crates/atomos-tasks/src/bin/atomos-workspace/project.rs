@@ -79,11 +79,21 @@ impl Record {
         })
     }
 
-    fn load(h: &Handle, scope: &str, fact: &Fact) -> Result<Self> {
+    fn decode(fact: &Fact) -> Result<Self> {
         let Stored::Text(body) = &fact.value else {
             return Err("invalid fact".into());
         };
-        let stored: Self = serde_json::from_str(body)?;
+        Ok(serde_json::from_str(body)?)
+    }
+
+    fn load(h: &Handle, scope: &str, fact: &Fact) -> Result<Self> {
+        let stored = Self::decode(fact)?;
+        stored.validate(h, scope, fact)?;
+        Ok(stored)
+    }
+
+    fn validate(&self, h: &Handle, scope: &str, fact: &Fact) -> Result<()> {
+        let stored = self;
         check(stored.project == scope && stored.task > 0)?;
         let fresh = Self::verified(h, scope, stored.task)?;
         check(
@@ -92,8 +102,7 @@ impl Record {
                 && stored.completed_ms <= stored.verified_ms
                 && stored.verified_ms <= fresh.verified_ms
                 && (fact.supersedes.is_some() || stored.assessment == Assessment::Failed),
-        )?;
-        Ok(stored)
+        )
     }
 
     fn summary(&self, fact: &Fact) -> Value {
@@ -111,6 +120,24 @@ impl Record {
             "model_calls":0
         })
     }
+}
+
+// An explicitly requested correction is relevant only to its own verified task.
+pub(super) fn correction(h: &Handle, scope: &str, task: i64) -> Result<Option<&'static str>> {
+    let graph = atomos_memory::open(Path::new("memory"), &identity()?)?;
+    let Some(fact) = graph.recall(SUBJECT, PREDICATE)? else {
+        return Ok(None);
+    };
+    let record = Record::decode(&fact)?;
+    if record.task != task {
+        return Ok(None);
+    }
+    record.validate(h, scope, &fact)?;
+    Ok(fact.supersedes.map(|_| match record.assessment {
+        Assessment::Failed => "failed",
+        Assessment::UnderReview => "under_review",
+        Assessment::Resolved => "resolved",
+    }))
 }
 
 fn empty(graph: &SqliteMemory) -> Result<Value> {
