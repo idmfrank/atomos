@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="name desc">
+  <title id="name">How AtomOS works in 30 seconds</title>
+  <desc id="desc">Save a decision and an open item. Submit a sample check over SSH. The supervised worker saves the result after disconnect. Reopen the project and retrieve the receipt without repeating the task.</desc>
+  <defs>
+    <linearGradient id="back" x2="1" y2="1">
+      <stop stop-color="#071529"/><stop offset="1" stop-color="#0c1f37"/>
+    </linearGradient>
+    <linearGradient id="panel" x2="0.85" y2="1">
+      <stop stop-color="#193858"/><stop offset="1" stop-color="#12253e"/>
+    </linearGradient>
+    <linearGradient id="progress">
+      <stop stop-color="#2b9cff"/><stop offset="1" stop-color="#67efcd"/>
+    </linearGradient>
+  </defs>
+  <style>
+    text {font-family:Arial,Helvetica,sans-serif}
+    .title,.primary,.answer {fill:#f5f9ff}
+    .title {font-size:70px;font-weight:700;letter-spacing:-3px}
+    .sub {font-size:32px;fill:#bfd0e4}
+    .primary {font-size:41px;font-weight:700;letter-spacing:-1.6px}
+    .minor {font-size:28px;fill:#ccdaed}
+    .answer {font-size:32px;font-weight:700;letter-spacing:-.6px}
+    .meta,.tag,.cap {font-size:22px;font-weight:700;letter-spacing:2px}
+    .tag {fill:#67efcd}
+    .meta {fill:#adc3da}
+    .scene { animation:scene 30s linear infinite }
+    .enter { animation:enter 30s ease-out infinite }
+    .detail { animation:detail 30s ease-out infinite }
+    .meter {animation:meter 30s linear infinite;transform-box:fill-box}
+    @keyframes meter {0%{transform:scaleX(0)} 20%,100%{transform:scaleX(1)}}
+    .s1,.s1 g,.s1 .meter { animation-delay:-24s }
+    .s2,.s2 g,.s2 .meter { animation-delay:-18s }
+    .s3,.s3 g,.s3 .meter { animation-delay:-12s }
+    .s4,.s4 g,.s4 .meter { animation-delay:-6s }
+    @keyframes scene { 0%,18% {opacity:1} 20%,98% {opacity:0} 100% {opacity:1} }
+    @keyframes enter { 0%,97% {transform:translateY(0)} 98% {transform:translateY(32px)} 100% {transform:translateY(0)} }
+    @keyframes detail { 0%,3% {opacity:0;transform:translateY(16px)} 5%,95% {opacity:1;transform:translateY(0)} 97%,100% {opacity:0;transform:translateY(16px)} }
+    @media (prefers-reduced-motion:reduce) {
+      .scene,.enter,.detail,.meter {animation:none}
+      .scene:not(.s0) {display:none}
+    }
+  </style>
+  <rect width="1280" height="720" fill="url(#back)"/>
+  <g transform="translate(76 44) scale(.36)">
+  <defs>
+    <linearGradient id="arc" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#45ebc5"/><stop offset=".45" stop-color="#05bcb2"/><stop offset="1" stop-color="#1464e6"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#1070ec"/><stop offset=".52" stop-color="#0c95e5"/><stop offset="1" stop-color="#16d9b7"/>
+    </linearGradient>
+    <linearGradient id="os" gradientUnits="userSpaceOnUse" x1="495" y1="118" x2="651" y2="40">
+      <stop stop-color="#1674e8"/><stop offset="1" stop-color="#05b5a3"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 116 72 33q4-9 8-9t8 9l38 83" fill="none" stroke="url(#arc)" stroke-width="18"/>
+    <path d="M26 96C14 106 8 116 14 123c8 12 47 4 87-18s56-41 49-51q-6-9-32-3" fill="none" stroke="url(#ring)" stroke-width="8"/>
+    <circle cx="80" cy="84" r="10" fill="#0ec8b1"/>
+  </g>
+  <g fill="none" stroke="#f3f7ff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M190 114 219 44q2-5 5-5t5 5l29 70M201 91h46"/>
+    <path d="M280 45v50q0 19 19 19h3m-33-54h32"/>
+    <circle cx="344" cy="87" r="27.5"/>
+    <path d="M392 61v53m0-31c0-32 43-32 43-2v33m0-31c0-32 43-32 43-2v33"/>
+    <g stroke="url(#os)">
+      <circle cx="538" cy="77" r="38"/>
+      <path transform="translate(4 0)" d="M648 48c-9-8-17-10-27-10-15 0-25 8-25 19 0 27 55 11 55 38 0 12-11 20-28 20-12 0-23-4-32-13"/>
+    </g>
+  </g>
+  </g>
+  <text x="945" y="92" class="meta" text-anchor="end">SAMPLE PROJECT</text>
+  <path d="M997 70v26" stroke="#39516b" stroke-width="2"/>
+  <rect x="80" y="657" width="1120" height="5" rx="2.5" fill="#29405c"/>
+  <g class="scene s0" aria-label="Save a decision.">
+    <text x="1194" y="92" class="meta" text-anchor="end">01 / 05</text>
+    <text x="80" y="213" class="tag">PROJECT MEMORY</text>
+    <text x="76" y="310" class="title"><tspan x="76" dy="0">Keep decisions</tspan><tspan x="76" dy="81">across chats.</tspan></text>
+    <text x="80" y="474" class="sub"><tspan x="80" dy="0">In an authorized chat, save a</tspan><tspan x="80" dy="45">decision and one open item.</tspan><tspan x="80" dy="45">Leave out the transcript.</tspan></text>
+    <g class="enter">
+      <rect x="672" y="158" width="530" height="440" rx="34" fill="url(#panel)" stroke="#334c69" stroke-width="2"/>
+      <rect x="718" y="203" width="68" height="68" rx="20" fill="#0b1b31" stroke="#30536a" stroke-width="2"/>
+      <path transform="translate(739 235)" d="M0-17h17l10 10v30H0zM16-17v11h11M7 3h12M7 11h9" stroke="#67efcd" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="cap" x="812" y="245" fill="#67efcd">DECISION</text>
+      <text class="primary" x="719" y="340">Stage the export first.</text>
+      <text class="minor" x="720" y="390">Check recovery before release.</text>
+      <path stroke="#354d68" stroke-width="2" d="M720 441h430"/>
+    </g>
+    <g class="detail">
+      <circle cx="734" cy="502" r="8" fill="#ffbf6c"/>
+      <text class="cap" fill="#a7c1db" x="758" y="509">OPEN WORK</text>
+      <text class="answer" x="720" y="554">Review the export totals.</text>
+    </g>
+    <rect x="80" y="657" class="meter" width="216" height="5" rx="2.5" fill="url(#progress)"/>
+  </g>
+  <g class="scene s1" aria-label="Request a check.">
+    <text x="1194" y="92" class="meta" text-anchor="end">02 / 05</text>
+    <text x="80" y="213" class="tag">SAMPLE WORKSPACE</text>
+    <text x="76" y="310" class="title"><tspan x="76" dy="0">Run one</tspan><tspan x="76" dy="81">approved check.</tspan></text>
+    <text x="80" y="474" class="sub"><tspan x="80" dy="0">Over SSH, submit the fixed</tspan><tspan x="80" dy="45">sample report to the worker.</tspan><tspan x="80" dy="45">Keep the task key.</tspan></text>
+    <g class="enter">
+      <rect x="672" y="158" width="530" height="440" rx="34" fill="url(#panel)" stroke="#334c69" stroke-width="2"/>
+      <rect x="718" y="203" width="68" height="68" rx="20" fill="#0b1b31" stroke="#30536a" stroke-width="2"/>
+      <path transform="translate(739 235)" d="M1-16 29 3 1 21Z" stroke="#67efcd" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="cap" x="812" y="245" fill="#67efcd">SAMPLE REPORT</text>
+      <text class="primary" x="719" y="340">Request accepted</text>
+      <text class="minor" x="720" y="390">One local read authorized</text>
+      <path stroke="#354d68" stroke-width="2" d="M720 441h430"/>
+    </g>
+    <g class="detail">
+      <circle cx="734" cy="502" r="8" fill="#67efcd"/>
+      <text class="cap" fill="#a7c1db" x="758" y="509">TASK KEY</text>
+      <text class="answer" x="720" y="554">Saved for later lookup</text>
+    </g>
+    <rect x="306" y="657" class="meter" width="216" height="5" rx="2.5" fill="url(#progress)"/>
+  </g>
+  <g class="scene s2" aria-label="Leave the session.">
+    <text x="1194" y="92" class="meta" text-anchor="end">03 / 05</text>
+    <text x="80" y="213" class="tag">DURABLE EXECUTION</text>
+    <text x="76" y="310" class="title"><tspan x="76" dy="0">Close the chat.</tspan><tspan x="76" dy="81">Work continues.</tspan></text>
+    <text x="80" y="474" class="sub"><tspan x="80" dy="0">The supervised worker reads</tspan><tspan x="80" dy="45">the sample and saves a receipt.</tspan><tspan x="80" dy="45">The export came up short.</tspan></text>
+    <g class="enter">
+      <rect x="672" y="158" width="530" height="440" rx="34" fill="url(#panel)" stroke="#334c69" stroke-width="2"/>
+      <rect x="718" y="203" width="68" height="68" rx="20" fill="#0b1b31" stroke="#30536a" stroke-width="2"/>
+      <path transform="translate(739 235)" d="M0 19v-13M13 19v-33M26 19v-22" stroke="#ffbf6c" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="cap" x="812" y="245" fill="#ffbf6c">CHECK VERIFIED</text>
+      <text class="primary" x="719" y="340">9 of 12 received</text>
+      <text class="minor" x="720" y="390">The sample export failed.</text>
+      <rect x="723" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="759" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="795" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="831" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="867" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="903" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="939" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="975" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="1011" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="1047" y="420" width="28" height="32" rx="5" fill="#382e2e" stroke="#ffb465" stroke-width="2" stroke-dasharray="5 3"/><rect x="1083" y="420" width="28" height="32" rx="5" fill="#382e2e" stroke="#ffb465" stroke-width="2" stroke-dasharray="5 3"/><rect x="1119" y="420" width="28" height="32" rx="5" fill="#382e2e" stroke="#ffb465" stroke-width="2" stroke-dasharray="5 3"/>
+    </g>
+    <g class="detail">
+      <circle cx="734" cy="502" r="8" fill="#67efcd"/>
+      <text class="cap" fill="#a7c1db" x="758" y="509">RECEIPT SAVED</text>
+      <text class="answer" x="720" y="554">1 local read · 0 model calls</text>
+    </g>
+    <rect x="532" y="657" class="meter" width="216" height="5" rx="2.5" fill="url(#progress)"/>
+  </g>
+  <g class="scene s3" aria-label="Reopen the project.">
+    <text x="1194" y="92" class="meta" text-anchor="end">04 / 05</text>
+    <text x="80" y="213" class="tag">FRESH SESSION</text>
+    <text x="76" y="310" class="title"><tspan x="76" dy="0">Return in</tspan><tspan x="76" dy="81">a new chat.</tspan></text>
+    <text x="80" y="474" class="sub"><tspan x="80" dy="0">Open the project over SSH.</tspan><tspan x="80" dy="45">Compare the saved handoff</tspan><tspan x="80" dy="45">with the full open list.</tspan></text>
+    <g class="enter">
+      <rect x="672" y="158" width="530" height="440" rx="34" fill="url(#panel)" stroke="#334c69" stroke-width="2"/>
+      <rect x="718" y="203" width="68" height="68" rx="20" fill="#0b1b31" stroke="#30536a" stroke-width="2"/>
+      <path transform="translate(739 235)" d="M0-17h17l10 10v30H0zM16-17v11h11M7 3h12M7 11h9" stroke="#67efcd" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="cap" x="812" y="245" fill="#67efcd">DECISION RECALLED</text>
+      <text class="primary" x="719" y="340">Stage the export first.</text>
+      <text class="minor" x="720" y="390">Check recovery before release.</text>
+      <path stroke="#354d68" stroke-width="2" d="M720 441h430"/>
+    </g>
+    <g class="detail">
+      <circle cx="734" cy="502" r="8" fill="#ffbf6c"/>
+      <text class="cap" fill="#a7c1db" x="758" y="509">STILL OPEN</text>
+      <text class="answer" x="720" y="554">Review the export totals.</text>
+    </g>
+    <rect x="758" y="657" class="meter" width="216" height="5" rx="2.5" fill="url(#progress)"/>
+  </g>
+  <g class="scene s4" aria-label="Read the receipt.">
+    <text x="1194" y="92" class="meta" text-anchor="end">05 / 05</text>
+    <text x="80" y="213" class="tag">OWNER REVIEW</text>
+    <text x="76" y="310" class="title"><tspan x="76" dy="0">Read the result.</tspan><tspan x="76" dy="81">Skip the rerun.</tspan></text>
+    <text x="80" y="474" class="sub"><tspan x="80" dy="0">Look up the original task key.</tspan><tspan x="80" dy="45">You can review the shortfall</tspan><tspan x="80" dy="45">before deciding what to do.</tspan></text>
+    <g class="enter">
+      <rect x="672" y="158" width="530" height="440" rx="34" fill="url(#panel)" stroke="#334c69" stroke-width="2"/>
+      <rect x="718" y="203" width="68" height="68" rx="20" fill="#0b1b31" stroke="#30536a" stroke-width="2"/>
+      <path transform="translate(739 235)" d="M-2 0 9 11 29-12" stroke="#67efcd" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="cap" x="812" y="245" fill="#67efcd">VERIFIED RECEIPT</text>
+      <text class="primary" x="719" y="340">9 of 12 received</text>
+      <text class="minor" x="720" y="390">Same task, no second read</text>
+      <rect x="723" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="759" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="795" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="831" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="867" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="903" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="939" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="975" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="1011" y="420" width="28" height="32" rx="5" fill="#5fe5cb"/><rect x="1047" y="420" width="28" height="32" rx="5" fill="#382e2e" stroke="#ffb465" stroke-width="2" stroke-dasharray="5 3"/><rect x="1083" y="420" width="28" height="32" rx="5" fill="#382e2e" stroke="#ffb465" stroke-width="2" stroke-dasharray="5 3"/><rect x="1119" y="420" width="28" height="32" rx="5" fill="#382e2e" stroke="#ffb465" stroke-width="2" stroke-dasharray="5 3"/>
+    </g>
+    <g class="detail">
+      <circle cx="734" cy="502" r="8" fill="#67efcd"/>
+      <text class="cap" fill="#a7c1db" x="758" y="509">YOUR DECISION</text>
+      <text class="answer" x="720" y="554">Investigate the gap?</text>
+    </g>
+    <rect x="984" y="657" class="meter" width="216" height="5" rx="2.5" fill="url(#progress)"/>
+  </g>
+</svg>

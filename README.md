@@ -1,10 +1,16 @@
-# AtomOS
+<h1><img src="assets/atomos.svg" width="320" alt="AtomOS"></h1>
 
 **AtomOS helps you pick up a project in a new chat without replaying the conversation or repeating completed work.** It runs on Linux for one owner. Its goal is to keep decisions, unfinished work and evidence available after you disconnect, and to let approved routine checks continue while chat is closed.
 
 ChatGPT or Codex handles conversation and planning. When you authorize access, a session can reach the host over SSH. AtomOS stores selected records locally and verifies the results of supported tasks. The host needs no resident model, web application or unattended access to a chat account.
 
 [Current state](PROJECT_STATE.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/agent-roadmap.md) · [Release criteria](docs/mvp-contract.md)
+
+## How AtomOS works in 30 seconds
+
+[![Animated walkthrough of a sample project from the initial decision to the verified result](assets/how-it-works.svg)](assets/atomos.mp4)
+
+[Watch or download the silent MP4](assets/atomos.mp4?raw=true) · [Read the steps](#what-you-can-do-today)
 
 ## What you can do today
 
@@ -13,9 +19,15 @@ ChatGPT or Codex handles conversation and planning. When you authorize access, a
 | Resume a project | [`atomos-project`](docs/project-memory.md) | Selected decisions with reasons and sources, open work and a suggested next action. Works with the worker stopped. |
 | Check a result after disconnecting | [`atomos-workspace`](docs/ssh-workspace.md) | The verified result for the original task key. The only registered check reads a fixed sample report. |
 
-For example, you decide to stage an export before release and leave a restore check open. In a later authorized session, ask *Why did we choose staging, and what still needs attention?* The session can open the project, read the [handoff](docs/project-memory.md#session-handoff) and compare it with the full open list. A current handoff can omit work added later. Starting a chat alone retrieves nothing.
+For example, you decide to stage an export before release and leave a review of the export totals open. In a later authorized session, ask *Why did we choose staging, and what still needs attention?* The session can open the project, read the [handoff](docs/project-memory.md#session-handoff) and compare it with the full open list. A current handoff can omit work added later. Starting a chat alone retrieves nothing.
 
-A work item records intent. Closing it records your decision. Neither operation runs a task. The separate worker saves a receipt for what it verified. A failed export can have a successful check if the worker correctly verified the shortfall.
+A work item records intent. Closing it records your decision. Neither operation runs a task. Submit the sample check separately and keep its task key. The supervised worker can finish after you disconnect. Query that key later to see the verified receipt without repeating the read. The export failed because only 9 of 12 records arrived. The check succeeded because it verified that shortfall.
+
+## Give your instance its own identity
+
+The [wordmark](assets/atomos.svg) and [symbol](assets/atomos-mark.svg) identify AtomOS. Your instance can have a completely different name, portrait, personality, color and frame. No product badge is required.
+
+The optional [avatar framework](docs/instance-avatars.md) turns a private profile and a square PNG into a self-contained card you can open offline. It changes presentation only. Keep personal profiles, images and exported cards outside the repository.
 
 ## Try it offline
 

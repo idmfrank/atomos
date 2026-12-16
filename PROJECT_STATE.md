@@ -17,11 +17,13 @@
 | [Outcome learning](docs/ssh-workspace.md#learning-from-a-verified-outcome) | One fixed summary improvement derived from a verified procedure report. Source and target proofs are checked before use. | No automatic training, general rule generation, dispatch or changes to ordinary results. |
 | [Reasoning](docs/inference-architecture.md) | Local review drafts, scripted proposals, response replay and accounting tests | No active model routing. The standalone owner utility is separate. External qualification is paused. |
 
+## Project and instance identity
+
+The [README](README.md) includes the project mark and a captioned 30-second sample workflow. The optional [instance avatar renderer](docs/instance-avatars.md) produces a standalone local card from an owner-selected portrait and display profile. Profiles remain outside source control, project memory and worker configuration.
+
 ## Candidate validation
 
-The [reviewed baseline](https://github.com/idmfrank/atomos/commit/9cb881278e31fff8e06ceb09bc73d13af7245097) includes the owner-reviewed sample summary. This candidate fixes the synthetic supervisor build with local tools enabled. The two owner commands share one bounded input reader and retain distinct limits. The offline comparisons share request fixtures and measurements. Updated checks honor the configured Cargo build directory.
-
-[Offline validation](docs/resource-budget.md#offline-checks) covered the all-feature build, workspace regressions, project handoff, both input boundaries, synthetic supervision, sample workspace, recovery and the disposable README walkthrough. Short benchmark runs checked the harnesses only. Older compiler checks, full performance qualification, privileged deployment tests and installation remain separate.
+The [reviewed baseline](https://github.com/idmfrank/atomos/commit/f428ffeac595dead725d1e6864c69a77639b706c) includes the project continuity guide, shared request reader and offline regression coverage. This candidate changes presentation, documentation and offline tooling. Validation covers synthetic profiles, private output handling, local links, vector artwork, video playback and publication checks. No runtime, deployment or account changes are included.
 
 ## Operations and remaining gates
 
