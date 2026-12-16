@@ -18,6 +18,14 @@ Build the project command as in the [offline walkthrough](../README.md#try-it-of
 
 Before backing up a project, stop writers and preserve the complete directory and any journal. Test the recovery procedure with disposable data. A readable database alone does not establish that the command will accept the project binding. Never overwrite a live graph to test a restore. Investigate mismatches and reconcile newer revisions and deletions before recovery.
 
+Use the [storage lifecycle policy](storage-lifecycle.md) when retiring development material. Keep private records, open journals and rollback copies outside temporary job directories. No automatic production cleanup is enabled.
+
+## Recovery before specification writes
+
+The [project fixture](../scripts/test-project.py) stops each synthetic writer before copying. It checks refusal of an identical store under another root and recovery of unchanged bytes, scope, handoff and open work under the original private root. It does not cover a lost root, old snapshots after deletion, host replacement or production power loss. Preserve the existing root and owner binding. Do not copy databases into a replacement path or bypass checks.
+
+Before adding private specification writes, prove a stable launcher and define an owner-reviewed recovery procedure for missing bindings, rollback, conflicting revisions and deleted records. Treat a new instance identifier or SSH key as a separate enrollment decision. Keep OpenSpec, its package tree, generated development instructions and draft examples out of service releases. No extra daemon or startup override is required.
+
 ## Development and release
 
 1. Build in an isolated Linux checkout. Prepare locked dependencies and frozen Git references first. Run [affected checks](resource-budget.md#offline-checks) locally. Reserve manual Actions for isolated privileged tool qualification.

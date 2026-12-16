@@ -6,3 +6,11 @@
 
 __pycache__/
 *.pyc
+
+# Project-scoped OpenSpec tools regenerated from the reviewed development pin.
+/tools/openspec/node_modules/
+/.agents/skills/.openspec-target
+/.agents/skills/openspec/
+/.agents/skills/openspec-*/
+/openspec/specs/.gitkeep
+/openspec/changes/archive/.gitkeep

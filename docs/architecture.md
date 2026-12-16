@@ -13,6 +13,14 @@ An owner starts a session and grants access to a specific project or task. The s
 
 A decision can explain why a check matters. Only a verified receipt establishes what the worker observed. There is no automatic link from work items to task execution, and no background process reads conversations.
 
+## Development and instance boundaries
+
+Engineering requirements live in Git. The [development integration](specifications.md) runs OpenSpec on demand. The isolated Rust experiment projects synthetic content into its Markdown format. No application binary links the experiment. No worker reads engineering artifacts or starts the CLI.
+
+The proposed owner path is a selected utterance, a bounded review draft, an owner decision against a revision and a scoped graph record. A separately authorized worker may later produce independent evidence. [Interaction provenance](instance-interaction.md) binds observations to a verified session before attribution. Identity, display, intent, policy and evidence have different sources of trust.
+
+Classify storage by lifetime and owner before allocating it. The [scratch helper](storage-lifecycle.md) handles temporary development jobs only. No execution capability has access to a general cleanup operation.
+
 ## Responsibility and trust
 
 | Component | Role | Availability |

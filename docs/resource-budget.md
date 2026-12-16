@@ -94,6 +94,16 @@ The [sample workspace](ssh-workspace.md) adds one local client per request, one 
 
 The local task suite exercises one direct read followed by five mock submissions with one active worker. The test records acceptance and observed completion time, including queue and polling delay. Five observations are a functional check. For release measurements, use repeated trials. Record errors, p50/p95, CPU, peak RSS, persistence overhead, idle application memory and OS memory separately. Require zero idle provider traffic and attribution for every decision. Measure the share of routine commands served locally against a fixed corpus.
 
+Run [scratch lifecycle checks](storage-lifecycle.md#working-development-helper) after changing development workspace management. A count of zero under one scratch root cannot certify all host storage.
+
+## Specification experiment
+
+Follow the [pinned setup](specifications.md#development-setup) before offline work. Check `cargo fmt --check -p atomos-spec` and `cargo clippy --locked --offline -p atomos-spec --all-targets -- -D warnings`. Run the [fixture commands](specifications.md#offline-draft-experiment) and strict baseline validation. Recheck project recovery with the release project command and the affected workspace suites. Neither OpenSpec nor the experiment is a runtime dependency. No hosted workflow is required.
+
+Use a private persistent temporary directory. Record the exact tree, build profile and filesystem. With the same single reading-group fixture, measure the release preview against expected bytes, upstream strict validation against the expected item count, and upstream `show --json` against the expected requirement. These do different work. Measure separate processes with one warm-up and at least 15 timed samples each. Record median, p95, errors and peak process RSS including launcher costs. Measure the release example, dependency tree and generated instructions separately. Trace network activity separately from timing. Keep paths, raw JSON and device results private.
+
+The preview accepts 4096 input bytes and caps the canonical record at 1024 bytes. Use an offline tokenizer with a named encoding to count the actual serialized display hint, structured draft and Markdown independently. Test a short name and a high-variation 32-character name. Target fewer than 100 tokens for the optional hint. Report encoding-specific results and input sizes separately. These samples exclude message framing, client instructions, responses and model reasoning. Do not claim provider savings, full-context limits or service latency from these measurements.
+
 ## Worker/service scope
 
 The service test reports 30 synthetic process cancellation samples, verifies terminal state before acknowledgement and checks cooperative stop within the retained deadline. It also covers unread-output backpressure, ordinary file redirection and forced restart. Exact private-environment numbers are not public evidence. Hosted CI results, source and sample counts belong in current state/PR metadata. Actual device-load cancellation, total system resource caps and soak remain later acceptance gates.

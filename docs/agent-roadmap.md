@@ -19,11 +19,25 @@ These are source capabilities. Installation and release acceptance require separ
 | Project continuity | [Notes, decisions and work](project-memory.md), plus a [session handoff](project-memory.md#session-handoff) | The briefing is selective. Check the open list and verify changing sources separately. |
 | Outcome review | A [sample assessment](ssh-workspace.md#project-memory) and one [reviewable summary improvement](ssh-workspace.md#learning-from-a-verified-outcome) | Adoption requires an explicit owner decision. Original evidence and execution policy stay fixed. |
 
+## Specification-driven interaction
+
+| Increment | Outcome and evidence required |
+| --- | --- |
+| 15a · Development foundation | [Public requirements](specifications.md), pinned authoring tools and synthetic Rust draft and attribution checks. No live instance binding or private spec writes. |
+| 15b · Instance identity | Prove enrollment, fresh SSH correlation and fail-closed [source labels](instance-interaction.md). Test expiry, wrong instance, unavailable connections, replays and compact presentation. |
+| 15c · Recovery before persistence | Prove stable launcher and restore, then add scoped native revisions. Verify deletion, rollback, conflict and compatibility with earlier stores. |
+| 15d · Conversation and review | Convert selected intent into a bounded draft. Ask about ambiguity and record an explicit review of the exact revision. |
+| 15e · Handoff | Answer what changed, what remains open and what needs a decision. Include only selected, current and authorized records. |
+| 15f · Work links | Bind work to a specific specification revision. Reject stale links. Keep task dispatch and completion separate. |
+| 15g · Evidence links | Match a criterion to independently checked receipts. Preserve negative results and uncertainty. |
+| 15h · Interchange | Stage explicit imports, exports and three-way reconciliation. Test incompatible sections, conflicts, redaction, archive and forgetting. |
+| 15i · Qualification | Observe real owner sessions with consent. Measure usability, retrieval, overhead and recovery. Apply the release gates before promotion. |
+
 ## Immediate next step
 
-The proposed priority is reliable project recovery. Prove that a stable, owner-invoked command can reopen the intended project and that a synthetic backup can be recovered in isolation. Test refusal of mismatched roots and stale data before considering any change to live stores. Keep the sample summary trial separate and require owner review before installation.
+Start 15b with read-only, request-specific identity checks. Prove recovery of the instance binding and loss of trust after replacement before relying on attribution. The same-root synthetic project restore is only an initial check. Keep stable project selection and a safe recovery path as prerequisites to persistent specification writes in 15c. Sample summary activation remains a separate owner decision.
 
-Then evaluate a read-only project review that answers *What changed, what is still open, and what needs my decision?* Compare it with the complete open list across new sessions. Only consider linking a work item to a worker receipt after defining how to verify the source without starting a task.
+Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 
 The optional specialist evaluation (Step 13) remains deferred. Revisit it only for a measured gap on independent tasks. No model is required for the core workflow.
 

@@ -2,6 +2,10 @@
 
 The [AtomOS logo](../assets/atomos.svg) identifies the project. An instance can look and sound like its own character. Use any original portrait, emblem or abstract design you have permission to use. The profile is display data. It cannot configure the worker, change a chat persona, grant access or execute instructions.
 
+## Identity and persona
+
+The card remains visual. It has no session key, connection status or authority. A personal logo can be used as the single PNG instead of a portrait. The [interaction experiment](instance-interaction.md) models a separate optional display hint. It does not send the personality line, load this card as a prompt or add fields to version 1. Never use appearance to identify the source of a result.
+
 ## Create a private card
 
 1. Make an owner-only directory outside the repository, releases and task stores. Use a separate directory per instance.

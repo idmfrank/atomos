@@ -28,6 +28,16 @@ Treat a [review draft](ssh-workspace.md#review-before-sharing) as private to the
 
 The [project assessment](ssh-workspace.md#project-memory) accepts a closed set of labels. Reject extra fields in requests and saved records. Never interpret a retrieved value as a command. Recheck the original direct or procedure task, current project binding, verified action, completion time and exact sample receipt before recall or correction. Allow deletion by current revision even if a source is lost. Keep the memory directory outside the file tool's root.
 
+## Specification and identity boundaries
+
+Public engineering tools operate only on reviewed development trees. The [pinned launcher](specifications.md#development-setup) disables telemetry and updates. Keep dependency setup separate from offline checks. Never load repository configuration, plugins, instructions, absolute paths or commands from an imported project. Validate private content as data in isolation. Treat Markdown links, hidden instructions and contradictory acceptance criteria as untrusted. Prevent disclosure through prompts, exports, error output and tool JSON.
+
+The preview fixture accepts no approval, destination, identity or tool selection. Equality of a review hash cannot prove who approved it. An accepted requirement cannot authorize any effect. Future import must reject ambiguous mappings and conflicts without partial writes. Obsolete approval or deleted text must never reappear through a stale backup.
+
+Use a separately pinned owner and authenticated transport for [instance attribution](instance-interaction.md). A familiar name or identical portrait can be copied. Reject crossed sessions, mismatched operations, reused request IDs and substituted digests. Separate cached context from live observations. The offline classifier assumes trustworthy inputs and cannot detect a malicious process with the same OS identity.
+
+The [scratch reporter](storage-lifecycle.md) cannot authorize deletion. Keep jobs out of protected trees and close all writers before cleanup. Untrusted edits, replacement, mount changes and interrupted jobs require independent review. Account and project data must never share a disposable root.
+
 ## Learning and observation target
 
 Separate untrusted evidence, inferred assertions and confirmed knowledge. Preserve provenance/confidence/derivation and correction. Bound ingestion and storage. Pause under pressure. Keep unrelated content out of memory.

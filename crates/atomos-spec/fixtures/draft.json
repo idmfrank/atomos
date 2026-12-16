@@ -1,0 +1,8 @@
+{
+  "key": "reading-group",
+  "objective": "Make the next meeting accessible.",
+  "constraint": "Keep all contact details private.",
+  "requirement": "offer a remote reading option.",
+  "when": "a member cannot attend in person",
+  "then": "the agenda lists a remote option."
+}
