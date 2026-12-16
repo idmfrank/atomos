@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Synthetic abrupt writer termination against real SQLite rollback journal."""
+import os
 import pathlib
 import subprocess
 import tempfile
 import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-ADMIN = ROOT / "target/debug/atomos-memory"
+TARGET = ROOT / os.environ.get("CARGO_TARGET_DIR", "target")
+ADMIN = TARGET / "debug/atomos-memory"
 
 class Recovery(unittest.TestCase):
     def test_killed_writer_rolls_back(self):

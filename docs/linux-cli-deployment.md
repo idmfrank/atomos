@@ -6,6 +6,18 @@ Use authorized SSH for interactive work. Keep connection details, account config
 
 Use a private, versioned release with a selected-current link and owner-local launchers. Keep task stores, graph, approval records and credentials outside the development checkout and execution workspace. Never seed fixtures into owner stores. A Git merge does not change installed software.
 
+## Choose the command
+
+| Purpose | Process lifetime | Private state |
+| --- | --- | --- |
+| [Project records](project-memory.md) | `atomos-project` exits after one request. No service is needed. | One stable owner-only root with a graph per project. |
+| [Sample checks](ssh-workspace.md) | Supervise `atomos-workspace --serve` independently of SSH. Keep the reviewed `atomos-tools` binary beside it. | A dedicated sample workspace, task store, graph and private socket. |
+| [Synthetic tests](worker-service.md) | `atomos-taskd` handles a fixed test recipe. | A separate synthetic store. |
+
+Build the project command as in the [offline walkthrough](../README.md#try-it-offline). For persistent use, select a trusted release binary by absolute path and enter the approved private root before each invocation. A launcher must keep the root stable across release changes. Moving the graph to a new root can invalidate its binding.
+
+Before backing up a project, stop writers and preserve the complete directory and any journal. Test the recovery procedure with disposable data. A readable database alone does not establish that the command will accept the project binding. Never overwrite a live graph to test a restore. Investigate mismatches and reconcile newer revisions and deletions before recovery.
+
 ## Development and release
 
 1. Build in an isolated Linux checkout. Prepare locked dependencies and frozen Git references first. Run [affected checks](resource-budget.md#offline-checks) locally. Reserve manual Actions for isolated privileged tool qualification.

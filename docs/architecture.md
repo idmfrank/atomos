@@ -2,6 +2,17 @@
 
 [Roadmap](agent-roadmap.md) · [Current state](../PROJECT_STATE.md) · [Contract](mvp-contract.md)
 
+## Two ways to resume work
+
+An owner starts a session and grants access to a specific project or task. The session uses the appropriate command over SSH. These paths share Rust libraries but keep separate stores, identities and authority.
+
+| Path | Request and storage | What survives disconnect |
+| --- | --- | --- |
+| Project | `atomos-project` opens one private project graph and exits after one request. | Saved notes, decisions, work status and the handoff selection. A new session reopens the graph and checks the open list. |
+| Execution | `atomos-workspace` sends a request over a private socket to the supervised worker. | Accepted tasks, verified receipts and an optional finite schedule. Query the original key after a lost reply. |
+
+A decision can explain why a check matters. Only a verified receipt establishes what the worker observed. There is no automatic link from work items to task execution, and no background process reads conversations.
+
 ## Responsibility and trust
 
 | Component | Role | Availability |
@@ -28,7 +39,7 @@ The [registry](durable-local-tasks.md#report-identity-and-policy) matches the wh
 
 ## Learning and persistence
 
-[Project memory](ssh-workspace.md#project-memory) uses a dedicated graph beside the task store. The worker validates a completed direct or procedure report and its saved evidence. Graph writes occur after the worker replies. A graph failure cannot repeat the read. On recall, the current project and source must still match. An assessment describes the issue, while the receipt records the original finding.
+The [sample report assessment](ssh-workspace.md#project-memory) uses a dedicated graph beside the task store. The worker validates a completed direct or procedure report and its saved evidence. Graph writes occur after the worker replies. A graph failure cannot repeat the read. On recall, the current project and source must still match. An assessment describes the issue, while the receipt records the original finding.
 
 [Outcome learning](ssh-workspace.md#learning-from-a-verified-outcome) uses the existing command and graph. One compiled rule can add a missing count to an explicitly requested local summary. A fresh proof must match the approved source before use. The selected target also needs its own proof. The rule cannot enter the execution registry or alter the underlying result.
 

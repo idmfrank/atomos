@@ -18,11 +18,22 @@ Compare equivalent inputs/state/policy/durability with independent expected fact
 
 Work directly in a separate checkout on the approved Linux development host. Use reviewed code, temporary synthetic stores, no owner credentials and no live inference. Do not register the host as a GitHub runner. Select the commands relevant to the change. Provision locked dependencies before testing.
 
-The local task suite loads a frozen schema with Git. In a shallow checkout, provision `36a863a2e3dbd621ee0d6791fd6b230c1934f37f:crates/atomos-tasks/src/schema.sql` before going offline. Check availability with `git cat-file -e 36a863a2e3dbd621ee0d6791fd6b230c1934f37f:crates/atomos-tasks/src/schema.sql`.
+Use Rust 1.95 for the whole workspace. Run commands from the repository root. If setting `CARGO_TARGET_DIR`, use one private absolute directory for the build and all checks that consume it. The scripts use `target` by default. Use Python 3, a C compiler, pkg-config and SQLite with FTS5. Additional fixtures need Node.js, OpenSSL, GNU time or strace as indicated below.
+
+Some offline comparisons read Git history. In a shallow checkout, provision the relevant objects before disconnecting. Verify each required object with `git cat-file -e`. Never substitute the current implementation for a missing reference.
+
+| Check | Required Git object |
+| --- | --- |
+| `scripts/test-local-tasks.sh` | `36a863a2e3dbd621ee0d6791fd6b230c1934f37f:crates/atomos-tasks/src/schema.sql` |
+| `scripts/test-session.sh` | `1b07356a6ceaaaa724e3ce3329500d206cb88cf9^{commit}` |
+| `scripts/benchmark-outcomes.sh` | `c563599f2e2c8b5abb7e03c75bb85e67e831e75d^{commit}` |
+
+The admission, outcome and session comparisons accept 1 to 1000 samples via `ADMISSION_SAMPLES`, `OUTCOME_SAMPLES` and `SESSION_SAMPLES` respectively. A small run checks the harness. Use the documented full workloads for performance or release claims.
 
 Before publishing, run `python3 scripts/check-publication.py`. To include proposed metadata, set `GITHUB_EVENT_PATH` for that command to a private JSON file outside the repository with `pull_request.title`, `pull_request.body` and `head_commit.message` nested as in a GitHub event. Review the diff, commit and PR text manually as well. There is no automatic publication scan on GitHub.
 
 ```bash
+cargo check --locked --offline --workspace --all-features --all-targets
 cargo test --locked --offline --workspace --features atomos-core/atomic-admission
 cargo test --locked --offline -p atomos-tasks --all-targets
 bash scripts/test-task-service.sh
@@ -49,6 +60,8 @@ cargo +1.77.0 check --locked --offline -p atomos-tasks
 cargo +1.77.0 test --locked --offline -p atomos-tasks --all-targets
 AMG_SAMPLES=100 AMG_RECOVERY=1 bash scripts/benchmark-amg.sh 1000 10000 100000
 ```
+
+The all-feature check compiles optional commands together. The local task suite also builds the synthetic supervisor with local tools enabled. Runtime authority stays separate.
 
 The provider suite uses Rust 1.95 and the OpenSSL CLI for ephemeral TLS fixtures. The existing workspace checks include it. The focused suite requires no accounts, machine certificates or listening ports. Durability benchmarks need private TMPDIR on the intended persistent filesystem and strace for syscalls. Tests may obtain frozen reference source temporarily from Git history; it is not archived in the branch. Core Rust 1.75 checks do not establish whole-workspace compiler compatibility. The task library requires Rust 1.77 for existing rusqlite syntax. Run these compatibility checks locally with the specified toolchains. The authentication suite has a two-minute local timeout for its encrypted fixtures. Treat a timeout as incomplete evidence.
 

@@ -20,7 +20,7 @@ impl Stats {
         self.times.sort_by(f64::total_cmp);
         let n=self.times.len();
         if n==0 {println!("metric={name} samples=0 errors={}",self.errors);return;}
-        let p=|v:usize|self.times[(n*v+99)/100-1];
+        let p=|v:usize|self.times[(n*v).div_ceil(100)-1];
         println!("metric={name} samples={n} errors={} p50_ms={:.4} p95_ms={:.4} p99_ms={:.4} max_ms={:.4}",
             self.errors,p(50),p(95),p(99),self.times[n-1]);
     }

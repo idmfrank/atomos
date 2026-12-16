@@ -172,7 +172,7 @@ fn main() {
     let root = Path::new(&args[3]);
     let samples: u64 = args[4].parse().unwrap();
     assert!((1..=1000).contains(&samples));
-    let trace = args.get(5).map_or(false, |v| v == "trace");
+    let trace = args.get(5).is_some_and(|v| v == "trace");
     let wire = match kind {
         "text" | "cancelled" => TEXT.to_vec(),
         "refusal" => REFUSAL.to_vec(),

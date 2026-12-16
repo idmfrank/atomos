@@ -4,7 +4,7 @@ The text session is a maintenance tool. The owner uses chat and an authorized SS
 
 ## Commands
 
-Default text and `--single-turn` remain. `--session` enables bounded line interaction; optional `--memory DIR OWNER` precedes mode and opens existing owner-scoped memory read-only. Changes use atomos-memory. Voice/AEC/grant commands are removed and fail clearly.
+The CLI supports default text mode and `--single-turn`. Use `--session` for bounded line interaction. Optional `--memory DIR OWNER` precedes the mode and opens existing owner-scoped memory read-only. Use `atomos-memory` for maintenance writes. For [project decisions and work](project-memory.md), use `atomos-project` in its own private root.
 
 Session commands: `/help`, `/status`, `/clear`, `/quit`. Validate complete arguments before session storage opens. Reject duplicate/unknown flags, missing arguments, conflicting modes, memory plus replay and incomplete replay configuration. No inferred ledger, auto-reset/unlock/repair or fallback.
 

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Real SQLite and Rust text integration; no network."""
+import os
 import pathlib
 import subprocess
 import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-BIN = ROOT / "target/debug/atomos"
-ADMIN = ROOT / "target/debug/atomos-memory"
+TARGET = ROOT / os.environ.get("CARGO_TARGET_DIR", "target")
+BIN = TARGET / "debug/atomos"
+ADMIN = TARGET / "debug/atomos-memory"
 class ConversationMemory(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

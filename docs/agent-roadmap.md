@@ -6,29 +6,26 @@ Use ChatGPT or Codex for conversation, planning and review. Reach one Linux host
 
 ## MVP definition
 
-A second authorized session can recover the last verified result and project context without a transcript or repeat execution. A reviewed procedure can run on a schedule while chat is closed. When a procedure needs judgment, the worker records the question and waits. The core path must pass with all inference disconnected on the host. Chat itself may use tokens.
+A second authorized session can recover the last verified result and project context without a transcript or repeat execution. A reviewed procedure can run on a schedule while chat is closed. When a procedure needs judgment, the worker saves the outcome or stop reason for owner review. The core path must pass with all inference disconnected on the host. Chat itself may use tokens.
 
 ## Delivery stages
 
-| Step | Deliverable | Evidence required to advance |
+These are source capabilities. Installation and release acceptance require separate evidence.
+
+| Area | Available today | Limit |
 | --- | --- | --- |
-| 1–5 | Foundation | Preserve durable identity and recovery, scoped file tools, the capability registry and independent verification. |
-| 6 | Offline interpretation evaluation | Keep the [synthetic replay](durable-local-tasks.md#shortfall-observation) for regression testing. No interpreter has authority to dispatch. |
-| 7 | Chat-led hybrid design | Align the release contract, retire the dedicated application interface and keep the offline worker and recovery tests passing. |
-| 8 | [Persistent workspace over SSH](ssh-workspace.md) | Retrieve one scoped, verified result from a new authorized session without another dispatch. |
-| 9 | [Cross-session project memory](ssh-workspace.md#project-memory) | Retrieve a relevant fact with its source, correct it and forget it across restart. Reject cross-project reads. |
-| 10 | [Reusable procedures](ssh-workspace.md#reusable-procedure) | Turn one reviewed task into a versioned procedure with fixed inputs, limits and independent verification. Refuse changed authority. |
-| 11 | [Scheduling and recovery](ssh-workspace.md#scheduled-checks) | Run one authorized procedure after disconnect. Reconcile restart, cancellation and missed schedules without duplicate effects. Queue exceptions for the owner. |
-| 12 | [Selective external reasoning](ssh-workspace.md#review-before-sharing) | Start with a minimal owner-reviewed summary for chat. Treat unattended provider access as a separate optional qualification. |
-| 13 | Optional specialist evaluation | Only reconsider a local model for a specific measured gap. Require fresh independent evidence and a useful advantage over rules. Keep the core model-free. |
-| 14a | [Named project notes](project-memory.md) | Create a private project and reopen it from a fresh session. Reject foreign scopes, stale writes and replay after forgetting. |
-| 14b | [Decisions and unfinished work](project-memory.md#decisions-and-unfinished-work) | Track a decision with its reason and source. List open items separately and require an explicit change to close or reopen one. |
-| 14c | [Session handoff](project-memory.md#session-handoff) | Recover selected decisions, open items and the next action in a bounded summary. Flag stale evidence and exclude forgotten content. |
-| 14d | [Learning from verified outcomes](ssh-workspace.md#learning-from-a-verified-outcome) | Propose sourced improvements, test on held-out tasks and require review before promotion. Support rollback and forgetting. |
+| Execution and verification | [Durable task state](task-runtime.md), [scoped tools](local-tools.md) and a [private workspace](ssh-workspace.md) | Only the fixed sample report is registered. The synthetic supervisor is separate. |
+| Procedure reuse | One [reviewed procedure](ssh-workspace.md#reusable-procedure), a [finite schedule](ssh-workspace.md#scheduled-checks) and [owner review](ssh-workspace.md#review-before-sharing) | No general scheduler or automatic message to chat. |
+| Project continuity | [Notes, decisions and work](project-memory.md), plus a [session handoff](project-memory.md#session-handoff) | The briefing is selective. Check the open list and verify changing sources separately. |
+| Outcome review | A [sample assessment](ssh-workspace.md#project-memory) and one [reviewable summary improvement](ssh-workspace.md#learning-from-a-verified-outcome) | Adoption requires an explicit owner decision. Original evidence and execution policy stay fixed. |
 
 ## Immediate next step
 
-Step 13 remains deferred. Review the first proposed summary change in an isolated sample workspace. Check the retained receipt, independent examples, rejection, rollback and forgetting before considering installation. Keep any broader learning or execution change subject to separate review and the [release gates](mvp-contract.md#acceptance-gates).
+The proposed priority is reliable project recovery. Prove that a stable, owner-invoked command can reopen the intended project and that a synthetic backup can be recovered in isolation. Test refusal of mismatched roots and stale data before considering any change to live stores. Keep the sample summary trial separate and require owner review before installation.
+
+Then evaluate a read-only project review that answers *What changed, what is still open, and what needs my decision?* Compare it with the complete open list across new sessions. Only consider linking a work item to a worker receipt after defining how to verify the source without starting a task.
+
+The optional specialist evaluation (Step 13) remains deferred. Revisit it only for a measured gap on independent tasks. No model is required for the core workflow.
 
 ## Regression and release gates
 

@@ -42,8 +42,8 @@ pub(crate) fn reservation_allowed(limits: Limits, total: u64, background: u64,
     let Some(projected) = total.checked_add(amount) else { return false; };
     if projected > limits.total { return false; }
     priority != Priority::Background || (
-        background.checked_add(amount).map_or(false, |v| v <= limits.background)
-        && limits.total.checked_sub(limits.interactive_reserve).map_or(false, |v| projected <= v))
+        background.checked_add(amount).is_some_and(|v| v <= limits.background)
+        && limits.total.checked_sub(limits.interactive_reserve).is_some_and(|v| projected <= v))
 }
 
 #[derive(Debug)]

@@ -5,7 +5,10 @@ umask 077
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
 samples="${OUTCOME_SAMPLES:-300}"
-[[ "$samples" =~ ^[1-9][0-9]*$ ]] && ((samples<=1000))
+[[ "$samples" =~ ^([1-9][0-9]{0,2}|1000)$ ]] || {
+  echo 'Expected a sample count from 1 to 1000.' >&2
+  exit 2
+}
 filesystem="$(findmnt -n -o FSTYPE -T "$tmp")"
 [[ "$filesystem" != tmpfs ]] || { echo 'Persistent TMPDIR required; tmpfs is not storage durability evidence.' >&2; exit 1; }
 reference=c563599f2e2c8b5abb7e03c75bb85e67e831e75d
@@ -17,6 +20,8 @@ mkdir -m700 "$tmp/reference-source"
 git archive "$reference" | tar -x -C "$tmp/reference-source"
 # Identical harness, separately compiled against frozen runtime. The extended
 # branch is cfg-excluded in the reference. No runtime file is replaced.
+mkdir -p "$tmp/reference-source/crates/atomos-core/examples/shared"
+cp crates/atomos-core/examples/shared/admission.rs "$tmp/reference-source/crates/atomos-core/examples/shared/"
 cp crates/atomos-core/examples/outcome_bench.rs "$tmp/reference-source/crates/atomos-core/examples/admission_bench.rs"
 (cd "$tmp/reference-source" && CARGO_TARGET_DIR="$tmp/reference-target" cargo build --release --locked --offline -p atomos-core --features atomic-admission --example admission_bench)
 cp "$tmp/reference-target/release/examples/admission_bench" "$tmp/frozen"

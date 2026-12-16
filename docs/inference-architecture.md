@@ -2,9 +2,11 @@
 
 ChatGPT or Codex supplies interactive reasoning in an owner-initiated session. The host runs deterministic work. It does not need a model or API credentials. [Roadmap](agent-roadmap.md).
 
+The [project command](project-memory.md) and [sample workspace](ssh-workspace.md) operate without this provider stack. Live qualification is paused. The transport and accounting sections describe isolated fixtures and owner-controlled safeguards. None authorizes a request.
+
 ## Local first
 
-Resolve a request using fresh verified evidence, scoped retrieval and approved procedures. When judgment is needed, save a bounded question for the next authorized session. Send only approved context. Distinguish chat usage from model calls initiated by the worker. Reconsider a specialist only after measuring a specific gap on independent tasks.
+Resolve a request using fresh verified evidence, scoped retrieval and approved procedures. When judgment is needed, preview a bounded question from the saved result or exception in the next authorized session. Send only approved context. Distinguish chat usage from model calls initiated by the worker. Reconsider a specialist only after measuring a specific gap on independent tasks.
 
 ## Owner review
 

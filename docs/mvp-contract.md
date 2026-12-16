@@ -10,6 +10,8 @@ Start with one owner, one active task and bounded pending work. No dedicated app
 
 ## Supported owner journeys
 
+These are acceptance targets. The [implementation table](../PROJECT_STATE.md#implemented-scope) identifies what is available in source.
+
 | Journey | Required behavior and verification |
 | --- | --- |
 | Inspect work | Return a scoped summary of the project, task state and verified evidence. Flag missing, stale or conflicting sources. |
@@ -110,4 +112,6 @@ The corpus is proposed. Freeze new, unseen requests separately when qualifying a
 
 ## Next implementation
 
-The [project command](project-memory.md) supports notes, sourced decisions and explicit work transitions. Its [session handoff](project-memory.md#session-handoff) preserves selected current revisions and their sources. It excludes stale entries and withholds the proposed next action when a selection changes. The first [reviewed improvement](ssh-workspace.md#learning-from-a-verified-outcome) covers a local report summary. It exercises part of A08 and A09. Automatic ingestion, retention enforcement and backup reconciliation still require separate qualification. Keep the [specialist evaluation](agent-roadmap.md#immediate-next-step) deferred. The sample checks exercise A10. Deployment pressure, last logout and boot recovery still require qualification. Project memory cannot authorize execution. Preserve existing stores and all outstanding accounting.
+The [project command](project-memory.md) supports notes, sourced decisions, explicit work transitions and a selective [handoff](project-memory.md#session-handoff). It cannot start a task. The proposed [next step](agent-roadmap.md#immediate-next-step) is to verify project recovery before extending the review workflow.
+
+The [reviewed summary improvement](ssh-workspace.md#learning-from-a-verified-outcome) exercises part of A08 and A09. Automatic ingestion, retention enforcement and backup reconciliation still need separate qualification. The sample checks exercise A10. Deployment pressure, last logout and boot recovery need evidence for each release. Preserve existing stores and all outstanding accounting.

@@ -2,6 +2,8 @@
 
 The Rust worker library connects [isolated tools](local-tools.md) to persistent typed file tasks. [State](../PROJECT_STATE.md) · [Task store](task-runtime.md) · [Sample workspace command](ssh-workspace.md).
 
+The library can run typed file tasks. The [sample command](ssh-workspace.md) exposes only the registered report read for tool execution. The standalone [project command](project-memory.md) has no worker access.
+
 ## Authority and configuration
 
 Trusted operator configuration supplies a private workspace, protected tool executable, byte and entry limits and a free-space reserve. Use supported local filesystems. Keep owner home, SSH files, task storage, deployment files, credentials and recovery material outside the file workspace. Check disjointness before admitting any work.

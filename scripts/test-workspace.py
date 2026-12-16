@@ -74,6 +74,11 @@ class WorkspaceCase(unittest.TestCase):
             time.sleep(0.02)
         self.fail("no verified completion")
 
+    def test_frame_limit(self):
+        request = self.frame("status").ljust(1024)
+        self.assertEqual(self.invoke("--request", request), {"state": "missing"})
+        self.invoke("--request", request + b" ", success=False)
+
     def test_lost_reply_reconnect_and_restart(self):
         self.assertEqual(self.request("status"), {"state": "missing"})
         # Disconnect without reading any acknowledgement.

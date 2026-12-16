@@ -11,8 +11,8 @@ if [[ "$#" == 0 ]]; then set -- 1000; fi
 for n in "$@"; do [[ "$n" =~ ^[0-9]+$ ]] || exit 2; done
 cargo build --release --locked --offline -p atomos-memory --example amg_bench
 cargo build --release --locked --offline -p atomos-cli
-bench=target/release/examples/amg_bench
-cli=target/release/atomos
+bench="${CARGO_TARGET_DIR:-target}/release/examples/amg_bench"
+cli="${CARGO_TARGET_DIR:-target}/release/atomos"
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
 echo "AMG_BENCH version=3 samples=$samples stage_timeout_seconds=$stage_seconds"

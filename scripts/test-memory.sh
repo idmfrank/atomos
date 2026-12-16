@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 umask 077
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
-m=target/debug/atomos-memory
+m="${CARGO_TARGET_DIR:-target}/debug/atomos-memory"
 db="$tmp/store"
 first="$("$m" "$db" test init AtomOS)"
 [[ "$("$m" "$db" test identity)" == "$first name=\"AtomOS\"" ]]
