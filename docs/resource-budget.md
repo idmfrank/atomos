@@ -28,6 +28,8 @@ cargo test --locked --offline -p atomos-tasks --all-targets
 bash scripts/test-task-service.sh
 bash scripts/test-tools.sh
 bash scripts/test-local-tasks.sh
+cargo build --locked --offline --release -p atomos-tasks --features local-tools --bin atomos-project
+ATOMOS_PROJECT_BIN="${CARGO_TARGET_DIR:-target}/release/atomos-project" python3 -I scripts/test-project.py
 cargo test --locked --offline -p atomos-tasks --features local-tools-tests --example observe_shortfall
 bash scripts/benchmark-local-tasks.sh
 bash scripts/benchmark-tools.sh
@@ -66,6 +68,8 @@ No workflow runs on push, PR or merge. When isolation is required, select **Acti
 Record the source commit and tree, checks, results, pending work and applicable run links privately. Keep the installed service separate from the checkout. Verify startup, protection, recovery and rollback as applicable to the release.
 
 Run the affected fixture during development. For offline accounting, `cargo test --locked --offline -p atomos-tasks --test attempts` covers limits, failed writes, cancellation and process death. The parent test runs the subprocess-only helper at each durable boundary. The suite already runs under workspace tests. Before release, require successful qualification on the reviewed revision and the applicable scale and recovery evidence. Verify the promoted source tree matches the tested tree. Requalify after relevant changes. Keep private measurements separate from hosted fixture results. [Task measurements](task-runtime.md#validation-and-measurement) cover synthetic persistence and library cancellation acknowledgement.
+
+The [standalone project command](project-memory.md) limits a dedicated root to 32 entries and each project to 32 current notes of up to 1024 bytes each. Revisions share the graph's 128 MiB main file limit per project. A 16 MiB free space check before creation and text writes is a minimum admission check. Reserve additional space for journals, backups and recovery. Use filesystem quotas where aggregate limits are required.
 
 The [project graph](amg-architecture.md#project-assessment) uses the existing 128 MiB main database limit. Reserve separate journal and filesystem headroom. Only a single current assessment is exposed. Revisions consume space until the owner forgets the fact. The sample exposes no bulk export or background indexing job.
 

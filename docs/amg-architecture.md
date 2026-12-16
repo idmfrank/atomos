@@ -8,6 +8,10 @@ Owner-scoped identity, entities, typed facts/relationships, source IDs, revision
 
 Keep values on stdin, not shell arguments. Parameterized SQL, application-controlled queries, bounded traversal and short transactions. Never hold a transaction across inference or external actions. Models cannot author SQL or gain tool permissions through facts.
 
+## Project notes
+
+The [project command](project-memory.md) opens a separate graph per project. It uses a project entity and one text assertion per key. The read-only field index reads the current keys, revisions and insertion generation in one transaction. The generation uses the assertion sequence and survives deletion. Creating a note checks the generation again inside the write transaction. Corrections and deletion compare the selected revision in their own transactions. No schema change is needed.
+
 ## Project assessment
 
 Each new sample workspace initializes its own graph. One subject and predicate hold a typed record with a task reference, verification times, project binding and assessment. The graph records each explicit write as a local source. The response distinguishes a verified observation from an owner correction. No task key or transcript is stored in the graph.

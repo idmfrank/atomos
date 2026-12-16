@@ -37,3 +37,7 @@ required-features = ["local-tools"]
 [[bin]]
 name = "atomos-workspace"
 required-features = ["local-tools"]
+
+[[bin]]
+name = "atomos-project"
+required-features = ["local-tools"]
