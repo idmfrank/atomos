@@ -5,7 +5,10 @@ umask 077
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
 samples="${SESSION_SAMPLES:-300}"
-[[ "$samples" =~ ^[1-9][0-9]*$ ]] && ((samples<=1000))
+[[ "$samples" =~ ^([1-9][0-9]{0,2}|1000)$ ]] || {
+  echo 'Expected a sample count from 1 to 1000.' >&2
+  exit 2
+}
 filesystem="$(findmnt -n -o FSTYPE -T "$tmp")"
 [[ "$filesystem" != tmpfs ]] || { echo 'Persistent TMPDIR required' >&2; exit 1; }
 echo "SESSION_BENCH samples=$samples filesystem=$filesystem commit=$(git rev-parse HEAD)"

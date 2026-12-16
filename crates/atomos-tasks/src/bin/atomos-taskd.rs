@@ -101,7 +101,11 @@ fn input(handle: Handle) {
                         writeln!(stdout, "END {}", events.len())?;
                     }
                     #[cfg(feature = "local-tools")]
-                    Ok(Response::LocalResult(_) | Response::ReportProof { .. }) => writeln!(stdout, "ERROR Unavailable")?,
+                    Ok(
+                        Response::LocalResult(_)
+                        | Response::ReportProof { .. }
+                        | Response::Schedule(_),
+                    ) => writeln!(stdout, "ERROR Unavailable")?,
                     Err(e) => writeln!(stdout, "ERROR {e:?}")?,
                 }
             } else {

@@ -4,7 +4,7 @@ Local temporal knowledge graph backed by SQLite/FTS5 through typed Rust interfac
 
 ## Implemented
 
-Owner-scoped identity, entities, typed facts/relationships, source IDs, revision history, exact recall, scoped graph/FTS retrieval and ranked bounded context. Transactional correction/forgetting, integrity checks, explicit migrations, logical export/restore and search rebuild. The maintenance conversation remains read-only. The [sample workspace](ssh-workspace.md#project-memory) uses the graph library for explicit project updates. Automatic ingestion/consolidation is not implemented.
+Owner-scoped identity, entities, typed facts/relationships, source IDs, revision history, exact recall, scoped graph/FTS retrieval and ranked bounded context. Transactional correction/forgetting, integrity checks, explicit migrations, logical export/restore and search rebuild. The maintenance conversation remains read-only. The [project command](project-memory.md) uses one graph per project for notes, decisions, work and a selected handoff. The [sample workspace](ssh-workspace.md#project-memory) keeps its report assessment and reviewed summary rule in a separate graph. Neither command imports chat history or automatically consolidates records.
 
 Keep values on stdin, not shell arguments. Parameterized SQL, application-controlled queries, bounded traversal and short transactions. Never hold a transaction across inference or external actions. Models cannot author SQL or gain tool permissions through facts.
 

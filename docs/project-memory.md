@@ -2,6 +2,50 @@
 
 Use `atomos-project` to keep a few selected facts across authorized sessions. The command runs once over an existing owner connection. It has no worker, listener, schedule, inference or transcript import. Use the [sample workspace](ssh-workspace.md#project-memory) for assessments tied to verified task receipts.
 
+## Try a disposable project
+
+After the [project build](../README.md#try-it-offline), run this from the checkout on Linux. Each call starts a separate process. The temporary root is deleted when the example ends. The example uses only synthetic text and never contacts the worker.
+
+```bash
+ATOMOS_PROJECT_BIN="${CARGO_TARGET_DIR:-target}/release/atomos-project" python3 -I - <<'PY'
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+binary = Path(os.environ["ATOMOS_PROJECT_BIN"]).resolve(strict=True)
+
+def request(op, **fields):
+    data = json.dumps(dict(project="demo", op=op, **fields))
+    result = subprocess.run([binary], cwd=root, input=data, text=True,
+                            capture_output=True, check=True, timeout=8)
+    return json.loads(result.stdout)
+
+def record(op, **fields):
+    return request("records", scope=scope, action=dict(op=op, **fields))
+
+with tempfile.TemporaryDirectory() as root:
+    scope = request("create")["scope"]
+    decision = record("decide", key="rollout", generation=0,
+                      decision="Stage the export first.",
+                      reason="Check recovery before release.", source="Review")
+    work = record("add_work", key="restore", generation=decision["revision"],
+                  description="Verify the staging restore.", source="Review")
+    record("save_handoff", generation=work["revision"],
+           selection=dict(decisions=[decision["revision"]],
+                          work=[work["revision"]], next=work["revision"]))
+
+    # Resume by project name. A new session does not need the old record IDs.
+    scope = request("open")["scope"]
+    brief = record("handoff")
+    print(brief["status"], brief["decisions"][0]["record"]["reason"])
+    print("Open work:", sorted(record("list", view="open")["items"]))
+PY
+```
+
+Expect `current Check recovery before release.` and `Open work: ['restore']`. The example relies on a new empty project with a single writer. In an existing project, read the current generation and revisions before changing anything.
+
 ## Start a project
 
 Build and run the [offline checks](resource-budget.md#offline-checks). Use a trusted binary by absolute path. Run as the non-root owner from a dedicated private local directory (0700), outside any checkout, task workspace or backup directory. Keep this directory stable. Each project gets a private subdirectory and SQLite graph. Use a fresh, disposable root for tests.
@@ -18,7 +62,7 @@ Create refuses existing directories. A later session starts here instead.
 {"op":"open","project":"demo"}
 ```
 
-Both responses contain the project name and scope. Select a trusted root and project name independently of the returned data. The scope binds the owner, root directory, project name and graph identity. It guards against accidental reuse across projects. The OS account controls access. A scope alone grants no authority.
+Both responses contain the project name and scope. Select a trusted root and project name independently of the returned data. The scope binds the owner, root directory, project name and graph identity. The root binding uses the directory’s device and inode, so recreating the same path can still break the binding. It guards against accidental reuse across projects. The OS account controls access. A scope alone grants no authority.
 
 ## Work with one note
 
@@ -81,7 +125,7 @@ Save one short briefing for the next authorized session. Select only relevant de
 
 ### Resume
 
-Open the project and substitute its returned scope. This read-only request works without the previous conversation or any record IDs.
+Open the project and substitute its returned scope. Always compare the briefing with the authorized open list before reporting what remains. This read-only request works without the previous conversation or any record IDs.
 
 ```json
 {"op":"records","project":"demo","scope":"<scope>","action":{"op":"handoff"}}
@@ -93,7 +137,7 @@ Open the project and substitute its returned scope. This read-only request works
 | `current` | The selected revisions still match. Read the decision reasons and open items. Match `next` to an open item's revision. A decisions-only selection has no next action. |
 | `stale` | At least one selected revision is unavailable. The reply omits those entries, reports their count in `omitted` and withholds `next`. Review the current lists and select again. |
 
-Each included item retains its key, revision, recording time, local source ID and owner-supplied record. `sources_verified` is false. Current means the saved revisions still exist. It says nothing about the age or accuracy of a source. Check relevant evidence independently. This view can omit other open work. Use the open list for a complete inventory.
+Each included item retains its key, revision, recording time, local source ID and owner-supplied record. `sources_verified` is false. Current means the saved revisions still exist. It says nothing about the age or accuracy of a source. Check relevant evidence independently. A new work item can be absent from a current briefing.
 
 ### Select or change the briefing
 
@@ -113,8 +157,7 @@ The briefing is private owner data. A next action is a suggestion for discussion
 ## Limits and recovery
 
 - A project has room for 32 current notes, 32 decisions and 32 work items. Open and closed items share the same limit. Decision text and work descriptions allow 160 UTF-8 bytes, reasons 96 and source references 80. Each field must be nonblank and free of control characters.
-
 - Project names and keys start with a lowercase ASCII letter and use only lowercase ASCII letters, digits, underscores or hyphens, up to 32 bytes. Text must be nonblank, free of control characters and at most 1024 UTF-8 bytes.
 - Input and output are each bounded to 4096 bytes. Close input within five seconds. One command at a time holds a nonblocking lock on the root. See [storage limits](resource-budget.md).
-- On a refusal, disconnect or missing response, reopen and inspect the index before acting. Recall the selected key if needed. Never retry a write blindly or substitute another project. A changed revision requires a fresh decision.
+- On a refusal, disconnect or missing response, reopen and inspect the index or the relevant record list before acting. Recall the selected key if needed. Never retry a write blindly or substitute another project. A changed revision requires a fresh decision.
 - A missing, incomplete or mismatched project must be investigated privately. Preserve the directory and any journal. Do not reinitialize, rename, move or replace a live store. Moving a project to a different root can invalidate the binding. Restoring a stale snapshot can restore forgotten data and old revisions. Automated migration and backup reconciliation are outside this command.

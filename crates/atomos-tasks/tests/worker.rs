@@ -108,7 +108,7 @@ fn cancellation_is_durable_and_delayed_effect_never_runs_after_ack() {
     w.shutdown().unwrap();
     let r = f.open();
     assert_eq!(r.counter("worker-fixture").unwrap(), 0);
-    assert_eq!(r.actions(id, 0, 32).unwrap()[0].effect_present, false);
+    assert!(!r.actions(id, 0, 32).unwrap()[0].effect_present);
 }
 
 #[test]

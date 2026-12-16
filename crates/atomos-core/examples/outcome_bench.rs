@@ -5,13 +5,13 @@
 use atomos_core::atomic_admission::ReplayOutcome;
 use atomos_core::{
     atomic_admission::{AtomicReplay, CompiledRequest, Configuration, Context},
-    authorization::{Envelope, Policy},
-    broker::{Request, Usage},
-    governor::{Limits, Priority},
+    broker::Usage,
 };
+#[path = "shared/admission.rs"]
+mod admission;
+use admission::{bytes, env, policy, req, stats};
 use std::{
     cell::Cell,
-    fs,
     io::{Cursor, Read},
     path::Path,
     rc::Rc,
@@ -27,61 +27,6 @@ const EXPECTED: Usage = Usage {
     cached_input: 10,
     reasoning_output: 4,
 };
-fn policy() -> Policy {
-    Policy {
-        account: 1,
-        host: 2,
-        grant: 3,
-        window_start: 100,
-        window_end: 1000,
-        grant_expiry: 900,
-        eligible: true,
-        direct_scope: true,
-        credits_disabled: true,
-        auto_purchase_disabled: true,
-        app_limit_percent: 90,
-        limits: Limits {
-            total: 1_000_000,
-            background: 100_000,
-            interactive_reserve: 300_000,
-            per_request: 1500,
-        },
-    }
-}
-fn env(id: u64) -> Envelope {
-    Envelope {
-        account: 1,
-        host: 2,
-        grant: 3,
-        request_id: id,
-        now: 200,
-        expires_at: 230,
-    }
-}
-fn req(id: u64) -> Request<'static> {
-    Request {
-        turn: 4,
-        task: 5,
-        text: "question",
-        priority: if id % 2 == 0 {
-            Priority::Background
-        } else {
-            Priority::Interactive
-        },
-        max_output: 64,
-    }
-}
-fn stats(name: &str, mut data: Vec<Duration>) {
-    data.sort();
-    let n = data.len();
-    let p = |v: usize| data[(n * v).div_ceil(100).saturating_sub(1)].as_secs_f64() * 1000.;
-    println!(
-        "metric={name} samples={n} p50_ms={:.6} p95_ms={:.6} p99_ms={:.6}",
-        p(50),
-        p(95),
-        p(99)
-    );
-}
 struct Boundary {
     input: Cursor<&'static [u8]>,
     start: Instant,
@@ -99,21 +44,6 @@ impl Read for Boundary {
         self.input.read(b)
     }
 }
-fn bytes(root: &Path) -> u64 {
-    fs::read_dir(root)
-        .unwrap()
-        .map(|e| {
-            let p = e.unwrap().path();
-            if p.is_dir() {
-                bytes(&p)
-            } else if p.file_name().unwrap() != "writer.lock" {
-                fs::metadata(p).unwrap().len()
-            } else {
-                0
-            }
-        })
-        .sum()
-}
 
 fn main() {
     let args: Vec<_> = std::env::args().collect();
@@ -121,7 +51,7 @@ fn main() {
     let root = Path::new(&args[2]);
     let samples: u64 = args[3].parse().unwrap();
     assert!((1..=1000).contains(&samples));
-    let trace = args.get(4).map_or(false, |s| s == "trace");
+    let trace = args.get(4).is_some_and(|s| s == "trace");
     let wire = match case {
         "strict" => SSE,
         "auxiliary" => AUX,

@@ -5,13 +5,16 @@ umask 077
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
 samples="${ADMISSION_SAMPLES:-300}"
-[[ "$samples" =~ ^[1-9][0-9]*$ ]] && ((samples<=1000))
+[[ "$samples" =~ ^([1-9][0-9]{0,2}|1000)$ ]] || {
+  echo 'Expected a sample count from 1 to 1000.' >&2
+  exit 2
+}
 echo "ATOMIC_ADMISSION version=1 samples=$samples filesystem=$(stat -f -c %T "$tmp")"
 uname -smr
 cargo build --release --locked --offline -p atomos-core --features responses-replay --example admission_bench
-cp target/release/examples/admission_bench "$tmp/reference"
+cp "${CARGO_TARGET_DIR:-target}/release/examples/admission_bench" "$tmp/reference"
 cargo build --release --locked --offline -p atomos-core --features atomic-admission --example admission_bench
-cp target/release/examples/admission_bench "$tmp/candidate"
+cp "${CARGO_TARGET_DIR:-target}/release/examples/admission_bench" "$tmp/candidate"
 wc -c "$tmp/reference" "$tmp/candidate"
 for mode in reference candidate; do
   mkdir -m700 "$tmp/$mode-state"

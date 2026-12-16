@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 //! Single-owner sample workspace. SSH carries a bounded request, never a worker lifetime.
+#[path = "shared/input.rs"]
+mod input;
+
 use atomos_tasks::{
     local::{
         occurrence_key, Config, ReportProcedure, ScheduleCommand, ScheduleSpec, POLICY,
@@ -413,32 +416,13 @@ fn serve(owner: &str) -> Result<()> {
 }
 
 fn request(scope_only: bool) -> Result<()> {
-    let mut input = Vec::new();
-    if scope_only {
-        input.extend_from_slice(b"scope");
+    let input = if scope_only {
+        b"scope".to_vec()
     } else {
-        let stdin = io::stdin();
-        let mut lock = stdin.lock();
-        let end = Instant::now() + Duration::from_secs(5);
-        // Read one frame through EOF without allowing an idle pipe to block forever.
-        let mut buf = [0; LIMIT + 1];
-        while input.len() <= LIMIT {
-            let remaining = end
-                .checked_duration_since(Instant::now())
-                .ok_or("timeout")?;
-            let wait = Timespec {
-                tv_sec: remaining.as_secs() as _,
-                tv_nsec: remaining.subsec_nanos() as _,
-            };
-            check(poll(&mut [PollFd::new(&stdin, PollFlags::IN)], Some(&wait))? != 0)?;
-            let n = lock.read(&mut buf[..LIMIT + 1 - input.len()])?;
-            if n == 0 {
-                break;
-            }
-            input.extend_from_slice(&buf[..n]);
-        }
-        check(input.len() <= LIMIT && input != b"scope")?;
-    }
+        let data = input::read_frame(LIMIT)?;
+        check(data != b"scope")?;
+        data
+    };
     let mut socket = UnixStream::connect(SOCKET)?;
     peer(&socket)?;
     socket.set_write_timeout(Some(Duration::from_secs(1)))?;

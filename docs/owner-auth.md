@@ -1,8 +1,8 @@
 # Owner authentication
 
-**Live qualification is paused.** This standalone utility is outside the chat and SSH workflow. Preserve the existing store and consumed decisions. No procedure on this page grants permission to send a request.
+**Live qualification is paused.** This standalone utility is outside the chat and SSH workflow. Preserve the existing store and consumed decisions. No procedure on this page grants permission to send a request. Skip this utility when setting up [project continuity](project-memory.md) or the [sample worker](ssh-workspace.md).
 
-The owner-run Node utility manages official authorization, account continuity and model discovery. It does not send inference or expose obsolete qualification commands. Credentials are separate from AMG and task state. [Inference](inference-architecture.md) | [Security](threat-model.md).
+The owner-run Node utility manages official authorization, account continuity and model discovery. The authentication command cannot send an inference request. The separate qualification utility has its own gates. Credentials are separate from AMG and task state. [Inference](inference-architecture.md) | [Security](threat-model.md).
 
 ## Existing utility
 

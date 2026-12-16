@@ -1,4 +1,4 @@
-# Durable synthetic task runtime
+# Durable task runtime
 
 The `atomos-tasks` Rust library implements the persistence foundation for [A05–A07](mvp-contract.md#acceptance-gates). The [synthetic supervisor](worker-service.md) exercises the lifecycle. Planning and external approvals are separate.
 
@@ -44,9 +44,9 @@ Any SQL persistence/commit failure poisons the runtime: it will not report uncon
 
 ## Validation and measurement
 
-Seventeen independent tests cover restart/idempotency, FIFO/exclusivity/capacity, exact fixture effects, false-success prevention, wait time, cancellation before/after effects, time/dispatch limits, rollback clocks, bounded cursors/redaction, invalid/cross-task inputs, private files, missing state and database-full poisoning. One parent actually kills a child at eight boundaries: before intent, after intent, inside an uncommitted effect transaction, after effect, after verification, after completion, and cancellation before/after effect. The ignored child-only helper is not an additional test. Tests use temporary synthetic data only.
+Synthetic store tests cover restart/idempotency, FIFO/exclusivity/capacity, exact fixture effects, false-success prevention, wait time, cancellation before/after effects, time/dispatch limits, rollback clocks, bounded cursors/redaction, invalid/cross-task inputs, private files, missing state and database-full poisoning. One parent actually kills a child at eight boundaries: before intent, after intent, inside an uncommitted effect transaction, after effect, after verification, after completion, and cancellation before/after effect. The ignored child-only helper is not an additional test. Tests use temporary synthetic data only.
 
-The 30-trial cancellation test measures durable library acknowledgement only; Process worker shutdown is tested separately; A07 under actual deployment load remains pending. Kill/recovery fixtures are not power-loss certification. Rust 1.77 is the declared new-library minimum because the existing rusqlite dependency uses C string literals; core Rust 1.75 checks remain separate. Final minimum-version verification is recorded in [current state](../PROJECT_STATE.md).
+The 30-trial cancellation test measures durable library acknowledgement. Process shutdown is tested separately. A07 under deployment load and power-loss recovery require independent evidence. The task crate declares Rust 1.77. Run [compiler checks](resource-budget.md#offline-checks) separately for the task crate, core and full workspace.
 
 ```bash
 cargo test --locked --offline -p atomos-tasks --all-targets
@@ -55,8 +55,8 @@ bash scripts/benchmark-tasks.sh
 
 The benchmark requires private persistent TMPDIR and reports 200 submissions/intents, 100 effects/verifications, 100 cancellations, one open/recovery sample, p50/p95/p99, process RSS, binary and apparent store bytes. Independent assertions require 100 completed, 100 cancelled, counter 100, 700 transition events and zero real calls. It is an initial measurement with no equivalent prior task engine or optimization claim. [Resource method](resource-budget.md).
 
-The bounded service loop is implemented. The [workspace command](ssh-workspace.md) uses the existing submission key and reads saved results across disconnects. Learning, integration and deployment acceptance remain pending.
+The bounded service loop is implemented. The [workspace command](ssh-workspace.md) uses the existing submission key and reads saved results across disconnects. The [reviewed summary rule](ssh-workspace.md#learning-from-a-verified-outcome) lives in the workspace command and leaves the task receipt unchanged. Full deployment acceptance remains open.
 
 ## Real tool integration boundary
 
-The [opt-in durable local worker](durable-local-tasks.md) uses a distinct store policy and immutable scoped requests, durable intent/receipts, pinned isolated processes, independent file/recovery verification and conservative interruption. The [report policy](durable-local-tasks.md#report-identity-and-policy) records an agent identity and decision in the existing plan transaction. The worker includes a redacted summary on report task responses. Synthetic mode is preserved. Local mode requires explicit setup and never resets or silently migrates the existing store. No natural-language planning, administration, external inference or learning is added.
+The [opt-in durable local worker](durable-local-tasks.md) uses a distinct store policy and immutable scoped requests, durable intent/receipts, pinned isolated processes, independent file/recovery verification and conservative interruption. The [report policy](durable-local-tasks.md#report-identity-and-policy) records an agent identity and decision in the existing plan transaction. The worker includes a redacted summary on report task responses. Synthetic mode is preserved. Local mode requires explicit setup and never resets or silently migrates the existing store. The runtime cannot plan from natural language, administer the host, call a model or change its own policies.

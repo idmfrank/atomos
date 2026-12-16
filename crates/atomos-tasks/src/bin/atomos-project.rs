@@ -2,18 +2,18 @@
 //! Owner-invoked project notes. No connection to the worker or task stores.
 use atomos_memory::{Fact, Identity, MemoryReader, MemoryStore, Value as Stored};
 use atomos_tools::{check_local_filesystem, digest};
-use rustix::event::{poll, PollFd, PollFlags, Timespec};
 use rustix::fs::{flock, statvfs, FlockOperation};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     env, fs,
-    io::{self, Read, Write},
+    io::{self, Write},
     os::unix::fs::{DirBuilderExt, MetadataExt},
     path::Path,
-    time::{Duration, Instant},
 };
 
+#[path = "shared/input.rs"]
+mod input;
 #[path = "atomos-project/records.rs"]
 mod records;
 
@@ -84,28 +84,7 @@ fn name(s: &str) -> Result<()> {
 
 fn read_request() -> Result<Request> {
     check(env::args_os().len() == 1)?;
-    let stdin = io::stdin();
-    let mut input = stdin.lock();
-    let end = Instant::now() + Duration::from_secs(5);
-    let mut buf = [0; LIMIT + 1];
-    let mut used = 0;
-    loop {
-        let left = end
-            .checked_duration_since(Instant::now())
-            .ok_or("timeout")?;
-        let wait = Timespec {
-            tv_sec: left.as_secs() as _,
-            tv_nsec: left.subsec_nanos() as _,
-        };
-        check(poll(&mut [PollFd::new(&stdin, PollFlags::IN)], Some(&wait))? != 0)?;
-        let n = input.read(&mut buf[used..])?;
-        if n == 0 {
-            break;
-        }
-        used += n;
-        check(used <= LIMIT)?;
-    }
-    Ok(serde_json::from_slice(&buf[..used])?)
+    Ok(serde_json::from_slice(&input::read_frame(LIMIT)?)?)
 }
 
 fn directory(path: &Path, uid: u32) -> Result<fs::Metadata> {

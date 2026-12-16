@@ -34,6 +34,11 @@ class Projects(unittest.TestCase):
         self.assertLessEqual(len(result.stdout), 4096)
         return json.loads(result.stdout)
 
+    def test_frame_limit(self):
+        request = b'{"op":"open","project":"alpha"}'.ljust(4096)
+        self.assertEqual(self.frame(request)["scope"], self.scope)
+        self.frame(request + b" ", ok=False)
+
     def send(self, op, project="alpha", ok=True, **fields):
         if op not in ("open", "create"):
             fields.setdefault("scope", self.scope)

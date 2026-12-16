@@ -1,6 +1,6 @@
 # Bounded local tools
 
-The isolated Rust executor is connected to opt-in [durable local tasks](durable-local-tasks.md); direct maintenance use remains explicit. [State](../PROJECT_STATE.md) | [Security](threat-model.md) | [Runtime](task-runtime.md).
+The isolated Rust executor is connected to opt-in [durable local tasks](durable-local-tasks.md); direct maintenance use remains explicit. The [sample workspace](ssh-workspace.md) exposes only a fixed report read through its registry. The [project command](project-memory.md) never invokes the executor. [State](../PROJECT_STATE.md) | [Security](threat-model.md) | [Runtime](task-runtime.md).
 
 ## Implemented contract
 

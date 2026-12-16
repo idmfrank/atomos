@@ -10,5 +10,5 @@ cargo test --locked --offline -p atomos-tasks --features local-tools-tests --lib
 python3 -u scripts/test-tool-launch.py
 export ATOMOS_WORKSPACE_BIN_DIR="$target/debug"
 cargo test --locked --offline -p atomos-tasks --features local-tools --bin atomos-workspace
-cargo build --locked --offline -p atomos-tasks --features local-tools --bin atomos-workspace
+cargo build --locked --offline -p atomos-tasks --features local-tools --bin atomos-workspace --bin atomos-taskd
 python3 -u scripts/test-workspace.py

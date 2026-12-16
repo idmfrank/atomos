@@ -370,16 +370,16 @@ impl Scope {
                         .get("workspace_available_bytes")
                         .and_then(Value::as_u64)
                         .zip(out.get("workspace_total_bytes").and_then(Value::as_u64))
-                        .is_none_or(|(a, b)| a > b)
+                        .map_or(true, |(a, b)| a > b)
                     || out
                         .get("memory_available_kib")
                         .and_then(Value::as_u64)
                         .zip(out.get("memory_total_kib").and_then(Value::as_u64))
-                        .is_none_or(|(a, b)| a > b)
+                        .map_or(true, |(a, b)| a > b)
                     || out
                         .get("cpu_ticks")
                         .and_then(Value::as_array)
-                        .is_none_or(|v| {
+                        .map_or(true, |v| {
                             v.is_empty() || v.len() > 10 || v.iter().any(|x| x.as_u64().is_none())
                         })
                 {
@@ -1834,13 +1834,12 @@ mod tests {
                 })
                 .is_err());
         }
-        assert!(matches!(
-            h.request(Command::Submit {
+        assert!(h
+            .request(Command::Submit {
                 key: "bad".into(),
                 goal: "label".into()
-            }),
-            Err(_)
-        ));
+            })
+            .is_err());
         assert!(
             matches!(h.request(Command::Events{after:0,limit:64}).unwrap(),Response::Events(v) if v.is_empty())
         );

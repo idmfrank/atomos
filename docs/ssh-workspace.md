@@ -2,6 +2,8 @@
 
 Use a trusted Linux account and one private project directory. The [command](../crates/atomos-tasks/src/bin/atomos-workspace.rs) supports the [fixed sample report](durable-local-tasks.md#sample-report-command), one explicit project assessment and one reviewed summary improvement. It never accepts paths, goals, arbitrary commands, owner fields or tool selections. A private Unix socket connects short-lived clients to an independent worker. The command adds no network listener or model.
 
+Use the separate [project command](project-memory.md) for general project notes, decisions and open work. A workspace assessment always refers to a verified sample report. Its scope and storage cannot substitute for a named project.
+
 ## Prepare an isolated trial
 
 Run `bash scripts/test-local-tasks.sh` for disposable process checks. For a manual trial, use a reviewed checkout with locked dependencies. Build the two binaries on Linux.

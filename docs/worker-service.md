@@ -55,7 +55,7 @@ Tests parse a rendered template with a dummy executable, not a running service. 
 
 ## Validation
 
-New Rust coverage tests bounded channel admission, exact fixture execution/idempotency, cancellation, clean/drop shutdown, queue recovery, known-effect resume, wrong-recipe rejection, competing instances, invalid setup and full-store fail-closed preservation. Process coverage tests completion, 30 cancellation trials, TERM/INT while stdin waits, SIGKILL/restart, malformed/capped input, competing/missing stores, EOF versus daemon mode, supervisor syntax, unread-output shutdown and regular-file output order. Timeouts are not relaxed to accommodate failure.
+Rust tests cover bounded channel admission, exact fixture execution/idempotency, cancellation, clean/drop shutdown, queue recovery, known-effect resume, wrong-recipe rejection, competing instances, invalid setup and full-store fail-closed preservation. Process coverage tests completion, 30 cancellation trials, TERM/INT while stdin waits, SIGKILL/restart, malformed/capped input, competing/missing stores, EOF versus daemon mode, supervisor syntax, unread-output shutdown and regular-file output order. Timeouts are not relaxed to accommodate failure.
 
 ```bash
 bash scripts/test-task-service.sh
@@ -65,4 +65,4 @@ The existing task/store and other regressions remain required. Performance claim
 
 ## Real tool integration boundary
 
-The [opt-in durable local worker](durable-local-tasks.md) uses a distinct store policy and immutable scoped requests, durable intent/receipts, pinned isolated processes, independent file/recovery verification and conservative interruption. Synthetic mode is preserved. Local mode requires explicit setup and never resets or silently migrates the existing store. No natural-language planning, administration, external inference or learning is added.
+The [local worker](durable-local-tasks.md) has a distinct store policy and verifies scoped actions independently. Use [the sample workspace](ssh-workspace.md) to run the registered report check. Compiling `atomos-taskd` with `local-tools` does not add a command for file operations, proofs or schedules. The supervisor refuses those response types and never converts its synthetic store.

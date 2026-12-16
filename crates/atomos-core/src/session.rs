@@ -290,8 +290,10 @@ mod tests {
     }
     #[test]
     fn session_checked_counter_exhaustion_never_publishes() {
-        let mut s = Session::default();
-        s.mock = u64::MAX;
+        let mut s = Session {
+            mock: u64::MAX,
+            ..Session::default()
+        };
         assert_eq!(
             s.mock("q", |_| panic!("overflow output")),
             Err(Error::Exhausted)

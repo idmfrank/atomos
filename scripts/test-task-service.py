@@ -11,7 +11,8 @@ import time
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
-BIN=Path(os.environ.get('TASKD_BIN',ROOT/'target/debug/atomos-taskd'))
+TARGET = ROOT / os.environ.get("CARGO_TARGET_DIR", "target")
+BIN = Path(os.environ.get("TASKD_BIN", TARGET / "debug/atomos-taskd"))
 
 class Service(unittest.TestCase):
     def setUp(self):

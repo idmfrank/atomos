@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 cargo build --release --locked --offline -p atomos-cli
-binary=target/release/atomos
+binary="${CARGO_TARGET_DIR:-target}/release/atomos"
 wc -c "$binary"
 if [[ ! -x /usr/bin/time ]]; then
   echo "GNU time required for process-level RSS and elapsed time" >&2
