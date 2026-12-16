@@ -110,4 +110,4 @@ The corpus is proposed. Freeze new, unseen requests separately when qualifying a
 
 ## Next implementation
 
-Use a [scheduled check](ssh-workspace.md#scheduled-checks) or an exception as input to a [local preview for owner review](agent-roadmap.md#immediate-next-step). The sample checks exercise A10. Deployment pressure, last logout and boot recovery still require qualification. Project memory cannot authorize execution. Preserve existing stores and all outstanding accounting.
+Use [local previews](ssh-workspace.md#review-before-sharing) to identify a specific gap before any [optional specialist evaluation](agent-roadmap.md#immediate-next-step). The sample checks exercise A10. Deployment pressure, last logout and boot recovery still require qualification. Project memory cannot authorize execution. Preserve existing stores and all outstanding accounting.

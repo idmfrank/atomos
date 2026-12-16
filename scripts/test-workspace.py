@@ -109,6 +109,8 @@ class WorkspaceCase(unittest.TestCase):
         self.key = "2" * 32
         self.invoke("--request", self.frame("run", procedure=spec))
         self.assertEqual(self.completed(), dict(summary, id=2))
+        other = self.memory("preview_result", key=self.key, include_assessment=True)
+        self.assertNotIn("owner_assessment", other["preview"])
         report = dict(status="Failed", evidence="Expected 12 records, received 9.")
         self.assertEqual(self.request("result"), dict(summary, id=2, report=report))
         self.stop(self.server)
@@ -200,6 +202,13 @@ class WorkspaceCase(unittest.TestCase):
         self.assertEqual(self.start(), self.scope)
         self.assertEqual(self.memory("schedule", schedule=plan), status)
         self.memory("scheduled_result", False, scope="other", generation=1, occurrence=1)
+        self.memory("preview_exception", False, generation=1)
+        self.memory("preview_occurrence", False, generation=1, occurrence=2)
+        self.memory("preview_occurrence", False, generation=1, occurrence=1, scope="other")
+        preview = self.memory("preview_occurrence", generation=1, occurrence=1)
+        self.assertIn("9 of 12", preview["preview"]["finding"])
+        self.assertNotIn(self.scope, json.dumps(preview))
+        self.assertFalse(preview["sent"])
         result = self.memory("scheduled_result", generation=1, occurrence=1)
         self.assertEqual(result, dict(id=1, dispatches=1, model_calls=0, route="local",
                                       state="completed", procedure=plan["procedure"],
@@ -208,6 +217,79 @@ class WorkspaceCase(unittest.TestCase):
         self.assertEqual(self.request("status"), {"state": "missing"})
         self.assertEqual(self.memory("scheduled_result", generation=1, occurrence=2),
                          {"state": "missing"})
+
+    def test_review_one_result_without_dispatch_or_disclosure(self):
+        self.memory("preview_result", False, key=self.key)
+        self.request("submit")
+        self.completed()
+        self.assertEqual(self.request("result")["dispatches"], 1)
+        for fields in (dict(scope="stale"), dict(send=True), dict(approved=True),
+                       dict(destination="outside"), dict(prompt="private"),
+                       dict(generation=1), dict(include_assessment=1)):
+            self.memory("preview_result", False, key=self.key, **fields)
+        for op in ("send", "approve_preview", "share"):
+            self.memory(op, False, key=self.key)
+        frame = self.frame("preview_result")
+        self.invoke("--request", b'{"key":"other",' + frame[1:], success=False)
+        expected = dict(state="review_required", sent=False, model_calls=0, preview={
+            "finding": "The verified sample export failed. It contained 9 of 12 expected records.",
+            "uncertainty": "The saved report does not establish the cause or the current state.",
+            "question": "What evidence would help explain the three missing records?"})
+        self.assertEqual(self.request("preview_result"), expected)
+        fact = self.memory("remember", key=self.key, generation=0)
+        edit = self.memory("correct", revision=fact["revision"], assessment="resolved")
+        self.stop(self.server)
+        (self.work / "files/sample-report.txt").unlink()
+        self.assertEqual(self.start(), self.scope)
+        self.assertEqual(self.request("preview_result"), expected)
+        enriched = self.memory("preview_result", key=self.key, include_assessment=True)
+        self.assertEqual(enriched, dict(expected, preview=dict(expected["preview"],
+                                                               owner_assessment="resolved")))
+        self.assertLessEqual(len(json.dumps(enriched).encode()), 512)
+        self.assertEqual(self.memory("recall"), edit)
+        self.memory("forget", revision=edit["revision"])
+        self.assertEqual(self.memory("preview_result", key=self.key, include_assessment=True),
+                         expected)
+        self.assertEqual(self.memory("schedule_status"), {"state": "off"})
+        db = self.work / "tasks/tasks.db"
+        with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as conn:
+            self.assertEqual(conn.execute("SELECT count(*),sum(dispatches) FROM task").fetchone(),
+                             (1, 1))
+        conn.close()
+
+    def test_exception_preview_checks_reason_and_binding(self):
+        self.memory("preview_exception", False, generation=1)
+        (self.work / "files/sample-report.txt").write_text("private fixture content")
+        self.memory("schedule", schedule=self.plan())
+        self.memory("preview_exception", False, generation=1)
+        end = time.monotonic() + 9
+        while time.monotonic() < end:
+            status = self.memory("schedule_status")
+            if status["state"] == "needs_review":
+                break
+            time.sleep(0.1)
+        self.assertEqual(status["reason"], "failed")
+        self.memory("preview_exception", False, scope="stale", generation=1)
+        self.memory("preview_occurrence", False, generation=1, occurrence=1)
+        self.memory("preview_exception", False, generation=1, reason="missed")
+        draft = self.memory("preview_exception", generation=1)
+        self.assertEqual(draft, dict(state="review_required", sent=False, model_calls=0, preview={
+            "finding": "A scheduled sample check failed or could not be verified.",
+            "uncertainty": "This stop reason alone does not establish an export result or authorize a retry.",
+            "question": "How can I distinguish a check failure from a failed export?"}))
+        self.assertEqual(self.memory("schedule_status"), status)
+        self.stop(self.server)
+        self.assertEqual(self.start(), self.scope)
+        self.assertEqual(self.memory("preview_exception", generation=1), draft)
+        self.stop(self.server)
+        db = self.work / "tasks/tasks.db"
+        with sqlite3.connect(db) as conn:
+            self.assertEqual(conn.execute("SELECT count(*),sum(dispatches) FROM task").fetchone(),
+                             (1, 1))
+            conn.execute("UPDATE report_schedule SET binding='stale'")
+        conn.close()
+        self.assertEqual(self.start(), self.scope)
+        self.memory("preview_exception", False, generation=1)
 
     def test_only_a_bound_sample(self):
         frame = self.frame("submit")
@@ -251,6 +333,7 @@ class WorkspaceCase(unittest.TestCase):
         self.assertEqual(cancelled["state"], "cancelled")
         self.assertEqual(cancelled["dispatches"], state["dispatches"])
         self.assertEqual(self.request("result"), cancelled)
+        self.memory("preview_result", False, key=self.key)
         self.memory("remember", False, key=self.key, generation=0)
         self.assertEqual(self.memory("recall")["state"], "empty")
 
@@ -334,6 +417,8 @@ class WorkspaceCase(unittest.TestCase):
         self.memory("recall", False)
         self.memory("correct", False, revision=fact["revision"], assessment="resolved")
         self.assertEqual(self.request("result")["report"]["status"], "Failed")
+        self.memory("preview_result", False, key=self.key, include_assessment=True)
+        self.assertNotIn("owner_assessment", self.request("preview_result")["preview"])
         self.stop(self.server)
         with sqlite3.connect(tasks.as_uri() + "?mode=ro", uri=True) as conn:
             self.assertEqual(conn.execute("SELECT count(*),sum(dispatches) FROM task").fetchone(),
@@ -372,6 +457,7 @@ class WorkspaceCase(unittest.TestCase):
             conn.execute("UPDATE local_receipt SET output='{}'")
         conn.close()
         self.assertEqual(self.start(), self.scope)
+        self.memory("preview_result", False, key=self.key)
         self.memory("recall", False)
         self.memory("correct", False, revision=fact["revision"], assessment="resolved")
         self.assertEqual(self.memory("forget", revision=fact["revision"])["state"], "empty")

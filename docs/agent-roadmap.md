@@ -19,18 +19,15 @@ A second authorized session can recover the last verified result and project con
 | 9 | [Cross-session project memory](ssh-workspace.md#project-memory) | Retrieve a relevant fact with its source, correct it and forget it across restart. Reject cross-project reads. |
 | 10 | [Reusable procedures](ssh-workspace.md#reusable-procedure) | Turn one reviewed task into a versioned procedure with fixed inputs, limits and independent verification. Refuse changed authority. |
 | 11 | [Scheduling and recovery](ssh-workspace.md#scheduled-checks) | Run one authorized procedure after disconnect. Reconcile restart, cancellation and missed schedules without duplicate effects. Queue exceptions for the owner. |
-| 12 | Selective external reasoning | Start with a minimal owner-reviewed summary for chat. Treat unattended provider access as a separate optional qualification. |
+| 12 | [Selective external reasoning](ssh-workspace.md#review-before-sharing) | Start with a minimal owner-reviewed summary for chat. Treat unattended provider access as a separate optional qualification. |
 | 13 | Optional specialist evaluation | Only reconsider a local model for a specific measured gap. Require fresh independent evidence and a useful advantage over rules. Keep the core model-free. |
 | 14 | Learning from verified outcomes | Propose sourced improvements, test on held-out tasks and require review before promotion. Support rollback and forgetting. |
 
 ## Immediate next step
 
-Step 12 prepares minimal context for an owner-initiated conversation.
+Step 13 is optional. Use the first reviewed examples to identify a concrete task the existing rules cannot handle. Only evaluate a specialist if that gap is measurable and worth the cost. Use held-out synthetic cases and keep any candidate outside the execution path.
 
-1. Let the owner select one saved result or schedule exception to discuss.
-2. Produce a bounded preview with the verified finding or reason, relevant uncertainty and a question. Exclude private identifiers, raw records and unrelated facts.
-3. Require review before any disclosure. Keep preview and retrieval local with no automatic provider request or new execution authority.
-4. Test missing evidence, corrections, private fields and stale scope with synthetic data. Keep unattended inference outside this step.
+Without a measured gap, proceed to Step 14. Start with a single proposed improvement derived from a verified outcome. Preserve its source, test it independently and let the owner reject or forget it. A proposal cannot modify a procedure or grant permission.
 
 ## Regression and release gates
 

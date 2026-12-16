@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**Step 11 adds [scheduled checks and recovery](docs/ssh-workspace.md#scheduled-checks). Step 12 covers [owner-reviewed context for chat](docs/agent-roadmap.md#immediate-next-step).** Only an authorized owner can schedule the fixed procedure. The worker runs without host inference and records exceptions locally. Continuous availability requires a separately qualified supervisor.
+**Step 12 adds [local review before sharing](docs/ssh-workspace.md#review-before-sharing).** The owner can preview a verified sample result or a recorded schedule exception. Sharing is manual. The [next decision](docs/agent-roadmap.md#immediate-next-step) is whether a measured gap warrants an optional specialist.
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
@@ -13,11 +13,11 @@
 | [Registry](docs/durable-local-tasks.md#report-identity-and-policy) | One active sample report read. Direct requests, a versioned procedure and scripted proposals share policy and limits. | The count evaluator and interpretation replay are offline fixtures with no dispatch path. |
 | [Schedule](docs/ssh-workspace.md#scheduled-checks) | One opt-in series per project, durable occurrence keys, cancellation and saved exceptions | No general job runner, external action or automatic catch-up. |
 | [Memory](docs/amg-architecture.md) | A private graph stores the sample assessment, revisions and source binding. Recall rechecks the verified receipt. | No automatic ingestion, chat archive or execution grant. Broader fact types and managed backup deletion remain pending. |
-| [Reasoning](docs/inference-architecture.md) | Scripted proposals, response replay and accounting tests | No active model routing. The standalone owner utility is separate. External qualification is paused. |
+| [Reasoning](docs/inference-architecture.md) | Local review drafts, scripted proposals, response replay and accounting tests | No active model routing. The standalone owner utility is separate. External qualification is paused. |
 
 ## Candidate validation
 
-The [reviewed procedure baseline](https://github.com/idmfrank/atomos/commit/c1e1c7c2784fc03bd9f54abac621a843fc9817a4) supplies the fixed read and independent verification. Locked offline workspace, service and local task checks passed. [Disposable tests](docs/ssh-workspace.md#acceptance-scenarios) cover execution without a connected client, duplicate requests, restart, cancellation, missed runs and resource limits. No hosted job, model request or permanent installation. Last-logout availability, boot recovery and full release acceptance remain open.
+The [reviewed schedule baseline](https://github.com/idmfrank/atomos/commit/b30cc0bb1ff33b0d24ef42fe3fa528f701e83e21) supplies the saved occurrences and stop reasons. The focused offline local task suite passed. [Disposable checks](docs/ssh-workspace.md#acceptance-scenarios) cover preview selection, missing or changed evidence, stale scope, owner corrections, forgetting and exclusion of private fields. No provider request, hosted job or deployment for this change. Full release acceptance and installation-specific checks remain separate.
 
 ## Operations and remaining gates
 

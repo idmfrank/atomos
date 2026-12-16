@@ -1027,7 +1027,7 @@ fn run(
                     let answer = (|| -> Result<Response> {
                         Ok(match e.command {
                             Command::Schedule(cmd) => {
-                                if !matches!(&cmd, ScheduleCommand::Status(_)) {
+                                if matches!(&cmd, ScheduleCommand::Set(_) | ScheduleCommand::Cancel(_)) {
                                     schedule_wake = 0;
                                 }
                                 Response::Schedule(schedule::command(&mut r, &scope, now, cmd)?)

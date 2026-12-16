@@ -69,6 +69,8 @@ Run the affected fixture during development. For offline accounting, `cargo test
 
 The [project graph](amg-architecture.md#project-assessment) uses the existing 128 MiB main database limit. Reserve separate journal and filesystem headroom. Only a single current assessment is exposed. Revisions consume space until the owner forgets the fact. The sample exposes no bulk export or background indexing job.
 
+[Owner review](ssh-workspace.md#review-before-sharing) uses the existing request channel. The compact JSON reply is limited to 512 bytes. Only an explicit assessment request reads the graph. No draft store, extra task, provider request or background process is required.
+
 The optional scheduler uses the existing worker loop and a bounded series. While idle it checks a clock deadline without scanning schedules on every wake. Before admitting a due run it requires an idle queue, at least 16 unused database pages and the workspace reserve plus 1 MiB free on both the task and file filesystems. These checks cannot guarantee future space. A full store can still require operator recovery. Retained generations and tasks share the database cap.
 
 The [sample workspace](ssh-workspace.md) adds one local client per request, one bounded socket exchange and no new network listener. The local task suite checks separate clients and a restarted supervisor with disposable data. A procedure reuses the existing queue and verification path. An identical request after restart must add zero dispatches and zero model calls. Measure client and worker time separately before making latency claims.

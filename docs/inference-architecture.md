@@ -6,6 +6,12 @@ ChatGPT or Codex supplies interactive reasoning in an owner-initiated session. T
 
 Resolve a request using fresh verified evidence, scoped retrieval and approved procedures. When judgment is needed, save a bounded question for the next authorized session. Send only approved context. Distinguish chat usage from model calls initiated by the worker. Reconsider a specialist only after measuring a specific gap on independent tasks.
 
+## Owner review
+
+The [preview command](ssh-workspace.md#review-before-sharing) turns one verified fixture outcome or recorded stop reason into a short question for the owner. It uses fixed text and requires no model. An optional label comes from the matching owner correction. Explanations and possible actions belong in the subsequent conversation. The worker never interprets a reply as permission.
+
+The owner decides whether to copy any text into chat. No automatic transfer, provider selection, token reservation or approval consumption occurs. A draft can become stale. Request it again after changes to the task or its assessment.
+
 ## Scripted report proposals
 
 The local worker accepts explicit `MockReport` commands. The in-process script receives only a scenario selector. It returns one JSON object of at most 512 bytes. The decoder admits exactly three string fields. The tool is `read`, the resource is `sample_report` or the negative fixture `other_report`, and the explanation template is `compare_counts`. Reject duplicate or extra fields, unknown values, arrays, trailing objects and oversized frames. This decoder is separate from text replay and has no network or credential adapter.

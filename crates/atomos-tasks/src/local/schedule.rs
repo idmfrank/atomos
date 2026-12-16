@@ -30,6 +30,8 @@ pub struct ScheduleSpec {
 pub enum ScheduleCommand {
     Set(ScheduleSpec),
     Status(Option<u32>),
+    /// Read a named series only if its stored authorization still matches.
+    Review(u32),
     Cancel(u32),
 }
 
@@ -174,18 +176,31 @@ pub(super) fn command(
     now: i64,
     cmd: ScheduleCommand,
 ) -> Result<Value> {
-    let latest = load(&r.conn, None)?;
     match cmd {
         ScheduleCommand::Status(None) => {
-            return Ok(latest
+            return Ok(load(&r.conn, None)?
                 .map(|x| x.summary())
                 .unwrap_or_else(|| json!({"state":"off"})))
         }
         ScheduleCommand::Status(Some(id)) => {
             return Ok(load(&r.conn, Some(id))?.ok_or(Error::Missing)?.summary())
         }
+        ScheduleCommand::Review(id) => {
+            let entry = load(&r.conn, Some(id))?.ok_or(Error::Missing)?;
+            scope.check()?;
+            ReportProcedure::check_contract()?;
+            if !entry.spec.valid() || entry.binding != entry.spec.binding(&r.conn, scope)? {
+                return Err(Error::Conflict);
+            }
+            if let Some(task) = entry.last_task {
+                if r.get(task)?.submission_key != occurrence_key(id, entry.accepted) {
+                    return Err(Error::Conflict);
+                }
+            }
+            return Ok(entry.summary());
+        }
         ScheduleCommand::Cancel(id) => {
-            let entry = latest
+            let entry = load(&r.conn, None)?
                 .filter(|e| e.spec.generation == id)
                 .ok_or(Error::Conflict)?;
             if entry.state == "active" {
@@ -199,6 +214,7 @@ pub(super) fn command(
             scope.check()?;
             ReportProcedure::check_contract()?;
             let binding = spec.binding(&r.conn, scope)?;
+            let latest = load(&r.conn, None)?;
             if let Some(entry) = &latest {
                 if entry.spec == spec && entry.binding == binding {
                     return Ok(entry.summary());

@@ -97,6 +97,37 @@ A verified fact starts with `basis=verified_report`. A correction sets `basis=ow
 
 Recall rechecks the saved binding, verified action and receipt without dispatching a task. Missing or changed evidence blocks recall and correction. Forgetting is still available with the current revision. It leaves task records and usage accounting untouched. Deletion is logical and does not erase unmanaged copies or backups.
 
+## Review before sharing
+
+Use your own authorized terminal to select one item. Pass one JSON object to `atomos-workspace --request` as above. Keep the request private. The command returns a draft to its caller. If an assistant runs the command and reads the reply, that already shares the draft with the assistant.
+
+| Request | Source |
+| --- | --- |
+| `{"op":"preview_result","scope":"<scope>","key":"<key>"}` | A verified direct or on-demand procedure report. |
+| `{"op":"preview_occurrence","scope":"<scope>","generation":1,"occurrence":1}` | One verified scheduled report. Use the saved series number and position. |
+| `{"op":"preview_exception","scope":"<scope>","generation":1}` | A recorded stop reason for a series in `needs_review`. |
+
+A report preview looks like this.
+
+```json
+{
+  "state": "review_required",
+  "preview": {
+    "finding": "The verified sample export failed. It contained 9 of 12 expected records.",
+    "uncertainty": "The saved report does not establish the cause or the current state.",
+    "question": "What evidence would help explain the three missing records?"
+  },
+  "sent": false,
+  "model_calls": 0
+}
+```
+
+Read the draft first. Copy only the text you choose into chat or discard it. No send or approval command exists. A preview does not run a task, change a schedule, save a draft or ask a model anything.
+
+Only `preview_result` accepts `"include_assessment":true`. This optional lookup adds `owner_assessment` only for a current correction tied to the same verified task. An unrelated or forgotten correction is omitted. A missing graph or invalid matching record blocks the optional lookup. The default skips memory entirely.
+
+A schedule exception describes why the series stopped. It cannot establish whether the export succeeded. Missing proof, a stale project or changed authorization can block a preview. Inspect the original record privately. Never resubmit work to obtain a draft.
+
 ## Trust and limits
 
 The directory must belong to the non-root OS user with matching real and effective IDs. Store identity includes that user and the project directory device and inode. Both ends check the kernel peer UID. Scope covers that identity and the worker binding, including the tool digest, limits and file workspace. Moving or restoring a directory can invalidate identity. Preserve the original until recovery is reviewed. Same-user processes and root remain trusted. A key alone cannot grant access.
@@ -120,6 +151,10 @@ Requests and replies are limited to 1 KiB each. The client waits up to five seco
 | Another session recalls a saved assessment | The source task and verification time survive restart. A correction leaves the receipt intact. |
 | A caller presents a stale edit, foreign project, invalid source or stored instruction | Reject the request without executing any new work. |
 | The owner forgets the current revision | Search, source and revision rows disappear. The original task remains retrievable and an old save cannot restore the fact. |
+| An owner previews a saved report after restart | Only the fixed finding, uncertainty and question appear by default. No new dispatch occurs. |
+| The owner requests a matching correction | The separate assessment preserves the original finding. Forgetting removes it from future previews. |
+| A schedule stops without a verified result | The exception can describe the stop. A result preview is refused. |
+| A caller supplies a stale scope, invalid proof, arbitrary text or a send instruction | Refuse without forwarding anything. |
 | A worker is killed during execution | Recovery shows interruption. An identical submission cannot restart it. Cancellation returns no success evidence. |
 
 Identity comparison also has a synthetic UID test. Deployment qualification still needs independent checks of account isolation, service lifetime and recovery. Keep the project directory, submitted identifiers and measurements private.

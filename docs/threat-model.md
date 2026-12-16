@@ -20,6 +20,8 @@ Only the compiled [sample procedure](ssh-workspace.md#reusable-procedure) is cal
 
 A [scheduled authorization](ssh-workspace.md#scheduled-checks) binds one generation, owner, workspace, executable, capability policy, limits, procedure and timing. Only the worker clock can trigger an occurrence. No request can backdate a new schedule or supply a shell command. Changed authority stops the series. Treat clock changes, rollback and cloned stores as recovery events. Never operate two copies of an active schedule.
 
+Treat a [review draft](ssh-workspace.md#review-before-sharing) as private to the owner. Select exactly one source and recheck the project, stored authority and applicable evidence. Use fixed wording and closed assessment labels. Never echo identifiers, timestamps, requests, paths, tool output or raw graph records. Reject destination, message and approval fields. Returning a draft to a chat-connected caller requires prior owner authorization for that disclosure.
+
 The [project assessment](ssh-workspace.md#project-memory) accepts a closed set of labels. Reject extra fields in requests and saved records. Never interpret a retrieved value as a command. Recheck the original direct or procedure task, current project binding, verified action, completion time and exact sample receipt before recall or correction. Allow deletion by current revision even if a source is lost. Keep the memory directory outside the file tool's root.
 
 ## Learning and observation target

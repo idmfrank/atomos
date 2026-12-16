@@ -27,6 +27,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "atomos-workspace/preview.rs"]
+mod preview;
 #[path = "atomos-workspace/project.rs"]
 mod project;
 
@@ -221,6 +223,9 @@ fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
             scope: run.scope,
             key: run.key,
         }
+    } else if let Ok(selection) = serde_json::from_slice::<preview::Selection>(data) {
+        check(data.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{'))?;
+        return preview::query(h, scope, selection);
     } else if let Ok(request) = serde_json::from_slice::<ScheduleQuery>(data) {
         return schedule_query(h, scope, data, request);
     } else {
