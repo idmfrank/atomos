@@ -110,4 +110,4 @@ The corpus is proposed. Freeze new, unseen requests separately when qualifying a
 
 ## Next implementation
 
-The [versioned procedure](ssh-workspace.md#reusable-procedure) covers on-demand use only. Complete A10 with [scheduling and recovery](agent-roadmap.md#immediate-next-step), including duplicate triggers and persistent exceptions. Project memory cannot authorize execution. Preserve existing stores and all outstanding accounting.
+Use a [scheduled check](ssh-workspace.md#scheduled-checks) or an exception as input to a [local preview for owner review](agent-roadmap.md#immediate-next-step). The sample checks exercise A10. Deployment pressure, last logout and boot recovery still require qualification. Project memory cannot authorize execution. Preserve existing stores and all outstanding accounting.

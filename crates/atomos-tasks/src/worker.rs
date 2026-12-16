@@ -39,6 +39,8 @@ pub enum Command {
     /// Resolve the compiled report procedure under the current workspace binding.
     #[cfg(feature = "local-tools")]
     RunSampleCheck { key: String },
+    #[cfg(feature = "local-tools")]
+    Schedule(crate::local::ScheduleCommand),
     /// Query a non-mock report under the current workspace binding.
     #[cfg(feature = "local-tools")]
     ReportByKey { key: String },
@@ -59,6 +61,8 @@ pub enum Response {
     LocalResult(Option<String>),
     #[cfg(feature = "local-tools")]
     ReportProof { binding: String, completed_ms: i64, checked_ms: i64 },
+    #[cfg(feature = "local-tools")]
+    Schedule(serde_json::Value),
 }
 pub(crate) struct Envelope {
     pub(crate) command: Command,
@@ -101,6 +105,12 @@ impl Handle {
         #[cfg(feature = "local-tools")]
         if let Command::MockReport { key, goal, .. } = &command {
             if key.len() > 128 || goal.len() > 8192 {
+                return Err(ServiceError::Invalid);
+            }
+        }
+        #[cfg(feature = "local-tools")]
+        if let Command::Schedule(crate::local::ScheduleCommand::Set(spec)) = &command {
+            if !spec.valid() {
                 return Err(ServiceError::Invalid);
             }
         }
@@ -282,7 +292,7 @@ fn command(
     Ok(match c {
         #[cfg(feature = "local-tools")]
         Command::LocalSubmit { .. } | Command::MockReport { .. } | Command::Result(_)
-        | Command::RunSampleCheck { .. } | Command::ReportByKey { .. } | Command::ReportProof(_) => return Err(ServiceError::Invalid),
+        | Command::Schedule(_) | Command::RunSampleCheck { .. } | Command::ReportByKey { .. } | Command::ReportProof(_) => return Err(ServiceError::Invalid),
         Command::Submit { key, goal } => Response::Task(r.submit(&key, &goal, now)?),
         Command::Status(id) => Response::Task(r.get(id)?),
         Command::Actions(id) => Response::Actions(r.actions(id, 0, 32)?),

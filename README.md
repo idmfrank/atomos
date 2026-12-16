@@ -10,7 +10,9 @@ With the [sample workspace](docs/ssh-workspace.md) running, submit a report chec
 
 Use [`check_sample_report` version 1](docs/ssh-workspace.md#reusable-procedure) to run the reviewed check on demand. An identical request returns the same task even after a worker restart. A new key requests a fresh check. The worker refuses other versions, reports and caller-supplied permissions.
 
-The sample workspace can [remember one project assessment](docs/ssh-workspace.md#project-memory). Once saved, a new session can recall it with the project scope alone. For example, an owner can mark an issue resolved while the original report still shows a failed export. Forgetting clears the assessment history and search entries. The task receipt stays intact. Scheduling and automatic chat contact remain planned.
+The sample workspace can [remember one project assessment](docs/ssh-workspace.md#project-memory). Once saved, a new session can recall it with the project scope alone. For example, an owner can mark an issue resolved while the original report still shows a failed export. Forgetting clears the assessment history and search entries. The task receipt stays intact. Automatic chat contact remains outside the worker.
+
+An owner can [schedule the same check](docs/ssh-workspace.md#scheduled-checks) for up to 24 runs. The worker must remain supervised when the session closes. A duplicate request preserves the original schedule. Missed runs, conflicts and interruptions stop the series for owner review. No schedule is enabled by default.
 
 ## What works today
 

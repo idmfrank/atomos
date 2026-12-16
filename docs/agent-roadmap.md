@@ -18,19 +18,19 @@ A second authorized session can recover the last verified result and project con
 | 8 | [Persistent workspace over SSH](ssh-workspace.md) | Retrieve one scoped, verified result from a new authorized session without another dispatch. |
 | 9 | [Cross-session project memory](ssh-workspace.md#project-memory) | Retrieve a relevant fact with its source, correct it and forget it across restart. Reject cross-project reads. |
 | 10 | [Reusable procedures](ssh-workspace.md#reusable-procedure) | Turn one reviewed task into a versioned procedure with fixed inputs, limits and independent verification. Refuse changed authority. |
-| 11 | Scheduling and recovery | Run one authorized procedure after disconnect. Reconcile restart, cancellation and missed schedules without duplicate effects. Queue exceptions for the owner. |
+| 11 | [Scheduling and recovery](ssh-workspace.md#scheduled-checks) | Run one authorized procedure after disconnect. Reconcile restart, cancellation and missed schedules without duplicate effects. Queue exceptions for the owner. |
 | 12 | Selective external reasoning | Start with a minimal owner-reviewed summary for chat. Treat unattended provider access as a separate optional qualification. |
 | 13 | Optional specialist evaluation | Only reconsider a local model for a specific measured gap. Require fresh independent evidence and a useful advantage over rules. Keep the core model-free. |
 | 14 | Learning from verified outcomes | Propose sourced improvements, test on held-out tasks and require review before promotion. Support rollback and forgetting. |
 
 ## Immediate next step
 
-Step 11 adds a schedule for the reviewed sample procedure.
+Step 12 prepares minimal context for an owner-initiated conversation.
 
-1. Require an explicit owner choice of project, procedure version, timing and limits. Keep scheduling off by default.
-2. Give each due occurrence a stable identity. Persist the decision and recover the same task after a disconnect or restart.
-3. Define what happens to missed, overlapping, cancelled and interrupted runs. Pause under resource pressure. Record exceptions for review without automatic retries.
-4. Test a closed session, restart and duplicate trigger with synthetic data and no host inference. Verify one authorized effect per occurrence and no work under changed authority.
+1. Let the owner select one saved result or schedule exception to discuss.
+2. Produce a bounded preview with the verified finding or reason, relevant uncertainty and a question. Exclude private identifiers, raw records and unrelated facts.
+3. Require review before any disclosure. Keep preview and retrieval local with no automatic provider request or new execution authority.
+4. Test missing evidence, corrections, private fields and stale scope with synthetic data. Keep unattended inference outside this step.
 
 ## Regression and release gates
 
