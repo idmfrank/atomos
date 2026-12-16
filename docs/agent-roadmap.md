@@ -21,13 +21,14 @@ A second authorized session can recover the last verified result and project con
 | 11 | [Scheduling and recovery](ssh-workspace.md#scheduled-checks) | Run one authorized procedure after disconnect. Reconcile restart, cancellation and missed schedules without duplicate effects. Queue exceptions for the owner. |
 | 12 | [Selective external reasoning](ssh-workspace.md#review-before-sharing) | Start with a minimal owner-reviewed summary for chat. Treat unattended provider access as a separate optional qualification. |
 | 13 | Optional specialist evaluation | Only reconsider a local model for a specific measured gap. Require fresh independent evidence and a useful advantage over rules. Keep the core model-free. |
-| 14 | Learning from verified outcomes | Propose sourced improvements, test on held-out tasks and require review before promotion. Support rollback and forgetting. |
+| 14a | [Named project notes](project-memory.md) | Create a private project and reopen it from a fresh session. Reject foreign scopes, stale writes and replay after forgetting. |
+| 14b | Decisions and unfinished work | Track a decision with its reason and source. List open items separately and require an explicit change to close or reopen one. |
+| 14c | Session handoff | Recover selected decisions, open items and the next action in a bounded summary. Flag stale evidence and exclude forgotten content. |
+| 14d | Learning from verified outcomes | Propose sourced improvements, test on held-out tasks and require review before promotion. Support rollback and forgetting. |
 
 ## Immediate next step
 
-Step 13 is optional. Use the first reviewed examples to identify a concrete task the existing rules cannot handle. Only evaluate a specialist if that gap is measurable and worth the cost. Use held-out synthetic cases and keep any candidate outside the execution path.
-
-Without a measured gap, proceed to Step 14. Start with a single proposed improvement derived from a verified outcome. Preserve its source, test it independently and let the owner reject or forget it. A proposal cannot modify a procedure or grant permission.
+Step 13 is deferred. Start with one project in Step 14a. Confirm that a fresh authorized session can recover the intended notes without a transcript. Then add structured decisions and unfinished work in Step 14b. Keep general notes separate from verified outcomes and execution policy.
 
 ## Regression and release gates
 

@@ -302,6 +302,29 @@ pub struct SqliteReader {
     identity: Identity,
 }
 impl SqliteReader {
+    /// Read a bounded list of current keys and their revisions with the insertion
+    /// generation from the same snapshot. Never silently omit a current field.
+    pub fn field_index(&self, subject: &str) -> Result<(i64, Vec<(String, i64)>)> {
+        key(subject)?;
+        let tx = self.conn.unchecked_transaction()?;
+        let owner = &self.identity.owner_scope;
+        let id = entity_id(&tx, owner, subject)?;
+        let seq = generation(&tx)?;
+        let fields = {
+            let mut stmt = tx.prepare(
+                "SELECT predicate,id FROM assertion WHERE owner_scope=?1 AND subject_id=?2
+                 AND superseded_at IS NULL ORDER BY predicate LIMIT 33",
+            )?;
+            let rows = stmt.query_map(params![owner, id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        if fields.len() > 32 {
+            return Err(Error::Invalid("field index exceeds limit"));
+        }
+        tx.commit()?;
+        Ok((seq, fields))
+    }
+
     pub fn open(dir: &Path, owner: &str) -> Result<Self> {
         key(owner)?;
         private_dir(dir)?;
