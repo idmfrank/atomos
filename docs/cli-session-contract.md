@@ -2,6 +2,8 @@
 
 The text session is a maintenance tool. The owner uses chat and an authorized SSH connection for interactive work. [Roadmap](agent-roadmap.md) · [Architecture](architecture.md).
 
+A maintenance session has no [instance binding](instance-interaction.md) and cannot read or approve specifications. Label a simulated reply as a simulation even if it mentions an instance. The separate [draft example](specifications.md#offline-draft-experiment) accepts a finite synthetic input file. It adds no interactive command or provider route.
+
 ## Commands
 
 The CLI supports default text mode and `--single-turn`. Use `--session` for bounded line interaction. Optional `--memory DIR OWNER` precedes the mode and opens existing owner-scoped memory read-only. Use `atomos-memory` for maintenance writes. For [project decisions and work](project-memory.md), use `atomos-project` in its own private root.

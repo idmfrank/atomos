@@ -1,0 +1,74 @@
+# Specifications and OpenSpec
+
+## Decision
+
+Use OpenSpec for public engineering requirements. For owner projects, keep the authoritative revision in the project graph once recovery is proven. Translate a deliberately small, reviewed subset at the boundary. A developer can validate a public change today. A private project can only be modeled with the [offline experiment](../crates/atomos-spec/src/lib.rs). No private store has been extended.
+
+| Approach | Benefit | Cost and consequence |
+| --- | --- | --- |
+| Run OpenSpec for each owner request | Immediate access to artifact workflows, deltas, schemas and validation | A Node toolchain, writable Markdown tree and configuration lookup in the request path. A second mutable copy of project state needs coherence, access checks and recovery. Validation cannot establish owner approval or execution. |
+| Rebuild everything in Rust | Single deployment and transaction boundary | Maintaining another Markdown grammar, migration engine, schema resolver and editor integration would couple the worker to upstream changes. |
+| Native records with explicit interchange | One small Rust contract for identity and revisions, upstream tools for developer workflows | Conversion covers less than upstream. Unsupported semantics must be reported and reconciled explicitly. The adapter needs fixtures whenever the pin changes. |
+
+The [upstream framework](https://openspec.dev/) distinguishes main specifications from proposed changes. We reviewed the [2.4.1 release](https://github.com/Fission-AI/OpenSpec/releases/tag/v2.4.1), [validator](https://github.com/Fission-AI/OpenSpec/blob/v2.4.1/src/core/validation/validator.ts), [default schema](https://github.com/Fission-AI/OpenSpec/blob/v2.4.1/schemas/spec-driven/schema.yaml), [customization](https://github.com/Fission-AI/OpenSpec/blob/v2.4.1/docs/customization.md) and [Codex integration](https://github.com/Fission-AI/OpenSpec/blob/v2.4.1/docs/supported-tools.md). The default workflow fits code changes. Project rules and operation guidance shape assistant output. Custom schemas can replace the artifact sequence and templates. Neither mechanism enforces local permissions. A custom workflow without a specs artifact cannot be assumed to produce mergeable deltas.
+
+For a reading group, an objective, constraint and observable outcome are useful. A software design document, patch or deployment checklist may be irrelevant. Keep those optional. Consider a non-software schema only after several actual projects demonstrate a repeated need.
+
+## Development setup
+
+Only maintainers editing engineering requirements need Node.js 22.20.0 or a compatible newer version and npm. Install from [the lockfile](../tools/openspec/package-lock.json) in a reviewed development checkout. Dependency provisioning contacts the package registry. Keep the installation and generated Codex files local. No global install, daemon, model credentials or release unit are needed.
+
+```bash
+npm ci --prefix tools/openspec --ignore-scripts --no-audit --no-fund
+export PATH="$PWD/tools/openspec/bin:$PATH"
+openspec --version
+openspec init --tools codex --scope project --profile core --no-animation --no-copilot-cloud
+openspec validate --all --strict --no-interactive
+```
+
+Run setup at the repository root in a clean checkout. Inspect existing skills before initialization. Do not force replacement. The [launcher](../tools/openspec/bin/openspec) resolves the project copy and disables telemetry, update checks and shell setup. Keep that directory first on PATH in the development session, including when generated instructions invoke `openspec`. Check the resolved executable and version before use. Recreate the skills from the reviewed pin on another checkout. Do not run a global updater. Bumping the version requires reviewing the dependency lock, CLI flags, generated instructions, configuration, parser output and fixtures together.
+
+The CLI generates project-local Codex workflows in `.agents/skills`. Open Codex on that checkout to discover them. A client connected over SSH from a different working directory may need the explicit commands. For example, `$openspec-propose` can turn a public engineering request into a proposal. Review it before applying changes. No plugin, global prompt, connected account or desktop badge is installed by this repository.
+
+### Change workflow
+
+1. Identify a public capability and the owner-visible outcome. Inspect current requirements and tests. Use `openspec new change <change>` and `openspec instructions <artifact> --change <change> --json` for manual authoring. Keep the full JSON private because it may include local paths.
+2. Review proposal, delta requirements, design and tasks. Mark future behavior as proposed. Identify independent checks, regressions and rollback. A task checkbox or a valid scenario is never permission to act.
+3. Compare implementation and independent evidence. Validate the change and affected specs in strict mode. An approved reviewer decides when the delta describes current behavior. Review removed requirements and lost scenarios explicitly.
+4. Reconcile reviewed requirements into main specs, verify the resulting diff and remove completed working artifacts. Keep history in Git. Perform archive trials only in disposable copies. Never archive owner data with the repository.
+
+### Baseline evidence
+
+| Public contract | Independent checks |
+| --- | --- |
+| [Project continuity](../openspec/specs/project-continuity/spec.md) | [Project sessions](../scripts/test-project.py) check selection, stale revisions, explicit transitions, copied roots and forgotten entries. |
+| [Sample workspace](../openspec/specs/sample-workspace/spec.md) | [Workspace clients](../scripts/test-workspace.py) check reconnect, substitution, cancellation, restart, assessment and rollback. |
+| [Presentation](../openspec/specs/instance-presentation/spec.md) | The [renderer](../scripts/render-avatar.py) was checked with disposable images, markup, unknown fields and an existing output file. |
+
+These are initial contracts. They do not certify deployment or cover every library. The [release gates](mvp-contract.md#acceptance-gates) still apply.
+
+## Offline draft experiment
+
+A synthetic request might be *Make the reading group accessible for people who cannot attend. Put the remote option on the agenda and keep contact details private.* A person supplied [this structured draft](../crates/atomos-spec/fixtures/draft.json). No automatic extraction or transcript ingestion took place.
+
+```bash
+cargo test --locked --offline -p atomos-spec --all-targets
+cargo build --locked --offline --release -p atomos-spec --example preview
+timeout 5s "${CARGO_TARGET_DIR:-target}/release/examples/preview" < crates/atomos-spec/fixtures/draft.json
+python3 -I scripts/test-specification.py
+```
+
+The last check requires the pinned CLI. It uses a [managed disposable directory](storage-lifecycle.md), a known [expected document](../crates/atomos-spec/fixtures/expected.md), upstream strict validation and parsed requirement and scenario fields. A missing scenario must fail. Reversing the intended outcome can still pass structural validation. Compare the text with the reviewed intent before accepting it.
+
+The example accepts one finite JSON document up to 4096 bytes. It permits a lower-case key up to 32 bytes and five short plain-text fields up to 160 ASCII bytes each. The v1 subset excludes markup, line breaks, unknown and duplicate keys. Canonical JSON must fit 1024 bytes. The projection contains one objective, one constraint in the purpose, one normative requirement and one WHEN/THEN scenario. It omits private identities, revisions, provenance, approvals, work and receipts. The output is an unapproved preview for an isolated directory. It is never written into the active specs by this example. General Markdown ingestion, localization, deltas and bidirectional round trips are outside this experiment.
+
+## Native record contract under evaluation
+
+- **Proposal.** Select only the relevant intent. Show the owner the objective, constraints, requirements, acceptance criteria, source and unresolved questions. Reject ambiguous scope. A source is an assertion. Keep project notes, decisions and work in their existing types.
+- **Revision.** Bind the canonical draft to the project scope, generation, current record revision or absence, and a versioned domain separator. The [Rust review target](../crates/atomos-spec/src/lib.rs) includes the key and every field. Reordering JSON keys does not change it. Any new generation invalidates the comparison conservatively, including unrelated writes. The hash supports equality only. Re-read and compare inside the future write transaction. On conflict, show differences and require fresh review.
+- **Decision.** Future records need an explicit owner decision against that exact revision. New text requires a new decision. A reviewed or approved specification conveys intent only. The worker separately binds a permitted action to local policy and any required external approval.
+- **Relationships.** Link work by scoped key and revision. Keep the acceptance criterion identity and expected observation separate from the worker task key, verifier version and receipt digest. A matching successful task may verify a failed business outcome. Never infer closure or compliance from a task state.
+- **Lifecycle.** Proposed states are draft, reviewed, approved or rejected, superseded and archived. Retain source references, decision reasons and revision links. Archive removes an item from active selection. Forgetting must handle derived indices, pending references, private exports and backup reconciliation. Neither may erase required usage accounting.
+- **Exchange.** Future imports enter a bounded, non-executing staging area. Validate content and compare the last shared base, current local revision and incoming text. Stop on foreign scope, conflicting edits, unknown sections, renames, removals, duplicate keys or lossy mappings. Never interpret templates or instruction files from an imported project. Require a reviewed mapping before mutation and separate disclosure approval before export.
+
+Before adding persistence, prove [project recovery](linux-cli-deployment.md) and check limits, concurrent edits, crash points and deletion semantics against existing stores. No duplicate task engine, approval ledger or project database is proposed.

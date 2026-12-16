@@ -21,9 +21,17 @@
 
 The [README](README.md) includes the project mark and a captioned 30-second sample workflow. The optional [instance avatar renderer](docs/instance-avatars.md) produces a standalone local card from an owner-selected portrait and display profile. Profiles remain outside source control, project memory and worker configuration.
 
+## Specification foundation
+
+[Engineering specifications](docs/specifications.md) use the pinned OpenSpec CLI and project-scoped Codex integration. Three public contracts cover project continuity, the sample workspace and local display cards. The [isolated Rust crate](crates/atomos-spec/src/lib.rs) builds a bounded draft preview and an exact review target. [Attribution tests](docs/instance-interaction.md) compare synthetic bindings and receipt digests. No service depends on the crate or on OpenSpec.
+
+Persistent instance enrollment, authenticated interaction labels, private specification storage, conversational extraction, approval records, work and evidence links and general import remain proposed. The current project interface and registered execution policy are unchanged.
+
+The [scratch helper](docs/storage-lifecycle.md) scopes temporary OpenSpec test data and reports active or abandoned jobs. Production retention, project deletion, releases and recovery are unchanged. No cleanup daemon is installed.
+
 ## Candidate validation
 
-The [reviewed baseline](https://github.com/idmfrank/atomos/commit/f428ffeac595dead725d1e6864c69a77639b706c) includes the project continuity guide, shared request reader and offline regression coverage. This candidate changes presentation, documentation and offline tooling. Validation covers synthetic profiles, private output handling, local links, vector artwork, video playback and publication checks. No runtime, deployment or account changes are included.
+The [reviewed baseline](https://github.com/idmfrank/atomos/commit/df3019efd46a6b6f795d872476284daaa3405bb8) includes the independent avatar framework. Offline checks on this candidate exercised strict baseline validation, upstream parsing and rejection, synthetic review and attribution, existing project handoffs, same-root recovery and foreign-root refusal, sample worker behavior and accounting. The [validation guide](docs/resource-budget.md#specification-experiment) separates the development measurements from release qualification. No live inference, hosted job or deployment is part of this change.
 
 ## Operations and remaining gates
 

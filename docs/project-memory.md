@@ -2,6 +2,12 @@
 
 Use `atomos-project` to keep a few selected facts across authorized sessions. The command runs once over an existing owner connection. It has no worker, listener, schedule, inference or transcript import. Use the [sample workspace](ssh-workspace.md#project-memory) for assessments tied to verified task receipts.
 
+## Project intent and specifications
+
+A note can describe a goal. A decision can explain a choice. A work item can track a follow-up. None is an approved specification or a worker receipt. Do not encode an entire specification into a note, infer permission from its text or copy a private project into the public OpenSpec tree. The [native draft experiment](specifications.md) is separate from this command.
+
+When resuming, state whether the session opened the project or is relying on [saved context](instance-interaction.md). A future specification selection must resolve current revisions and disclose stale selections independently of the existing work list.
+
 ## Try a disposable project
 
 After the [project build](../README.md#try-it-offline), run this from the checkout on Linux. Each call starts a separate process. The temporary root is deleted when the example ends. The example uses only synthetic text and never contacts the worker.

@@ -57,6 +57,29 @@ class Projects(unittest.TestCase):
                     source="Review B")
         return dict(decisions=[1], work=[2], next=2)
 
+    def test_offline_copy_keeps_root_binding_and_original_records(self):
+        # Only disposable stores, with every process stopped between calls.
+        selection = self.sample_selection()
+        self.record("save_handoff", generation=2, selection=selection)
+        before = self.record("handoff")
+        original = self.db.read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "alpha"
+            shutil.copytree(self.db.parent, copy)
+            result = subprocess.run([BIN], cwd=tmp, input=b'{"op":"open","project":"alpha"}',
+                                    capture_output=True, timeout=8)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, b"")
+            self.assertEqual((copy / "memory.db").read_bytes(), original)
+            # Simulate a stopped restore under the *same* disposable root.
+            self.db.parent.rename(self.root / "previous")
+            shutil.copytree(copy, self.db.parent)
+            self.assertEqual(self.send("open")["scope"], self.scope)
+            self.assertEqual(self.record("handoff"), before)
+            self.assertEqual(self.items("open"), {"inspect": 2})
+            self.assertEqual(self.db.read_bytes(), original)
+            self.assertEqual((self.root / "previous/memory.db").read_bytes(), original)
+
     def test_handoff_fresh_session_and_scope(self):
         self.assertEqual(self.record("handoff"), {"status": "unset"})
         selection = self.sample_selection()

@@ -1,0 +1,24 @@
+schema: spec-driven
+skillsScope: project
+githubCopilot:
+  cloudAgent: false
+context: |
+  Single-owner Linux project. Read AGENTS.md and PROJECT_STATE.md.
+  Only public engineering requirements and synthetic examples belong here.
+  Keep private instance data outside the checkout. No inferred execution grants.
+rules:
+  proposal:
+    - Identify the owner outcome, affected capability and recovery boundary.
+  specs:
+    - Use testable SHALL statements and WHEN and THEN steps. Separate targets from shipped behavior.
+  design:
+    - Describe authority, input limits, resource cost, privacy and compatibility.
+  tasks:
+    - Include independent offline checks, rollback and documentation.
+operations:
+  apply:
+    guidance:
+      - Keep execution and publication subject to the owner's separate approval policy.
+  archive:
+    guidance:
+      - Review evidence and resulting specs. Keep development history in Git.

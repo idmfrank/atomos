@@ -42,9 +42,16 @@ Try the [disposable project walkthrough](docs/project-memory.md#try-a-disposable
 
 For the worker, prepare the [frozen test references](docs/resource-budget.md#offline-checks) and run `bash scripts/test-local-tasks.sh`. The sample contains 9 of 12 expected records. The worker verifies that finding with one local read and zero model calls. It can also run the [reviewed procedure](docs/ssh-workspace.md#reusable-procedure) on an [opt-in schedule](docs/ssh-workspace.md#scheduled-checks), [prepare a question for review](docs/ssh-workspace.md#review-before-sharing) and [propose showing the missing count](docs/ssh-workspace.md#learning-from-a-verified-outcome). The owner decides whether to adopt the summary change. The original receipt stays intact.
 
+## Specifications and interaction evidence
+
+AtomOS uses [OpenSpec for engineering](docs/specifications.md). Developers can check public requirements against the existing [project](openspec/specs/project-continuity/spec.md), [worker](openspec/specs/sample-workspace/spec.md) and [avatar](openspec/specs/instance-presentation/spec.md) behavior. The host needs no OpenSpec service or Node.js installation for everyday work.
+
+The [offline Rust experiment](docs/specifications.md#offline-draft-experiment) shows how a selected requirement can become a reviewable document. A valid specification grants no permission. Saving private specs, extracting them from chat and authenticating instance labels are future work. The [interaction guide](docs/instance-interaction.md) explains when a statement can be attributed to a host and when it comes from saved context or the assistant.
+
 ## Development and operations
 
 - [Engineering guide](AGENTS.md) and [offline checks](docs/resource-budget.md#which-checks-run-when) cover testing and publication. Run affected checks locally. GitHub Actions is reserved for manual privileged deployment checks.
+- [Storage lifecycle](docs/storage-lifecycle.md) covers private temporary jobs, stale reports and protection of persistent records.
 - The [Linux operations guide](docs/linux-cli-deployment.md) covers supervision, backups and rollback. A merge leaves existing installations unchanged.
 - [Security and authority](docs/threat-model.md) explains what may leave the host. A stored note or proposal grants no permission. Keep private records, credentials and deployment details out of public artifacts.
 - The [maintenance CLI](docs/cli-session-contract.md), [offline reasoning fixtures](docs/inference-architecture.md) and [owner utility](docs/owner-auth.md) are separate from everyday project work. Live qualification is paused. Preserve account identity, consumed approvals and unresolved usage.
