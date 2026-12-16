@@ -55,7 +55,30 @@ The worker checks the owner and bound project, the pinned tool and the current r
 
 A procedure task includes the same `procedure` object in each summary. Keep that object out of `status`, `result` and `cancel` requests. Repeating the identical `run` returns the original task across restart. The saved finding remains historical even if the source disappears. Switching between `submit` and `run` with the same key is a conflict.
 
-No request can supply a new definition, command, path, policy or budget. An explicit `remember` can use a verified procedure result. Running the procedure never writes an assessment or reads one to decide what to do. There is no scheduler yet.
+No request can supply a new definition, command, path, policy or budget. An explicit `remember` can use a verified procedure result. Running the procedure never writes an assessment or reads one to decide what to do.
+
+## Scheduled checks
+
+Scheduling starts off. An authorized owner can set one finite series for the reviewed procedure in this project. Use `schedule_status` first. Choose generation 1 for a fresh project or the latest generation plus one after a series stops. Save the entire request privately before submitting it.
+
+This example requests two daily checks. Replace the example `first_at` value with a future Unix timestamp in whole seconds no more than 30 days ahead. Choose an interval of 60–86,400 seconds and a total of 1–24 runs. Each occurrence keeps the same one-read, five-second and zero-model limits.
+
+```json
+{"op":"schedule","scope":"<scope>","schedule":{"generation":1,"procedure":{"name":"check_sample_report","version":1,"report":"sample_report"},"first_at":1800000000,"interval_seconds":86400,"runs":2}}
+```
+
+| Request | Effect |
+| --- | --- |
+| `{"op":"schedule_status","scope":"<scope>"}` | Return the latest series or `off`. Add `"generation":1` to inspect a specific saved series. |
+| `{"op":"scheduled_result","scope":"<scope>","generation":1,"occurrence":1}` | Look up an accepted task and its verified result. Positions start at 1. A missing result never triggers work. |
+| `{"op":"cancel_schedule","scope":"<scope>","generation":1}` | Stop future admissions for the latest series. Already accepted work has its own cancellation control. |
+| `{"op":"cancel_occurrence","scope":"<scope>","generation":1,"occurrence":1}` | Request cancellation of that accepted task. Completed effects remain. Cancelling an unfinished task stops further occurrences for review. |
+
+After a lost reply, inspect status. Repeating the identical latest schedule returns its saved state, even after cancellation or completion. Changed parameters, a stale generation or replacing an active series are refused. `accepted` counts admitted tasks. Check each result for completion. `next_at` is the next due time in Unix seconds, or null when no further admission is planned.
+
+The worker anchors its clock to system time at startup and uses elapsed time between restarts. It admits at most one check in the first 30 seconds of its due window. A busy worker, missed window, insufficient storage headroom, changed authority, cancellation of an occurrence, interruption or failed verification stops the series with `needs_review` and a reason. No catch-up burst or automated retry follows. Inspect the affected occurrence before authorizing another generation. No chat or external service receives a notification.
+
+Keep the supervisor available across logout. If it stops, the worker cannot run during downtime. On restart it reconciles the saved series against the same limits. See [recovery](task-runtime.md#scheduled-sample-recovery).
 
 ## Project memory
 
@@ -89,6 +112,8 @@ Requests and replies are limited to 1 KiB each. The client waits up to five seco
 | The sender closes before reading the acknowledgement | A fresh client retrieves one completed task with exactly one dispatch. |
 | The source disappears after verification and the supervisor restarts | The same key returns the saved evidence without a new source read. |
 | A caller supplies another scope, forged fields, invalid framing or an extra action | No new task is created. The original result stays private. |
+| A scheduled check comes due with no connected client | The worker admits one task. A restart and duplicate schedule preserve its verified result. |
+| A series is cancelled before its first run | Restart and a delayed duplicate leave the series cancelled. A stale cancellation cannot stop a newer generation. |
 | A procedure is requested twice across restart | The same task and verified result return with one total dispatch and zero model calls. |
 | A version, report, authority field or submission route changes | Reject without a new dispatch. |
 | A new procedure run follows an owner correction | The result reflects the sample. The assessment stays unchanged. |

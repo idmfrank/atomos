@@ -56,7 +56,7 @@ The [on-demand procedure](ssh-workspace.md#reusable-procedure) resolves to `RunS
 
 The worker owns a closed [Rust registry](../crates/atomos-tasks/src/local/registry.rs). Its only active entry, `report.sample.status@1`, selects the typed `SampleReport` request and holds the command vocabulary, policy, audit labels and limits. The worker evaluates the entire command before checking the scripted proposal. A substituted target cannot change the registered resource. The same evaluator runs when the worker reconstructs the expected binding. The executable and independent verifier still enforce the fixed sample contract.
 
-The registry name is internal. The durable policy remains `sample-read-v1`. Request fields, receipt format, store schema and submission keys are unchanged. Explicit workspace operations keep their existing validation path. Callers cannot register tools, choose policy fields or request a model fallback.
+The registry name is internal. The durable policy remains `sample-read-v1`. Direct request fields, receipt format and existing submission keys are unchanged. Explicit workspace operations keep their existing validation path. Callers cannot register tools, choose policy fields or request a model fallback.
 
 Callers must verify the configured owner against the worker handle and reject stale scope before submission. The worker owns identity and policy fields. A submission key cannot confer authority.
 

@@ -10,7 +10,7 @@ Use a private, versioned release with a selected-current link and owner-local la
 
 1. Build in an isolated Linux checkout. Prepare locked dependencies and frozen Git references first. Run [affected checks](resource-budget.md#offline-checks) locally. Reserve manual Actions for isolated privileged tool qualification.
 2. Record the reviewed tree, release hashes, tool policy and test results privately. Keep the previous working release available. Verify independent SSH access, free space and recovery before promotion.
-3. Drain active work. Stop the affected writer cleanly. Back up consistent stores and their required journals with private permissions. Verify restoration on isolated copies. Never restore spent approvals or replace newer usage records.
+3. Inspect [schedule status](ssh-workspace.md#scheduled-checks) and cancel future occurrences before changing releases. Retain the generation and reconcile accepted tasks. An older worker may ignore a pending schedule. Drain active work. Stop the affected writer cleanly. Back up consistent stores and their required journals with private permissions. Verify restoration on isolated copies. Never restore spent approvals or replace newer usage records.
 4. After owner review, install a protected release, test with synthetic data and switch the release pointer. Check readiness and restart recovery. Do not change SSH, login or network policy as a side effect.
 5. On failure, stop the new writer, retain evidence and roll back only to a compatible release. Reconcile interrupted work and preserve new receipts, deletions and unknown usage. Never replay an ambiguous effect or open a store with an incompatible binary.
 

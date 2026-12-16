@@ -140,6 +140,75 @@ class WorkspaceCase(unittest.TestCase):
         self.invoke("--request", run, success=False)
         self.assertNotIn("procedure", self.completed())
 
+    def plan(self, **changes):
+        spec = dict(name="check_sample_report", version=1, report="sample_report")
+        fields = dict(generation=1, procedure=spec, first_at=int(time.time()) + 3,
+                      interval_seconds=60, runs=1)
+        return dict(fields, **changes)
+
+    def test_schedule_off_by_default_and_cancel(self):
+        self.assertEqual(self.memory("schedule_status"), {"state": "off"})
+        plan = self.plan(first_at=int(time.time()) + 60)
+        for bad in (dict(plan, runs=0), dict(plan, runs=25), dict(plan, first_at=1),
+                    dict(plan, interval_seconds=59), dict(plan, generation=2),
+                    dict(plan, procedure=dict(plan["procedure"], version=2)),
+                    dict(plan, procedure=dict(plan["procedure"], report="other")),
+                    dict(plan, tool="other"), dict(plan, runs=True)):
+            self.memory("schedule", False, schedule=bad)
+        self.memory("schedule", False, scope="other", schedule=plan)
+        self.assertEqual(self.memory("schedule_status"), {"state": "off"})
+        first = self.memory("schedule", schedule=plan)
+        self.assertEqual(first["state"], "active")
+        self.assertEqual(self.memory("schedule", schedule=plan), first)
+        self.memory("schedule", False, schedule=dict(plan, runs=2))
+        self.memory("schedule", False, schedule=dict(plan, generation=2))
+        self.memory("cancel_schedule", False, scope="other", generation=1)
+        self.memory("cancel_schedule", False, generation=2)
+        cancelled = self.memory("cancel_schedule", generation=1)
+        self.assertEqual(cancelled["state"], "cancelled")
+        self.stop(self.server)
+        self.assertEqual(self.start(), self.scope)
+        self.assertEqual(self.memory("schedule", schedule=plan), cancelled)
+        self.assertEqual(self.memory("scheduled_result", generation=1, occurrence=1),
+                         {"state": "missing"})
+        second = self.memory("schedule", schedule=dict(plan, generation=2))
+        self.memory("cancel_schedule", False, generation=1)
+        self.assertEqual(self.memory("schedule_status"), second)
+        self.assertEqual(self.memory("schedule_status", generation=1), cancelled)
+        self.memory("cancel_schedule", generation=2)
+
+    def test_schedule_runs_without_client_and_survives_restart(self):
+        plan = self.plan()
+        self.memory("schedule", schedule=plan)
+        # No client or trigger is present when the check is due.
+        time.sleep(max(0, plan["first_at"] + 1 - time.time()))
+        with sqlite3.connect((self.work / "tasks/tasks.db").as_uri() + "?mode=ro",
+                             uri=True) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM task").fetchone(), (1,))
+        conn.close()
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            status = self.memory("schedule_status")
+            if status["state"] == "completed":
+                break
+            time.sleep(0.05)
+        self.assertEqual(status["state"], "completed")
+        self.assertEqual(status["accepted"], 1)
+        self.assertEqual(status["last_task"], 1)
+        self.stop(self.server)
+        (self.work / "files/sample-report.txt").unlink()
+        self.assertEqual(self.start(), self.scope)
+        self.assertEqual(self.memory("schedule", schedule=plan), status)
+        self.memory("scheduled_result", False, scope="other", generation=1, occurrence=1)
+        result = self.memory("scheduled_result", generation=1, occurrence=1)
+        self.assertEqual(result, dict(id=1, dispatches=1, model_calls=0, route="local",
+                                      state="completed", procedure=plan["procedure"],
+                                      report=dict(status="Failed", evidence="Expected 12 records, received 9.")))
+        self.assertEqual(self.memory("recall"), {"state": "empty", "generation": 0})
+        self.assertEqual(self.request("status"), {"state": "missing"})
+        self.assertEqual(self.memory("scheduled_result", generation=1, occurrence=2),
+                         {"state": "missing"})
+
     def test_only_a_bound_sample(self):
         frame = self.frame("submit")
         for bad in (self.frame("submit", owner="stranger"), self.frame("submit", id=1),

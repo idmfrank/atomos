@@ -29,7 +29,9 @@ use std::{
 
 mod registry;
 mod report;
+mod schedule;
 mod scripted;
+pub use schedule::{occurrence_key, ScheduleCommand, ScheduleSpec};
 #[cfg(feature = "local-tools-tests")]
 pub use registry::shortfall;
 pub use registry::{ReportProcedure, SAMPLE_GOAL};
@@ -516,6 +518,9 @@ impl Runtime {
             return Err(Error::State);
         }
         token(key, 128)?;
+        if key.starts_with("scheduled:") != matches!(route, Route::Scheduled(..)) {
+            return Err(Error::Invalid);
+        }
         if goal.trim().is_empty()
             || goal.len() > 8192
             || goal
@@ -579,6 +584,9 @@ impl Runtime {
                 (scope.binding.clone(), true)
             };
             c.execute("INSERT INTO local_plan VALUES(?1,?2,?3)", params![id, binding, wire])?;
+            if let Route::Scheduled(generation, slot) = route {
+                schedule::record(c, generation, slot, id)?;
+            }
             if !allowed {
                 // Persist the refusal under this key without making the task runnable.
                 fail(c, id, "fixture_mismatch", now)?;
@@ -955,6 +963,7 @@ impl Worker {
                         r.finish_cancel(id, clock.now()?)?
                     }
                 }
+                schedule::recover(&mut r, clock.now()?)?;
                 Ok((r, clock))
             })();
             let (r, clock) = match setup {
@@ -994,6 +1003,7 @@ fn run(
 ) -> Result<()> {
     let mut current: Option<(i64, Phase)> = None;
     let mut scan = true;
+    let mut schedule_wake = 0;
     let result = (|| {
         while !stop.load(Ordering::SeqCst) {
             match rx.recv_timeout(if current.is_some() {
@@ -1016,6 +1026,12 @@ fn run(
                     let now = clock.now()?;
                     let answer = (|| -> Result<Response> {
                         Ok(match e.command {
+                            Command::Schedule(cmd) => {
+                                if !matches!(&cmd, ScheduleCommand::Status(_)) {
+                                    schedule_wake = 0;
+                                }
+                                Response::Schedule(schedule::command(&mut r, &scope, now, cmd)?)
+                            }
                             Command::LocalSubmit { key, goal, request } => {
                                 Response::Task(r.local_submit(&key, &goal, &request, &scope, now)?)
                             }
@@ -1112,6 +1128,11 @@ fn run(
             }
             if stop.load(Ordering::SeqCst) {
                 break;
+            }
+            let now = clock.now()?;
+            if now >= schedule_wake {
+                schedule_wake = schedule::poll(&mut r, &scope, now, current.is_some())?;
+                scan = true;
             }
             if current.is_none() {
                 if !scan {
@@ -1480,6 +1501,106 @@ mod tests {
         assert!(matches!(r.plan(id, &stale), Err(Error::Conflict)));
         assert_eq!(r.get(id).unwrap().dispatches, 0);
         assert!(r.actions(id, 0, 32).unwrap().is_empty());
+    }
+
+    fn schedule_sample(r: &mut Runtime, scope: &Scope) {
+        let spec = serde_json::from_value(json!({
+            "generation":1,"first_at":2,"interval_seconds":60,"runs":2,
+            "procedure":ReportProcedure::reviewed()
+        })).unwrap();
+        let saved = schedule::command(r, scope, 2, ScheduleCommand::Set(spec)).unwrap();
+        assert_eq!(saved["accepted"], 0);
+        assert_eq!(schedule::poll(r, scope, 1999, false).unwrap(), 2000);
+        assert_eq!(r.next_queued().unwrap(), None);
+    }
+
+    #[test]
+    fn schedule_exceptions_persist_without_catchup() {
+        for reason in ["missed", "overlap", "pressure", "authority_changed"] {
+            let f = Fixture::new();
+            let mut scope = f.scope();
+            let mut r = f.runtime();
+            schedule_sample(&mut r, &scope);
+            match reason {
+                "pressure" => {
+                    r.conn.execute("UPDATE configuration SET page_cap=16", []).unwrap();
+                }
+                "authority_changed" => {
+                    scope.config.max_entries += 1;
+                    scope = Scope::open(scope.config).unwrap();
+                }
+                _ => {}
+            }
+            let now = if reason=="missed" { 32000 } else { 2000 };
+            assert_eq!(schedule::poll(&mut r, &scope, now, reason=="overlap").unwrap(), i64::MAX);
+            drop(r);
+            let mut r = Runtime::open(&f.store, "fixture", POLICY).unwrap();
+            r.recover(90000).unwrap();
+            assert_eq!(schedule::poll(&mut r, &scope, 90001, false).unwrap(), i64::MAX);
+            let saved = schedule::command(&mut r, &scope, 90002, ScheduleCommand::Status(None)).unwrap();
+            assert_eq!(saved["reason"], reason);
+            assert_eq!(saved["accepted"], 0);
+            assert_eq!(r.next_queued().unwrap(), None);
+        }
+    }
+
+    #[test]
+    fn queued_occurrence_cannot_launch_after_an_admission_crash() {
+        let f = Fixture::new();
+        let scope = f.scope();
+        let mut r = f.runtime();
+        schedule_sample(&mut r, &scope);
+        // A cursor conflict rolls the new task and plan back with it.
+        let attempt = r.submit_plan(&occurrence_key(1, 2), SAMPLE_GOAL, &Request::SampleReport {},
+                                    Route::Scheduled(1, 2), &scope, 2000);
+        assert!(matches!(attempt, Err(Error::Conflict)));
+        assert_eq!(r.next_queued().unwrap(), None);
+        schedule::poll(&mut r, &scope, 2000, false).unwrap();
+        let id = r.next_queued().unwrap().unwrap();
+        drop(r);
+        let w = f.worker();
+        let h = w.handle();
+        let t = wait(&h, id);
+        assert_eq!(t.state, State::Cancelled);
+        assert_eq!(t.dispatches, 0);
+        let Response::Schedule(saved) =
+            h.request(Command::Schedule(ScheduleCommand::Status(None))).unwrap()
+        else { panic!("missing schedule") };
+        assert_eq!(saved["reason"], "interrupted");
+        assert_eq!(saved["accepted"], 1);
+        w.shutdown().unwrap();
+    }
+
+    #[test]
+    fn scheduled_intent_survives_restart_without_replay() {
+        for cancel in [false, true] {
+            let f = Fixture::new();
+            let scope = f.scope();
+            let mut r = f.runtime();
+            schedule_sample(&mut r, &scope);
+            schedule::poll(&mut r, &scope, 2000, false).unwrap();
+            schedule::poll(&mut r, &scope, 2000, false).unwrap();
+            let id = r.next_queued().unwrap().unwrap();
+            assert_eq!(r.get(id).unwrap().submission_key, occurrence_key(1,1));
+            if cancel {
+                r.cancel(id, 2001).unwrap();
+            } else {
+                r.start(id, 2001).unwrap();
+                r.local_prepare(id, 2002).unwrap();
+            }
+            drop(r);
+            let mut r = Runtime::open(&f.store, "fixture", POLICY).unwrap();
+            r.recover(3000).unwrap();
+            schedule::poll(&mut r, &scope, 3001, false).unwrap();
+            schedule::poll(&mut r, &scope, 62000, false).unwrap();
+            let saved = schedule::command(&mut r, &scope, 62001, ScheduleCommand::Status(None)).unwrap();
+            assert_eq!(saved["state"], "needs_review");
+            assert_eq!(saved["accepted"], 1);
+            assert_eq!(saved["reason"], if cancel {"occurrence_cancelled"} else {"interrupted"});
+            assert_eq!(r.get(id).unwrap().dispatches, if cancel {0} else {1});
+            assert_eq!(r.next_queued().unwrap(), None);
+            assert!(r.get(id+1).is_err());
+        }
     }
 
     #[test]

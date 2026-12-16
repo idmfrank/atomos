@@ -1,7 +1,10 @@
 #![forbid(unsafe_code)]
 //! Single-owner sample workspace. SSH carries a bounded request, never a worker lifetime.
 use atomos_tasks::{
-    local::{Config, ReportProcedure, POLICY, SAMPLE_GOAL as GOAL},
+    local::{
+        occurrence_key, Config, ReportProcedure, ScheduleCommand, ScheduleSpec, POLICY,
+        SAMPLE_GOAL as GOAL,
+    },
     worker::{Command, Handle, Response, ServiceError, Worker},
     Error, Runtime, State, Task,
 };
@@ -138,6 +141,70 @@ fn sample_key(key: &str) -> Result<String> {
     Ok(format!("sample:{key}"))
 }
 
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+enum ScheduleQuery {
+    Schedule {
+        scope: String,
+        schedule: ScheduleSpec,
+    },
+    ScheduleStatus {
+        scope: String,
+        generation: Option<u32>,
+    },
+    CancelSchedule {
+        scope: String,
+        generation: u32,
+    },
+    ScheduledResult {
+        scope: String,
+        generation: u32,
+        occurrence: u8,
+    },
+    CancelOccurrence {
+        scope: String,
+        generation: u32,
+        occurrence: u8,
+    },
+}
+
+fn schedule_query(h: &Handle, project: &str, data: &[u8], q: ScheduleQuery) -> Result<Value> {
+    use ScheduleQuery::*;
+    let (scope, cmd) = match q {
+        Schedule { scope, schedule } => {
+            let wire: Value = serde_json::from_slice(data)?;
+            check(wire["schedule"]["procedure"].is_object())?;
+            (scope, ScheduleCommand::Set(schedule))
+        }
+        ScheduleStatus { scope, generation } => (scope, ScheduleCommand::Status(generation)),
+        CancelSchedule { scope, generation } => (scope, ScheduleCommand::Cancel(generation)),
+        ScheduledResult {
+            scope,
+            generation,
+            occurrence,
+        } => {
+            check(scope == project && generation > 0 && (1..=24).contains(&occurrence))?;
+            return report_query(h, Operation::Result, occurrence_key(generation, occurrence));
+        }
+        CancelOccurrence {
+            scope,
+            generation,
+            occurrence,
+        } => {
+            check(scope == project && generation > 0 && (1..=24).contains(&occurrence))?;
+            return report_query(h, Operation::Cancel, occurrence_key(generation, occurrence));
+        }
+    };
+    check(scope == project)?;
+    match h.request(Command::Schedule(cmd)) {
+        Ok(Response::Schedule(value)) => Ok(value),
+        Err(ServiceError::Unconfirmed | ServiceError::Stopped) => {
+            Err(io::Error::from(io::ErrorKind::TimedOut).into())
+        }
+        _ => Err("refused".into()),
+    }
+}
+
 fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
     let q = if let Ok(q) = serde_json::from_slice::<Query>(data) {
         q
@@ -154,14 +221,19 @@ fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
             scope: run.scope,
             key: run.key,
         }
+    } else if let Ok(request) = serde_json::from_slice::<ScheduleQuery>(data) {
+        return schedule_query(h, scope, data, request);
     } else {
         return project::query(h, scope, data);
     };
     check(q.scope == scope)?;
-    let key = sample_key(&q.key)?;
-    let mut t = if matches!(q.op, Operation::Run) {
+    report_query(h, q.op, sample_key(&q.key)?)
+}
+
+fn report_query(h: &Handle, op: Operation, key: String) -> Result<Value> {
+    let mut t = if matches!(op, Operation::Run) {
         task(h, Command::RunSampleCheck { key })?
-    } else if matches!(q.op, Operation::Submit) {
+    } else if matches!(op, Operation::Submit) {
         task(
             h,
             Command::LocalSubmit {
@@ -183,7 +255,7 @@ fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
                 .as_ref()
                 .is_some_and(|a| a.mock.is_none() && a.decision == "allow"),
     )?;
-    if matches!(q.op, Operation::Cancel) {
+    if matches!(op, Operation::Cancel) {
         t = task(h, Command::Cancel(t.id))?;
     }
     let mut summary = json!({"id":t.id,"state":match t.state {
@@ -195,7 +267,7 @@ fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
     if let Some(spec) = t.report.as_ref().and_then(|a| a.procedure.as_ref()) {
         summary["procedure"] = json!(spec);
     }
-    if matches!(q.op, Operation::Result) && t.state == State::Completed {
+    if matches!(op, Operation::Result) && t.state == State::Completed {
         let Ok(Response::LocalResult(Some(saved))) = h.request(Command::Result(t.id)) else {
             return Err("missing receipt".into());
         };

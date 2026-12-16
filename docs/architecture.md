@@ -11,7 +11,7 @@
 | Workspace command | Accept typed requests and return limited evidence for one project | [Sample workspace](ssh-workspace.md) only |
 | Rust worker | Enforce task identity, limits, intent, execution and verification | [Local library](durable-local-tasks.md) and separate [synthetic supervisor](worker-service.md) |
 | SQLite and FTS5 | Keep tasks and scoped, sourced knowledge across sessions | [Task stores](task-runtime.md) and [graph](amg-architecture.md) implemented separately |
-| Procedures and scheduler | Reuse approved work without a host model | One [on-demand check](ssh-workspace.md#reusable-procedure). Scheduling remains planned. |
+| Procedures and scheduler | Reuse approved work without a host model | One sample check on demand or on a [finite schedule](ssh-workspace.md#scheduled-checks). |
 
 SSH authenticates a connection. It cannot prove that a request was approved or that an arbitrary shell command used AtomOS policy. The workspace command limits tool execution to the fixed report and has separate operations for its project assessment. Trusted configuration supplies identity, workspace, executable and limits. Chat suggestions, retrieved facts and tool output cannot set them.
 

@@ -14,6 +14,7 @@ pub(super) enum Route {
     Direct,
     Mock(MockScenario),
     Procedure,
+    Scheduled(u32, u8),
 }
 
 impl Route {
@@ -22,6 +23,9 @@ impl Route {
             Self::Direct => audit.mock.is_none() && audit.procedure.is_none(),
             Self::Mock(scenario) => audit.mock.map(|trace| trace.scenario) == Some(scenario),
             Self::Procedure => audit.procedure.is_some(),
+            // The cursor advances in the same transaction. Finding an existing key
+            // for a new slot means inconsistent state, never another dispatch.
+            Self::Scheduled(..) => false,
         }
     }
 }
@@ -130,7 +134,7 @@ pub(super) fn issue(
         scope,
         nonce,
         mock,
-        route == Route::Procedure,
+        matches!(route, Route::Procedure | Route::Scheduled(..)),
     )?;
     let wire = serde_json::to_string(&record).map_err(|_| Error::Invalid)?;
     Ok((format!("{PREFIX}{wire}"), record.audit.decision == "allow"))

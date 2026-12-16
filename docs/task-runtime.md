@@ -22,6 +22,12 @@ After every open, mutating calls are blocked until explicit `recover`. Recovery 
 
 Caller-supplied nonnegative timestamps must not precede the last durable accepted timestamp. They make tests deterministic but are not an authenticated clock. Production adapters must supply reviewed time/policy inputs, independently of request timestamps. Task execution limit: 32 dispatches and 600,000 ms; ordinary fixture effect deadline: 60,000 ms from intent. Approval waiting is excluded. Task-time, dispatch-limit, action-deadline and fixture-mismatch failures retain their category across restart. Budget exhaustion fails durably before further effect; already committed effects are not refunded.
 
+## Scheduled sample recovery
+
+The [local actor](../crates/atomos-tasks/src/local/schedule.rs) creates the optional `report_schedule` table on the first explicit authorization. Opening a store alone does not install it. Each generation records the schedule, binding, number admitted, latest task reference and state. The latest generation is the only candidate for admission. The worker checks a deadline in its existing loop. No process or model is started to decide what is due.
+
+The occurrence key uses a reserved namespace, generation and one-based position. The same SQLite transaction inserts the task and report plan and advances the schedule cursor. A cursor conflict rolls back all three changes. A crash after admission but before start leaves a queued occurrence. On open the worker cancels it and records the interruption before ordinary queue processing. Running work follows normal interruption handling. A saved completion must pass the report proof before the next occurrence. Review [timing and cancellation](ssh-workspace.md#scheduled-checks) before retrying anything.
+
 ## Synthetic attempt recovery
 
 [Simulation](inference-architecture.md#offline-task-attempts) initializes a separate versioned store. Only that store adds the [attempt table and trigger](../crates/atomos-tasks/src/attempts.sql) in the initial schema transaction. No migration or reset is required for existing worker stores. The ordinary task action count and simulated call count are independent.
