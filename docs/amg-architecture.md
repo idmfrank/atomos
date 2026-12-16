@@ -12,6 +12,8 @@ Keep values on stdin, not shell arguments. Parameterized SQL, application-contro
 
 The [project command](project-memory.md) opens a separate graph per project. It uses a project entity and one text assertion per key. The read-only field index reads the current keys, revisions and insertion generation in one transaction. The generation uses the assertion sequence and survives deletion. Creating a note checks the generation again inside the write transaction. Corrections and deletion compare the selected revision in their own transactions. No schema change is needed.
 
+The [structured record commands](project-memory.md#decisions-and-unfinished-work) store decisions and work under separate graph subjects. Each current value is one validated JSON text assertion. Older stores gain each subject on its first insertion. An empty subject after an interruption is safe to reuse. The note index stays separate. One project generation protects insertions across all subjects. Lists validate record types and revisions under the project command lock before returning keys. Sources are owner references, separate from the graph's local source IDs and verified task evidence.
+
 ## Project assessment
 
 Each new sample workspace initializes its own graph. One subject and predicate hold a typed record with a task reference, verification times, project binding and assessment. The graph records each explicit write as a local source. The response distinguishes a verified observation from an owner correction. No task key or transcript is stored in the graph.

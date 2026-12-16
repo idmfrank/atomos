@@ -14,6 +14,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "atomos-project/records.rs"]
+mod records;
+
 const SUBJECT: &str = "project";
 const LIMIT: usize = 4096;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -21,6 +24,11 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    Records {
+        project: String,
+        scope: String,
+        action: records::Action,
+    },
     Create {
         project: String,
     },
@@ -136,7 +144,7 @@ fn execute(request: Request) -> Result<Value> {
     use Request::*;
     let (project, expected) = match &request {
         Create { project } | Open { project } => (project, None),
-        Index { project, scope } => (project, Some(scope)),
+        Records { project, scope, .. } | Index { project, scope } => (project, Some(scope)),
         Remember {
             project,
             scope,
@@ -201,6 +209,7 @@ fn execute(request: Request) -> Result<Value> {
             reader.field_index(SUBJECT)?;
             Ok(json!({"project":project,"scope":scope}))
         }
+        Records { action, .. } => records::apply(action, reader, &path, &owner, &scope),
         Index { .. } => {
             let (generation, fields) = reader.field_index(SUBJECT)?;
             let mut notes = serde_json::Map::new();

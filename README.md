@@ -8,6 +8,8 @@ AtomOS is a persistent execution and memory platform for one Linux owner. ChatGP
 
 For ongoing projects, use [project notes](docs/project-memory.md). Save a short, selected fact under a name such as `goal`. In a later authorized session, open that project, check its list of keys and recall only what the current task needs. Corrections require the current revision. A note carries its local source and time and cannot authorize a task. This standalone command works with the worker stopped.
 
+Use [decisions and unfinished work](docs/project-memory.md#decisions-and-unfinished-work) to answer two questions in a later chat. Why did we choose this approach? What is still open? Save a decision with its reason and source. List open work separately from closed work and explicitly record why an item changed state. Project records never start tasks.
+
 With the [sample workspace](docs/ssh-workspace.md) running, submit a report check over authorized SSH. A fresh session can use the original key to retrieve the verified result after disconnect or restart. The supervisor runs independently of the SSH client. A foreground process alone cannot guarantee continuity.
 
 Use [`check_sample_report` version 1](docs/ssh-workspace.md#reusable-procedure) to run the reviewed check on demand. An identical request returns the same task even after a worker restart. A new key requests a fresh check. The worker refuses other versions, reports and caller-supplied permissions.
