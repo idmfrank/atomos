@@ -39,6 +39,10 @@ bash scripts/test-local-tasks.sh
 
 The suite also exercises the [SSH command protocol](docs/ssh-workspace.md#requests) through separate local processes. The sample export expected 12 records and received 9. Its status is **failed**. The task succeeds when the worker verifies that finding with one local dispatch and zero model calls. An ambiguous command or a substituted resource produces no dispatch. Use synthetic data only.
 
+## Learning from a verified result
+
+The [sample workspace](docs/ssh-workspace.md#learning-from-a-verified-outcome) can propose one improvement. A report with 9 of 12 expected records could show the gap directly as `missing_records: 3` in a local summary. The owner can compare the proposed output with the original, inspect the test results and approve or reject the change. Rollback restores the original summary. The worker never rewrites a receipt or repeats a task to learn from it.
+
 ## Development and operations
 
 Use Rust 1.95 for the workspace, a compiler, SQLite development libraries, pkg-config and Python. Node.js is used by separate account fixtures. Provision dependencies before offline work. Keep the development checkout, release and owner stores separate.

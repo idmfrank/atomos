@@ -1,6 +1,6 @@
 # Sample workspace over SSH
 
-Use a trusted Linux account and one private project directory. The [command](../crates/atomos-tasks/src/bin/atomos-workspace.rs) supports the [fixed sample report](durable-local-tasks.md#sample-report-command) and one explicit project assessment. It never accepts paths, goals, arbitrary commands, owner fields or tool selections. A private Unix socket connects short-lived clients to an independent worker. The command adds no network listener or model.
+Use a trusted Linux account and one private project directory. The [command](../crates/atomos-tasks/src/bin/atomos-workspace.rs) supports the [fixed sample report](durable-local-tasks.md#sample-report-command), one explicit project assessment and one reviewed summary improvement. It never accepts paths, goals, arbitrary commands, owner fields or tool selections. A private Unix socket connects short-lived clients to an independent worker. The command adds no network listener or model.
 
 ## Prepare an isolated trial
 
@@ -97,6 +97,38 @@ A verified fact starts with `basis=verified_report`. A correction sets `basis=ow
 
 Recall rechecks the saved binding, verified action and receipt without dispatching a task. Missing or changed evidence blocks recall and correction. Forgetting is still available with the current revision. It leaves task records and usage accounting untouched. Deletion is logical and does not erase unmanaged copies or backups.
 
+## Learning from a verified outcome
+
+One fixed improvement, `missing_records_v1`, can make a verified shortfall explicit in a local procedure summary. For the sample, the original status and evidence stay intact and the proposed summary adds `"missing_records":3`. This describes the numerical gap. It does not identify lost records or explain the cause.
+
+Use the owner command with the same private scope. It accepts a closed set of actions. No action here runs a task, changes the procedure, sends a message or trains a model. Start with an existing verified, completed `check_sample_report` version 1 run. Direct submissions, mock proposals, owner assessments and project work items cannot qualify it.
+
+```json
+{"op":"learning","scope":"<scope>","action":{"op":"review"}}
+```
+
+Replace the `action` object for each subsequent request. The example generation and revisions illustrate an empty graph. Use the actual values from the replies.
+
+| Action | Effect |
+| --- | --- |
+| `{"op":"propose","key":"<existing procedure key>","generation":0}` | Recheck the receipt and run the comparison. Save one pending proposal. Show the baseline and candidate. |
+| `{"op":"review"}` | Return the empty generation or the saved state and revision. A valid proposal shows its rule, source task, times, example, comparison and effect. Only a pending proposal has a review digest. |
+| `{"op":"approve","revision":1,"review_digest":"<review digest>"}` | Only on an explicit owner decision, activate the exact reviewed revision after rechecking proof and comparison. |
+| `{"op":"reject","revision":1}` | Decline a pending proposal. The baseline remains in effect. |
+| `{"op":"summary","key":"<existing procedure key>"}` | Show the verified procedure report. Only an active, revalidated improvement adds the count. Both the original and selected task must still qualify. |
+| `{"op":"rollback","revision":2}` | Deactivate an active improvement. Subsequent summaries use the baseline. |
+| `{"op":"forget","revision":3}` | Remove the proposal and its history, including search entries and unreferenced sources. The original receipt and any separate assessment survive. |
+
+Read `review` after a lost reply. A blocked review returns only a revision and state. Check the underlying receipt and current installation privately. A changed rule, policy, scope or damaged proof cannot activate an improvement. Rollback of a readable active record and revision-checked forgetting remain possible without valid proof. Rejection and rollback are terminal for that proposal. Forget it and use the current empty generation for a deliberate new attempt. No automatic retry follows.
+
+The review digest binds the specific proposal, review and revision. It cannot authenticate a person. The OS owner controls access. Never treat a digest, a passing score or a request to review as permission to approve. The ordinary `result`, disclosure previews, owner corrections and all execution paths remain unchanged.
+
+### Comparison
+
+The [implementation and fixtures](../crates/atomos-tasks/src/bin/atomos-workspace/learning.rs) compare exact output on twelve fixed synthetic cases separate from the motivating receipt. Four require a new field for a positive shortfall. Eight require unchanged output, including malformed numbers, an out-of-range count, a different status and counts without a shortfall. All original fields must be preserved. The proposed rule must match every expected report and improve on the baseline. This checks a new output requirement. It does not measure classification accuracy, general reasoning or the quality of the original verification.
+
+A single saved proposal shares the sample graph generation with the assessment. The worker stores the task reference and proof binding, verification times, scope, implementation digest and review state. It reconstructs the example on review. No report body, key, free-form instruction or executable code is saved in the proposal. Logical deletion does not erase independent backups.
+
 ## Review before sharing
 
 Use your own authorized terminal to select one item. Pass one JSON object to `atomos-workspace --request` as above. Keep the request private. The command returns a draft to its caller. If an assistant runs the command and reads the reply, that already shares the draft with the assistant.
@@ -145,6 +177,7 @@ Requests and replies are limited to 1 KiB each. The client waits up to five seco
 | A caller supplies another scope, forged fields, invalid framing or an extra action | No new task is created. The original result stays private. |
 | A scheduled check comes due with no connected client | The worker admits one task. A restart and duplicate schedule preserve its verified result. |
 | A series is cancelled before its first run | Restart and a delayed duplicate leave the series cancelled. A stale cancellation cannot stop a newer generation. |
+| The owner reviews a proposed count after restart | Only explicit approval can activate it. A changed receipt blocks use. Rollback or forgetting restores the baseline. |
 | A procedure is requested twice across restart | The same task and verified result return with one total dispatch and zero model calls. |
 | A version, report, authority field or submission route changes | Reject without a new dispatch. |
 | A new procedure run follows an owner correction | The result reflects the sample. The assessment stays unchanged. |

@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**Step 14c adds a [session handoff](docs/project-memory.md#session-handoff).** A fresh authorized session can recover selected decisions, open work and a proposed next action. Changed or forgotten entries are omitted. Step 13 remains deferred. The [next step](docs/agent-roadmap.md#immediate-next-step) is learning from verified outcomes.
+**Step 14d adds [learning from a verified outcome](docs/ssh-workspace.md#learning-from-a-verified-outcome).** The owner can review one proposed count in a local procedure summary, compare it with the original and explicitly approve, reject, roll back or forget it. Step 13 remains deferred. The [next step](docs/agent-roadmap.md#immediate-next-step) is an isolated review before any installation.
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
@@ -14,11 +14,12 @@
 | [Schedule](docs/ssh-workspace.md#scheduled-checks) | One opt-in series per project, durable occurrence keys, cancellation and saved exceptions | No general job runner, external action or automatic catch-up. |
 | [Memory](docs/amg-architecture.md) | A private graph stores the sample assessment, revisions and source binding. Recall rechecks the verified receipt. | No automatic ingestion, chat archive or execution grant. Broader fact types and managed backup deletion remain pending. |
 | [Project memory](docs/project-memory.md) | Separate keys for notes, decisions and work. Scoped lists, revision-checked changes, forgetting and a bounded handoff. | Owner assertions only. No automatic chat retrieval, execution or verification of cited sources. |
+| [Outcome learning](docs/ssh-workspace.md#learning-from-a-verified-outcome) | One fixed summary improvement derived from a verified procedure report. Source and target proofs are checked before use. | No automatic training, general rule generation, dispatch or changes to ordinary results. |
 | [Reasoning](docs/inference-architecture.md) | Local review drafts, scripted proposals, response replay and accounting tests | No active model routing. The standalone owner utility is separate. External qualification is paused. |
 
 ## Candidate validation
 
-The [reviewed baseline](https://github.com/idmfrank/atomos/commit/7facc9199465ace6cc03b078dd45188c96d7c799) provides structured decisions and work. The project fixtures, workspace tests and local task suite passed offline. Disposable projects covered fresh sessions, read-only recall, scope separation, changed or forgotten records, explicit next actions, size limits and clearing. A prior command closing work and forgetting a decision also invalidated the selection. Full release qualification and installation checks remain separate.
+The [reviewed baseline](https://github.com/idmfrank/atomos/commit/b4612186b649bce36f986644b647816873d93e9c) provides the session handoff. Offline project fixtures, workspace tests and the local task suite passed. The new sample tests cover the fixed comparison, refusal of invalid inputs, restart, explicit approval, rejection, rollback, deletion, independent assessment corrections and damaged evidence. Full release qualification and installation checks remain separate.
 
 ## Operations and remaining gates
 

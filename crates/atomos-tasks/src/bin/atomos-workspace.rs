@@ -27,6 +27,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "atomos-workspace/learning.rs"]
+mod learning;
 #[path = "atomos-workspace/preview.rs"]
 mod preview;
 #[path = "atomos-workspace/project.rs"]
@@ -223,6 +225,9 @@ fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
             scope: run.scope,
             key: run.key,
         }
+    } else if let Ok(request) = serde_json::from_slice::<learning::Query>(data) {
+        check(data.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{'))?;
+        return learning::query(h, scope, request);
     } else if let Ok(selection) = serde_json::from_slice::<preview::Selection>(data) {
         check(data.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{'))?;
         return preview::query(h, scope, selection);
@@ -273,23 +278,31 @@ fn report_query(h: &Handle, op: Operation, key: String) -> Result<Value> {
         summary["procedure"] = json!(spec);
     }
     if matches!(op, Operation::Result) && t.state == State::Completed {
-        let Ok(Response::LocalResult(Some(saved))) = h.request(Command::Result(t.id)) else {
-            return Err("missing receipt".into());
-        };
-        let wire: Value = serde_json::from_str(&saved)?;
-        let out = &wire["output"];
-        check(
-            t.dispatches == 1
-                && wire["action"]["route"] == "local"
-                && wire["action"]["model_calls"] == 0
-                && out["result"] == "sample_report"
-                && out["status"] == "Failed"
-                && out["evidence"] == "Expected 12 records, received 9.",
-        )?;
-        // Only the two verified fields may cross the session boundary.
-        summary["report"] = json!({"status":out["status"],"evidence":out["evidence"]});
+        summary["report"] = saved_report(h, &t)?;
     }
     Ok(summary)
+}
+
+// Preserve the original projection for ordinary result requests.
+fn saved_report(h: &Handle, t: &Task) -> Result<Value> {
+    let Ok(Response::LocalResult(Some(saved))) = h.request(Command::Result(t.id)) else {
+        return Err("missing receipt".into());
+    };
+    let wire: Value = serde_json::from_str(&saved)?;
+    let out = &wire["output"];
+    check(
+        t.dispatches == 1
+            && wire["action"]["route"] == "local"
+            && wire["action"]["model_calls"] == 0
+            && out["result"] == "sample_report"
+            && out["status"] == "Failed"
+            && out["evidence"] == "Expected 12 records, received 9.",
+    )?;
+    Ok(learning::report(
+        out["status"].as_str().ok_or("status")?,
+        out["evidence"].as_str().ok_or("evidence")?,
+        false,
+    ))
 }
 
 fn same_owner(owner: u32, other: u32) -> bool {
