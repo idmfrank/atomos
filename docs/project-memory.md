@@ -1,4 +1,4 @@
-# Project notes, decisions and work
+# Project memory and session handoff
 
 Use `atomos-project` to keep a few selected facts across authorized sessions. The command runs once over an existing owner connection. It has no worker, listener, schedule, inference or transcript import. Use the [sample workspace](ssh-workspace.md#project-memory) for assessments tied to verified task receipts.
 
@@ -74,6 +74,41 @@ In a later session, open the project and list the desired view. The reply contai
 - `get` returns a receipt and the current `record`. A work record keeps its description source and a separate `change` for the last transition, initially null. The source is an owner assertion. No source is fetched, no task is submitted and a closed item proves no execution.
 - `{"op":"forget","kind":"work","key":"check-recovery","revision":4}` removes all revisions for the selected kind and key. Use `decision` as the kind for a decision. Notes, decisions and work can share a key without affecting one another.
 - All three share one insertion generation. Obtain it from the note index or a record list. After a conflict, list again and inspect the relevant entry. Keep any source free of secrets, transcripts and private addresses.
+
+## Session handoff
+
+Save one short briefing for the next authorized session. Select only relevant decisions and open work. No transcript, note text or task output is imported. A later session needs the trusted command, project name and owner access. Opening a conversation alone does not retrieve project data.
+
+### Resume
+
+Open the project and substitute its returned scope. This read-only request works without the previous conversation or any record IDs.
+
+```json
+{"op":"records","project":"demo","scope":"<scope>","action":{"op":"handoff"}}
+```
+
+| Status | How to use the response |
+| --- | --- |
+| `unset` | No selection exists. List decisions and open work as needed. |
+| `current` | The selected revisions still match. Read the decision reasons and open items. Match `next` to an open item's revision. A decisions-only selection has no next action. |
+| `stale` | At least one selected revision is unavailable. The reply omits those entries, reports their count in `omitted` and withholds `next`. Review the current lists and select again. |
+
+Each included item retains its key, revision, recording time, local source ID and owner-supplied record. `sources_verified` is false. Current means the saved revisions still exist. It says nothing about the age or accuracy of a source. Check relevant evidence independently. This view can omit other open work. Use the open list for a complete inventory.
+
+### Select or change the briefing
+
+Use the `decisions` and `open` lists to identify current revisions. Inspect the selected records and their sources first. Use numbers from this project only. For example, if decision 1 and open work 2 are current at generation 2, send this request.
+
+```json
+{"op":"records","project":"demo","scope":"<scope>","action":{"op":"save_handoff","generation":2,"selection":{"decisions":[1],"work":[2],"next":2}}}
+```
+
+- Select one to six distinct current revisions in the desired order. Supply both arrays. Name exactly one selected work revision as `next` when work is included. Otherwise omit `next` or use null.
+- The save receipt gives the selection revision. Replacing a selection also requires `revision` on the action, using the current selection revision from `handoff`. Use the latest project generation from a list. A stale or oversized save leaves the previous selection intact.
+- To remove the selection and its history, send an action such as `{"op":"clear_handoff","revision":3}` with the current selection revision. Source records survive. To forget the actual content use the relevant record's `forget` action.
+- Editing, closing, reopening or forgetting a selected record invalidates that entry. Reusing its key cannot restore it. New records never enter the briefing automatically. After a lost response, read the handoff before making another change.
+
+The briefing is private owner data. A next action is a suggestion for discussion. It grants no authority to run a task, change status or share information.
 
 ## Limits and recovery
 

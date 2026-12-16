@@ -1,6 +1,6 @@
 # AtomOS current engineering state
 
-**Step 14b adds [decisions and unfinished work](docs/project-memory.md#decisions-and-unfinished-work).** Record why a decision was made, inspect open and closed work separately and explicitly close or reopen a selected item. Step 13 remains deferred. The [next step](docs/agent-roadmap.md#immediate-next-step) is a bounded session handoff.
+**Step 14c adds a [session handoff](docs/project-memory.md#session-handoff).** A fresh authorized session can recover selected decisions, open work and a proposed next action. Changed or forgotten entries are omitted. Step 13 remains deferred. The [next step](docs/agent-roadmap.md#immediate-next-step) is learning from verified outcomes.
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
@@ -13,12 +13,12 @@
 | [Registry](docs/durable-local-tasks.md#report-identity-and-policy) | One active sample report read. Direct requests, a versioned procedure and scripted proposals share policy and limits. | The count evaluator and interpretation replay are offline fixtures with no dispatch path. |
 | [Schedule](docs/ssh-workspace.md#scheduled-checks) | One opt-in series per project, durable occurrence keys, cancellation and saved exceptions | No general job runner, external action or automatic catch-up. |
 | [Memory](docs/amg-architecture.md) | A private graph stores the sample assessment, revisions and source binding. Recall rechecks the verified receipt. | No automatic ingestion, chat archive or execution grant. Broader fact types and managed backup deletion remain pending. |
-| [Project memory](docs/project-memory.md) | Separate keys for notes, decisions and work. Scoped lists, revision-checked changes and forgetting. | Owner assertions only. No automatic chat retrieval, execution or verification of cited sources. |
+| [Project memory](docs/project-memory.md) | Separate keys for notes, decisions and work. Scoped lists, revision-checked changes, forgetting and a bounded handoff. | Owner assertions only. No automatic chat retrieval, execution or verification of cited sources. |
 | [Reasoning](docs/inference-architecture.md) | Local review drafts, scripted proposals, response replay and accounting tests | No active model routing. The standalone owner utility is separate. External qualification is paused. |
 
 ## Candidate validation
 
-The [reviewed baseline](https://github.com/idmfrank/atomos/commit/4d190009e467f98e662a7ee2e1b3c758c9f50283) provides scoped project notes. The offline project fixtures, workspace tests and local task suite passed. Disposable projects covered the prior command reading and updating a note alongside new records, distinct keys, stale revisions, explicit state changes, limits, deletion and replay. Full release qualification and installation checks remain separate.
+The [reviewed baseline](https://github.com/idmfrank/atomos/commit/7facc9199465ace6cc03b078dd45188c96d7c799) provides structured decisions and work. The project fixtures, workspace tests and local task suite passed offline. Disposable projects covered fresh sessions, read-only recall, scope separation, changed or forgotten records, explicit next actions, size limits and clearing. A prior command closing work and forgetting a decision also invalidated the selection. Full release qualification and installation checks remain separate.
 
 ## Operations and remaining gates
 

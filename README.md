@@ -6,6 +6,8 @@ AtomOS is a persistent execution and memory platform for one Linux owner. ChatGP
 
 ## How work continues
 
+To resume a project in a new authorized chat, ask for its [session handoff](docs/project-memory.md#session-handoff). The project command can return selected decisions, open work and one proposed next action. It checks each saved revision and flags stale selections. A session with access to the host can request this briefing without replaying a transcript.
+
 For ongoing projects, use [project notes](docs/project-memory.md). Save a short, selected fact under a name such as `goal`. In a later authorized session, open that project, check its list of keys and recall only what the current task needs. Corrections require the current revision. A note carries its local source and time and cannot authorize a task. This standalone command works with the worker stopped.
 
 Use [decisions and unfinished work](docs/project-memory.md#decisions-and-unfinished-work) to answer two questions in a later chat. Why did we choose this approach? What is still open? Save a decision with its reason and source. List open work separately from closed work and explicitly record why an item changed state. Project records never start tasks.

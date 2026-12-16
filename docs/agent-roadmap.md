@@ -23,12 +23,12 @@ A second authorized session can recover the last verified result and project con
 | 13 | Optional specialist evaluation | Only reconsider a local model for a specific measured gap. Require fresh independent evidence and a useful advantage over rules. Keep the core model-free. |
 | 14a | [Named project notes](project-memory.md) | Create a private project and reopen it from a fresh session. Reject foreign scopes, stale writes and replay after forgetting. |
 | 14b | [Decisions and unfinished work](project-memory.md#decisions-and-unfinished-work) | Track a decision with its reason and source. List open items separately and require an explicit change to close or reopen one. |
-| 14c | Session handoff | Recover selected decisions, open items and the next action in a bounded summary. Flag stale evidence and exclude forgotten content. |
+| 14c | [Session handoff](project-memory.md#session-handoff) | Recover selected decisions, open items and the next action in a bounded summary. Flag stale evidence and exclude forgotten content. |
 | 14d | Learning from verified outcomes | Propose sourced improvements, test on held-out tasks and require review before promotion. Support rollback and forgetting. |
 
 ## Immediate next step
 
-Step 13 is deferred. Use Step 14b to maintain a project's decisions and open work. Next, build a bounded handoff in Step 14c. Retrieve only selected current records, flag outdated evidence and exclude forgotten content. A summary must preserve the difference between an owner statement and a verified outcome. It cannot authorize a task or external disclosure.
+Step 13 remains deferred. Try the session handoff across authorized sessions. For Step 14d, start with one proposed improvement tied to a verified outcome. Compare it against the existing procedure on independent cases. Require owner review and support rejection, rollback and forgetting. A project record alone cannot qualify an improvement or authorize execution.
 
 ## Regression and release gates
 

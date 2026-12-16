@@ -45,6 +45,103 @@ class Projects(unittest.TestCase):
     def items(self, view):
         return self.record("list", view=view)["items"]
 
+    def sample_selection(self):
+        self.record("decide", generation=0, key="plan", decision="Check staging",
+                    reason="Catch regressions", source="Review A")
+        self.record("add_work", generation=1, key="inspect", description="Read the report",
+                    source="Review B")
+        return dict(decisions=[1], work=[2], next=2)
+
+    def test_handoff_fresh_session_and_scope(self):
+        self.assertEqual(self.record("handoff"), {"status": "unset"})
+        selection = self.sample_selection()
+        self.send("remember", generation=2, key="private", text="excluded")
+        self.record("add_work", generation=3, key="another", description="excluded", source="C")
+        saved = self.record("save_handoff", generation=4, selection=selection)
+        self.assertEqual(saved["revision"], 5)
+        self.assertNotIn("record", saved)
+        self.assertEqual(self.send("open")["scope"], self.scope)
+        before = self.db.read_bytes()
+        result = self.record("handoff")
+        self.assertEqual(result, dict(status="current", sources_verified=False,
+                                     revision=5, next=2, omitted=0,
+                                     decisions=[self.record("get", kind="decision", key="plan")],
+                                     open=[self.record("get", kind="work", key="inspect")]))
+        self.assertEqual(self.record("handoff"), result)
+        self.assertEqual(self.db.read_bytes(), before)
+        other = self.send("create", "beta")["scope"]
+        self.record("handoff", project="beta", ok=False)
+        self.record("clear_handoff", project="beta", revision=5, ok=False)
+        self.record("save_handoff", project="beta", generation=4, selection=selection, ok=False)
+        self.assertEqual(self.send("records", "beta", scope=other, action={"op": "handoff"}),
+                         {"status": "unset"})
+        self.assertEqual(self.record("handoff"), result)
+        with sqlite3.connect(self.db) as db:
+            payload = db.execute("SELECT text_value FROM assertion WHERE id=5").fetchone()[0]
+            self.assertEqual(json.loads(payload), selection)
+
+    def test_handoff_stale_change_and_forgetting(self):
+        selection = self.sample_selection()
+        self.record("save_handoff", generation=2, selection=selection)
+        self.record("revise_decision", key="plan", revision=1, decision="New plan",
+                    reason="New reason", source="New source")
+        stale = self.record("handoff")
+        self.assertEqual(stale["status"], "stale")
+        self.assertEqual(stale["decisions"], [])
+        self.assertIsNone(stale["next"])
+        self.assertEqual(stale["omitted"], 1)
+        self.assertEqual(stale["open"][0]["key"], "inspect")
+        self.record("save_handoff", generation=4, revision=3, selection=selection, ok=False)
+        self.record("save_handoff", generation=4, revision=3,
+                    selection=dict(selection, decisions=[4]))
+        self.assertEqual(self.record("handoff")["decisions"][0]["record"]["decision"], "New plan")
+        self.record("forget", kind="decision", key="plan", revision=4)
+        self.record("decide", key="plan", generation=5, decision="Replacement",
+                    reason="Reason", source="Source")
+        self.record("forget", kind="work", key="inspect", revision=2)
+        self.assertEqual(self.record("handoff"), dict(status="stale", revision=5,
+                         sources_verified=False, decisions=[], open=[], next=None, omitted=2))
+        self.record("clear_handoff", revision=3, ok=False)
+        self.assertEqual(self.record("clear_handoff", revision=5), {"removed_revisions": 2})
+        self.assertEqual(self.record("handoff"), {"status": "unset"})
+        self.record("save_handoff", generation=2, selection=selection, ok=False)
+        self.assertEqual(self.items("decisions"), {"plan": 6})
+
+    def test_handoff_requires_explicit_current_open_work(self):
+        selection = self.sample_selection()
+        for bad in (dict(work=[], decisions=[]), dict(selection, next=None),
+                    dict(selection, next=1), dict(selection, work=[2, 2]),
+                    dict(selection, decisions=[2]), dict(selection, decisions=[0]),
+                    dict(selection, decisions=[8]), dict(selection, send=True),
+                    dict(decisions=[1, 2, 3, 4, 5, 6, 7], work=[])):
+            self.record("save_handoff", generation=2, selection=bad, ok=False)
+        self.record("handoff", destination="outside", ok=False)
+        self.record("save_handoff", generation=1, selection=selection, ok=False)
+        self.assertEqual(self.send("index")["generation"], 2)
+        self.record("save_handoff", generation=2, selection=selection)
+        self.record("save_handoff", generation=3, selection=selection, ok=False)
+        self.record("close", key="inspect", revision=2, reason="Done", source="Review C")
+        self.assertEqual(self.record("handoff")["open"], [])
+        self.assertIsNone(self.record("handoff")["next"])
+        self.record("save_handoff", generation=4, revision=3,
+                    selection=dict(selection, work=[4], next=4), ok=False)
+        self.record("reopen", key="inspect", revision=4, reason="Check again", source="D")
+        self.assertEqual(self.record("handoff")["open"], [])
+        self.record("save_handoff", generation=5, revision=3, selection=dict(decisions=[1], work=[]))
+        self.assertEqual(self.record("handoff")["status"], "current")
+        self.assertIsNone(self.record("handoff")["next"])
+
+    def test_handoff_encoded_size_limit(self):
+        for i in range(6):
+            self.record("decide", generation=i, key=f"k{i}", decision='"' * 160,
+                        reason='"' * 96, source='"' * 80)
+        self.record("save_handoff", generation=6, selection=dict(decisions=[1], work=[]))
+        before = self.record("handoff")
+        self.record("save_handoff", generation=7, revision=7,
+                    selection=dict(decisions=list(range(1, 7)), work=[]), ok=False)
+        self.assertEqual(self.record("handoff"), before)
+        self.assertEqual(self.send("index")["generation"], 7)
+
     def test_distinct_records_and_decisions(self):
         self.send("remember", generation=0, key="release", text="note")
         self.assertEqual(self.record("list", view="decisions"), {"items": {}, "generation": 1})

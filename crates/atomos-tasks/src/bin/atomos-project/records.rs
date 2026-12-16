@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
 
+#[path = "handoff.rs"]
+mod handoff;
+
 #[derive(Clone, Copy, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Kind {
@@ -32,6 +35,15 @@ pub(super) enum View {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub(super) enum Action {
+    Handoff {},
+    SaveHandoff {
+        generation: i64,
+        revision: Option<i64>,
+        selection: handoff::Selection,
+    },
+    ClearHandoff {
+        revision: i64,
+    },
     List {
         view: View,
     },
@@ -234,6 +246,35 @@ pub(super) fn apply(
     let (generation, _) = reader.field_index(SUBJECT)?;
     let close = matches!(action, Close { .. });
     let (kind, key, write) = match action {
+        Handoff {} => return handoff::show(&reader, generation),
+        SaveHandoff {
+            generation: after,
+            revision,
+            selection,
+        } => {
+            return handoff::update(
+                reader,
+                path,
+                owner,
+                scope,
+                generation,
+                handoff::Update::Save {
+                    after,
+                    revision,
+                    selection,
+                },
+            )
+        }
+        ClearHandoff { revision } => {
+            return handoff::update(
+                reader,
+                path,
+                owner,
+                scope,
+                generation,
+                handoff::Update::Clear { revision },
+            )
+        }
         List { view } => return list(&reader, generation, view),
         Get { kind, key } => {
             let (fact, record) = read(&reader, kind, &key)?;
