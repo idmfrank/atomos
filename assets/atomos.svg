@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 672 160" width="672" height="160" role="img" aria-labelledby="title">
+  <title id="title">AtomOS</title>
+  <style>svg{color:#11233d}@media(prefers-color-scheme:dark){svg{color:#ecf6ff}}</style>
+  <defs>
+    <linearGradient id="arc" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#45ebc5"/><stop offset=".45" stop-color="#05bcb2"/><stop offset="1" stop-color="#1464e6"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#1070ec"/><stop offset=".52" stop-color="#0c95e5"/><stop offset="1" stop-color="#16d9b7"/>
+    </linearGradient>
+    <linearGradient id="os" gradientUnits="userSpaceOnUse" x1="495" y1="118" x2="651" y2="40">
+      <stop stop-color="#1674e8"/><stop offset="1" stop-color="#05b5a3"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 116 72 33q4-9 8-9t8 9l38 83" fill="none" stroke="url(#arc)" stroke-width="18"/>
+    <path d="M26 96C14 106 8 116 14 123c8 12 47 4 87-18s56-41 49-51q-6-9-32-3" fill="none" stroke="url(#ring)" stroke-width="8"/>
+    <circle cx="80" cy="84" r="10" fill="#0ec8b1"/>
+  </g>
+  <g fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M190 114 219 44q2-5 5-5t5 5l29 70M201 91h46"/>
+    <path d="M280 45v50q0 19 19 19h3m-33-54h32"/>
+    <circle cx="344" cy="87" r="27.5"/>
+    <path d="M392 61v53m0-31c0-32 43-32 43-2v33m0-31c0-32 43-32 43-2v33"/>
+    <g stroke="url(#os)">
+      <circle cx="538" cy="77" r="38"/>
+      <path transform="translate(4 0)" d="M648 48c-9-8-17-10-27-10-15 0-25 8-25 19 0 27 55 11 55 38 0 12-11 20-28 20-12 0-23-4-32-13"/>
+    </g>
+  </g>
+</svg>
