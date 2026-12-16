@@ -39,6 +39,106 @@ class Projects(unittest.TestCase):
             fields.setdefault("scope", self.scope)
         return self.frame(json.dumps(dict(op=op, project=project, **fields)).encode(), ok)
 
+    def record(self, op, *, ok=True, project="alpha", **fields):
+        return self.send("records", project, ok=ok, action=dict(op=op, **fields))
+
+    def items(self, view):
+        return self.record("list", view=view)["items"]
+
+    def test_distinct_records_and_decisions(self):
+        self.send("remember", generation=0, key="release", text="note")
+        self.assertEqual(self.record("list", view="decisions"), {"items": {}, "generation": 1})
+        decision = dict(decision="Stage first", reason="Check recovery", source="review A")
+        saved = self.record("decide", key="release", generation=1, **decision)
+        self.assertEqual(saved["revision"], 2)
+        self.assertNotIn("record", saved)
+        self.assertEqual(self.items("decisions"), {"release": 2})
+        self.record("decide", key="release", generation=2, ok=False, **decision)
+        work = dict(key="release", description="Review output", source="review A")
+        self.record("add_work", generation=1, ok=False, **work)
+        self.record("add_work", generation=2, **work)
+        self.assertEqual(self.items("open"), {"release": 3})
+        self.assertEqual(self.send("index"), {"notes": {"release": 1}, "generation": 3})
+        self.assertEqual(self.send("recall", key="release")["text"], "note")
+        read = dict(kind="decision", key="release")
+        self.assertEqual(self.record("get", **read), dict(saved, record=dict(decision, kind="decision")))
+        new = dict(decision="Wait", reason="Missing check", source="review B")
+        revised = self.record("revise_decision", key="release", revision=2, **new)
+        self.assertEqual(revised["supersedes"], 2)
+        self.assertNotEqual(revised["source_id"], saved["source_id"])
+        self.assertEqual(self.record("get", **read)["record"], dict(new, kind="decision"))
+        self.record("revise_decision", key="release", revision=2, ok=False, **decision)
+        self.record("forget", revision=2, ok=False, **read)
+        self.send("forget", key="release", revision=4, ok=False)
+        self.assertEqual(self.record("forget", revision=4, **read), {"removed_revisions": 2})
+        self.record("get", ok=False, **read)
+        self.assertEqual(self.items("decisions"), {})
+        self.record("decide", generation=1, key="release", ok=False, **decision)
+        self.assertEqual(self.items("open"), {"release": 3})
+        self.assertEqual(self.send("recall", key="release")["text"], "note")
+
+    def test_explicit_transitions(self):
+        work = dict(key="check", description="Check the export", source="review")
+        get = dict(kind="work", key="check")
+        change = dict(key="check", reason="Reviewed", source="receipt")
+        self.record("add_work", generation=0, **work)
+        self.record("reopen", revision=1, ok=False, **change)
+        self.record("edit_work", revision=1, **dict(work, description="Check again"))
+        self.record("close", revision=1, ok=False, **change)
+        self.assertEqual(self.items("open"), {"check": 2})
+        self.assertEqual(self.items("closed"), {})
+        self.record("close", revision=2, **change)
+        self.record("close", revision=3, ok=False, **change)
+        self.record("edit_work", revision=3, **work)
+        self.assertEqual(self.items("open"), {})
+        self.assertEqual(self.items("closed"), {"check": 4})
+        closed = self.record("get", **get)["record"]
+        self.assertEqual(closed["state"], "closed")
+        self.assertEqual(closed["source"], "review")
+        self.assertEqual(closed["change"], {"reason": "Reviewed", "source": "receipt"})
+        self.record("reopen", revision=3, ok=False, **change)
+        self.record("reopen", revision=4, key="check", reason="New export", source="review B")
+        opened = self.record("get", **get)["record"]
+        self.assertEqual(opened["state"], "open")
+        self.assertEqual(opened["change"], {"reason": "New export", "source": "review B"})
+        self.assertEqual(self.items("open"), {"check": 5})
+        self.assertEqual(self.items("closed"), {})
+        self.assertEqual(self.record("forget", revision=5, **get), {"removed_revisions": 5})
+        self.record("add_work", generation=0, ok=False, **work)
+        self.assertEqual(self.items("open"), {})
+        with sqlite3.connect(self.db) as db:
+            for table in ("assertion", "source", "fact_search"):
+                self.assertEqual(db.execute(f"SELECT count(*) FROM {table}").fetchone(), (0,))
+
+    def test_record_validation_and_scope(self):
+        self.send("create", "beta")
+        for op, args in [("list", dict(view="open")), ("get", dict(key="x", kind="work")),
+                         ("add_work", dict(key="x", generation=0, description="a", source="b"))]:
+            self.record(op, project="beta", ok=False, **args)
+        valid = dict(key="choice", generation=0, decision="A", reason="B", source="C")
+        for bad in [dict(source=" "), dict(reason="a\nb"), dict(key="../x"),
+                    dict(decision="x" * 161), dict(reason="y" * 97), dict(source="z" * 81),
+                    dict(approve=True), dict(revision=1)]:
+            self.record("decide", ok=False, **dict(valid, **bad))
+        self.record("decide", generation=0, key="x", decision="A", reason="B", ok=False)
+        self.record("list", view="all", ok=False)
+        self.record("add_work", key="x", generation=0, source="a", description="b",
+                    state="closed", ok=False)
+        self.assertEqual(self.send("index")["generation"], 0)
+        self.record("decide", **valid)
+        self.record("close", key="choice", revision=1, reason="x", source="y", ok=False)
+        self.assertEqual(self.items("decisions"), {"choice": 1})
+
+    def test_record_limits(self):
+        for i in range(32):
+            self.record("add_work", key=f"w{i}", generation=i, description="x", source="review")
+        self.record("close", key="w0", revision=1, reason="reviewed", source="review")
+        self.assertEqual(len(self.items("open")), 31)
+        self.assertEqual(self.items("closed"), {"w0": 33})
+        self.record("add_work", key="extra", generation=33, description="x", source="a", ok=False)
+        self.record("decide", key="w0", generation=33, decision="A", reason="B", source="C")
+        self.assertEqual(self.items("decisions"), {"w0": 34})
+
     def test_revision_and_deletion(self):
         self.assertEqual(self.send("index"), {"generation": 0, "notes": {}})
         data = dict(key="environment", text="staging", generation=0)

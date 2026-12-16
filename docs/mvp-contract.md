@@ -110,4 +110,4 @@ The corpus is proposed. Freeze new, unseen requests separately when qualifying a
 
 ## Next implementation
 
-The [project command](project-memory.md) covers explicit, scoped notes. Extend it with decisions and outstanding work before deriving session summaries. Verify source and revision on every transition. Keep the [specialist evaluation](agent-roadmap.md#immediate-next-step) deferred. The sample checks exercise A10. Deployment pressure, last logout and boot recovery still require qualification. Project memory cannot authorize execution. Preserve existing stores and all outstanding accounting.
+The [project command](project-memory.md) supports notes, sourced decisions and explicit work transitions. Build a bounded session handoff from selected current records. Preserve source and revision, flag uncertainty and omit forgotten items. Keep the [specialist evaluation](agent-roadmap.md#immediate-next-step) deferred. The sample checks exercise A10. Deployment pressure, last logout and boot recovery still require qualification. Project memory cannot authorize execution. Preserve existing stores and all outstanding accounting.
