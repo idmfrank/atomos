@@ -4,7 +4,7 @@
 
 ## Proposed project workspace
 
-The [design](../openspec/changes/design-project-conversation/design.md) assigns one local conversation to each new Git-bound project. The browser reads durable events. The graph retains selected knowledge. The worker owns effects and receipts. A replaceable provider handles only authorized context and proposals. These roles keep the history usable after a lost provider session.
+The [design](../openspec/changes/design-project-conversation/design.md) assigns one local conversation to each new Git-bound project. The browser reads durable events. The graph retains selected knowledge. The worker owns effects and receipts. A replaceable provider handles only authorized context and proposals. These roles keep the history usable after a lost provider session. The [offline comparison](provider-feasibility.md) favors a text-only Responses adapter for initial evaluation. Agent execution remains conditional on enforcing per-call limits and tool isolation.
 
 The sections below describe the existing paths and their constraints. The proposal leaves their authority unchanged.
 
