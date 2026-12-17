@@ -98,19 +98,19 @@ Run [scratch lifecycle checks](storage-lifecycle.md#working-development-helper) 
 
 ## Draft and recovery checks
 
-Freeze the earlier release `atomos-project` built with `local-tools` from the reviewed baseline before changing the checkout. Set `ATOMOS_PROJECT_REFERENCE` to its verified absolute executable path outside the active release output. Use an isolated private development root and the [pinned developer setup](specifications.md#development-setup).
+Freeze separate `atomos-project` executables built with `local-tools` and `project-specs` from the reviewed baseline before changing the checkout. Set `ATOMOS_DRAFT_REFERENCE` to the draft-aware build and use the ordinary build for `ATOMOS_PROJECT_REFERENCE`. Set `ATOMOS_PROJECT_REFERENCE` to its verified absolute executable path outside the active release output. Use an isolated private development root and the [pinned developer setup](specifications.md#development-setup).
 
 ```sh
 cargo build --release --locked --offline -p atomos-tasks --features project-specs,instance-read --bin atomos-project
 export ATOMOS_PROJECT_BIN="${CARGO_TARGET_DIR:-target}/release/atomos-project"
-export ATOMOS_PROJECT_REFERENCE
+export ATOMOS_PROJECT_REFERENCE ATOMOS_DRAFT_REFERENCE
 python3 -I scripts/test-project-specs.py -v
 python3 -I scripts/test-project.py
 python3 -I scripts/test-instance.py
 AMG_SAMPLES=100 AMG_RECOVERY=1 bash scripts/benchmark-amg.sh 1000 10000 100000
 ```
 
-The selected command permits 32 current drafts per project, one 1024-byte assertion per revision and a 4096-byte frame. Lists validate all current values while returning keys and revisions only. The [recovery path](project-specifications.md#stopped-recovery) uses the existing graph limits, including a 256 MiB logical export ceiling. Budget separately for the backup, staged database, journal and recovery reserve. Measure on the intended filesystem before adoption.
+The selected command permits 32 current drafts per project, one 1024-byte assertion per revision and a 4096-byte frame. Lists validate all current values while returning keys and revisions only. [Conversation proposals](conversation-review.md) accept three supplied questions and can add seven prompts. Decisions allow a 160-byte reason and use one separate assertion per decision, at most one current decision per draft revision. Historical records share the graph quota. The [recovery path](project-specifications.md#stopped-recovery) uses the existing graph limits, including a 256 MiB logical export ceiling. Budget separately for the backup, staged database, journal and recovery reserve. Measure on the intended filesystem before adoption.
 
 ## Instance read checks
 

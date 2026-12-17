@@ -8,7 +8,7 @@ use super::{
 };
 use atomos_memory::{MemoryReader, MemoryStore, SqliteMemory, SqliteReader};
 use rustix::fs::{flock, renameat_with, FlockOperation, RenameFlags, CWD};
-use serde::Deserialize;
+use serde::{de::DeserializeOwned, Deserialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -174,27 +174,33 @@ impl Locked {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Request {
+struct Request<T> {
     project: String,
     scope: String,
-    action: drafts::Action,
+    action: T,
+}
+
+fn selected<T: DeserializeOwned>() -> Result<(Locked, SqliteReader, i64, T)> {
+    let frame = input::read_frame(LIMIT)?;
+    check(frame.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{'))?;
+    let request: Request<T> = serde_json::from_slice(&frame)?;
+    let locked = Locked::acquire()?;
+    check(locked.selection.project == request.project && locked.selection.scope == request.scope)?;
+    let reader = locked.reader(&locked.path)?;
+    let (generation, _) = reader.field_index(SUBJECT)?;
+    Ok((locked, reader, generation, request.action))
 }
 
 pub(super) fn run() -> Result<Value> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     match args.as_slice() {
         [mode] if mode == "--selected" => {
-            let frame = input::read_frame(LIMIT)?;
-            check(frame.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{'))?;
-            let request: Request = serde_json::from_slice(&frame)?;
-            let locked = Locked::acquire()?;
-            check(
-                locked.selection.project == request.project
-                    && locked.selection.scope == request.scope,
-            )?;
-            let reader = locked.reader(&locked.path)?;
-            let (generation, _) = reader.field_index(SUBJECT)?;
-            drafts::apply(&locked, reader, generation, request.action)
+            let (locked, reader, generation, action) = selected()?;
+            drafts::apply(&locked, reader, generation, action)
+        }
+        [mode] if mode == "--record-review" => {
+            let (locked, reader, generation, decision) = selected()?;
+            drafts::record(&locked, reader, generation, decision)
         }
         [mode, folder] if mode == "--backup" => Locked::acquire()?.backup(Path::new(folder)),
         [mode, folder, sha] if mode == "--restore" => {

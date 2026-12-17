@@ -1,6 +1,6 @@
 # Private project drafts
 
-Use this optional command to keep a small structured requirement with its source between sessions. The record stays in the selected project graph. Only a direct owner instruction should cause a save or forget. A draft has no approval, execution permission, evidence or effect on work status. The [signed read](instance-interaction.md) covers the open-work index only.
+Use this optional command to keep a small structured requirement with its source between sessions. The record stays in the selected project graph. Only a direct owner instruction should cause a save or forget. Saving a draft conveys no approval, execution permission, evidence or change to work status. [Conversation review](conversation-review.md) records an explicit decision separately. The [signed read](instance-interaction.md) covers the open-work index only.
 
 ## Stable launcher
 
@@ -55,13 +55,17 @@ Use the same envelope for every request. Replace the example generation with the
 | --- | --- | --- |
 | `status` | None | Project and generation |
 | `list` | None | Generation and current key-to-revision map |
+| `propose` | `intent` | [Clarification or proposal](conversation-review.md#proposal-and-clarification) without a write |
+| `review` | `key` | Current document and either the pending target or an applicable decision |
 | `get` | `key` | Current document, version, source, generation and revision metadata |
 | `save` | `generation`, `source`, `draft` | Insert into an absent key. To replace, also supply the current `revision`. Returns a local write receipt. |
-| `forget` | `key`, `generation`, `revision` | Remove all revisions of this draft, its search entries and unshared sources. Return the number removed. |
+| `forget` | `key`, `generation`, `revision` | Atomically remove draft and review histories, search entries and unshared sources. Count draft revisions only. |
 
 Version 1 stores one [validated draft](specifications.md#offline-draft-experiment) and a nonblank source reference of up to 80 UTF-8 bytes without control characters. The complete encoded document, including version, source and escaping, must fit 1024 bytes. A project supports 32 current drafts. The key inside the draft identifies the record. Renaming is not an update. Note, work and decision keys are independent.
 
 Read `list` first and fetch only the selected item. The graph insertion generation advances on any assertion insert or correction, including unrelated notes. Deletion preserves that high-water mark. An edit or forget also requires the exact current revision. Reusing a key creates a new revision. If input is refused, an edit races or a response is lost, read the current state and reconcile with the owner. Never replay a write automatically. Keep untrusted prose out of launcher configuration and tool requests.
+
+The separate [owner decision command](conversation-review.md#exact-owner-review) records one approval or rejection for an exact saved revision. An edit requires a new review. Once reviews are enabled, use a review-aware release for writes, forgetting and recovery. Earlier draft-only commands cannot maintain dependent review records.
 
 ## Stopped recovery
 
@@ -69,7 +73,7 @@ These are direct maintenance modes, separate from the standard-input launcher. S
 
 1. Prepare an empty 0700 backup directory outside the project root on the same filesystem. Run `"$PROJECT_BIN" --backup "$BACKUP_DIR"`. This exports the whole selected graph, including retained history, to a new **plaintext** `project.amg`. Protect the file (0600) and record the returned SHA-256 and generation independently. Never publish them. This local staging copy alone cannot survive device loss.
 2. Before recovery, reconcile all subsequent changes and forgetting with the owner. Use only a trusted, current export. A correct digest proves equality to the chosen bytes. It cannot establish freshness. The generation alone cannot detect a deletion. Quarantine obsolete backups under the owner's retention policy. Stop if the latest eligible snapshot cannot be established.
-3. Restore only if the original root and owner survive and the selected project directory is absent. Never remove a live store to make this true. Run `"$PROJECT_BIN" --restore "$BACKUP_DIR" "$TRUSTED_SHA256"`. The command checks the digest, imports into a fresh private `restore-stage`, rebuilds search, verifies the graph, current drafts and scope, rechecks the digest and publishes with a no-replace rename. File and directory synchronization protect the transition.
+3. Restore only if the original root and owner survive and the selected project directory is absent. Never remove a live store to make this true. Run `"$PROJECT_BIN" --restore "$BACKUP_DIR" "$TRUSTED_SHA256"`. The command checks the digest, imports into a fresh private `restore-stage`, rebuilds search, verifies the graph, current drafts, review bindings and scope, rechecks the digest and publishes with a no-replace rename. File and directory synchronization protect the transition.
 4. If interrupted, check `status` before another action. Never promote, reuse or silently remove a partial stage. Preserve it privately for review. If publication completed, recheck scope, generation, draft index, selected records, handoff and open work. If still absent, investigate the failure and prepare a separate verified recovery directory. No automatic repair or overwrite occurs.
 
 The [fixtures](../scripts/test-project-specs.py) cover logical recovery, SQL rollback and release switching. Loss of the root, host replacement, power failure and automatic backup reconciliation are outside this procedure. A trusted local operator is required. A malicious process running as the owner can change the selection or storage.

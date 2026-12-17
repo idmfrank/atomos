@@ -26,7 +26,7 @@ These are source capabilities. Installation and release acceptance require separ
 | 15a · Development foundation | [Public requirements](specifications.md), pinned authoring tools and synthetic Rust draft and attribution checks. No private spec writes. |
 | 15b · Instance identity | Optional [signed open-work read](instance-interaction.md) with explicit enrollment, per-request SSH correlation, expiry, replay rejection and compact local display. Other operations remain outside this binding. |
 | 15c · Recovery before persistence | [Stable selection and recovery](project-specifications.md), scoped native draft revisions, guarded edits and forgetting. Same-root restore and earlier binary compatibility have disposable fixtures. |
-| 15d · Conversation and review | Convert selected intent into a bounded draft. Ask about ambiguity and record an explicit review of the exact revision. |
+| 15d · Conversation and review | [Client-selected proposals and owner decisions](conversation-review.md). Ask about missing fields and check the exact source and revision. The caller supplies meaning and consent. |
 | 15e · Handoff | Answer what changed, what remains open and what needs a decision. Include only selected, current and authorized records. |
 | 15f · Work links | Bind work to a specific specification revision. Reject stale links. Keep task dispatch and completion separate. |
 | 15g · Evidence links | Match a criterion to independently checked receipts. Preserve negative results and uncertainty. |
@@ -35,7 +35,7 @@ These are source capabilities. Installation and release acceptance require separ
 
 ## Immediate next step
 
-Start 15d with a selected owner statement and a bounded proposed draft. Show unresolved questions and source. Bind any recorded decision to the exact stored version, including source, and invalidate it on change. Never infer approval from a save or turn a decision into execution authority. Production installation, signed-read enrollment and sample summary activation remain separate owner decisions.
+Start 15e with explicit selection of a few current specification revisions for the next session. Distinguish changes, pending decisions and open work. Recheck scope and disclosure, withhold stale or forgotten selections and preserve the existing handoff when no specifications are selected. Production installation, signed-read enrollment and sample summary activation remain separate owner decisions.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

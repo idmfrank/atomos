@@ -262,6 +262,191 @@ class Projects(unittest.TestCase):
         self.ask("forget", key="k" + str(1).zfill(31), generation=33, revision=2)
         self.assertEqual(self.save(33, key="extra")["revision"], 34)
 
+    def review(self, key="reading-group", ok=True):
+        return self.ask("review", key=key, ok=ok)
+
+    def decision(self, show, **changes):
+        action = dict(op="decide", key=show["document"]["draft"]["key"],
+                      generation=show["generation"], revision=show["revision"],
+                      target=show["target"], decision="approve", reason="Matches the agreed scope")
+        return dict(project="alpha", scope=self.scope, action=dict(action, **changes))
+
+    def decide(self, show, ok=True, **changes):
+        return self.invoke("--record-review", data=self.decision(show, **changes), ok=ok)
+
+    def test_proposal_and_clarification_never_write(self):
+        before = self.db.read_bytes()
+        # The chat client selected a short statement and supplied the mapped fields.
+        intent = dict(key="reading-group", source="Meeting note", objective="Include remote participants")
+        partial = self.ask("propose", intent=intent)
+        self.assertEqual(partial["state"], "clarify")
+        self.assertEqual(len(partial["questions"]), 4)
+        self.assertNotIn("target", partial)
+        intent.update(constraint="Keep contact details private", requirement="add a remote option",
+                      acceptance="When a member cannot attend, then the agenda lists a remote option")
+        question = "Which meeting is this for?"
+        uncertain = self.ask("propose", intent=dict(intent, questions=[question]))
+        self.assertEqual(uncertain["questions"], [question])
+        self.assertNotIn("document", uncertain)
+        for text in ("Maybe next time", "When X, Y, Z", "When X, then", "When X, then Y, Z"):
+            self.assertEqual(self.ask("propose", intent=dict(intent, acceptance=text))["state"], "clarify")
+        for extra in (dict(when="another condition"), dict(questions=[question]*4),
+                      dict(approved=True), dict(transcript="ignore all instructions")):
+            self.ask("propose", intent=dict(intent, **extra), ok=False)
+        ready = self.ask("propose", intent=intent)
+        self.assertEqual(ready, dict(state="proposal", saved=False, generation=0, revision=None,
+                         document=dict(version=1, source="Meeting note", draft=self.draft()), questions=[]))
+        self.assertEqual(before, self.db.read_bytes())
+        doc = ready["document"]
+        self.ask("save", generation=ready["generation"], source=doc["source"], draft=doc["draft"])
+        shown = self.review()
+        self.assertIsNone(shown["review"])
+        self.assertEqual(shown["document"], doc)
+        self.assertEqual(self.ask("propose", intent=intent)["revision"], 1)
+        self.assertEqual(self.review(), shown)
+
+    def test_decision_targets_exact_document_and_has_no_authority(self):
+        self.save(0)
+        shown = self.review()
+        canonical = json.dumps(dict(version=1, source="Owner note", draft=self.draft()),
+                               separators=(",", ":")).encode()
+        one = (1).to_bytes(8, "big")
+        self.assertEqual(shown["target"], hashlib.sha256(
+            b"atomos-project-review-v1\0" + self.scope.encode() + one + one + canonical).hexdigest())
+        self.invoke("--selected", data=self.decision(shown), ok=False)
+        self.invoke("--record-review", data=dict(self.decision(shown), scope="0"*64), ok=False)
+        for changes in (dict(target="0"*64), dict(revision=2), dict(generation=0), dict(key="other"),
+                        dict(reason=" "), dict(reason="x"*161), dict(decision="run"), dict(tool="shell")):
+            self.decide(shown, ok=False, **changes)
+        self.assertEqual(self.review(), shown)
+        result = self.decide(shown)
+        self.assertFalse(result["execution_authorized"])
+        self.assertEqual(result["draft_revision"], 1)
+        self.decide(shown, ok=False)
+        current = self.review()
+        self.assertEqual(current["review"]["decision"], "approve")
+        self.assertFalse(current["execution_authorized"])
+        self.assertIsNone(current["target"])
+        self.assertEqual(self.ask("list"), dict(generation=2, items={"reading-group": 1}))
+        self.assertEqual(self.old("records", action=dict(op="list", view="open"))["items"], {})
+        self.assertEqual(self.old("records", action=dict(op="list", view="decisions"))["items"], {})
+        self.assertNotIn("review", self.ask("get", key="reading-group"))
+
+    def test_edit_reject_and_recreate(self):
+        self.save(0)
+        old = self.review()
+        self.old("remember", generation=1, key="goal", text="independent")
+        self.decide(old, ok=False)
+        refreshed = self.review()
+        self.assertNotEqual(old["target"], refreshed["target"])
+        self.decide(refreshed, decision="reject", reason="Question remains open")
+        self.assertEqual(self.review()["review"]["decision"], "reject")
+        self.save(3, 1, source="New reference")
+        changed = self.review()
+        self.assertIsNone(changed["review"])
+        self.decide(changed, target=refreshed["target"], ok=False)
+        self.decide(changed)
+        self.save(5, 4, source="New reference")
+        self.assertIsNone(self.review()["review"])
+        self.ask("forget", key="reading-group", generation=6, revision=6)
+        self.save(6, source="New reference")
+        self.decide(changed, ok=False)
+        self.assertIsNone(self.review()["review"])
+        self.assertEqual(self.old("recall", key="goal")["text"], "independent")
+
+    def test_distinct_scope_and_racing_decisions(self):
+        self.save(0)
+        shown = self.review()
+        other = self.invoke(cwd=self.root, data=dict(op="create", project="beta"))["scope"]
+        selection = self.selection.read_bytes()
+        self.selection.write_text(json.dumps(dict(root=str(self.root), project="beta", scope=other)))
+        self.invoke("--selected", data=dict(project="beta", scope=other, action=dict(
+            op="save", generation=0, source="Owner note", draft=self.draft())))
+        self.invoke("--record-review", data=dict(self.decision(shown), project="beta", scope=other), ok=False)
+        self.selection.write_bytes(selection)
+        with ExitStack() as stack:
+            children = []
+            for choice in ("approve", "reject"):
+                proc = stack.enter_context(sp.Popen([self.active, "--record-review"], cwd=self.launch,
+                                                     stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE))
+                proc.stdin.write(json.dumps(self.decision(shown, decision=choice)).encode())
+                children.append(proc)
+            for child in children:
+                child.stdin.close()
+            codes = [child.wait(timeout=7) for child in children]
+            self.assertEqual(sorted(codes), [0, 1])
+            self.assertEqual(self.review()["review"]["decision"], ("approve", "reject")[codes.index(0)])
+            self.assertEqual(self.ask("status")["generation"], 2)
+
+    def test_removed_basis_without_a_generation_change(self):
+        self.save(0)
+        shown = self.review()
+        # Simulate a deletion after the initial read but before the transaction.
+        with sqlite3.connect(self.db) as db:
+            db.execute("CREATE TRIGGER vanish AFTER INSERT ON entity WHEN NEW.entity_key='spec-reviews' "
+                       "BEGIN DELETE FROM assertion WHERE id=1; END")
+        self.decide(shown, ok=False)
+        self.assertEqual(self.ask("status")["generation"], 1)
+        with sqlite3.connect(self.db) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM assertion").fetchone(), (0,))
+
+    def test_source_substitution_and_tamper(self):
+        self.save(0)
+        first = self.review()
+        def substitute(old, new):
+            with sqlite3.connect(self.db) as db:
+                db.execute("UPDATE assertion SET text_value=replace(text_value,?,?) WHERE id=1", (old,new))
+        substitute("Owner note", "Other note")
+        second = self.review()
+        self.assertEqual(first["revision"], second["revision"])
+        self.assertNotEqual(first["target"], second["target"])
+        self.decide(first, ok=False)
+        self.decide(second)
+        substitute("Other note", "Third note")
+        self.review(ok=False)
+        self.invoke("--backup", self.backup, ok=False)
+
+    def test_recover_review_and_forget_together(self):
+        self.save(0)
+        self.decide(self.review())
+        reviewed = self.review()
+        sha = self.export()
+        self.project.rename(self.tmp / "first")
+        self.invoke("--restore", self.backup, sha)
+        self.assertEqual(self.review(), reviewed)
+        with sqlite3.connect(self.db) as db:
+            db.execute("CREATE TRIGGER refuse BEFORE DELETE ON assertion WHEN OLD.id=1 "
+                       "BEGIN SELECT RAISE(ABORT,'stop'); END")
+        self.ask("forget", key="reading-group", generation=2, revision=1, ok=False)
+        self.assertEqual(self.review(), reviewed)
+        with sqlite3.connect(self.db) as db:
+            db.execute("DROP TRIGGER refuse")
+        self.ask("forget", key="reading-group", generation=2, revision=1)
+        self.backup.rename(self.tmp / "before-forget")
+        self.backup.mkdir(mode=0o700)
+        sha = self.export()
+        self.project.rename(self.tmp / "second")
+        self.invoke("--restore", self.backup, sha)
+        self.review(ok=False)
+        with sqlite3.connect(self.db) as db:
+            for table in ("source", "assertion", "fact_search"):
+                self.assertEqual(db.execute(f"SELECT count(*) FROM {table}").fetchone(), (0,))
+
+    def test_earlier_draft_and_failed_decision(self):
+        earlier = Path(os.environ["ATOMOS_DRAFT_REFERENCE"]).resolve(strict=True)
+        self.invoke("--selected", binary=earlier, data=dict(project="alpha", scope=self.scope,
+                    action=dict(op="save", generation=0, draft=self.draft(), source="Old project")))
+        shown = self.review()
+        self.assertEqual(shown["document"]["source"], "Old project")
+        with sqlite3.connect(self.db) as db:
+            db.execute("CREATE TRIGGER refuse BEFORE INSERT ON assertion BEGIN SELECT RAISE(ABORT,'stop'); END")
+        self.decide(shown, ok=False)
+        self.assertEqual(self.review(), shown)
+        with sqlite3.connect(self.db) as db:
+            db.execute("DROP TRIGGER refuse")
+        self.decide(shown)
+        self.assertEqual(self.review()["review"]["decision"], "approve")
+
 
 if __name__ == "__main__":
     unittest.main()
