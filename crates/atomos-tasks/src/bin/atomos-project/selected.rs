@@ -198,6 +198,10 @@ pub(super) fn run() -> Result<Value> {
             let (locked, reader, generation, action) = selected()?;
             drafts::apply(&locked, reader, generation, action)
         }
+        [mode] if mode == "--evidence" => {
+            let (locked, reader, generation, request) = selected()?;
+            drafts::evidence::query(&locked, reader, generation, request)
+        }
         [mode] if mode == "--record-review" => {
             let (locked, reader, generation, decision) = selected()?;
             drafts::record(&locked, reader, generation, decision)

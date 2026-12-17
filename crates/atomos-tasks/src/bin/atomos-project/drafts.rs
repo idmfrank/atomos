@@ -1,6 +1,8 @@
 //! Private drafts and explicit owner decisions. No dispatch or transcript ingestion.
 #[path = "conversation.rs"]
 mod conversation;
+#[path = "evidence.rs"]
+pub(super) mod evidence;
 #[path = "spec_handoff.rs"]
 mod handoff;
 #[path = "work_links.rs"]
@@ -23,6 +25,11 @@ const SUBJECT: &str = "specifications";
 pub(super) enum Action {
     Status {},
     List {},
+    EvidenceLinks {},
+    UnlinkEvidence {
+        generation: i64,
+        revision: i64,
+    },
     WorkLinks {},
     LinkWork {
         generation: i64,
@@ -138,6 +145,7 @@ pub(super) fn validate_index(reader: &SqliteReader) -> Result<()> {
     review::validate(reader, generation)?;
     handoff::validate(reader, generation)?;
     links::validate(reader, generation)?;
+    evidence::validate(reader, generation)?;
     Ok(())
 }
 
@@ -154,6 +162,14 @@ pub(super) fn apply(
         Action::List {} => Ok(
             json!({"generation":generation,"items":index(&reader,generation)?.unwrap_or_default()}),
         ),
+        Action::EvidenceLinks {} => evidence::list(&reader, generation),
+        Action::UnlinkEvidence {
+            generation: after,
+            revision,
+        } => {
+            check(generation == after)?;
+            evidence::remove(locked, reader, generation, revision)
+        }
         Action::WorkLinks {} => links::list(&reader, generation),
         Action::LinkWork {
             generation: after,

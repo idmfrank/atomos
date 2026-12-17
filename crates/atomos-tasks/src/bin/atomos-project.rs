@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Owner-invoked project notes. No connection to the worker or task stores.
+//! Owner-invoked project records. Only --evidence can query a local worker proof.
 use atomos_memory::{Fact, Identity, MemoryReader, MemoryStore, Value as Stored};
 use atomos_tools::{check_local_filesystem, digest};
 use rustix::fs::{flock, statvfs, FlockOperation};
@@ -273,7 +273,7 @@ fn run() -> Result<()> {
     #[cfg(feature = "project-specs")]
     if matches!(
         env::args_os().nth(1).as_deref().and_then(|a| a.to_str()),
-        Some("--selected" | "--record-review" | "--backup" | "--restore")
+        Some("--selected" | "--evidence" | "--record-review" | "--backup" | "--restore")
     ) {
         return respond(selected::run()?);
     }

@@ -51,6 +51,7 @@ The adapter trusts the operating systems, installed commands, private client con
 | Suggested change, including one based on a live read | Assistant proposal | Indicate separately whether anything was saved |
 | [Stored specification review](conversation-review.md) | Project record with revision and decision | Owner intent only. No signed task result or execution grant. |
 | [Selected specification briefing](specification-handoff.md) | Project summary checked against current records and this session's disclosure list | No signed index, approval target or execution grant |
+| [Sample criterion](criterion-evidence.md) | Fresh worker proof matched to an exact criterion and receipt | A saved link is historical. No signed project read, general compliance or work closure. |
 | Previous handoff, local cache or expired session | Saved context, with age when known | Never a live claim |
 | Fresh correlated read | Project memory | This confirms retrieval, not the truth of every stored source |
 | Correlated result and matching independent receipt check | Verified result, including observed outcome | Never implies acceptance, compliance or approval |

@@ -27,6 +27,8 @@ Suppose the requirement has revision 1 and the open work item has revision 2. At
 
 All three scopes must match the selected store. The write returns a link revision, here `{"revision":3}`. Each pair is unique. Several work items may support one draft, and one item can address several drafts. The project holds up to 32 links including stale ones.
 
+[Criterion evidence](criterion-evidence.md) is independent. It can check a supported observation without changing this link or the work state.
+
 ## Inspect current and stale links
 
 In the same envelope, send `{"op":"work_links"}` as the action. In the example the result is

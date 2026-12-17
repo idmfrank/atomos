@@ -115,6 +115,7 @@ enum Operation {
     #[serde(skip)]
     Run,
     Status,
+    ReportProof,
     Result,
     Cancel,
 }
@@ -240,7 +241,27 @@ fn query(h: &Handle, scope: &str, data: &[u8]) -> Result<Value> {
         return project::query(h, scope, data);
     };
     check(q.scope == scope)?;
-    report_query(h, q.op, sample_key(&q.key)?)
+    let key = sample_key(&q.key)?;
+    if matches!(q.op, Operation::ReportProof) {
+        check(data.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{'))?;
+        let t = task(h, Command::ReportByKey { key })?;
+        check(t.goal == GOAL && t.state == State::Completed)?;
+        // The worker independently checks the admitted action and exact saved
+        // receipt. No assessment, summary or client-supplied outcome is evidence.
+        let Ok(Response::ReportProof {
+            binding,
+            completed_ms,
+            checked_ms,
+        }) = h.request(Command::ReportProof(t.id))
+        else {
+            return Err("unverified".into());
+        };
+        return Ok(json!({"verifier":"sample-report-v1","task":t.id,
+            "completed_ms":completed_ms,"checked_ms":checked_ms,"binding":binding,
+            "source":digest(format!("sample-v1:{scope}:{}", q.key).as_bytes()),
+            "expected":12,"received":9,"failed":true}));
+    }
+    report_query(h, q.op, key)
 }
 
 fn report_query(h: &Handle, op: Operation, key: String) -> Result<Value> {

@@ -102,6 +102,11 @@ impl Draft {
         &self.0.requirement
     }
 
+    /// The single acceptance criterion in a version-one draft.
+    pub fn criterion(&self) -> (&str, &str) {
+        (&self.0.when, &self.0.then)
+    }
+
     fn validate(fields: Fields) -> Result<Self, Refusal> {
         let k = fields.key.as_bytes();
         if !(1..=32).contains(&k.len())

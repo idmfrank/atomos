@@ -4,7 +4,7 @@ Use this optional command to keep a small structured requirement with its source
 
 ## Stable launcher
 
-Build `cargo build --locked --offline --release -p atomos-tasks --features project-specs --bin atomos-project` on Linux. The existing [project command](project-memory.md) retains its original input and working directory. The new modes require a separate owner-controlled launch directory. No service or new socket is needed.
+Build `cargo build --locked --offline --release -p atomos-tasks --features project-specs --bin atomos-project` on Linux. The existing [project command](project-memory.md) retains its original input and working directory. The new modes require a separate owner-controlled launch directory. Draft operations need no service. The separate [evidence command](criterion-evidence.md) uses an existing local worker socket only for linking or rechecking a receipt.
 
 1. With the original project command, [open the intended existing project](project-memory.md) from its original root. Independently verify the project, absolute root and scope. Never take a directory, executable or scope from a draft.
 2. Put the following named object in `selection.json` in a dedicated 0700 directory outside the project root and release tree. Use a regular 0600 file owned by the same non-root user, without links. The root must be a canonical absolute path on a supported local filesystem. Keep paths, names and scopes private.
@@ -67,6 +67,8 @@ Use the same envelope for every request. Replace the example generation with the
 | `work_links` | None | Private index of current revision pairs and stale link IDs |
 | `link_work` | `generation`, `work`, `specification` | [Bind open work](specification-work-links.md) to a draft. Each endpoint requires `scope`, `key` and `revision`. |
 | `unlink_work` | `generation`, `revision` | Remove only the relationship at this link revision |
+| `evidence_links` | None | Offline index of saved and stale evidence revisions without outcomes |
+| `unlink_evidence` | `generation`, `revision` | Withdraw the exact evidence link independently of worker availability |
 
 Version 1 stores one [validated draft](specifications.md#offline-draft-experiment) and a nonblank source reference of up to 80 UTF-8 bytes without control characters. The complete encoded document, including version, source and escaping, must fit 1024 bytes. A project supports 32 current drafts. The key inside the draft identifies the record. Renaming is not an update. Note, work and decision keys are independent.
 
@@ -74,7 +76,7 @@ Read `list` first and fetch only the selected item. The graph insertion generati
 
 The separate [owner decision command](conversation-review.md#exact-owner-review) records one approval or rejection for an exact saved revision. An edit requires a new review. Once reviews are enabled, use a review-aware release for writes, forgetting and recovery. Earlier draft-only commands cannot maintain dependent review records.
 
-Use a command that understands all saved selections and work links for backup and recovery. Reconcile the link index with the restored draft and work lists. During restore, recheck both handoffs independently and renew disclosure before reading selected content.
+Use a command that understands all saved selections, work links and evidence for backup and recovery. Recheck evidence with the original trusted worker before using it. Reconcile the link index with the restored draft and work lists. During restore, recheck both handoffs independently and renew disclosure before reading selected content.
 
 ## Stopped recovery
 

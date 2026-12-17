@@ -30,6 +30,8 @@ The [project assessment](ssh-workspace.md#project-memory) accepts a closed set o
 
 ## Specification and identity boundaries
 
+[Criterion checks](criterion-evidence.md) require a private owner-configured workspace pin independent of the draft. The only outgoing operation is `report_proof` over a local Unix socket. Check the selected project, workspace scope, private directory, socket permissions and peer UID before sending a private key. The owner must independently trust the installation. A compromised same-user process can forge local replies. Hashes and timestamps alone cannot prove identity or prevent whole-store rollback. Keep key material, pins, proof metadata and backups private. Never promote a restored or cached observation to a current finding without rechecking the original worker.
+
 [Relationship metadata](specification-work-links.md) can reveal what work belongs to a requirement. Restrict the full index to a trusted owner client and authorize any disclosure separately. Supply each endpoint's original scope. Same-named keys and matching numbers from another project are insufficient. The owner controls the database and the client. A link cannot authenticate the author or prove approval, execution or acceptance.
 
 A [specification handoff](specification-handoff.md) can disclose requirements, work descriptions and review states. The trusted client checks owner access and chooses permitted revisions on every read. The project command cannot authenticate consent from a list of numbers. Selection status reveals a generation and selection revision. The briefing counts withheld entries even with an empty list. Do not request either view if this metadata is private to another session. Never use a summary for approval or as a signed result.
