@@ -105,3 +105,23 @@ The local command SHALL recheck the project binding on each request, order entri
 #### Scenario: A restored database disagrees with the recovery file
 - **WHEN** a conversation request encounters a missing or mismatched recovery file after upgrade
 - **THEN** access stops without disclosing history or replacing the recovery file
+
+### Requirement: Separate intent from local change publication
+
+The catalog SHALL bind a private draft to an owner message revision and require a separate authorized request for the exact reviewed files in the bound checkout.
+
+#### Scenario: The owner approves the requirement
+- **WHEN** the owner decides on the current review
+- **THEN** the decision is recorded without creating engineering files or running a task
+
+#### Scenario: The source or projection changes
+- **WHEN** an approved draft, source revision, Git reference or destination changes before publication
+- **THEN** the earlier approval cannot authorize changed content or overwrite existing files
+
+#### Scenario: A local write is interrupted
+- **WHEN** the reviewed directory was installed but the final receipt is missing
+- **THEN** recovery accepts only the original directory identity and exact contents without repeating the write
+
+#### Scenario: Local files match
+- **WHEN** a fresh read verifies all authorized local artifacts
+- **THEN** the result identifies the change and base commit without asserting task completion or remote publication

@@ -47,6 +47,10 @@ fn text(path: &Path) -> Result<String> {
 
 // No client-supplied options, ambient config, transport, credential prompts or hooks.
 fn git(root: &Path, args: &[&str]) -> Result<()> {
+    git_output(root, args, false).map(|_| ())
+}
+
+fn git_output(root: &Path, args: &[&str], capture: bool) -> Result<String> {
     let mut child = Command::new("/usr/bin/git")
         .env_clear()
         .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -65,13 +69,25 @@ fn git(root: &Path, args: &[&str]) -> Result<()> {
         ])
         .args(args)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
+        .stdout(if capture {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stderr(Stdio::null())
         .spawn()?;
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
         if let Some(status) = child.try_wait()? {
-            return check(status.success());
+            check(status.success())?;
+            // Only short identity and absence checks use stdout. A full pipe
+            // cannot stall the caller beyond the existing child deadline.
+            let mut s = String::new();
+            if let Some(out) = child.stdout.take() {
+                out.take(1025).read_to_string(&mut s)?;
+                check(s.len() <= 1024)?;
+            }
+            return Ok(s);
         }
         if Instant::now() >= deadline {
             let _ = child.kill();
@@ -262,4 +278,41 @@ pub fn provision(root: &Path, bare: &Path, pin: &str, expected: &str) -> Result<
     sync_git(&dot)?;
     File::open(root)?.sync_all()?;
     Ok(binding)
+}
+
+#[cfg(feature = "project-changes")]
+pub(super) fn base(root: &Path) -> Result<(String, String)> {
+    let reference = text(&root.join(".git/HEAD"))?;
+    let sha = git_output(
+        root,
+        &[
+            "--no-replace-objects",
+            "rev-parse",
+            "--verify",
+            "HEAD^{commit}",
+        ],
+        true,
+    )?;
+    let sha = sha.trim_end();
+    check(sha.len() == 40 && sha.bytes().all(|c| c.is_ascii_hexdigit()))?;
+    Ok((reference.trim_end().to_owned(), sha.to_owned()))
+}
+
+#[cfg(feature = "project-changes")]
+pub(super) fn untracked(root: &Path, change: &str, capability: &str) -> Result<()> {
+    for args in [
+        &[
+            "--no-replace-objects",
+            "ls-tree",
+            "-z",
+            "HEAD",
+            "--",
+            change,
+            capability,
+        ][..],
+        &["ls-files", "--stage", "-z", "--", change, capability][..],
+    ] {
+        check(git_output(root, args, true)?.is_empty())?;
+    }
+    Ok(())
 }

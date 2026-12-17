@@ -66,7 +66,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 20 · Offline provider adapter.** The [project replay](project-provider.md) uses one reviewed message revision with a fixed OpenAI stream or deterministic substitute. It persists synthetic holds and suppresses stale or cancelled replies. Keep live requests behind the [qualification gates](provider-feasibility.md#before-a-live-integration).
 
-**Next · Step 21, conversational OpenSpec changes.** Connect a selected project message to an explicit draft. Review its exact revision, published fields and Git base. Round-trip an authorized change in a disposable repository and refuse stale bases or private content. Keep publication separate from execution.
+**Step 21 · Conversational OpenSpec changes.** The [local command](project-changes.md) saves one structured draft against a selected owner message. It checks the reviewed revision and Git base before writing four authorized artifacts. File verification and task evidence remain separate.
+
+**Next · Step 22, repository and host execution.** Start with a bounded operation in a disposable project. Test unattended progress inside the assigned scope, one pending decision for each uncovered effect, cancellation and recovery. Keep external publication and installation behind their own authority checks.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 
