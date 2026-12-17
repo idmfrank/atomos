@@ -19,6 +19,7 @@ atomos-spec = { path = "../atomos-spec", optional = true }
 sha2 = { version = "=0.10.9", optional = true }
 
 [features]
+git-projects = ["dep:atomos-tools", "dep:serde", "dep:serde_json", "dep:rustix"]
 project-specs = ["local-tools", "dep:sha2", "dep:atomos-spec"]
 instance-read = ["local-tools", "dep:ring", "dep:atomos-spec"]
 local-tools = ["dep:atomos-memory", "dep:atomos-tools", "dep:serde", "dep:serde_json", "dep:rustix"]
@@ -47,3 +48,7 @@ required-features = ["local-tools"]
 [[bin]]
 name = "atomos-project"
 required-features = ["local-tools"]
+
+[[bin]]
+name = "atomos-projects"
+required-features = ["git-projects"]

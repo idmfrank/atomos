@@ -8,6 +8,10 @@
 
 The [service rehearsal](linux-cli-deployment.md#disposable-service-rehearsal) uses an independent supervisor for each role. The browser fixture never submits work. A separate workspace client schedules a single sample, then disconnects. Restarting either role must leave the other's process intact. Only the worker holds the task store lease.
 
+## Local project identity
+
+The [Git catalog](git-projects.md) gives each workspace project a stable ID, one checkout and a first history event. A private catalog root carries the OS owner and policy version. Directory identities and an explicit local origin check protect the binding across process restarts. Creation keys identify retries. Only verified opens establish current local identity. No list, project note or repository setting grants authority.
+
 ## Proposed project workspace
 
 The [design](../openspec/changes/design-project-conversation/design.md) assigns one local conversation to each new Git-bound project. The browser reads durable events. The graph retains selected knowledge. The worker owns effects and receipts. A replaceable provider handles only authorized context and proposals. These roles keep the history usable after a lost provider session. The [offline comparison](provider-feasibility.md) favors a text-only Responses adapter for initial evaluation. Agent execution remains conditional on enforcing per-call limits and tool isolation.

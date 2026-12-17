@@ -20,6 +20,10 @@ Trust the configuration source, system clock and directly connected network boun
 
 The [supervision test](linux-cli-deployment.md#disposable-service-rehearsal) demonstrates lifetime separation with trusted test code. Its units share an OS identity. Treat separate working directories and restricted socket families as test controls. The production entry still needs a reviewed privilege boundary, explicit filesystem access limits and independent network enforcement before activation. Never deploy the loopback test peer or use it with real credentials.
 
+## Local Git catalog
+
+Run the [catalog](git-projects.md#supported-boundary) only from a protected owner directory outside Git. A trusted operator selects local paths with no concurrent untrusted writers. Fixed Git operations use a cleared environment, disabled transports, system and global configuration excluded, and hooks and filesystem monitoring disabled. Reject unexpected local configuration, alternate destinations and directory substitution. The binding is a point-in-time check. It supplies no authorization to execute repository code, follow submodules, publish content or contact a host. Process privileges, mount boundaries, backup rollback detection and authenticated remote identity require independent controls before execution.
+
 ## Proposed workspace boundary
 
 The [authority proposal](../openspec/changes/design-project-conversation/specs/project-authority/spec.md) adds a future browser and provider boundary. Require authenticated private access, origin and session checks, per-project streams and output escaping. Treat chat text, Markdown, tool output, repository configuration and model suggestions as untrusted data. Prevent cross-project reads, credential disclosure and direct provider access to privileged tools. Verify actual destinations even for local commands and scheduled jobs. Keep the browser and provider processes separate from the executor. No new service or standing grants are enabled.

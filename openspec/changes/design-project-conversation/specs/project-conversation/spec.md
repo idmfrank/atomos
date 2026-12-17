@@ -69,3 +69,19 @@ AtomOS SHALL support OpenSpec change proposals, requirement scenarios, design an
 #### Scenario: Base changed during review
 - **WHEN** the draft or repository base changes before application
 - **THEN** the pending write stops for reconciliation without overwriting current work or inheriting the earlier decision
+
+### Requirement: Reconcile local workspace identity
+
+The workspace SHALL publish a verified Git binding and one initial history event together. It SHALL distinguish creation intent, stable project ID, owner, policy version and local repository identities from mutable labels and branch names.
+
+#### Scenario: Remote directory created before interruption
+- **WHEN** a local bare origin has already been initialized but its checkpoint or project publication failed
+- **THEN** no pending project is available for work and the same request can reuse a verified origin without another initialization or history entry
+
+#### Scenario: Binding substituted
+- **WHEN** an owner opens a project whose checkout, Git directory or local origin has disappeared or been replaced
+- **THEN** opening fails without adopting the replacement, recreating the repository or granting execution
+
+#### Scenario: Rename and retry
+- **WHEN** a branch or display name changes and the original creation request is repeated after a lost reply
+- **THEN** the project keeps its ID and current name, the first event remains unique and conflicting reuse of the creation key is refused

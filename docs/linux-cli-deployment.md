@@ -2,6 +2,10 @@
 
 Use authorized SSH for interactive work. Keep connection details, account configuration and deployment manifests private. No host model or network listener beyond SSH is required. The [sample workspace](ssh-workspace.md) uses a private Unix socket. Supervise it separately from the login shell. Test user-manager lifetime and startup before claiming unattended availability.
 
+## Local Git projects
+
+The [catalog command](git-projects.md) is an opt-in development tool. Use a fresh private directory and disposable repositories. Keep the command for existing project memory separate. No service unit, credentials, network access or installation change is required. Review [interrupted creation](git-projects.md#interruption-and-recovery) before repeating any request.
+
 ## Private browser entry
 
 The [entry library](../crates/atomos-entry/src/lib.rs) is available for isolated evaluation. There is no web executable or installation command. The existing CLI and sample worker keep their private interfaces. A merge or local preview never starts a listener. Require a separate installation decision. Keep the actual origin, LAN ranges, OS identity, certificate, key paths and recovery manifest in private operator configuration outside Git. An operator note records intent and must never be loaded as configuration.
