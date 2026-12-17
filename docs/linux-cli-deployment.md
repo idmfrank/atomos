@@ -4,7 +4,7 @@ Use authorized SSH for interactive work. Keep connection details, account config
 
 ## Local Git projects
 
-The [catalog command](git-projects.md) is an opt-in development tool. Use a fresh private directory and disposable repositories. Keep the command for existing project memory separate. No service unit, credentials, network access or installation change is required. Review [interrupted creation](git-projects.md#interruption-and-recovery) before repeating any request.
+The [catalog command](git-projects.md) is an opt-in development tool. Use a fresh private directory and disposable repositories. Keep the command for existing project memory separate. No service unit, credentials, network access or installation change is required. Review [interrupted creation](git-projects.md#interruption-and-recovery) before repeating any request. For disposable histories, review [the explicit schema upgrade and stopped restore](project-history.md#recovery) first. Never mix catalog binary versions after enabling history.
 
 ## Private browser entry
 

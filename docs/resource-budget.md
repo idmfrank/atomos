@@ -62,7 +62,19 @@ cargo build --locked --offline -p atomos-tasks --features git-projects --bin ato
 ATOMOS_PROJECTS_BIN="${CARGO_TARGET_DIR:-target}/debug/atomos-projects" python3 -I scripts/test-git-projects.py
 ```
 
-The [catalog](git-projects.md) limits requests to 4 KiB and five seconds on stdin. Replies are at most 8 KiB. Labels use 1–64 UTF-8 bytes. Each Git child has a two-second wait budget. The catalog has 32 slots including pending intents and a 4 MiB SQLite page limit. Require at least 16 MiB free before initialization and admission of new writes. Allow additional space for journals, repositories and backups. Enforce independent quotas and verify stopped recovery before storing real work. Run existing project tests separately to protect the unbound path.
+The [catalog](git-projects.md) limits non-conversation requests to 4 KiB and replies to 8 KiB. All requests have a five-second stdin deadline. Labels use 1–64 UTF-8 bytes. Each Git child has a two-second wait budget. The catalog has 32 slots including pending intents and a 4 MiB SQLite page limit. Require at least 16 MiB free before initialization and admission of new writes. Allow additional space for journals, repositories and backups. Enforce independent quotas and verify stopped recovery before storing real work. Run existing project tests separately to protect the unbound path.
+
+## Conversation checks
+
+Build the same binary with the [Git test prerequisites](#git-project-checks). Run the [history fixture](../scripts/test-project-history.py) with disposable projects.
+
+```sh
+ATOMOS_PROJECTS_BIN="${CARGO_TARGET_DIR:-target}/debug/atomos-projects" python3 -I scripts/test-project-history.py
+```
+
+- Conversation input and output each have a 64 KiB limit. A page holds up to 50 events, with 1 KiB reserved for framing. Text is limited to 8 KiB of UTF-8 and a query to 256 bytes. The command waits up to three seconds for the catalog lock. Eight reader positions can be saved per project.
+- The catalog shares 2 MiB of active message bodies and a 2,048-event intake threshold across projects. Edits and forget markers count. New messages and corrections stop at the threshold. Forgetting remains possible subject to physical limits. The separate guard uses at most 64 KiB. Low disk space or a failed transaction requires investigation and receipt lookup. See [recovery](project-history.md#recovery).
+- Compare 1, 64 and 256 fixed 8 KiB messages. Keep the emitted full text size, encoded page size, stopped database bytes and elapsed page time private. Each timing is a single observation including process startup and binding verification. The test retrieves a message beyond the latest page, forces storage failure and checks refusal at the body limit. Provider token counts, usable context window and inference latency remain unknown.
 
 ## Offline checks
 

@@ -4,7 +4,7 @@
 
 **Available today.** An authorized ChatGPT or Codex session can use SSH to read selected records and check supported tasks. The sample worker can continue after disconnect. This path needs no resident model or web service.
 
-**Git-bound projects.** The optional [local catalog](docs/git-projects.md) creates a checkout and local Git origin or verifies an existing checkout. A branch or display-name change keeps the project ID. Existing notes stay separate. Hosted provisioning and browser creation remain future work.
+**Git-bound projects.** The optional [local catalog](docs/git-projects.md) creates a checkout and local Git origin or verifies an existing checkout. A branch or display-name change keeps the project ID. Enable [local project history](docs/project-history.md) to post a message, reconnect from another client and search or correct earlier work. Existing notes stay separate. Hosted provisioning and browser creation remain future work.
 
 **Proposed workspace.** [One continuous conversation per Git project](openspec/changes/design-project-conversation/design.md) brings messages, decisions and local actions together in a private browser interface. Choose a project and ask “Where did we leave off?” Open details only when needed. AtomOS would own the history, with OpenAI as the first planned provider. The production browser and provider integration are design targets. The [offline evaluation](docs/provider-feasibility.md) explains when the interface should show a pause. Live inference and automatic resumption remain disabled.
 

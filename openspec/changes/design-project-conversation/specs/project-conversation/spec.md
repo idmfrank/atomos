@@ -85,3 +85,23 @@ The workspace SHALL publish a verified Git binding and one initial history event
 #### Scenario: Rename and retry
 - **WHEN** a branch or display name changes and the original creation request is repeated after a lost reply
 - **THEN** the project keeps its ID and current name, the first event remains unique and conflicting reuse of the creation key is refused
+
+### Requirement: Recover private messages without replay
+
+The local command SHALL recheck the project binding on each request, order entries by committed position, bound navigation and preserve receipts across correction and forgetting.
+
+#### Scenario: An acknowledgement arrives late
+- **WHEN** an older read position arrives after a newer one
+- **THEN** the reader keeps its newer position and other readers remain unchanged
+
+#### Scenario: An owner corrects or forgets an entry
+- **WHEN** the owner submits a change against the current revision
+- **THEN** the original cursor reflects the change, search excludes the prior body and a stale retry cannot restore it
+
+#### Scenario: Intake reaches capacity
+- **WHEN** a new message exceeds a configured intake limit
+- **THEN** the command reports capacity without consuming its submission key or evicting earlier history
+
+#### Scenario: A restored database disagrees with the recovery file
+- **WHEN** a conversation request encounters a missing or mismatched recovery file after upgrade
+- **THEN** access stops without disclosing history or replacing the recovery file
