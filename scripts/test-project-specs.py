@@ -86,6 +86,10 @@ class ProjectFixture(unittest.TestCase):
     def decide(self, show, ok=True, **changes):
         return self.invoke("--record-review", data=self.decision(show, **changes), ok=ok)
 
+    def work(self, generation, key="invite", description="Invite members"):
+        return self.old("records", action=dict(op="add_work", key=key, generation=generation,
+                                               description=description, source="Private work source"))
+
 
 class Projects(ProjectFixture):
     def test_release_switch_and_restore(self):
@@ -458,10 +462,6 @@ class Handoffs(ProjectFixture):
     def resume(self, revision, disclose, ok=True):
         return self.ask("spec_handoff", revision=revision, disclose=disclose, ok=ok)
 
-    def work(self, generation, key="invite", description="Invite members"):
-        return self.old("records", action=dict(op="add_work", key=key, generation=generation,
-                                               description=description, source="Private work source"))
-
     def test_separate_processes_and_legacy_briefing(self):
         self.work(0)
         self.old("records", action=dict(op="save_handoff", generation=1,
@@ -488,8 +488,11 @@ class Handoffs(ProjectFixture):
                          open=[dict(key="invite", revision=1, description="Invite members")]))
         self.assertEqual(before, self.db.read_bytes())
         earlier = Path(os.environ["ATOMOS_DRAFT_REFERENCE"]).resolve(strict=True)
-        self.invoke("--selected", binary=earlier, data=dict(project="alpha", scope=self.scope,
-                                                            action=dict(op="spec_handoff_status")), ok=False)
+        request = dict(project="alpha", scope=self.scope, action=dict(op="spec_handoff_status"))
+        self.invoke("--selected", binary=REFERENCE, data=request, ok=False)
+        self.assertEqual(self.invoke("--selected", binary=earlier, data=request), status)
+        request["action"] = dict(op="spec_handoff", revision=4, disclose=[1, 3, 5, 6])
+        self.assertEqual(self.invoke("--selected", binary=earlier, data=request), result)
         self.assertEqual(self.invoke("--selected", binary=earlier, data=dict(
             project="alpha", scope=self.scope, action=dict(op="list")))["items"],
             {"reading-group": 3, "private": 5})
@@ -603,6 +606,154 @@ class Handoffs(ProjectFixture):
             db.execute("CREATE TRIGGER refuse BEFORE INSERT ON assertion BEGIN SELECT RAISE(ABORT,'stop'); END")
         self.choose(9, [1, 2, 3, 4], revision=9, ok=False)
         self.assertEqual(self.resume(9, list(range(1, 9))), result)
+
+
+class WorkLinks(ProjectFixture):
+    def setUp(self):
+        super().setUp()
+        self.save(0)
+        self.work(1)
+        self.spec = dict(scope=self.scope, key="reading-group", revision=1)
+        self.item = dict(scope=self.scope, key="invite", revision=2)
+
+    def link(self, generation, ok=True, **changes):
+        args = dict(generation=generation, work=self.item, specification=self.spec)
+        return self.ask("link_work", ok=ok, **dict(args, **changes))
+
+    def test_multiple_pairs_and_independent_review(self):
+        self.assertEqual(self.ask("work_links"), dict(generation=2, current=[], stale=[]))
+        self.assertEqual(self.link(2), dict(revision=3))
+        self.link(3, ok=False)
+        self.save(3, key="garden")
+        self.work(4, key="plant")
+        self.link(5, specification=dict(self.spec, key="garden", revision=4))
+        self.link(6, work=dict(self.item, key="plant", revision=5))
+        pairs = [dict(revision=3, work=2, specification=1),
+                 dict(revision=6, work=2, specification=4),
+                 dict(revision=7, work=5, specification=1)]
+        self.assertEqual(self.ask("work_links"), dict(generation=7, current=pairs, stale=[]))
+        self.decide(self.review(), decision="reject")
+        self.assertEqual(self.ask("work_links"), dict(generation=8, current=pairs, stale=[]))
+        self.assertEqual(self.old("records", action=dict(op="list", view="open"))["items"],
+                         {"invite": 2, "plant": 5})
+        self.assertEqual(self.ask("spec_handoff_status")["status"], "unset")
+
+    def test_wrong_project_and_conflicts(self):
+        foreign = self.invoke(cwd=self.root, data=dict(op="create", project="other"))["scope"]
+        before = self.db.read_bytes()
+        for field, endpoint in [("specification", self.spec), ("work", self.item)]:
+            for bad in [dict(scope=foreign), dict(key="unknown"), dict(revision=0),
+                        dict(revision=3-endpoint["revision"]), dict(approved=True)]:
+                self.link(2, ok=False, **{field: dict(endpoint, **bad)})
+        self.link(1, ok=False)
+        self.assertEqual(self.db.read_bytes(), before)
+        self.old("records", action=dict(op="close", key="invite", revision=2,
+                                        reason="done", source="owner"))
+        self.link(3, ok=False, work=dict(self.item, revision=3))
+        self.assertEqual(self.ask("work_links"), dict(generation=3, current=[], stale=[]))
+
+    def test_edited_endpoints_and_reopening(self):
+        self.link(2)
+        self.save(3, 1, requirement="add a meeting link")
+        self.link(4, ok=False)
+        self.spec.update(revision=4)
+        self.link(4)
+        self.old("records", action=dict(op="edit_work", key="invite", revision=2,
+                                        description="Send invitation", source="owner"))
+        self.link(6, ok=False)
+        self.item.update(revision=6)
+        self.link(6)
+        self.old("records", action=dict(op="close", key="invite", revision=6,
+                                        reason="done", source="owner"))
+        self.assertEqual(self.ask("work_links"), dict(generation=8, current=[], stale=[3, 5, 7]))
+        self.old("records", action=dict(op="reopen", key="invite", revision=8,
+                                        reason="recheck", source="owner"))
+        self.assertEqual(self.ask("work_links"), dict(generation=9, current=[], stale=[3, 5, 7]))
+        self.ask("unlink_work", generation=9, revision=5)
+        self.assertEqual(self.ask("work_links")["stale"], [3, 7])
+
+    def test_forgotten_endpoints_and_restore(self):
+        self.link(2)
+        self.ask("forget", generation=3, key="reading-group", revision=1)
+        self.link(3, ok=False)  # Forgetting does not advance the assertion sequence.
+        self.save(3)
+        self.spec.update(revision=4)
+        self.link(4)
+        self.old("records", action=dict(op="forget", kind="work", key="invite", revision=2))
+        self.link(5, ok=False)
+        self.work(5)
+        self.link(6, work=dict(self.item, revision=6))
+        expected = dict(generation=7, current=[dict(revision=7, work=6, specification=4)], stale=[3, 5])
+        self.assertEqual(self.ask("work_links"), expected)
+        with sqlite3.connect(self.db) as db:
+            rows = db.execute("SELECT text_value FROM assertion JOIN entity ON subject_id=entity.id "
+                              "WHERE entity_key='spec-work-links' ORDER BY assertion.id").fetchall()
+            self.assertEqual([json.loads(row[0]) for row in rows],
+                             [dict(work=w, specification=s) for w, s in [(2, 1), (2, 4), (6, 4)]])
+        sha = self.export()
+        self.project.rename(self.tmp / "stopped")
+        self.invoke("--restore", self.backup, sha)
+        self.assertEqual(self.ask("work_links"), expected)
+        earlier = Path(os.environ["ATOMOS_DRAFT_REFERENCE"]).resolve(strict=True)
+        request = dict(project="alpha", scope=self.scope, action=dict(op="work_links"))
+        self.invoke("--selected", binary=REFERENCE, data=request, ok=False)
+        request["action"] = dict(op="list")
+        self.assertEqual(self.invoke("--selected", binary=earlier, data=request)["items"],
+                         {"reading-group": 4})
+
+    def test_competing_links_and_independent_handoff(self):
+        self.ask("save_spec_handoff", generation=2, specifications=[1], work=[2])
+        before = self.ask("spec_handoff", revision=3, disclose=[2])
+        request = dict(project="alpha", scope=self.scope,
+                       action=dict(op="link_work", generation=3, work=self.item, specification=self.spec))
+        with ExitStack() as stack:
+            writers = [stack.enter_context(sp.Popen([self.active, "--selected"], cwd=self.launch,
+                                                   stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE))
+                       for _ in range(2)]
+            for proc in writers:
+                proc.stdin.write(json.dumps(request).encode())
+                proc.stdin.close()
+            self.assertEqual(sorted(proc.wait(timeout=7) for proc in writers), [0, 1])
+        self.assertEqual(self.ask("work_links"), dict(generation=4, stale=[],
+                         current=[dict(revision=4, work=2, specification=1)]))
+        self.assertEqual(self.ask("spec_handoff", revision=3, disclose=[2]), before)
+
+    def test_unlink_and_replay(self):
+        self.link(2)
+        self.ask("unlink_work", generation=2, revision=3, ok=False)
+        self.ask("unlink_work", generation=3, revision=2, ok=False)
+        self.assertEqual(self.ask("unlink_work", generation=3, revision=3), dict(removed_revisions=1))
+        self.ask("unlink_work", generation=3, revision=3, ok=False)
+        self.assertEqual(self.link(3), dict(revision=4))
+        self.ask("unlink_work", generation=4, revision=3, ok=False)
+        self.assertEqual(self.ask("work_links")["current"], [dict(revision=4, work=2, specification=1)])
+
+    def test_failure_and_invalid_storage(self):
+        with sqlite3.connect(self.db) as db:
+            db.execute("CREATE TRIGGER refuse BEFORE INSERT ON assertion BEGIN SELECT RAISE(ABORT,'stop'); END")
+        self.link(2, ok=False)
+        self.assertEqual(self.ask("work_links"), dict(generation=2, current=[], stale=[]))
+        with sqlite3.connect(self.db) as db:
+            db.execute("DROP TRIGGER refuse")
+        self.link(2)
+        with sqlite3.connect(self.db) as db:
+            db.execute("UPDATE assertion SET text_value=? WHERE id=3", ('{"work":1,"specification":2}',))
+        self.ask("work_links", ok=False)
+        self.invoke("--backup", self.backup, ok=False)
+
+    def test_full_index_and_slot_reuse(self):
+        for i in range(1, 32):
+            self.save(i+1, key=f"s{i}")
+        self.link(33)
+        for i in range(1, 32):
+            self.link(33+i, specification=dict(self.spec, key=f"s{i}", revision=i+2))
+        self.work(65, key="another")
+        other = dict(self.item, key="another", revision=66)
+        self.link(66, ok=False, work=other)
+        self.assertEqual(len(self.ask("work_links")["current"]), 32)
+        self.ask("unlink_work", generation=66, revision=34)
+        self.link(66, work=other)
+        self.assertEqual(len(self.ask("work_links")["current"]), 32)
 
 
 if __name__ == "__main__":

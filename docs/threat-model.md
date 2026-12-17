@@ -30,6 +30,8 @@ The [project assessment](ssh-workspace.md#project-memory) accepts a closed set o
 
 ## Specification and identity boundaries
 
+[Relationship metadata](specification-work-links.md) can reveal what work belongs to a requirement. Restrict the full index to a trusted owner client and authorize any disclosure separately. Supply each endpoint's original scope. Same-named keys and matching numbers from another project are insufficient. The owner controls the database and the client. A link cannot authenticate the author or prove approval, execution or acceptance.
+
 A [specification handoff](specification-handoff.md) can disclose requirements, work descriptions and review states. The trusted client checks owner access and chooses permitted revisions on every read. The project command cannot authenticate consent from a list of numbers. Selection status reveals a generation and selection revision. The briefing counts withheld entries even with an empty list. Do not request either view if this metadata is private to another session. Never use a summary for approval or as a signed result.
 
 A [review target](conversation-review.md#exact-owner-review) proves equality only. The trusted owner client must show the saved content and source and obtain a separate decision. Never let a draft, imported text, model or general acknowledgment choose the decision command. The operating system owner can use both paths. They are distinct invocation modes, without separate user authentication. A changed source or revision invalidates the target. Suppress stale decisions even if a raw graph search returns one. A recorded review cannot authorize an external action.

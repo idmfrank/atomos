@@ -20,6 +20,10 @@ The [structured record commands](project-memory.md#decisions-and-unfinished-work
 
 The logical export includes retained history and sequence values. Recovery rebuilds current search entries and verifies the graph and draft index before publishing. An old export can retain forgotten facts. Reconcile it separately. [Owner review](conversation-review.md) uses a separate `spec-reviews` subject with the same key. A decision compares the full basis fact, insertion generation and previous review revision in the write transaction. The review digest also covers the private scope and complete document. A later edit makes the previous decision historical. Only the review command projects a decision onto a current revision. Raw search hits can refer to earlier decisions. Forgetting the draft removes both histories in one transaction. Future work links must also observe revision changes and deletion. No draft supplies execution authority.
 
+## Specification work links
+
+[Work links](specification-work-links.md) occupy a dedicated `spec-work-links` subject. Each unique pair uses a predicate derived from the work and draft revisions and a canonical JSON value containing those two numbers. A link has its own assertion revision. The project lock protects endpoint checks through insertion. Graph writes compare generation and absence or the exact link revision. Reads resolve both indexes and check open state. Forgetting an endpoint leaves a stale numeric reference until explicit unlink. Backup and recovery validate link structure and preserve stale references.
+
 ## Session selection
 
 The optional [specification handoff](specification-handoff.md) stores only draft and open work revision numbers in `spec-handoff` under `selection`. Saving and clearing compare generation and selection revision. The read intersects those references with the caller's disclosure list before reporting changes. A later decision can be shown for the same draft. Editing or forgetting a draft leaves an unresolved number until the owner replaces or clears the selection. Recovery validates the selection and retains its revision baseline.

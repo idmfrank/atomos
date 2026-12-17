@@ -127,6 +127,8 @@ In a later session, open the project and list the desired view. The reply contai
 - `{"op":"forget","kind":"work","key":"check-recovery","revision":4}` removes all revisions for the selected kind and key. Use `decision` as the kind for a decision. Notes, decisions and work can share a key without affecting one another.
 - All three share one insertion generation. Obtain it from the note index or a record list. After a conflict, list again and inspect the relevant entry. Keep any source free of secrets, transcripts and private addresses.
 
+Use [work links](specification-work-links.md) to associate an open work revision with a specific draft. Editing, closing or forgetting work invalidates existing pairs. Reopening it leaves those pairs stale. Review the separate private index before deciding whether to remove or replace a relationship.
+
 ## Session handoff
 
 Save one short briefing for the next authorized session. Select only relevant decisions and open work. No transcript, note text or task output is imported. A later session needs the trusted command, project name and owner access. Opening a conversation alone does not retrieve project data.

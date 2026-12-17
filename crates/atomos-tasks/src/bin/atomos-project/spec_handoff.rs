@@ -5,7 +5,7 @@ use crate::{records, LIMIT};
 use atomos_memory::{Error, MemoryReader, MemoryStore, SqliteReader, Value as Stored};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 const SUBJECT: &str = "spec-handoff";
 const KEY: &str = "selection";
@@ -67,17 +67,6 @@ pub(super) fn status(reader: &SqliteReader, generation: i64) -> Result<Value> {
         "status":if revision.is_some() {"selected"} else {"unset"}}))
 }
 
-fn keys(reader: &SqliteReader, subject: &str, generation: i64) -> Result<BTreeMap<i64, String>> {
-    match reader.field_index(subject) {
-        Err(Error::Missing) => Ok(BTreeMap::new()),
-        value => {
-            let (seq, items) = value?;
-            check(seq == generation)?;
-            Ok(items.into_iter().map(|(key, id)| (id, key)).collect())
-        }
-    }
-}
-
 fn render(
     reader: &SqliteReader,
     generation: i64,
@@ -87,7 +76,7 @@ fn render(
 ) -> Result<Value> {
     // Count withheld entries before looking at their freshness. A restricted
     // caller cannot distinguish an edit or deletion of a hidden record.
-    let specs = keys(reader, super::SUBJECT, generation)?;
+    let specs = super::revision_keys(reader, super::SUBJECT, generation)?;
     let mut drafts = Vec::new();
     let mut open = Vec::new();
     let mut stale = 0;
@@ -110,7 +99,7 @@ fn render(
         );
     }
     if !selection.work.is_empty() {
-        let work = keys(reader, records::Kind::Work.subject(), generation)?;
+        let work = super::revision_keys(reader, records::Kind::Work.subject(), generation)?;
         for &id in &selection.work {
             if !allowed.contains(&id) {
                 withheld += 1;

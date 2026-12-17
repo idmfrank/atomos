@@ -20,6 +20,8 @@ For [conversation review](docs/conversation-review.md), map one authorized state
 
 For an optional [specification handoff](docs/specification-handoff.md), save, replace or clear the selection only on explicit owner instruction. On resume, check the current binding and selection revision. The trusted client must independently limit disclosure for this session. Report changes since selection, pending decisions and selected open work. Withhold stale entries without guessing replacements. Never treat co-selection as a work link, a selection as consent or a summary as an owner review.
 
+For [work links](docs/specification-work-links.md), confirm the owner intends the exact current open work and draft revisions in the same scope before creating a pair. Require explicit direction to unlink. Recheck the private index after conflicts or lost replies. Never retarget stale pairs, infer acceptance or close work from a link.
+
 ## Development location
 
 Use the approved remote development checkout for builds, tests, benchmarks and Git work. Run tests directly in an isolated checkout. Never register the deployment host as a workflow runner or run unreviewed contributions there. Reserve manual GitHub Actions for isolated privileged deployment checks for mounts and capabilities. Keep Cargo builds and tests off the control client, including its local Linux environments, unless the owner explicitly requests them. Keep SSH profiles, addresses, paths, capacity limits and credentials private and outside the repository. Use the connected GitHub account for publication when remote push authentication is unavailable; do not copy credentials to obtain it. Development checkout and release installation must remain separate.
