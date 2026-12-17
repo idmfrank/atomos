@@ -108,10 +108,15 @@ export ATOMOS_PROJECT_REFERENCE ATOMOS_DRAFT_REFERENCE
 python3 -I scripts/test-project-specs.py -v
 python3 -I scripts/test-criterion-evidence.py -v
 python3 -I scripts/test-interchange.py -v
+python3 -I scripts/test-project-journey.py -v
 python3 -I scripts/test-project.py
 python3 -I scripts/test-instance.py
 AMG_SAMPLES=100 AMG_RECOVERY=1 bash scripts/benchmark-amg.sh 1000 10000 100000
 ```
+
+The [integrated trial](integrated-qualification.md#reproduce-the-controlled-trial) runs on Linux with the combined build. Keep its JSON private. Each read path gets one warm-up and 30 checked samples. Report median and nearest-rank p95 and p99 separately for direct and locally signed open reads, selected briefing and fresh full and restricted clients. Fresh timings include Python startup and local subprocesses. SSH latency, chat time and owner effort are separate. The response size is compact JSON bytes for the result alone. Measure actual tokens separately only with a matching tokenizer.
+
+Record database file sizes, logical backup bytes and the single restore duration. File sizes exclude sidecars and filesystem overhead. The restarted worker's high-water RSS and largest waited-for child's peak RSS are process measurements. Do not add them or extrapolate a device budget. No long-running service is added by the test.
 
 The selected command permits 32 current drafts per project, one 1024-byte assertion per revision and a 4096-byte frame. Lists validate all current values while returning keys and revisions only. [Conversation proposals](conversation-review.md) accept three supplied questions and can add seven prompts. Decisions allow a 160-byte reason and use one separate assertion per decision, at most one current decision per draft revision. Historical records share the graph quota. The [recovery path](project-specifications.md#stopped-recovery) uses the existing graph limits, including a 256 MiB logical export ceiling. Budget separately for the backup, staged database, journal and recovery reserve. Measure on the intended filesystem before adoption.
 

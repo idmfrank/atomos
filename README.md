@@ -29,6 +29,8 @@ For example, you decide to stage an export before release and leave a review of 
 
 A work item records intent. Closing it records your decision. Neither operation runs a task. Submit the sample check separately and keep its task key. The supervised worker can finish after you disconnect. Query that key later to see the verified receipt without repeating the read. The export failed because only 9 of 12 records arrived. The check succeeded because it verified that shortfall.
 
+**Picking up where you left off?** A saved briefing can be current even if new work was added later. Ask for a fresh open list as well. The [cross-session walkthrough](docs/integrated-qualification.md) shows how to check both and verify a result without running the task again.
+
 ## Give your instance its own identity
 
 With the optional [signed project read](docs/instance-interaction.md), you can tell which open-work keys came from a fresh request to the instance you enrolled. A saved briefing stays saved context. Recommendations remain assistant proposals. The adapter requires separate setup on Linux.

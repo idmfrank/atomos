@@ -31,7 +31,9 @@ The [scratch helper](docs/storage-lifecycle.md) scopes temporary OpenSpec test d
 
 ## Candidate validation
 
-The [reviewed baseline](https://github.com/idmfrank/atomos/commit/c60b78852f0e97ab44046317b442eac4af18b5aa) includes criterion evidence and work links. [Interchange fixtures](scripts/test-interchange.py) cover both projections, upstream validation, conflict review, interrupted writes, archive recovery, earlier commands and stale links. See [checks and limits](docs/resource-budget.md#draft-and-recovery-checks). Use a release that understands all saved features for writing and recovery. Integrated owner qualification, deployment and hardware failure testing remain open. No enrollment, hosted jobs or live inference are included.
+The [reviewed baseline](https://github.com/idmfrank/atomos/commit/79eec4143e40f5839a8b2e2470c6c5d28a24cf80) includes single-draft interchange. The [integrated fixture](scripts/test-project-journey.py) exercises selective recall, a fresh open index, separate receipt verification, restart, same-root restore and a guarded criterion change. It adds no production code. Use the [offline checks](docs/resource-budget.md#draft-and-recovery-checks) and a recovery build that understands every saved feature.
+
+[Qualification remains open](docs/integrated-qualification.md#release-gaps). The current workspace cannot meet the proposed useful-work corpus. Consenting owner sessions, independent transport checks, sustained load, hardware failure testing and release review remain outstanding. No production enrollment, hosted jobs or live inference are included.
 
 ## Operations and remaining gates
 
