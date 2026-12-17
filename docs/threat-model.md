@@ -4,6 +4,12 @@ Current boundaries and target controls, not production security certification. [
 
 [The MVP contract](mvp-contract.md) defines approved task scope, bound external approval, privileged confinement, protected recovery and acceptance gates. No standing external grant is activated by writing it.
 
+## Readiness boundary
+
+The [entry library](linux-cli-deployment.md#isolated-readiness) checks the certificate chain against caller-supplied trust, server name and clock before binding and again for allowed peers. It requires a matching key and TLS 1.3. It checks the socket peer before TLS, ignores forwarded identity and requires the configured SNI and HTTP Host. An Origin header, if supplied, must match. Other requests receive no application data. Only entry readiness is public to eligible peers. No owner login or project data is exposed.
+
+Trust the configuration source, system clock and directly connected network boundary. Do not place a forwarding proxy in front of the subnet check. Provision trust independently of the served certificate. DNS ownership, revocation, certificate rotation, network filtering and availability under load require separate operational checks before activation. A slow allowed peer can occupy the single connection slot until timeout.
+
 ## Proposed workspace boundary
 
 The [authority proposal](../openspec/changes/design-project-conversation/specs/project-authority/spec.md) adds a future browser and provider boundary. Require authenticated private access, origin and session checks, per-project streams and output escaping. Treat chat text, Markdown, tool output, repository configuration and model suggestions as untrusted data. Prevent cross-project reads, credential disclosure and direct provider access to privileged tools. Verify actual destinations even for local commands and scheduled jobs. Keep the browser and provider processes separate from the executor. No new service or standing grants are enabled.

@@ -10,6 +10,18 @@ Let one owner securely return to the project from the local network while the wo
 
 The browser service SHALL default to disabled. When enabled it SHALL use the privately configured canonical HTTPS hostname on TCP port 443, a trusted matching certificate and an explicit LAN boundary. It SHALL fail closed if the binding, certificate or access policy cannot be verified.
 
+#### Scenario: No entry configured
+- **WHEN** the caller supplies no configuration
+- **THEN** no socket is opened and no certificate or account is required
+
+#### Scenario: Isolated entry readiness
+- **WHEN** an allowed peer uses the configured server name and Host over validated TLS and requests `GET /ready`
+- **THEN** the entry returns only a fixed readiness line and closes the connection without reading the worker or project state
+
+#### Scenario: Another name on the certificate
+- **WHEN** an allowed client uses a different server name covered by the same certificate
+- **THEN** it receives no application response even if the HTTP Host would match
+
 #### Scenario: Private deployment is incomplete
 - **WHEN** the address is missing, the certificate is invalid or the port belongs to another service
 - **THEN** the interface stays unavailable without opening a wildcard, plaintext or alternate listener, and independent recovery remains accessible

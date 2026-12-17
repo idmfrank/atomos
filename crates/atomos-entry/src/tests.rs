@@ -1,0 +1,328 @@
+use super::*;
+use std::{
+    net::{Ipv4Addr, Ipv6Addr},
+    process::Command,
+};
+use tokio_rustls::{rustls::ClientConfig, TlsConnector};
+
+const HOST: &str = "entry.example.invalid";
+const REQUEST: &[u8] = b"GET /ready HTTP/1.1\r\nHost: entry.example.invalid\r\n\r\n";
+
+fn fixture() -> Settings {
+    // Read the ephemeral key from a pipe without creating a key file.
+    let generated = Command::new("openssl")
+        .args([
+            "req",
+            "-x509",
+            "-newkey",
+            "ec",
+            "-pkeyopt",
+            "ec_paramgen_curve:P-256",
+            "-nodes",
+            "-days",
+            "1",
+            "-subj",
+            "/CN=entry.example.invalid",
+            "-addext",
+            "subjectAltName=DNS:entry.example.invalid,DNS:alias.example.invalid",
+            "-addext",
+            "basicConstraints=critical,CA:FALSE",
+            "-addext",
+            "extendedKeyUsage=serverAuth",
+            "-keyout",
+            "-",
+            "-out",
+            "-",
+        ])
+        .output()
+        .unwrap();
+    assert!(generated.status.success());
+    let cert = rustls_pemfile::certs(&mut generated.stdout.as_slice())
+        .next()
+        .unwrap()
+        .unwrap();
+    let key = rustls_pemfile::private_key(&mut generated.stdout.as_slice())
+        .unwrap()
+        .unwrap();
+    Settings {
+        origin: format!("https://{HOST}"),
+        address: (Ipv4Addr::new(10, 0, 0, 7), 443).into(),
+        prefix: 24,
+        chain: vec![cert.clone()],
+        key,
+        anchor: cert,
+    }
+}
+
+#[test]
+fn disabled_opens_nothing() {
+    assert!(Entry::bind(None).unwrap().is_none());
+    assert!(Entry::bind_with(None, |_| panic!("unexpected socket"))
+        .unwrap()
+        .is_none());
+}
+
+#[test]
+fn canonical_origin_only() {
+    assert_eq!(hostname("https://entry.example.invalid:443"), Ok(HOST));
+    for bad in [
+        "http://site.invalid",
+        "https://site.invalid:444",
+        "https://site.invalid/",
+        "https://a@site.invalid",
+        "https://site.invalid?x",
+        "https://*.invalid",
+        "https://site.invalid.",
+        "https://127.0.0.1",
+        "https://[::]",
+        "https://Site.invalid",
+        "https://a..invalid",
+        "https://site.invalid#end",
+    ] {
+        assert_eq!(hostname(bad), Err(Error::Origin));
+    }
+}
+
+#[test]
+fn single_private_subnet_only() {
+    let addr = |n| IpAddr::V4(Ipv4Addr::new(10, 0, 1, n));
+    let v4 = Lan::new((addr(1), 443).into(), 24).unwrap();
+    assert!(v4.allows(addr(2)));
+    for denied in [
+        addr(0),
+        addr(255),
+        Ipv4Addr::new(10, 0, 2, 1).into(),
+        Ipv4Addr::LOCALHOST.into(),
+        Ipv4Addr::new(10, 0, 1, 2).to_ipv6_mapped().into(),
+    ] {
+        assert!(!v4.allows(denied));
+    }
+    let v6 = Lan::new("[fd00::1]:443".parse().unwrap(), 64).unwrap();
+    assert!(v6.allows("fd00::2".parse().unwrap()));
+    assert!(!v6.allows("fd00:0:0:1::1".parse().unwrap()));
+    assert!(!v6.allows(addr(1)));
+    for (ip, prefix) in [
+        (addr(0), 24),
+        (addr(255), 24),
+        (addr(1), 0),
+        (addr(1), 33),
+        (Ipv4Addr::UNSPECIFIED.into(), 24),
+        (Ipv4Addr::LOCALHOST.into(), 24),
+        (Ipv6Addr::UNSPECIFIED.into(), 64),
+        ("2001:db8::1".parse().unwrap(), 64),
+        ("fd00::1".parse().unwrap(), 47),
+        ("fd00::1".parse().unwrap(), 129),
+        (Ipv4Addr::new(192, 0, 2, 1).into(), 24),
+        (Ipv4Addr::new(172, 16, 0, 1).into(), 11),
+        (Ipv4Addr::new(192, 168, 0, 1).into(), 15),
+    ] {
+        assert!(matches!(
+            Lan::new((ip, 443).into(), prefix),
+            Err(Error::Address)
+        ));
+    }
+}
+
+fn refused(settings: Settings, expected: Error) {
+    assert_eq!(
+        Entry::bind_with(Some(settings), |_| panic!("bound before validation")).err(),
+        Some(expected)
+    );
+}
+
+#[test]
+fn fail_before_listening() {
+    let mut s = fixture();
+    s.address.set_port(8443);
+    refused(s, Error::Address);
+    let mut s = fixture();
+    s.origin = "https://wrong.example.invalid".into();
+    refused(s, Error::Certificate);
+    let mut s = fixture();
+    s.key = fixture().key;
+    refused(s, Error::Certificate);
+    let mut s = fixture();
+    s.anchor = fixture().anchor;
+    refused(s, Error::Certificate);
+    let mut s = fixture();
+    s.chain.clear();
+    refused(s, Error::Certificate);
+    let id = Identity::new(fixture()).unwrap();
+    for time in [
+        Duration::ZERO,
+        Duration::from_secs(UnixTime::now().as_secs() + 172800),
+    ] {
+        assert_eq!(
+            id.verify(UnixTime::since_unix_epoch(time)),
+            Err(Error::Certificate)
+        );
+    }
+}
+
+fn local() -> SocketAddr {
+    (Ipv4Addr::LOCALHOST, 0).into()
+}
+
+#[tokio::test]
+async fn missing_address_and_real_collision_have_no_fallback() {
+    let unavailable = Entry::bind_with(Some(fixture()), |addr| {
+        assert_eq!(addr.port(), 443);
+        assert_eq!(addr.ip(), Ipv4Addr::new(10, 0, 0, 7));
+        Err(io::ErrorKind::AddrNotAvailable.into())
+    });
+    assert_eq!(
+        unavailable.err(),
+        Some(Error::Socket(io::ErrorKind::AddrNotAvailable))
+    );
+    let occupied = listen(local()).unwrap();
+    let addr = occupied.local_addr().unwrap();
+    let conflict = Entry::bind_with(Some(fixture()), |_| listen(addr));
+    assert_eq!(
+        conflict.err(),
+        Some(Error::Socket(io::ErrorKind::AddrInUse))
+    );
+    assert_eq!(occupied.local_addr().unwrap(), addr);
+}
+
+#[test]
+fn no_other_http_surface() {
+    assert!(readiness(REQUEST, HOST));
+    assert!(!readiness(
+        b"GET /ready HTTP/1.1\nHost: entry.example.invalid\r\n\r\n",
+        HOST
+    ));
+    assert!(readiness(b"GET /ready HTTP/1.1\r\nHost: entry.example.invalid:443\r\nOrigin: https://entry.example.invalid\r\n\r\n",HOST));
+    for bad in [
+        "GET / HTTP/1.1",
+        "POST /ready HTTP/1.1",
+        "GET /ready?x HTTP/1.1",
+        "GET /ready HTTP/1.0",
+        "GET /ready HTTP/1.1\r\nHost: other.invalid",
+        "GET /ready HTTP/1.1\r\nOrigin: https://other.invalid",
+        "GET /ready HTTP/1.1\r\nContent-Length: 1",
+        "GET /ready HTTP/1.1\r\nTransfer-Encoding: chunked",
+    ] {
+        assert!(!readiness(
+            format!("{bad}\r\nHost: {HOST}\r\n\r\n").as_bytes(),
+            HOST
+        ));
+    }
+    assert!(!readiness(b"GET /ready HTTP/1.1\r\n\r\n", HOST));
+    assert!(!readiness(&[REQUEST, REQUEST].concat(), HOST));
+}
+
+// Only this test module substitutes an ephemeral loopback socket. Production
+// validation has no flag to accept a loopback address or nonstandard port.
+fn isolated() -> (Entry, TlsConnector) {
+    let s = fixture();
+    let mut roots = RootCertStore::empty();
+    roots.add(s.anchor.clone()).unwrap();
+    let client =
+        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+    let entry = Entry::bind_with(Some(s), |_| listen(local()))
+        .unwrap()
+        .unwrap();
+    (entry, TlsConnector::from(Arc::new(client)))
+}
+
+#[tokio::test]
+async fn off_network_peers_receive_no_tls_or_http() {
+    for addr in [local(), (Ipv6Addr::LOCALHOST, 0).into()] {
+        let mut s = fixture();
+        if addr.is_ipv6() {
+            s.address = "[fd00::1]:443".parse().unwrap();
+            s.prefix = 64;
+        }
+        let mut entry = Entry::bind_with(Some(s), |_| listen(addr))
+            .unwrap()
+            .unwrap();
+        let mut client = TcpStream::connect(entry.socket.local_addr().unwrap())
+            .await
+            .unwrap();
+        assert_eq!(entry.serve_one().await, Err(Error::Denied));
+        assert_eq!(client.read(&mut [0]).await.unwrap(), 0);
+    }
+}
+
+#[tokio::test]
+async fn trusted_tls_returns_only_readiness() {
+    let (mut entry, connector) = isolated();
+    entry.lan.ip = Ipv4Addr::LOCALHOST.into();
+    let address = entry.socket.local_addr().unwrap();
+    let request = async {
+        let client = TcpStream::connect(address).await.unwrap();
+        let mut stream = connector
+            .connect(HOST.try_into().unwrap(), client)
+            .await
+            .unwrap();
+        stream.write_all(&REQUEST[..12]).await.unwrap();
+        stream.write_all(&REQUEST[12..]).await.unwrap();
+        let mut reply = vec![];
+        stream.read_to_end(&mut reply).await.unwrap();
+        assert_eq!(reply,b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 6\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nready\n");
+    };
+    let (result, ()) = tokio::join!(entry.serve_one(), request);
+    result.unwrap();
+    drop(entry);
+    assert!(TcpStream::connect(address).await.is_err());
+}
+
+#[tokio::test]
+async fn deny_wrong_host_and_excess_input_over_tls() {
+    let (mut entry, connector) = isolated();
+    entry.lan.ip = Ipv4Addr::LOCALHOST.into();
+    let address = entry.socket.local_addr().unwrap();
+    for bad in [
+        b"GET /ready HTTP/1.1\r\nHost: wrong.invalid\r\n\r\n".as_slice(),
+        &[b'x'; 4096],
+    ] {
+        let request = async {
+            let client = TcpStream::connect(address).await.unwrap();
+            let mut stream = connector
+                .connect(HOST.try_into().unwrap(), client)
+                .await
+                .unwrap();
+            stream.write_all(bad).await.unwrap();
+            let mut reply = vec![];
+            let _ = stream.read_to_end(&mut reply).await;
+            assert!(reply.is_empty());
+        };
+        let (result, ()) = tokio::join!(entry.serve_one(), request);
+        assert_eq!(result, Err(Error::Denied));
+    }
+}
+
+#[tokio::test]
+async fn plaintext_and_idle_clients_fail_closed() {
+    let (mut entry, _) = isolated();
+    entry.lan.ip = Ipv4Addr::LOCALHOST.into();
+    let address = entry.socket.local_addr().unwrap();
+    let mut client = TcpStream::connect(address).await.unwrap();
+    client.write_all(REQUEST).await.unwrap();
+    assert_eq!(entry.serve_one().await, Err(Error::Transport));
+    let _idle = TcpStream::connect(address).await.unwrap();
+    assert_eq!(entry.serve_one().await, Err(Error::Timeout));
+}
+
+#[tokio::test]
+async fn another_valid_certificate_name_is_not_the_selected_origin() {
+    let (mut entry, connector) = isolated();
+    entry.lan.ip = Ipv4Addr::LOCALHOST.into();
+    let address = entry.socket.local_addr().unwrap();
+    let request = async {
+        let client = TcpStream::connect(address).await.unwrap();
+        let mut tls = connector
+            .connect("alias.example.invalid".try_into().unwrap(), client)
+            .await
+            .unwrap();
+        let mut reply = vec![];
+        let _ = tls.read_to_end(&mut reply).await;
+        assert!(reply.is_empty());
+    };
+    let (result, ()) = tokio::join!(entry.serve_one(), request);
+    assert_eq!(result, Err(Error::Denied));
+}

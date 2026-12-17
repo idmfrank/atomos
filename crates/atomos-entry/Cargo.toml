@@ -1,0 +1,15 @@
+[package]
+name = "atomos-entry"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.95"
+publish = false
+
+[dependencies]
+httparse = "=1.10.1"
+tokio = { version = "=1.54.1", features = ["net", "time", "io-util"] }
+tokio-rustls = { version = "=0.26.4", default-features = false, features = ["ring"] }
+
+[dev-dependencies]
+rustls-pemfile = "=2.2.0"
+tokio = { version = "=1.54.1", features = ["rt", "macros"] }

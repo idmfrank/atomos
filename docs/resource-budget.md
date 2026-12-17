@@ -29,6 +29,18 @@ Learning: throughput/drop counts, queue bounds, consolidation CPU/I/O, evidence 
 
 Compare equivalent inputs/state/policy/durability with independent expected facts, revisions, ranking/context bytes, output and charge totals. Record commit, host/compiler/filesystem, counts/errors and p50/p95/p99. Tmpfs is not device durability; preserve fsync and report incomplete samples. Bytes are not tokens, retrieval is not general intelligence, RSS is not whole-device memory/power.
 
+## HTTPS entry checks
+
+Run on Linux with the locked dependencies, Rust 1.95, OpenSSL CLI and both loopback families available. The [fixture](../crates/atomos-entry/src/tests.rs) creates disposable certificates in memory. It substitutes an ephemeral loopback socket only in tests. It exercises a verified TLS exchange, an occupied socket, mismatched names and keys, invalid trust and validity times, IPv4 and IPv6 denial, plaintext, excess input and idle timeout. A test injects address unavailability at the bind boundary. Port 443 is enforced in policy and never claimed by tests. These checks provide no evidence about a deployment's DNS, firewall, operating system login, privileged binding or reboot behavior.
+
+```sh
+cargo fmt -p atomos-entry -- --check
+cargo test --locked --offline -p atomos-entry
+cargo clippy --locked --offline -p atomos-entry --all-targets -- -D warnings
+```
+
+One listener requests a backlog of eight. One accepted connection has five seconds total for TLS, request and response. The HTTP request buffer is 4 KiB with at most 32 headers. The fixed body is six bytes. No request body, persistent connection, application queue or automatic retry is supported. TLS and kernel buffers are additional. Recheck the workspace commands below when changing shared dependencies.
+
 ## Offline checks
 
 Work directly in a separate checkout on the approved Linux development host. Use reviewed code, temporary synthetic stores, no owner credentials and no live inference. Do not register the host as a GitHub runner. Select the commands relevant to the change. Provision locked dependencies before testing.

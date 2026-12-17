@@ -2,6 +2,10 @@
 
 [Roadmap](agent-roadmap.md) · [Current state](../PROJECT_STATE.md) · [Contract](mvp-contract.md)
 
+## Isolated HTTPS entry
+
+[atomos-entry](../crates/atomos-entry/src/lib.rs) is a standalone Rust library. It depends on transport and parsing libraries only. A trusted caller owns its listener and supplies configuration explicitly. No startup path in the CLI or worker links it to a running service. The only protocol result is [entry readiness](linux-cli-deployment.md#isolated-readiness). Keep sessions, worker supervision and deployment separate.
+
 ## Proposed project workspace
 
 The [design](../openspec/changes/design-project-conversation/design.md) assigns one local conversation to each new Git-bound project. The browser reads durable events. The graph retains selected knowledge. The worker owns effects and receipts. A replaceable provider handles only authorized context and proposals. These roles keep the history usable after a lost provider session. The [offline comparison](provider-feasibility.md) favors a text-only Responses adapter for initial evaluation. Agent execution remains conditional on enforcing per-call limits and tool isolation.
