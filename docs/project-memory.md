@@ -166,6 +166,8 @@ Use the `decisions` and `open` lists to identify current revisions. Inspect the 
 
 The briefing is private owner data. A next action is a suggestion for discussion. It grants no authority to run a task, change status or share information.
 
+For a [cross-session example](integrated-qualification.md), compare the selected briefing with a separately authorized open list. If an item appears only in the index, request its current details before describing it. An evidence link alone supplies no verified outcome.
+
 ## Limits and recovery
 
 - A project has room for 32 current notes, 32 decisions and 32 work items. Open and closed items share the same limit. Decision text and work descriptions allow 160 UTF-8 bytes, reasons 96 and source references 80. Each field must be nonblank and free of control characters.

@@ -44,6 +44,7 @@ Follow [file and directory lifecycle](docs/storage-lifecycle.md). Reuse the appr
 - Identify the backing filesystem before durability measurements; tmpfs is not device evidence. Preserve synchronization; report errors, counts, pending checks and exact provenance.
 - Bytes are not tokens; retrieval correctness is not general model quality; process RSS is not whole-device memory/power.
 - Bound logs, inputs, queues, concurrency, retries and runtime. No credentials, private prompts/facts, packet payloads or raw provider diagnostics in logs.
+- For [integrated qualification](docs/integrated-qualification.md), keep synthetic command checks separate from observed conversations. Obtain explicit consent before observing owner sessions. Record only agreed aggregate observations privately. Preserve independent release gates.
 
 ## Every commit
 

@@ -31,11 +31,11 @@ These are source capabilities. Installation and release acceptance require separ
 | 15f · Work links | [Explicit pairs](specification-work-links.md) bind open work to current draft revisions. Changed pairs appear as stale. Dispatch, review and closure remain separate. |
 | 15g · Evidence links | [Sample receipt checks](criterion-evidence.md) bind an exact criterion to a verified observation. A recheck can return met, unmet, stale or unknown without dispatch. |
 | 15h · Interchange | [One-draft interchange](draft-interchange.md) offers two projections, three-way review and separately confirmed application. Archive and forgetting invalidate old bases. |
-| 15i · Qualification | Observe real owner sessions with consent. Measure usability, retrieval, overhead and recovery. Apply the release gates before promotion. |
+| 15i · Qualification | [Controlled cross-session trial](integrated-qualification.md) covers synthetic retrieval, local overhead, restore and stale links. Real owner usability and release qualification remain open. |
 
 ## Immediate next step
 
-Start 15i with a controlled end-to-end trial in a disposable project. Verify a handoff in a fresh session, reconcile an external edit and recheck work and receipt relationships. Measure owner effort, missed or incorrect context, resource use and recovery. Obtain consent before observing real sessions. Production installation, signed-read enrollment and sample summary activation remain separate owner decisions.
+With explicit consent, run the [two-conversation owner trial](integrated-qualification.md#owner-trial) on disposable data. Measure missing or incorrect context, retelling and extra lookups. Review the gap between the available worker and the [proposed corpus](mvp-contract.md#core-evaluation-corpus) before expanding scope. Keep release promotion on hold. Production installation, signed-read enrollment and sample summary activation remain separate owner decisions.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

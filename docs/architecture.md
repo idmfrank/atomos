@@ -13,6 +13,8 @@ An owner starts a session and grants access to a specific project or task. The s
 
 A decision can explain why a check matters. Only a verified receipt establishes what the worker observed. There is no automatic link from work items to task execution, and no background process reads conversations.
 
+The [integrated trial](integrated-qualification.md) combines independent reads in a fresh client. A handoff can remain current while later work is absent. Query the open index separately when authorized. Rechecking evidence also needs the original key outside project storage. No single transaction spans these reads.
+
 ## Development and instance boundaries
 
 Engineering requirements live in Git. The [development integration](specifications.md) runs OpenSpec on demand. The Rust [interchange adapter](draft-interchange.md) renders and parses a single bounded main specification. It checks retained ancestry in the selected graph and compares the projected fields in memory. Only the optional project read links its source policy and compact presentation helper. The read does not invoke draft conversion. No worker reads engineering artifacts or starts the CLI.
