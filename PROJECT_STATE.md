@@ -6,7 +6,7 @@
 
 ## Proposed workspace
 
-The [active OpenSpec change](openspec/changes/design-project-conversation/proposal.md) defines a private, single-owner browser workspace. Each new project binds to Git and keeps one continuous local conversation. Provider sessions are replaceable. OpenAI is the first planned adapter. The [offline comparison](docs/provider-feasibility.md) exercises synthetic provider replacement, shared admission and recovery. It establishes no live entitlement or authoritative capacity signal. [Step 16c](docs/agent-roadmap.md#immediate-next-step) uses a simulated provider. There is no new runtime, automatic transcript collection, registration, migration or grant.
+The [active OpenSpec change](openspec/changes/design-project-conversation/proposal.md) defines a private, single-owner browser workspace. Each new project binds to Git and keeps one continuous local conversation. Provider sessions are replaceable. OpenAI is the first planned adapter. The [offline comparison](docs/provider-feasibility.md) exercises synthetic provider replacement, shared admission and recovery. It establishes no live entitlement or authoritative capacity signal. The [interactive preview](prototype/README.md) demonstrates one in-memory conversation per fictional project, a decision with evidence, and simulated usage controls. It has no connection to an account, task store or repository. Browser persistence and deployment remain proposed.
 
 ## Implemented scope
 
@@ -35,7 +35,7 @@ The [scratch helper](docs/storage-lifecycle.md) scopes temporary OpenSpec test d
 
 ## Candidate validation
 
-The [reviewed baseline](https://github.com/idmfrank/atomos/commit/cc67457709ca585bee8aa8115bc89b4a30ff134c) defines the workspace proposal. The [provider fixture](scripts/test-provider-access.py) replays a fixed stream through the existing decoder and models selected Codex events, cancellation and usage holds in a disposable store. See [commands and limitations](docs/resource-budget.md#provider-access-experiment). Use the [integrated fixture](scripts/test-project-journey.py) for project continuity and a compatible release for recovery.
+The [reviewed baseline](https://github.com/idmfrank/atomos/commit/a94e32fc6f9a1725996623f47f63ee545f02485f) includes offline provider evaluation. The [prototype checks](prototype/model.test.js) exercise simulated behavior. Clarity of the choice requires owner feedback. The [provider fixture](scripts/test-provider-access.py) replays a fixed stream through the existing decoder and models selected Codex events, cancellation and usage holds in a disposable store. See [commands and limitations](docs/resource-budget.md#provider-access-experiment). Use the [integrated fixture](scripts/test-project-journey.py) for project continuity and a compatible release for recovery.
 
 [Qualification remains open](docs/integrated-qualification.md#release-gaps). The current workspace cannot meet the proposed useful-work corpus. Broader usability evaluation, independent transport checks, sustained load, hardware failure testing and release review remain outstanding. No production enrollment, hosted jobs or live inference are included.
 

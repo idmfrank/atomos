@@ -41,7 +41,7 @@ These are planned outcomes. The design adds no operational privileges.
 | --- | --- | --- |
 | 16a | [Architecture and proposed requirements](../openspec/changes/design-project-conversation/proposal.md) | Can one local history outlive a provider session, restart and device change? |
 | 16b | [Offline provider evaluation](provider-feasibility.md) | Simulated recovery requires fresh capacity and reconciliation. Live usage signals and tool confinement remain unverified. |
-| 16c | Interactive prototype using synthetic data | Can the owner find the next decision and understand the trade-offs in one view? |
+| 16c | [Interactive prototype](../prototype/README.md) using synthetic data | Can the owner find the next decision and understand the trade-offs in one view? |
 | 16d | Reconcile contracts, documentation and migration | What must be verified before implementation and release? |
 | 17–19 | Private browser access, Git provisioning and local history | Is each project isolated, recoverable and usable offline? |
 | 20–21 | First provider and conversational OpenSpec changes | Are proposals, review, execution and verification distinct? |
@@ -50,7 +50,7 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
-Build the Step 16c interactive prototype with synthetic projects and a deterministic provider. Show one conversation per project. Let the owner find a pending decision, inspect why it matters and compare the consequences. Demonstrate a [usage pause](provider-feasibility.md#what-the-owner-sees) without inventing a reset time. Show cancellation, independent local work and explicitly simulated recovery. Use no account access, automatic calls or production data. Live inference, deployment, enrollment and any expansion of authority require separate decisions.
+Review the [prototype return journey](../prototype/README.md#try-a-return-visit) with the owner. Confirm that the pending decision, its trade-offs and the difference between suggestions and evidence are clear. In Step 16d reconcile the contracts, documentation, resource bounds, migration and recovery plan before implementation. Keep the preview separate from production. Live inference, deployment, enrollment and any expansion of authority require separate decisions.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

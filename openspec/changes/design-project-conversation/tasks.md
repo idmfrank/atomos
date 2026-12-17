@@ -6,7 +6,8 @@ These work items describe the proposed capability. Completing the design does no
 
 - [x] 1.1 Define one conversation per bound project, separate local records from provider state and specify independent acceptance scenarios.
 - [x] 1.2 [Evaluate the OpenAI adapter offline](../../../docs/provider-feasibility.md) with synthetic credentials, usage signals, error states and a deterministic alternative. Document unsupported features and any separate live qualification needs.
-- [ ] 1.3 Prototype the return journey with a narrow screen and keyboard. Check whether the owner can explain the next choice and its consequences without searching technical panels.
+- [x] 1.3 [Prototype the return journey](../../../prototype/README.md) with a narrow screen and keyboard.
+- [ ] 1.3.1 Check whether the owner can explain the next choice and its consequences without searching technical panels.
 - [ ] 1.4 Reconcile the release contract, migration plan, resource budgets and implementation sequence before enabling new behavior.
 
 ## 2. Private project workspace

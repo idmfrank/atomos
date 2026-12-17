@@ -4,9 +4,13 @@
 
 **Available today.** An authorized ChatGPT or Codex session can use SSH to read selected records and check supported tasks. The sample worker can continue after disconnect. This path needs no resident model or web service.
 
-**Proposed workspace.** [One continuous conversation per Git project](openspec/changes/design-project-conversation/design.md) brings messages, decisions and local actions together in a private browser interface. Choose a project and ask “Where did we leave off?” Open details only when needed. AtomOS would own the history, with OpenAI as the first planned provider. The browser and provider integration are design targets. The [offline evaluation](docs/provider-feasibility.md) explains when the interface should show a pause. Live inference and automatic resumption remain disabled.
+**Proposed workspace.** [One continuous conversation per Git project](openspec/changes/design-project-conversation/design.md) brings messages, decisions and local actions together in a private browser interface. Choose a project and ask “Where did we leave off?” Open details only when needed. AtomOS would own the history, with OpenAI as the first planned provider. The production browser and provider integration are design targets. The [offline evaluation](docs/provider-feasibility.md) explains when the interface should show a pause. Live inference and automatic resumption remain disabled.
 
 [Current state](PROJECT_STATE.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/agent-roadmap.md) · [Release criteria](docs/mvp-contract.md)
+
+## Try the workspace preview
+
+Open [prototype/index.html](prototype/index.html) from a local checkout. A sample catalog needs your decision. Inspect the evidence, compare two approaches and switch projects without opening another thread. Try a usage pause from **Prototype**. The [walkthrough](prototype/README.md) explains the controls. This offline demo uses fictional data, keeps changes in one tab and resets on reload.
 
 ## How AtomOS works in 30 seconds
 
