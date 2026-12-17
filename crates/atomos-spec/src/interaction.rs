@@ -1,5 +1,5 @@
-//! Reference policy for synthetic observations, not a session authenticator.
-//! Only a future trusted adapter may supply bindings, freshness or checked evidence.
+//! Source policy. Authentication is the responsibility of the calling adapter.
+//! Only a trusted adapter may supply bindings, freshness or checked evidence.
 //! Never deserialize these types from a user, profile, specification or model.
 use serde::Serialize;
 

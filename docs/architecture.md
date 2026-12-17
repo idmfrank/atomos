@@ -15,9 +15,9 @@ A decision can explain why a check matters. Only a verified receipt establishes 
 
 ## Development and instance boundaries
 
-Engineering requirements live in Git. The [development integration](specifications.md) runs OpenSpec on demand. The isolated Rust experiment projects synthetic content into its Markdown format. No application binary links the experiment. No worker reads engineering artifacts or starts the CLI.
+Engineering requirements live in Git. The [development integration](specifications.md) runs OpenSpec on demand. The isolated Rust experiment projects synthetic content into its Markdown format. Only the optional project read links its source policy and compact presentation helper. The read does not invoke draft conversion. No worker reads engineering artifacts or starts the CLI.
 
-The proposed owner path is a selected utterance, a bounded review draft, an owner decision against a revision and a scoped graph record. A separately authorized worker may later produce independent evidence. [Interaction provenance](instance-interaction.md) binds observations to a verified session before attribution. Identity, display, intent, policy and evidence have different sources of trust.
+The proposed owner path is a selected utterance, a bounded review draft, an owner decision against a revision and a scoped graph record. A separately authorized worker may later produce independent evidence. [Interaction provenance](instance-interaction.md) binds a single open-work index to an enrolled key, OS owner, project, operation and fresh SSH request. Receipt attribution still requires independent verification. Identity, display, intent, policy and evidence have different sources of trust.
 
 Classify storage by lifetime and owner before allocating it. The [scratch helper](storage-lifecycle.md) handles temporary development jobs only. No execution capability has access to a general cleanup operation.
 

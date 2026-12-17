@@ -4,7 +4,7 @@ The [AtomOS logo](../assets/atomos.svg) identifies the project. An instance can 
 
 ## Identity and persona
 
-The card remains visual. It has no session key, connection status or authority. A personal logo can be used as the single PNG instead of a portrait. The [interaction experiment](instance-interaction.md) models a separate optional display hint. It does not send the personality line, load this card as a prompt or add fields to version 1. Never use appearance to identify the source of a result.
+The card remains visual. It has no session key, connection status or authority. A personal logo can be used as the single PNG instead of a portrait. The [read adapter](instance-interaction.md) supports a separate optional display hint. It does not send the personality line, load this card as a prompt or add fields to version 1. Never use appearance to identify the source of a result.
 
 ## Create a private card
 

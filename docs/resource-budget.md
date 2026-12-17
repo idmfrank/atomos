@@ -96,9 +96,25 @@ The local task suite exercises one direct read followed by five mock submissions
 
 Run [scratch lifecycle checks](storage-lifecycle.md#working-development-helper) after changing development workspace management. A count of zero under one scratch root cannot certify all host storage.
 
+## Instance read checks
+
+Use disposable projects and private test identities. No real account, listener or installed service is needed.
+
+```sh
+cargo build --release --locked --offline -p atomos-tasks --features instance-read --bin atomos-project
+export ATOMOS_PROJECT_BIN="${CARGO_TARGET_DIR:-target}/release/atomos-project"
+python3 -I scripts/test-instance.py -v
+python3 -I scripts/test-project.py
+bash -n scripts/read-instance.sh
+```
+
+The [fixture](../scripts/test-instance.py) uses a closed SSH proxy for connection loss and a local peer in a disposable adapter copy for exit handling. Separately check a fresh exchange over an authorized SSH channel with a temporary association before deployment. Require an independently provisioned end-to-end client check before promotion. A passing offline test does not qualify the installation.
+
+One operation uses two short-lived Rust processes plus the SSH adapter. Frames are bounded to 4096 bytes, with a five-second verifier deadline, a five-second channel timeout and a one-second kill grace. Compare a release open index with the same project and revisions through a local signed exchange. Measure warm samples separately from transport and report errors, median, p95 and projection sizes privately. Do not infer network latency or model savings from a local fixture.
+
 ## Specification experiment
 
-Follow the [pinned setup](specifications.md#development-setup) before offline work. Check `cargo fmt --check -p atomos-spec` and `cargo clippy --locked --offline -p atomos-spec --all-targets -- -D warnings`. Run the [fixture commands](specifications.md#offline-draft-experiment) and strict baseline validation. Recheck project recovery with the release project command and the affected workspace suites. Neither OpenSpec nor the experiment is a runtime dependency. No hosted workflow is required.
+Follow the [pinned setup](specifications.md#development-setup) before offline work. Check `cargo fmt --check -p atomos-spec` and `cargo clippy --locked --offline -p atomos-spec --all-targets -- -D warnings`. Run the [fixture commands](specifications.md#offline-draft-experiment) and strict baseline validation. Recheck project recovery with the release project command and the affected workspace suites. OpenSpec remains a development dependency. Only the opt-in project feature uses the Rust attribution helpers. No hosted workflow is required.
 
 Use a private persistent temporary directory. Record the exact tree, build profile and filesystem. With the same single reading-group fixture, measure the release preview against expected bytes, upstream strict validation against the expected item count, and upstream `show --json` against the expected requirement. These do different work. Measure separate processes with one warm-up and at least 15 timed samples each. Record median, p95, errors and peak process RSS including launcher costs. Measure the release example, dependency tree and generated instructions separately. Trace network activity separately from timing. Keep paths, raw JSON and device results private.
 

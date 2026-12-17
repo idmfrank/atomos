@@ -23,15 +23,15 @@ The [README](README.md) includes the project mark and a captioned 30-second samp
 
 ## Specification foundation
 
-[Engineering specifications](docs/specifications.md) use the pinned OpenSpec CLI and project-scoped Codex integration. Three public contracts cover project continuity, the sample workspace and local display cards. The [isolated Rust crate](crates/atomos-spec/src/lib.rs) builds a bounded draft preview and an exact review target. [Attribution tests](docs/instance-interaction.md) compare synthetic bindings and receipt digests. No service depends on the crate or on OpenSpec.
+[Engineering specifications](docs/specifications.md) use the pinned OpenSpec CLI and project-scoped Codex integration. Four public contracts cover project continuity, the sample workspace, local display cards and instance binding. The [Rust experiment](crates/atomos-spec/src/lib.rs) builds a bounded draft preview and an exact review target. Private specification storage, conversational extraction, approval records, work and evidence links and general import remain proposed.
 
-Persistent instance enrollment, authenticated interaction labels, private specification storage, conversational extraction, approval records, work and evidence links and general import remain proposed. The current project interface and registered execution policy are unchanged.
+The optional [instance read](docs/instance-interaction.md) links the source policy into `atomos-project` under `instance-read`. Explicit enrollment, an independently pinned SSH channel and a one-use signed challenge support only the open-work index. The default build, graph schema, task registry and worker remain unchanged. Other operations have no such binding. Enrollment and installation remain separate owner decisions.
 
 The [scratch helper](docs/storage-lifecycle.md) scopes temporary OpenSpec test data and reports active or abandoned jobs. Production retention, project deletion, releases and recovery are unchanged. No cleanup daemon is installed.
 
 ## Candidate validation
 
-The [reviewed baseline](https://github.com/idmfrank/atomos/commit/df3019efd46a6b6f795d872476284daaa3405bb8) includes the independent avatar framework. Offline checks on this candidate exercised strict baseline validation, upstream parsing and rejection, synthetic review and attribution, existing project handoffs, same-root recovery and foreign-root refusal, sample worker behavior and accounting. The [validation guide](docs/resource-budget.md#specification-experiment) separates the development measurements from release qualification. No live inference, hosted job or deployment is part of this change.
+The [reviewed baseline](https://github.com/idmfrank/atomos/commit/1ab2e5cddef353d5f89b40d88b28fb5ae3e5b19c) includes the specification foundation. [Instance fixtures](scripts/test-instance.py) exercise enrollment, in-place recovery, replacement, crossed requests, signature checks, timeout, bounded display and transport failures. The [validation guide](docs/resource-budget.md#instance-read-checks) separates development evidence from release qualification. No live inference, hosted job or production enrollment is part of this change.
 
 ## Operations and remaining gates
 

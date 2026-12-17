@@ -14,7 +14,7 @@ Use a private, versioned release with a selected-current link and owner-local la
 | [Sample checks](ssh-workspace.md) | Supervise `atomos-workspace --serve` independently of SSH. Keep the reviewed `atomos-tools` binary beside it. | A dedicated sample workspace, task store, graph and private socket. |
 | [Synthetic tests](worker-service.md) | `atomos-taskd` handles a fixed test recipe. | A separate synthetic store. |
 
-Build the project command as in the [offline walkthrough](../README.md#try-it-offline). For persistent use, select a trusted release binary by absolute path and enter the approved private root before each invocation. A launcher must keep the root stable across release changes. Moving the graph to a new root can invalidate its binding.
+Build the project command as in the [offline walkthrough](../README.md#try-it-offline). For persistent use, select a trusted release binary by absolute path and enter the approved private root before each invocation. A launcher must keep the root stable across release changes. Moving the graph to a new root can invalidate its binding. The optional [read adapter](instance-interaction.md#owner-setup) needs separate owner enrollment and a trusted control client. Protect its identity directory and client pin separately during upgrades. Never generate a new key as an installation side effect.
 
 Before backing up a project, stop writers and preserve the complete directory and any journal. Test the recovery procedure with disposable data. A readable database alone does not establish that the command will accept the project binding. Never overwrite a live graph to test a restore. Investigate mismatches and reconcile newer revisions and deletions before recovery.
 

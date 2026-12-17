@@ -4,7 +4,7 @@ AtomOS should always be able to answer what created a directory, whether somethi
 
 | Class | Keep | Retirement condition |
 | --- | --- | --- |
-| Persistent data | Stable instance and project roots, task and graph stores, journals, receipts, approvals and unsettled usage | Use the relevant owner-approved retention or recovery procedure. Never select by age or last access. |
+| Persistent data | [Signing identity, client pins](instance-interaction.md#recovery-and-limits), stable instance and project roots, task and graph stores, journals, receipts, approvals and unsettled usage | Use the relevant owner-approved retention or recovery procedure. Never select by age or last access. |
 | Release and recovery | Active release, compatible rollback, protected launchers and verified backups | Review dependencies and restore evidence before explicit retirement. Never move a root-bound store as housekeeping. |
 | Development | One approved checkout and a shared build cache when practical | Check worktrees, changes, ignored files, stashes, processes and references. Preserve unique work. Prune only reproducible caches when idle. |
 | Evidence | Commit and tree IDs, commands, outcomes, exceptions and measurements | Keep a compact private record. Verify any consolidation against original bytes before retiring redundant copies. Preserve sensitive records in their original controlled stores. |

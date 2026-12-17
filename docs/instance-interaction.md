@@ -2,18 +2,46 @@
 
 ## What works now
 
-A session with authorized SSH access can run the [project command](project-memory.md) or query [the workspace](ssh-workspace.md). The [profile and portrait](instance-avatars.md) are independent display assets. The [Rust classifier](../crates/atomos-spec/src/interaction.rs) models attribution on synthetic inputs. It has no key storage, SSH adapter, clock, session state, receipt verifier or client integration. No new identity is installed. The classifier cannot authenticate a caller.
+The optional Linux [read adapter](../scripts/read-instance.sh) can answer one question for one enrolled project. **Which work keys are open, at which revisions?** A successful read reports `project_memory` with the project, operation, generation and index. A result such as *Project memory · inspect is open at revision 2* describes retrieval. *I suggest reviewing it next* is the assistant's proposal. Neither statement proves the work succeeded.
 
-In ordinary chat, say which operation actually happened and what came back. Identify saved facts and suggestions separately. For example, *I read the open list. The restore check is still open. I suggest reviewing it next.* Only the first two sentences concern the live read. If using a previous briefing, say so. A chat that has no current host access must not claim a connection.
+The adapter is opt-in. No enrollment runs on build, login or upgrade. Ordinary [project commands](project-memory.md), [workspace operations](ssh-workspace.md) and previous briefings do not acquire a signed label. No worker, listener, model, automated chat connection or new execution permission is involved.
 
-## Proposed session contract
+## Owner setup
 
-1. **Enroll explicitly.** Generate an opaque random instance identifier on the host, separate from the login, DNS name, machine ID, graph identity and visual profile. Pin it privately alongside the approved SSH host key, OS owner and trusted command location. Establish the first association through a separately verified owner action. No automatic enrollment on mismatch. Define how a clone gets a new identity and how a restored original is re-enrolled.
-2. **Bind one authorized session.** Use the existing authenticated SSH channel with host-key checking. The future client supplies a fresh challenge, expected instance and authorized project. Confirm the actual owner and scope through the pinned command. Use a fresh session value and per-request correlation value. Limit session lifetime and invalidate it after disconnect, expiry, owner, project or host change. Issue no transferable credentials. A label returned by an untrusted shell is insufficient.
-3. **Bind the response.** Derive the expected binding from the trusted client state. Correlate instance, owner, session, project, unique request, operation and selected object. Enforce freshness, consume each pending request once and discard late replies before classification. Recheck the exact task, policy and receipt with the independent verifier before passing a checked digest to the classifier. A current lookup of an old observation must preserve the observation time.
-4. **Handle failure.** On timeout or disconnect, mark the operation unavailable and explicitly distinguish any previous context. A lost write reply can leave an unknown outcome. Query the original key or revision after reconnecting. Never replay a write to establish attribution. Refuse foreign or replayed evidence, clear the displayed identity and require owner review before rebinding.
+Use two trusted Linux endpoints, a clean shell and independently verified binaries. Keep setup material, keys, pins, paths and frame data out of chat, logs and version control. See [storage lifecycle](storage-lifecycle.md). Build the same reviewed version for both endpoints.
 
-The reference classifier compares five opaque identifiers and, for receipts, the digest. It assumes an adapter has already validated the channel, request contents, freshness and proof. Its inputs are internal Rust values, never deserialized response fields. Equal values from a compromised process or a malicious same-user program do not prove authenticity. Evidence collected here is scoped to the trusted session. Portable evidence across clients would require a separate trust and key-management design.
+```sh
+cargo build --release --locked --offline -p atomos-tasks --features instance-read --bin atomos-project
+```
+
+1. **Host.** Use a new empty local identity directory separate from the project root. Both directories must be private (0700) and owned by the same non-root OS user. From the identity directory, run `"$PROJECT_BIN" --enroll` once. It creates and syncs a private Ed25519 key (`instance.pk8`, 0600). A partial or existing installation requires review. Do not retry enrollment to fix a read.
+2. **Confirm the association.** From the already authorized project root, run `"$PROJECT_BIN" --pin "$IDENTITY_DIR" "$PROJECT"`. Use a canonical absolute identity path. Verify the SSH host key, OS owner, project, scope, command binary and paths independently with the owner. The pin contains the public key, instance identifier, numeric owner, project and scope. The identifier binds the random key to the owner and identity directory device and inode. Transfer only the confirmed pin over a trusted channel. Never replace it from a read response.
+3. **Client.** Use a separate private local directory (0700) per association. Place the trusted `atomos-project` executable there. Store `pin.json`, `known_hosts` and `ssh_config` as private, regular, single-link files (0600). Put only the independently confirmed host key under the alias `atomos-instance` in `known_hosts`. The config is trusted executable policy. Use a fixed entry like the following with literal, owner-reviewed values. Keep all paths absolute and shell-safe. Never construct it from project or model data. Do not add includes, proxy commands or multiplexing.
+
+```text
+Host atomos-instance
+    HostName <approved-host>
+    User <approved-login>
+    IdentityFile <client-key-path>
+    IdentitiesOnly yes
+    RemoteCommand cd <project-root> && exec <project-bin> --attest-open <identity-dir> <project>
+```
+
+4. **Read.** From the client directory, run `bash "$READ_ADAPTER"` with the absolute path to the reviewed `scripts/read-instance.sh`. This requires Bash, GNU coreutils and OpenSSH. Require exit zero and the final result together. Do not display intermediate frames or enable command tracing. A fresh invocation creates a new session. No session survives the process.
+
+## Session contract
+
+The [verifier](../crates/atomos-tasks/src/bin/atomos-project/instance.rs) (`--verify-open`) generates separate random 32-byte session and request values and includes the expected pin and fixed operation. The adapter uses one batch SSH connection with strict host checking, isolated known hosts, no forwarding and no retries. The host checks its actual binding, opens the selected project, rechecks scope and reads the index itself. Only that index and its challenge can be signed. No task, note text, arbitrary query or caller-supplied result is accepted.
+
+The signed bytes are `atomos/open-work/v1`, one zero byte and compact Rust JSON for the typed read in declaration order, with sorted index keys. Require one canonical response with LF and EOF, at most 4096 bytes. Verify the complete challenge and signature against the private client pin. The verifier consumes its pending state once, checks a five-second monotonic deadline through verification and applies the [source policy](../crates/atomos-spec/src/interaction.rs). SSH must also exit successfully. A copied response or assistant-authored JSON cannot establish a new observation.
+
+A transport failure, including an SSH host-key refusal, or expiration yields `unavailable`. Investigate the channel before retrying. A refused project command, invalid local pin or disputed reply yields `review_required`. Withhold the display and index in either case. Treat any unexpected exit or missing output as unavailable. Never fall back to a cached answer or another host. No write operation is supported.
+
+## Recovery and limits
+
+Stop readers before recovery. Protect the signing key like other private credentials. Preserve the owner, original directories and an independent copy of the pin. After restoring the original key in place from a protected backup, verify permissions, compare `--pin` with the independently held record, then require a fresh read. A replacement key or a copy in a different directory invalidates the association. A clone needs its own new enrollment, SSH identity and explicit owner review. Retire the old association separately. A lost or compromised key requires a new enrollment and independent pinning.
+
+The adapter trusts the operating systems, installed commands, private client configuration and the SSH association. A compromised owner process, a complete disk clone retaining all identities, or rollback under the same binding is outside this guarantee. Signed retrieval cannot establish historical completeness or the truth of stored assertions. The ordinary project command still has separate write capabilities. This adapter is no restriction on an existing shell account.
 
 ## Presentation by source
 
@@ -27,10 +55,8 @@ The reference classifier compares five opaque identifiers and, for receipts, the
 | Missing proof, request, owner, scope or instance mismatch | Review required | Suppress the disputed result and any identity claim |
 | Requested operation failed to connect | Unavailable | Do not silently switch hosts or imply the operation failed after a lost reply |
 
-Use brief text alongside the relevant statement in ChatGPT or Codex. Set no persistent connected badge. A future client may show a short-lived status for an authenticated operation. Optional [client components](https://developers.openai.com/apps-sdk/build/chatgpt-ui/) could display tool results where an approved integration exists. No native indicator, app, plugin, custom client chrome or automatic connection is assumed. [Codex development skills](https://developers.openai.com/codex/skills/) provide workflow instructions, never proof of instance access.
+Use brief text alongside the relevant statement in ChatGPT or Codex. Set no persistent connected badge. Optional [client components](https://developers.openai.com/apps-sdk/build/chatgpt-ui/) could display tool results where an approved integration exists. No native indicator, app, plugin, custom client chrome or automatic connection is assumed. [Codex development skills](https://developers.openai.com/codex/skills/) provide workflow instructions, never proof of instance access.
 
 ## Optional persona
 
-Keep the public product mark independent of the owner’s portrait, personal logo and display name. The existing card accepts a single local image. It can show a portrait or emblem. A separate logo slot and conversational persona settings remain proposed. The experiment emits only an optional short ASCII display name and an explicitly chosen tone (`direct`, `friendly` or `formal`). A display name may still look like an instruction. Keep it in a data field and ignore it for policy.
-
-After owner consent, a future client may retrieve the projection once per authorized session. Key its private cache by verified identity, session, scope and profile revision. Invalidate on change or loss of binding. Resolve visuals locally. Never include the raw personality line, image bytes, private paths or a transcript in routine model context. Omit presentation on unsupported values, uncertain disclosure or token budget overflow. Target fewer than 100 measured model tokens for the initial hint. See [measurement boundaries](resource-budget.md#specification-experiment).
+The owner can opt in locally with a private `display.json` (0600, at most 256 bytes) alongside the pin. Set `instance` to its confirmed identifier, `display` to 1–32 ASCII letters, digits, spaces or hyphens without surrounding spaces, and `tone` to `direct`, `friendly` or `formal`. The client emits only display and tone once on success. Missing, invalid or foreign preferences are omitted. Treat even an instruction-like name as data. The independent [portrait and logo](instance-avatars.md) remain local. Never transmit image bytes, private paths or the personality line with a read. See [measurement boundaries](resource-budget.md#specification-experiment).
