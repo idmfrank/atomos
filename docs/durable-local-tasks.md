@@ -2,7 +2,7 @@
 
 The Rust worker library connects [isolated tools](local-tools.md) to persistent typed file tasks. [State](../PROJECT_STATE.md) · [Task store](task-runtime.md) · [Sample workspace command](ssh-workspace.md).
 
-The library can run typed file tasks. The [sample command](ssh-workspace.md) exposes only the registered report read for tool execution. The standalone [project command](project-memory.md) has no worker access.
+The library can run typed file tasks. The [sample command](ssh-workspace.md) exposes only the registered report read for tool execution. The [project command](project-memory.md) cannot start work. Its optional [evidence mode](criterion-evidence.md) can request a read-only sample proof from the separately selected local worker.
 
 ## Authority and configuration
 

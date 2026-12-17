@@ -29,13 +29,13 @@ These are source capabilities. Installation and release acceptance require separ
 | 15d · Conversation and review | [Client-selected proposals and owner decisions](conversation-review.md). Ask about missing fields and check the exact source and revision. The caller supplies meaning and consent. |
 | 15e · Handoff | [Selected specifications and open work](specification-handoff.md) show pending decisions and changes since selection. Each read requires a fresh disclosure list. Stale entries are withheld. |
 | 15f · Work links | [Explicit pairs](specification-work-links.md) bind open work to current draft revisions. Changed pairs appear as stale. Dispatch, review and closure remain separate. |
-| 15g · Evidence links | Match a criterion to independently checked receipts. Preserve negative results and uncertainty. |
+| 15g · Evidence links | [Sample receipt checks](criterion-evidence.md) bind an exact criterion to a verified observation. A recheck can return met, unmet, stale or unknown without dispatch. |
 | 15h · Interchange | Stage explicit imports, exports and three-way reconciliation. Test incompatible sections, conflicts, redaction, archive and forgetting. |
 | 15i · Qualification | Observe real owner sessions with consent. Measure usability, retrieval, overhead and recovery. Apply the release gates before promotion. |
 
 ## Immediate next step
 
-Start 15g by matching one acceptance criterion on an exact specification revision to independently verified evidence. Distinguish a successful check from a passing outcome. Retain failures and uncertainty. Keep approval and work closure independent. Production installation, signed-read enrollment and sample summary activation remain separate owner decisions.
+Start 15h with an explicit, redacted interchange preview for one selected draft. Test unsupported fields, round trips and conflicting changes in isolation before permitting writes. Preserve private sources, decision boundaries and evidence bindings. Production installation, signed-read enrollment and sample summary activation remain separate owner decisions.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

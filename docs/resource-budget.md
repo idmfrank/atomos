@@ -101,10 +101,12 @@ Run [scratch lifecycle checks](storage-lifecycle.md#working-development-helper) 
 Freeze separate `atomos-project` executables built with `local-tools` and `project-specs` from the reviewed baseline before changing the checkout. Set `ATOMOS_DRAFT_REFERENCE` to a reviewed draft build that supports specification handoff. Set `ATOMOS_PROJECT_REFERENCE` to the ordinary build without the feature. Use verified absolute executable paths outside the active release output. Use an isolated private development root and the [pinned developer setup](specifications.md#development-setup).
 
 ```sh
-cargo build --release --locked --offline -p atomos-tasks --features project-specs,instance-read --bin atomos-project
+cargo build --release --locked --offline -p atomos-tools --bin atomos-tools -p atomos-tasks --features project-specs,instance-read --bin atomos-project --bin atomos-workspace
+export ATOMOS_WORKSPACE_BIN_DIR="${CARGO_TARGET_DIR:-target}/release"
 export ATOMOS_PROJECT_BIN="${CARGO_TARGET_DIR:-target}/release/atomos-project"
 export ATOMOS_PROJECT_REFERENCE ATOMOS_DRAFT_REFERENCE
 python3 -I scripts/test-project-specs.py -v
+python3 -I scripts/test-criterion-evidence.py -v
 python3 -I scripts/test-project.py
 python3 -I scripts/test-instance.py
 AMG_SAMPLES=100 AMG_RECOVERY=1 bash scripts/benchmark-amg.sh 1000 10000 100000
@@ -131,6 +133,8 @@ One operation uses two short-lived Rust processes plus the SSH adapter. Frames a
 A [specification handoff](specification-handoff.md) saves up to four draft and four open work revisions, six total. It checks the full summary against the frame before writing. Disclosure admits at most 64 distinct revision numbers per read. Keep the trusted client's private indexes out of the conversation. To measure a new session, time complete command invocations after warm-up against an unchanged disposable project. Include pending and reviewed drafts and open work. Check expected output, database bytes, error count, response size and median and tail latency. Report token counts only with a named tokenizer.
 
 [Work links](specification-work-links.md) use one graph assertion per pair, bounded to 32 current and stale relationships combined. The private index fits one 4096-byte reply. Check exact output and unchanged database bytes for both one pair and a full index. Use the same warm-up and timing procedure as for the handoff.
+
+[Evidence](criterion-evidence.md) uses at most 32 links per project including stale entries. Each record fits 1024 bytes. A link or recheck sends one local proof request with a nonblocking connect and write, a three-second response deadline and a 1024-byte reply limit. No retry, external call or new task occurs. Measure repeated complete rechecks after warm-up on an isolated worker. Require identical outcomes, unchanged project bytes and no added dispatches.
 
 ## Specification experiment
 

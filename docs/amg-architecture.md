@@ -24,6 +24,10 @@ The logical export includes retained history and sequence values. Recovery rebui
 
 [Work links](specification-work-links.md) occupy a dedicated `spec-work-links` subject. Each unique pair uses a predicate derived from the work and draft revisions and a canonical JSON value containing those two numbers. A link has its own assertion revision. The project lock protects endpoint checks through insertion. Graph writes compare generation and absence or the exact link revision. Reads resolve both indexes and check open state. Forgetting an endpoint leaves a stale numeric reference until explicit unlink. Backup and recovery validate link structure and preserve stale references.
 
+## Criterion evidence
+
+Each [sample evidence link](criterion-evidence.md) is an immutable assertion under `criterion-evidence`. The predicate hashes the canonical record with a version prefix. The value binds a draft revision and digest of the scoped, versioned document to a worker proof. That proof includes a digest of the private source identifiers, task ID, times, verifier, receipt binding and fixed observations. Neither the original key nor the draft text is copied. A changed draft leaves a stale reference. Forgetting a draft does not withdraw its separate evidence record. Reconcile these links and backups independently. Logical recovery checks structure and current document bindings offline. Only an explicit worker recheck confirms a result.
+
 ## Session selection
 
 The optional [specification handoff](specification-handoff.md) stores only draft and open work revision numbers in `spec-handoff` under `selection`. Saving and clearing compare generation and selection revision. The read intersects those references with the caller's disclosure list before reporting changes. A later decision can be shown for the same draft. Editing or forgetting a draft leaves an unresolved number until the owner replaces or clears the selection. Recovery validates the selection and retains its revision baseline.

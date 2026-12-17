@@ -1,6 +1,6 @@
 # Project memory and session handoff
 
-Use `atomos-project` to keep a few selected facts across authorized sessions. The command runs once over an existing owner connection. It has no worker, listener, schedule, inference or transcript import. Use the [sample workspace](ssh-workspace.md#project-memory) for assessments tied to verified task receipts.
+Use `atomos-project` to keep a few selected facts across authorized sessions. The command runs once over an existing owner connection. It has no worker, listener, schedule, inference or transcript import. Use the [sample workspace](ssh-workspace.md#project-memory) for assessments tied to verified task receipts. Only the optional [criterion command](criterion-evidence.md) contacts the separately configured local worker for proof.
 
 For one enrolled project the optional [instance adapter](instance-interaction.md) signs the open-work index. It cannot attest the handoff or item descriptions. Keep checking selected records and current external evidence separately.
 

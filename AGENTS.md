@@ -22,6 +22,8 @@ For an optional [specification handoff](docs/specification-handoff.md), save, re
 
 For [work links](docs/specification-work-links.md), confirm the owner intends the exact current open work and draft revisions in the same scope before creating a pair. Require explicit direction to unlink. Recheck the private index after conflicts or lost replies. Never retarget stale pairs, infer acceptance or close work from a link.
 
+For [criterion evidence](docs/criterion-evidence.md), verify the intended project, exact criterion and separately authorized sample workspace. Use only the original private key and trusted pin. Require explicit owner direction for links and withdrawal. Recheck the worker proof before stating a current outcome. Report stale or unknown without guessing, replacing a receipt or initiating work. Never reinterpret free text as a supported criterion.
+
 ## Development location
 
 Use the approved remote development checkout for builds, tests, benchmarks and Git work. Run tests directly in an isolated checkout. Never register the deployment host as a workflow runner or run unreviewed contributions there. Reserve manual GitHub Actions for isolated privileged deployment checks for mounts and capabilities. Keep Cargo builds and tests off the control client, including its local Linux environments, unless the owner explicitly requests them. Keep SSH profiles, addresses, paths, capacity limits and credentials private and outside the repository. Use the connected GitHub account for publication when remote push authentication is unavailable; do not copy credentials to obtain it. Development checkout and release installation must remain separate.

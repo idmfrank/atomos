@@ -33,6 +33,7 @@ Use a fixed trusted command and directory on the remote side. Pass one JSON obje
 | `run` | Submit the [reviewed procedure](#reusable-procedure) with its required selector. |
 | `status` | Retrieve the saved task summary. A missing key returns `{"state":"missing"}`. |
 | `result` | Return status plus the two allowed report fields only after verified completion. |
+| `report_proof` | Recheck a completed direct or procedure sample by original scope and key for [criterion evidence](criterion-evidence.md). Return private versioned proof metadata, counts and failure flag. No new dispatch or raw receipt. |
 | `cancel` | Request cancellation by key. Already completed effects and uncertainty are preserved. |
 
 After a disconnect, send only `op` (`status` or `result`), `scope` and `key`. No lookup creates a task. If the command exits unsuccessfully, check readiness and query the original key. Do not invent a replacement key or automatically replay a submission. An interrupted task needs separate reconciliation. This command has no resume operation.
