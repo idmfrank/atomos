@@ -1,6 +1,6 @@
 # Offline provider feasibility
 
-**Proceed with the interface prototype using synthetic events. Keep live inference disabled.** Local history, attribution, pause and recovery can be designed now. No reviewed route establishes both the remaining application allowance and safe unattended resumption. Do not show a fabricated percentage or reset countdown.
+**Keep live inference disabled.** The [project replay](project-provider.md) exercises attribution, pauses and recovery in local history using synthetic events. No reviewed route establishes both the remaining application allowance and safe unattended resumption. Do not show a fabricated percentage or reset countdown.
 
 This evaluation covers the [provider proposal](../openspec/changes/design-project-conversation/specs/provider-access/spec.md). It uses public documentation, source inspection and an [offline experiment](../scripts/test-provider-access.py). It does not sign in, query usage, start Codex or send a prompt. Existing account records, holds, approval limits and recovery procedures stay independent.
 

@@ -62,7 +62,7 @@ cargo build --locked --offline -p atomos-tasks --features git-projects --bin ato
 ATOMOS_PROJECTS_BIN="${CARGO_TARGET_DIR:-target}/debug/atomos-projects" python3 -I scripts/test-git-projects.py
 ```
 
-The [catalog](git-projects.md) limits non-conversation requests to 4 KiB and replies to 8 KiB. All requests have a five-second stdin deadline. Labels use 1–64 UTF-8 bytes. Each Git child has a two-second wait budget. The catalog has 32 slots including pending intents and a 4 MiB SQLite page limit. Require at least 16 MiB free before initialization and admission of new writes. Allow additional space for journals, repositories and backups. Enforce independent quotas and verify stopped recovery before storing real work. Run existing project tests separately to protect the unbound path.
+The [catalog](git-projects.md) limits catalog requests other than conversation and replay to 4 KiB and replies to 8 KiB. All requests have a five-second stdin deadline. Labels use 1–64 UTF-8 bytes. Each Git child has a two-second wait budget. The catalog has 32 slots including pending intents and a 4 MiB SQLite page limit. Require at least 16 MiB free before initialization and admission of new writes. Allow additional space for journals, repositories and backups. Enforce independent quotas and verify stopped recovery before storing real work. Run existing project tests separately to protect the unbound path.
 
 ## Conversation checks
 
@@ -229,6 +229,20 @@ The service test reports 30 synthetic process cancellation samples, verifies ter
 ## Browser prototype
 
 Use [the preview instructions](../prototype/README.md) and run `node --test prototype/model.test.js` locally. No dependencies or hosted jobs are needed. The page uses local static files only. Messages are bounded individually to 1,000 characters in the composer. Project count and conversation length are uncapped in this disposable demo. It redraws the selected history on interaction. Keep trials short and reset the tab between runs. Production paging, storage budgets and long-history performance still need qualification.
+
+## Project provider checks
+
+Use the [Git project prerequisites](#git-project-checks) and disposable stores on the development host. This feature also enables the local catalog and reuses the existing stream decoder.
+
+```sh
+cargo build --locked --offline -p atomos-tasks --features provider-replay --bin atomos-projects
+export ATOMOS_PROJECTS_BIN="$(realpath "${CARGO_TARGET_DIR:-target}/debug/atomos-projects")"
+python3 -I scripts/test-project-replay.py
+python3 -I scripts/test-project-history.py
+python3 -I scripts/test-git-projects.py
+```
+
+[Replay](project-provider.md) shares the 64 KiB conversation frame limits. Only one current owner revision of up to 2,048 UTF-8 bytes enters a preview. The fixture accepts up to 32 turns per catalog, including at most two simulated OpenAI admissions and one outstanding OpenAI hold at a time. These test limits have no relationship to plan quotas or billed tokens. A successful settlement releases only the hold. Reply bodies use the existing message limits. All rows fit under the same database page ceiling or the write fails. Keep the [separate experiment](#provider-access-experiment) as a regression for usage recovery and session replacement.
 
 ## Provider access experiment
 

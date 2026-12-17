@@ -86,6 +86,7 @@ dependencies = [
 name = "atomos-tasks"
 version = "0.1.0"
 dependencies = [
+ "atomos-core",
  "atomos-memory",
  "atomos-spec",
  "atomos-tools",

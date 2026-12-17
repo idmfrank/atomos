@@ -64,7 +64,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 19 · Local conversation.** The [opt-in command](project-history.md) keeps one history per verified project. Independent readers can recover a lost reply, navigate earlier entries and see later corrections. Keep the data private until browser authorization and recovery checks pass.
 
-**Next · Step 20, first provider adapter.** Start offline with OpenAI and a deterministic replacement. Test minimized disclosure, attribution, cancellation, provider session loss and usage limits against the local history. Keep live requests behind the [qualification gates](provider-feasibility.md#before-a-live-integration).
+**Step 20 · Offline provider adapter.** The [project replay](project-provider.md) uses one reviewed message revision with a fixed OpenAI stream or deterministic substitute. It persists synthetic holds and suppresses stale or cancelled replies. Keep live requests behind the [qualification gates](provider-feasibility.md#before-a-live-integration).
+
+**Next · Step 21, conversational OpenSpec changes.** Connect a selected project message to an explicit draft. Review its exact revision, published fields and Git base. Round-trip an authorized change in a disposable repository and refuse stale bases or private content. Keep publication separate from execution.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

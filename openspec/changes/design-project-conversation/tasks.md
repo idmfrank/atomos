@@ -25,7 +25,8 @@ These work items describe the proposed capability. Completing the design does no
 
 ## 3. Reasoning and execution
 
-- [ ] 3.1 Test attribution, disclosure, cancellation and provider replacement with forced session loss. Confirm a proposal cannot cause a direct effect.
+- [x] 3.1 [Test adapter replacement](../../../docs/project-provider.md) across fresh processes. Exercise scoped disclosure, cancellation, attribution, revocation and shared simulated holds. Refuse tool streams and prevent proposals from causing effects.
+- [ ] 3.1.1 Before live access, verify independent identity, allowance and settlement evidence, actual provider compatibility and confinement. Obtain separate approval for any live qualification.
 - [ ] 3.2 Round-trip a reviewed OpenSpec change in a disposable repository and reject stale bases, private fields and unsupported changes.
 - [ ] 3.3 Verify unattended repository and host operations, zero routine prompts, one pending decision per uncovered effect, revocation, cancellation, restart and independent progress.
 - [ ] 3.4 Exhaust a simulated shared allowance with concurrent projects. Check paused, unknown, cancelled and recovered cases with zero duplicate dispatches and no paid fallback.
