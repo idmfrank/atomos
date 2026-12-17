@@ -64,6 +64,9 @@ Use the same envelope for every request. Replace the example generation with the
 | `save_spec_handoff` | `generation`, `specifications`, `work` | Save selected revision numbers. Include the current selection `revision` for replacement. |
 | `spec_handoff` | `revision`, `disclose` | [Briefing](specification-handoff.md) restricted to current selected entries permitted on this read |
 | `clear_spec_handoff` | `generation`, `revision` | Forget only the specification selection and its history |
+| `work_links` | None | Private index of current revision pairs and stale link IDs |
+| `link_work` | `generation`, `work`, `specification` | [Bind open work](specification-work-links.md) to a draft. Each endpoint requires `scope`, `key` and `revision`. |
+| `unlink_work` | `generation`, `revision` | Remove only the relationship at this link revision |
 
 Version 1 stores one [validated draft](specifications.md#offline-draft-experiment) and a nonblank source reference of up to 80 UTF-8 bytes without control characters. The complete encoded document, including version, source and escaping, must fit 1024 bytes. A project supports 32 current drafts. The key inside the draft identifies the record. Renaming is not an update. Note, work and decision keys are independent.
 
@@ -71,7 +74,7 @@ Read `list` first and fetch only the selected item. The graph insertion generati
 
 The separate [owner decision command](conversation-review.md#exact-owner-review) records one approval or rejection for an exact saved revision. An edit requires a new review. Once reviews are enabled, use a review-aware release for writes, forgetting and recovery. Earlier draft-only commands cannot maintain dependent review records.
 
-Use a handoff-aware command for backup and recovery after saving a selection. During restore, recheck both handoffs independently and renew disclosure before reading selected content.
+Use a command that understands all saved selections and work links for backup and recovery. Reconcile the link index with the restored draft and work lists. During restore, recheck both handoffs independently and renew disclosure before reading selected content.
 
 ## Stopped recovery
 

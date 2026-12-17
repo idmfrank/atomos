@@ -98,7 +98,7 @@ Run [scratch lifecycle checks](storage-lifecycle.md#working-development-helper) 
 
 ## Draft and recovery checks
 
-Freeze separate `atomos-project` executables built with `local-tools` and `project-specs` from the reviewed baseline before changing the checkout. Set `ATOMOS_DRAFT_REFERENCE` to the draft-aware build and use the ordinary build for `ATOMOS_PROJECT_REFERENCE`. Set `ATOMOS_PROJECT_REFERENCE` to its verified absolute executable path outside the active release output. Use an isolated private development root and the [pinned developer setup](specifications.md#development-setup).
+Freeze separate `atomos-project` executables built with `local-tools` and `project-specs` from the reviewed baseline before changing the checkout. Set `ATOMOS_DRAFT_REFERENCE` to a reviewed draft build that supports specification handoff. Set `ATOMOS_PROJECT_REFERENCE` to the ordinary build without the feature. Use verified absolute executable paths outside the active release output. Use an isolated private development root and the [pinned developer setup](specifications.md#development-setup).
 
 ```sh
 cargo build --release --locked --offline -p atomos-tasks --features project-specs,instance-read --bin atomos-project
@@ -129,6 +129,8 @@ The [fixture](../scripts/test-instance.py) uses a closed SSH proxy for connectio
 One operation uses two short-lived Rust processes plus the SSH adapter. Frames are bounded to 4096 bytes, with a five-second verifier deadline, a five-second channel timeout and a one-second kill grace. Compare a release open index with the same project and revisions through a local signed exchange. Measure warm samples separately from transport and report errors, median, p95 and projection sizes privately. Do not infer network latency or model savings from a local fixture.
 
 A [specification handoff](specification-handoff.md) saves up to four draft and four open work revisions, six total. It checks the full summary against the frame before writing. Disclosure admits at most 64 distinct revision numbers per read. Keep the trusted client's private indexes out of the conversation. To measure a new session, time complete command invocations after warm-up against an unchanged disposable project. Include pending and reviewed drafts and open work. Check expected output, database bytes, error count, response size and median and tail latency. Report token counts only with a named tokenizer.
+
+[Work links](specification-work-links.md) use one graph assertion per pair, bounded to 32 current and stale relationships combined. The private index fits one 4096-byte reply. Check exact output and unchanged database bytes for both one pair and a full index. Use the same warm-up and timing procedure as for the handoff.
 
 ## Specification experiment
 

@@ -3,6 +3,8 @@
 mod conversation;
 #[path = "spec_handoff.rs"]
 mod handoff;
+#[path = "work_links.rs"]
+mod links;
 #[path = "review.rs"]
 mod review;
 use super::{check, space, Locked, Result};
@@ -21,6 +23,16 @@ const SUBJECT: &str = "specifications";
 pub(super) enum Action {
     Status {},
     List {},
+    WorkLinks {},
+    LinkWork {
+        generation: i64,
+        work: links::Endpoint,
+        specification: links::Endpoint,
+    },
+    UnlinkWork {
+        generation: i64,
+        revision: i64,
+    },
     SpecHandoffStatus {},
     SpecHandoff {
         revision: i64,
@@ -105,11 +117,27 @@ fn index(reader: &SqliteReader, generation: i64) -> Result<Option<BTreeMap<Strin
     Ok(Some(items))
 }
 
+fn revision_keys(
+    reader: &SqliteReader,
+    subject: &str,
+    generation: i64,
+) -> Result<BTreeMap<i64, String>> {
+    match reader.field_index(subject) {
+        Err(Error::Missing) => Ok(BTreeMap::new()),
+        value => {
+            let (seq, items) = value?;
+            check(seq == generation)?;
+            Ok(items.into_iter().map(|(key, id)| (id, key)).collect())
+        }
+    }
+}
+
 pub(super) fn validate_index(reader: &SqliteReader) -> Result<()> {
     let generation = reader.field_index(crate::SUBJECT)?.0;
     index(reader, generation)?;
     review::validate(reader, generation)?;
     handoff::validate(reader, generation)?;
+    links::validate(reader, generation)?;
     Ok(())
 }
 
@@ -126,6 +154,22 @@ pub(super) fn apply(
         Action::List {} => Ok(
             json!({"generation":generation,"items":index(&reader,generation)?.unwrap_or_default()}),
         ),
+        Action::WorkLinks {} => links::list(&reader, generation),
+        Action::LinkWork {
+            generation: after,
+            work,
+            specification,
+        } => {
+            check(generation == after)?;
+            links::create(locked, reader, generation, work, specification)
+        }
+        Action::UnlinkWork {
+            generation: after,
+            revision,
+        } => {
+            check(generation == after)?;
+            links::remove(locked, reader, generation, revision)
+        }
         Action::SpecHandoffStatus {} => handoff::status(&reader, generation),
         Action::SpecHandoff { revision, disclose } => {
             handoff::show(&reader, generation, revision, &disclose)
