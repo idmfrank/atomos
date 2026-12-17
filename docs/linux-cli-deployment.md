@@ -22,9 +22,11 @@ Use the [storage lifecycle policy](storage-lifecycle.md) when retiring developme
 
 ## Recovery before specification writes
 
+The opt-in [stable launcher](project-specifications.md#stable-launcher) keeps a private selection outside release directories. Its [logical recovery procedure](project-specifications.md#stopped-recovery) restores only a missing project under its original root. Use owner-reconciled backups and preserve interrupted stages for private review.
+
 The [project fixture](../scripts/test-project.py) stops each synthetic writer before copying. It checks refusal of an identical store under another root and recovery of unchanged bytes, scope, handoff and open work under the original private root. It does not cover a lost root, old snapshots after deletion, host replacement or production power loss. Preserve the existing root and owner binding. Do not copy databases into a replacement path or bypass checks.
 
-Before adding private specification writes, prove a stable launcher and define an owner-reviewed recovery procedure for missing bindings, rollback, conflicting revisions and deleted records. Treat a new instance identifier or SSH key as a separate enrollment decision. Keep OpenSpec, its package tree, generated development instructions and draft examples out of service releases. No extra daemon or startup override is required.
+Before enabling draft writes on an installation, test the launcher with a disposable selection and review the recovery procedure with the owner. Stop on missing bindings, conflicting revisions or unresolved deletions. Treat a new instance identifier or SSH key as a separate enrollment decision. Keep OpenSpec, its package tree, generated development instructions and draft examples out of service releases. No extra daemon or startup override is required.
 
 ## Development and release
 

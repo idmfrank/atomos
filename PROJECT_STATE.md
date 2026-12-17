@@ -23,7 +23,7 @@ The [README](README.md) includes the project mark and a captioned 30-second samp
 
 ## Specification foundation
 
-[Engineering specifications](docs/specifications.md) use the pinned OpenSpec CLI and project-scoped Codex integration. Four public contracts cover project continuity, the sample workspace, local display cards and instance binding. The [Rust experiment](crates/atomos-spec/src/lib.rs) builds a bounded draft preview and an exact review target. Private specification storage, conversational extraction, approval records, work and evidence links and general import remain proposed.
+[Engineering specifications](docs/specifications.md) use the pinned OpenSpec CLI and project-scoped Codex integration. Five public contracts cover project continuity, private drafts, the sample workspace, local display cards and instance binding. The opt-in [project specification command](docs/project-specifications.md) binds a stable selection, supports stopped logical recovery and stores bounded, versioned drafts under a separate graph subject. It checks generation and revision, supports forgetting and preserves the existing schema. Conversation extraction, approval records, work and evidence links and general import remain proposed.
 
 The optional [instance read](docs/instance-interaction.md) links the source policy into `atomos-project` under `instance-read`. Explicit enrollment, an independently pinned SSH channel and a one-use signed challenge support only the open-work index. The default build, graph schema, task registry and worker remain unchanged. Other operations have no such binding. Enrollment and installation remain separate owner decisions.
 
@@ -31,7 +31,7 @@ The [scratch helper](docs/storage-lifecycle.md) scopes temporary OpenSpec test d
 
 ## Candidate validation
 
-The [reviewed baseline](https://github.com/idmfrank/atomos/commit/1ab2e5cddef353d5f89b40d88b28fb5ae3e5b19c) includes the specification foundation. [Instance fixtures](scripts/test-instance.py) exercise enrollment, in-place recovery, replacement, crossed requests, signature checks, timeout, bounded display and transport failures. The [validation guide](docs/resource-budget.md#instance-read-checks) separates development evidence from release qualification. No live inference, hosted job or production enrollment is part of this change.
+The [reviewed baseline](https://github.com/idmfrank/atomos/commit/2828c8fe0a664a744866a3750f61a59248852cea) includes the optional signed index. [Draft fixtures](scripts/test-project-specs.py) compare with a frozen earlier project binary, including release rollback, selection refusal, restored deletion, concurrent edits and SQL abort. The [validation guide](docs/resource-budget.md#draft-and-recovery-checks) covers graph recovery and limits. Original-root continuity and an independently trusted, reconciled backup are required. Host replacement and power-loss qualification remain open. No production write, hosted job, enrollment or live inference is included.
 
 ## Operations and remaining gates
 

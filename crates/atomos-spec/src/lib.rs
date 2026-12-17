@@ -1,4 +1,4 @@
-//! Offline contract experiments. No store, transport, permission or execution interface.
+//! Bounded draft and attribution contracts. No store, transport or execution interface.
 #![forbid(unsafe_code)]
 
 pub mod interaction;
@@ -29,7 +29,31 @@ struct Fields {
     then: String,
 }
 
+#[derive(Serialize)]
+#[serde(transparent)]
 pub struct Draft(Fields);
+
+// Require a named object even when embedded inside a larger project request.
+// Deserialize directly into Fields so duplicate keys cannot be silently merged.
+impl<'de> Deserialize<'de> for Draft {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Object;
+        impl<'de> serde::de::Visitor<'de> for Object {
+            type Value = Draft;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("draft object")
+            }
+
+            fn visit_map<M: serde::de::MapAccess<'de>>(self, map: M) -> Result<Draft, M::Error> {
+                let fields =
+                    Fields::deserialize(serde::de::value::MapAccessDeserializer::new(map))?;
+                Draft::validate(fields).map_err(|_| serde::de::Error::custom("invalid draft"))
+            }
+        }
+        deserializer.deserialize_map(Object)
+    }
+}
 
 /// Trusted caller's snapshot. None means insertion into a missing key.
 /// The project generation also covers deletion followed by recreation.
@@ -66,6 +90,14 @@ impl Draft {
             return Err(Refusal::Format);
         }
         let fields: Fields = serde_json::from_slice(input).map_err(|_| Refusal::Format)?;
+        Self::validate(fields)
+    }
+
+    pub fn key(&self) -> &str {
+        &self.0.key
+    }
+
+    fn validate(fields: Fields) -> Result<Self, Refusal> {
         let k = fields.key.as_bytes();
         if !(1..=32).contains(&k.len())
             || !k[0].is_ascii_lowercase()

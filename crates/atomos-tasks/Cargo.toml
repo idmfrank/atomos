@@ -16,8 +16,10 @@ rustix = { version = "=1.1.6", features = ["fs", "process", "net", "event"], opt
 
 ring = { version = "=0.17.14", optional = true }
 atomos-spec = { path = "../atomos-spec", optional = true }
+sha2 = { version = "=0.10.9", optional = true }
 
 [features]
+project-specs = ["local-tools", "dep:sha2", "dep:atomos-spec"]
 instance-read = ["local-tools", "dep:ring", "dep:atomos-spec"]
 local-tools = ["dep:atomos-memory", "dep:atomos-tools", "dep:serde", "dep:serde_json", "dep:rustix"]
 local-tools-tests = ["local-tools"]

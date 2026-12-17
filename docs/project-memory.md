@@ -6,7 +6,7 @@ For one enrolled project the optional [instance adapter](instance-interaction.md
 
 ## Project intent and specifications
 
-A note can describe a goal. A decision can explain a choice. A work item can track a follow-up. None is an approved specification or a worker receipt. Do not encode an entire specification into a note, infer permission from its text or copy a private project into the public OpenSpec tree. The [native draft experiment](specifications.md) is separate from this command.
+A note can describe a goal. A decision can explain a choice. A work item can track a follow-up. None is an approved specification or a worker receipt. Do not encode an entire specification into a note, infer permission from its text or copy a private project into the public OpenSpec tree. The optional [private draft command](project-specifications.md) uses a dedicated graph subject and requires a stable selection. A draft is never included in the handoff or the signed open-work index.
 
 When resuming, state whether the session opened the project or is relying on [saved context](instance-interaction.md). A future specification selection must resolve current revisions and disclose stale selections independently of the existing work list.
 
@@ -168,4 +168,4 @@ The briefing is private owner data. A next action is a suggestion for discussion
 - Project names and keys start with a lowercase ASCII letter and use only lowercase ASCII letters, digits, underscores or hyphens, up to 32 bytes. Text must be nonblank, free of control characters and at most 1024 UTF-8 bytes.
 - Input and output are each bounded to 4096 bytes. Close input within five seconds. One command at a time holds a nonblocking lock on the root. See [storage limits](resource-budget.md).
 - On a refusal, disconnect or missing response, reopen and inspect the index or the relevant record list before acting. Recall the selected key if needed. Never retry a write blindly or substitute another project. A changed revision requires a fresh decision.
-- A missing, incomplete or mismatched project must be investigated privately. Preserve the directory and any journal. Do not reinitialize, rename, move or replace a live store. Moving a project to a different root can invalidate the binding. Restoring a stale snapshot can restore forgotten data and old revisions. Automated migration and backup reconciliation are outside this command.
+- A missing, incomplete or mismatched project must be investigated privately. Preserve the directory and any journal. Do not reinitialize, rename, move or replace a live store. Moving a project to a different root can invalidate the binding. Restoring a stale snapshot can restore forgotten data and old revisions. For an owner-approved stopped recovery see [logical restore](project-specifications.md#stopped-recovery). Automated migration and backup reconciliation remain outside this command.

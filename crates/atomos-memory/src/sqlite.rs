@@ -150,6 +150,11 @@ impl SqliteMemory {
         self.write_fact(s, p, None, value, Some(after))
     }
 
+    /// An edit based on a project snapshot requires both version checks in the write transaction.
+    pub fn correct_after(&mut self, s: &str, p: &str, after: i64, revision: i64, value: Value) -> Result<Fact> {
+        self.write_fact(s, p, Some(revision), value, Some(after))
+    }
+
     fn write_fact(&mut self, subject: &str, predicate: &str, expected: Option<i64>, value: Value, after: Option<i64>) -> Result<Fact> {
         key(subject)?; key(predicate)?;
         if let Value::Text(s) = &value { text(s,1024)?; }
@@ -192,14 +197,22 @@ fn generation(conn: &Connection) -> Result<i64> {
 impl SqliteMemory {
     /// Check the caller's revision in the same transaction that deletes its history.
     pub fn forget_revision(&mut self, s: &str, p: &str, revision: i64) -> Result<usize> {
-        self.delete_fact(s, p, Some(revision))
+        self.delete_fact(s, p, Some(revision), None)
     }
 
-    fn delete_fact(&mut self, s: &str, p: &str, expected: Option<i64>) -> Result<usize> {
+    /// Require the selected project generation as well as the current revision.
+    pub fn forget_after(&mut self, s: &str, p: &str, after: i64, revision: i64) -> Result<usize> {
+        self.delete_fact(s, p, Some(revision), Some(after))
+    }
+
+    fn delete_fact(&mut self, s: &str, p: &str, expected: Option<i64>, after: Option<i64>) -> Result<usize> {
         key(p)?;
         let o=&self.identity.owner_scope;
         let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let sid=entity_id(&tx,o,s)?;
+        if let Some(seq) = after {
+            if generation(&tx)? != seq { return Err(Error::Conflict); }
+        }
         if let Some(revision) = expected {
             if current(&tx, o, sid, p)?.map(|f| f.revision) != Some(revision) {
                 return Err(Error::Conflict);
@@ -230,7 +243,7 @@ impl MemoryStore for SqliteMemory {
         current(&self.conn,o,entity_id(&self.conn,o,s)?,p)
     }
     fn forget(&mut self,s:&str,p:&str) -> Result<usize> {
-        self.delete_fact(s, p, None)
+        self.delete_fact(s, p, None, None)
     }
     fn history(&self,s:&str,p:&str) -> Result<Retrieval> {
         key(p)?;
