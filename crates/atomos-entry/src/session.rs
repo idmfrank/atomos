@@ -1,0 +1,299 @@
+use super::{hostname, Error};
+use std::{
+    collections::VecDeque,
+    process::Stdio,
+    time::{Duration, Instant},
+};
+use subtle::ConstantTimeEq;
+use tokio::{io::AsyncWriteExt, process::Command};
+use zeroize::Zeroizing;
+
+const IDLE: Duration = Duration::from_secs(30 * 60);
+const LIFETIME: Duration = Duration::from_secs(8 * 3600);
+const WINDOW: Duration = Duration::from_secs(60);
+const COOKIE: &str = "__Host-atomos";
+const HELPER: &str = "/usr/libexec/atomos-entry-pam";
+
+#[derive(Default)]
+pub(super) struct Request<'a> {
+    pub ready: bool,
+    pub length: usize,
+    login: bool,
+    logout: bool,
+    project: Option<&'a str>,
+    user: Option<&'a str>,
+    cookie: Option<&'a str>,
+    csrf: Option<&'a str>,
+}
+
+impl<'a> Request<'a> {
+    pub fn parse(bytes: &'a [u8], host: &str) -> Result<Self, Error> {
+        if bytes.windows(2).any(|w| w[1] == b'\n' && w[0] != b'\r') {
+            return Err(Error::Denied);
+        }
+        let mut headers = [httparse::EMPTY_HEADER; 32];
+        let mut request = httparse::Request::new(&mut headers);
+        if request.parse(bytes) != Ok(httparse::Status::Complete(bytes.len())) {
+            return Err(Error::Denied);
+        }
+        let mut r = Self::default();
+        match bytes.split(|b| *b == b'\r').next() {
+            Some(b"GET /ready HTTP/1.1") => r.ready = true,
+            Some(b"POST /login HTTP/1.1") => r.login = true,
+            Some(b"GET /session HTTP/1.1") => (),
+            Some(b"POST /logout HTTP/1.1") => r.logout = true,
+            _ => return Err(Error::Denied),
+        }
+        let mut authority = None;
+        let mut origin = None;
+        let mut length = None;
+        let mut content_type = None;
+        let mut cookies = None;
+        for header in request.headers.iter() {
+            let slot = match header.name.to_ascii_lowercase().as_str() {
+                "host" => &mut authority,
+                "origin" => &mut origin,
+                "content-length" => &mut length,
+                "content-type" => &mut content_type,
+                "cookie" => &mut cookies,
+                "x-atomos-project" => &mut r.project,
+                "x-atomos-user" => &mut r.user,
+                "x-atomos-csrf" => &mut r.csrf,
+                "transfer-encoding" | "content-encoding" | "expect" | "upgrade" => {
+                    return Err(Error::Denied)
+                }
+                _ => continue,
+            };
+            let value = std::str::from_utf8(header.value).map_err(|_| Error::Denied)?;
+            if slot.replace(value).is_some() {
+                return Err(Error::Denied);
+            }
+        }
+        if authority != Some(host) && authority != Some(&format!("{host}:443")) {
+            return Err(Error::Denied);
+        }
+        if origin.is_some_and(|v| hostname(v) != Ok(host))
+            || ((r.login || r.logout) && origin.is_none())
+        {
+            return Err(Error::Denied);
+        }
+        if r.login {
+            let raw = length.ok_or(Error::Denied)?;
+            r.length = raw.parse().map_err(|_| Error::Denied)?;
+            if !(1..=512).contains(&r.length)
+                || raw != r.length.to_string()
+                || content_type != Some("application/octet-stream")
+            {
+                return Err(Error::Denied);
+            }
+        } else if length.is_some() && !(r.logout && length == Some("0")) {
+            return Err(Error::Denied);
+        }
+        if !r.ready {
+            for pair in cookies.unwrap_or("").split(';') {
+                if let Some((COOKIE, value)) = pair.trim().split_once('=') {
+                    if r.cookie.replace(value).is_some() {
+                        return Err(Error::Denied);
+                    }
+                }
+            }
+        }
+        Ok(r)
+    }
+}
+
+struct Session {
+    id: Zeroizing<String>,
+    csrf: Zeroizing<String>,
+    created: Instant,
+    last: Instant,
+}
+
+fn token() -> Result<Zeroizing<String>, Error> {
+    use std::fmt::Write;
+    let mut random = Zeroizing::new([0u8; 32]);
+    getrandom::fill(&mut *random).map_err(|_| Error::Denied)?;
+    let mut out = Zeroizing::new(String::with_capacity(64));
+    for byte in random.iter() {
+        write!(out, "{byte:02x}").map_err(|_| Error::Denied)?;
+    }
+    Ok(out)
+}
+
+fn matches(secret: &str, input: Option<&str>) -> bool {
+    input.is_some_and(|s| bool::from(secret.as_bytes().ct_eq(s.as_bytes())))
+}
+
+fn response(code: &str, body: &str, cookie: Option<&str>) -> Zeroizing<Vec<u8>> {
+    use std::io::Write;
+    let mut out = Zeroizing::new(Vec::with_capacity(512));
+    write!(out,"HTTP/1.1 {code}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n",body.len()).unwrap();
+    if let Some(value) = cookie {
+        let expiry = if value.is_empty() { "; Max-Age=0" } else { "" };
+        write!(
+            out,
+            "Set-Cookie: {COOKIE}={value}; Path=/; Secure; HttpOnly; SameSite=Strict{expiry}\r\n"
+        )
+        .unwrap();
+    }
+    write!(out, "\r\n{body}").unwrap();
+    out
+}
+
+pub(super) struct Sessions {
+    owner: String,
+    project: String,
+    current: Option<Session>,
+    attempts: VecDeque<Instant>,
+    #[cfg(test)]
+    pub synthetic: bool,
+}
+
+impl Sessions {
+    pub fn new(owner: &str, project: &str) -> Result<Self, Error> {
+        for id in [owner, project] {
+            if !(1..=64).contains(&id.len())
+                || !id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+            {
+                return Err(Error::Denied);
+            }
+        }
+        Ok(Self {
+            owner: owner.into(),
+            project: project.into(),
+            current: None,
+            attempts: VecDeque::new(),
+            #[cfg(test)]
+            synthetic: false,
+        })
+    }
+
+    fn admit(&mut self, now: Instant) -> bool {
+        self.attempts.retain(|t| now.duration_since(*t) < WINDOW);
+        if self.attempts.len() >= 5 {
+            return false;
+        }
+        self.attempts.push_back(now);
+        true
+    }
+
+    async fn authenticate(&self, password: &[u8]) -> bool {
+        #[cfg(test)]
+        if self.synthetic {
+            return password == b"sample secret";
+        }
+        pam(&self.owner, password).await.unwrap_or(false)
+    }
+
+    pub async fn handle(
+        &mut self,
+        req: &Request<'_>,
+        password: &[u8],
+    ) -> Result<Zeroizing<Vec<u8>>, Error> {
+        let denied = || response("403 Forbidden", "", None);
+        if req.project != Some(self.project.as_str()) {
+            return Ok(denied());
+        }
+        if req.login {
+            if !self.admit(Instant::now())
+                || req.user != Some(self.owner.as_str())
+                || password.is_empty()
+                || password.contains(&0)
+                || !self.authenticate(password).await
+            {
+                return Ok(denied());
+            }
+            let id = token()?;
+            let csrf = token()?;
+            let reply = response("200 OK", &csrf, Some(&id));
+            let now = Instant::now();
+            self.current = Some(Session {
+                id,
+                csrf,
+                created: now,
+                last: now,
+            });
+            return Ok(reply);
+        }
+        let now = Instant::now();
+        let Some(session) = self.current.as_mut() else {
+            return Ok(denied());
+        };
+        if now.duration_since(session.created) >= LIFETIME
+            || now.duration_since(session.last) >= IDLE
+        {
+            self.current = None;
+            return Ok(denied());
+        }
+        if !matches(&session.id, req.cookie) {
+            return Ok(denied());
+        }
+        if req.logout {
+            if !matches(&session.csrf, req.csrf) {
+                return Ok(denied());
+            }
+            self.current = None;
+            return Ok(response("200 OK", "", Some("")));
+        }
+        session.last = now;
+        Ok(response("200 OK", &session.csrf, None))
+    }
+}
+
+async fn pam(owner: &str, password: &[u8]) -> std::io::Result<bool> {
+    let mut child = Command::new(HELPER)
+        .env_clear()
+        .current_dir("/")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()?;
+    let mut pipe = child.stdin.take().ok_or(std::io::ErrorKind::BrokenPipe)?;
+    pipe.write_all(owner.as_bytes()).await?;
+    pipe.write_all(b"\n").await?;
+    pipe.write_all(password).await?;
+    drop(pipe);
+    Ok(child.wait().await?.success())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn login_window_is_bounded_even_at_the_boundary() {
+        let mut s = Sessions::new("owner", "project").unwrap();
+        let now = Instant::now();
+        for _ in 0..5 {
+            assert!(s.admit(now));
+        }
+        assert!(!s.admit(now + WINDOW - Duration::from_millis(1)));
+        assert!(s.admit(now + WINDOW));
+        assert_eq!(s.attempts.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn idle_and_absolute_expiry_revoke_even_a_correct_cookie() {
+        let mut s = Sessions::new("owner", "project").unwrap();
+        let req = Request {
+            project: Some("project"),
+            cookie: Some("current"),
+            ..Request::default()
+        };
+        for (age, idle) in [(IDLE, IDLE), (LIFETIME, Duration::ZERO)] {
+            let now = Instant::now();
+            s.current = Some(Session {
+                id: Zeroizing::new("current".into()),
+                csrf: token().unwrap(),
+                created: now - age,
+                last: now - idle,
+            });
+            let response = s.handle(&req, b"").await.unwrap();
+            assert!(response.starts_with(b"HTTP/1.1 403"));
+            assert!(s.current.is_none());
+        }
+    }
+}

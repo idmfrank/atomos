@@ -326,3 +326,153 @@ async fn another_valid_certificate_name_is_not_the_selected_origin() {
     let (result, ()) = tokio::join!(entry.serve_one(), request);
     assert_eq!(result, Err(Error::Denied));
 }
+
+const LOGIN:&str="POST /login HTTP/1.1\r\nHost: entry.example.invalid\r\nOrigin: https://entry.example.invalid\r\nX-AtomOS-User: fixture\r\nX-AtomOS-Project: alpha\r\nContent-Type: application/octet-stream\r\nContent-Length: 13\r\n\r\nsample secret";
+
+fn sessions() -> (Entry, TlsConnector) {
+    let (mut e, client) = isolated();
+    e.lan.ip = Ipv4Addr::LOCALHOST.into();
+    e.enable_owner_sessions("fixture", "alpha").unwrap();
+    e.sessions.as_mut().unwrap().synthetic = true;
+    (e, client)
+}
+
+async fn exchange(
+    e: &mut Entry,
+    client: &TlsConnector,
+    request: &str,
+) -> (Result<(), Error>, String) {
+    let addr = e.socket.local_addr().unwrap();
+    let peer = async {
+        let tcp = TcpStream::connect(addr).await.unwrap();
+        let mut tls = client.connect(HOST.try_into().unwrap(), tcp).await.unwrap();
+        let (head, body) = request.split_once("\r\n\r\n").unwrap();
+        tls.write_all(format!("{head}\r\n\r\n").as_bytes())
+            .await
+            .unwrap();
+        if !body.is_empty() {
+            let _ = tls.write_all(body.as_bytes()).await;
+        }
+        let mut reply = String::new();
+        let _ = tls.read_to_string(&mut reply).await;
+        reply
+    };
+    tokio::join!(e.serve_one(), peer)
+}
+
+async fn ok(e: &mut Entry, client: &TlsConnector, request: &str) -> String {
+    let (result, reply) = exchange(e, client, request).await;
+    result.unwrap();
+    assert!(reply.starts_with("HTTP/1.1 200 OK\r\n"));
+    assert!(reply.contains("Cache-Control: no-store\r\n"));
+    assert!(!reply.contains("sample secret"));
+    reply
+}
+
+async fn forbidden(e: &mut Entry, client: &TlsConnector, request: &str) {
+    let (result, reply) = exchange(e, client, request).await;
+    result.unwrap();
+    assert!(reply.starts_with("HTTP/1.1 403 Forbidden\r\n"));
+    assert!(reply.ends_with("\r\n\r\n") && !reply.contains("Set-Cookie"));
+}
+
+async fn login(e: &mut Entry, c: &TlsConnector) -> (String, String) {
+    let reply = ok(e, c, LOGIN).await;
+    let (head, csrf) = reply.split_once("\r\n\r\n").unwrap();
+    let cookie = head.split("Set-Cookie: __Host-atomos=").nth(1).unwrap();
+    let key = cookie
+        .strip_suffix("; Path=/; Secure; HttpOnly; SameSite=Strict")
+        .unwrap();
+    assert_eq!(key.len(), 64);
+    assert_eq!(csrf.len(), 64);
+    assert_ne!(key, csrf);
+    (key.into(), csrf.into())
+}
+
+fn status(key: &str) -> String {
+    format!("GET /session HTTP/1.1\r\nHost: {HOST}\r\nX-AtomOS-Project: alpha\r\nCookie: __Host-atomos={key}\r\n\r\n")
+}
+
+fn logout(key: &str, csrf: &str) -> String {
+    format!("POST /logout HTTP/1.1\r\nHost: {HOST}\r\nOrigin: https://{HOST}\r\nX-AtomOS-Project: alpha\r\nX-AtomOS-CSRF: {csrf}\r\nCookie: __Host-atomos={key}\r\nContent-Length: 0\r\n\r\n")
+}
+
+#[tokio::test]
+async fn sessions_require_explicit_configuration_and_survive_new_connections_only() {
+    let (mut e, c) = sessions();
+    let (key, csrf) = login(&mut e, &c).await;
+    assert!(ok(&mut e, &c, &status(&key)).await.ends_with(&csrf));
+    e.disable_owner_sessions();
+    for request in [status(&key), LOGIN.into()] {
+        assert_eq!(
+            exchange(&mut e, &c, &request).await,
+            (Err(Error::Denied), String::new())
+        );
+    }
+    ok(&mut e, &c, std::str::from_utf8(REQUEST).unwrap()).await;
+    let (mut restarted, client) = sessions();
+    forbidden(&mut restarted, &client, &status(&key)).await;
+    assert!(restarted.enable_owner_sessions("fixture", "").is_err());
+    assert!(restarted.sessions.is_none());
+}
+
+#[tokio::test]
+async fn session_rotation_logout_and_project_isolation() {
+    let (mut e, c) = sessions();
+    forbidden(&mut e, &c, &status("forged")).await;
+    let (first, old) = login(&mut e, &c).await;
+    let (key, csrf) = login(&mut e, &c).await;
+    assert_ne!(key, first);
+    assert_ne!(csrf, old);
+    forbidden(&mut e, &c, &status(&first)).await;
+    forbidden(&mut e, &c, &status(&key).replace("alpha", "beta")).await;
+    forbidden(&mut e, &c, &logout(&key, &old)).await;
+    forbidden(&mut e, &c, &logout(&key, &csrf).replace("alpha", "beta")).await;
+    assert!(ok(&mut e, &c, &status(&key)).await.ends_with(&csrf));
+    assert!(ok(&mut e, &c, &logout(&key, &csrf))
+        .await
+        .contains("SameSite=Strict; Max-Age=0"));
+    forbidden(&mut e, &c, &status(&key)).await;
+    forbidden(&mut e, &c, &logout(&key, &csrf)).await;
+}
+
+#[tokio::test]
+async fn bad_credentials_and_throttling_never_create_a_session() {
+    let (mut e, c) = sessions();
+    forbidden(&mut e, &c, &LOGIN.replace("fixture", "other")).await;
+    for _ in 0..4 {
+        forbidden(&mut e, &c, &LOGIN.replace("sample", "failed")).await;
+    }
+    forbidden(&mut e, &c, LOGIN).await;
+}
+
+#[tokio::test]
+async fn reject_ambiguous_or_cross_origin_requests_before_effects() {
+    let (mut e, c) = sessions();
+    let (key, csrf) = login(&mut e, &c).await;
+    for bad in [
+        LOGIN.replace("https://entry", "https://other"),
+        LOGIN.replace("Origin:", "Other:"),
+        LOGIN.replace("Content-Length: 13", "Content-Length: 513"),
+        LOGIN.replace(
+            "Content-Length: 13",
+            "Content-Length: 13\r\nContent-Length: 13",
+        ),
+        LOGIN.replace("application/octet-stream", "text/plain"),
+        LOGIN.replace(
+            "X-AtomOS-User:",
+            "Transfer-Encoding: chunked\r\nX-AtomOS-User:",
+        ),
+        logout(&key, &csrf).replace("Origin:", "Missing:"),
+        logout(&key, &csrf).replace("https://entry", "https://foreign"),
+        logout(&key, &csrf).replace("Cookie:", "X-AtomOS-CSRF: x\r\nCookie:"),
+        status(&key).replace("Cookie:", "Cookie: unrelated=yes\r\nCookie:"),
+        status(&key).replace(&key, &format!("{key}; __Host-atomos=x")),
+    ] {
+        assert_eq!(
+            exchange(&mut e, &c, &bad).await,
+            (Err(Error::Denied), String::new())
+        );
+    }
+    assert!(ok(&mut e, &c, &status(&key)).await.ends_with(&csrf));
+}

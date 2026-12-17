@@ -38,6 +38,18 @@ AtomOS SHALL authenticate the OS owner, scope requests and event streams to the 
 - **WHEN** a session expires or the owner logs out after a task was accepted
 - **THEN** its requests and streams lose access while accepted work retains its independent task authority
 
+#### Scenario: Local account invalid
+- **WHEN** login names another owner, fails password or account checks, or the OS policy changes the authenticated identity
+- **THEN** no new session is issued and the browser receives no account details
+
+#### Scenario: Reconnect or replace
+- **WHEN** the owner reconnects with the current cookie for the configured project
+- **THEN** the entry can confirm the session without dispatch, and a new successful login invalidates the previous cookie and anti-forgery proof
+
+#### Scenario: Browser access ends
+- **WHEN** a valid logout succeeds, an idle or absolute limit is reached, the scope is replaced or the entry restarts
+- **THEN** the prior session cannot access the project and the entry sends no cancellation to a worker
+
 #### Scenario: A client attempts a foreign mutation
 - **WHEN** a request has a foreign origin, invalid anti-forgery proof or a project identifier outside the current grant
 - **THEN** no data is disclosed, no task is admitted and no decision is consumed

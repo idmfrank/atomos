@@ -6,8 +6,11 @@ rust-version = "1.95"
 publish = false
 
 [dependencies]
+getrandom = "=0.4.3"
+subtle = "=2.6.1"
+zeroize = "=1.9.2"
 httparse = "=1.10.1"
-tokio = { version = "=1.54.1", features = ["net", "time", "io-util"] }
+tokio = { version = "=1.54.1", features = ["net", "time", "io-util", "process"] }
 tokio-rustls = { version = "=0.26.4", default-features = false, features = ["ring"] }
 
 [dev-dependencies]

@@ -4,7 +4,7 @@
 
 ## Isolated HTTPS entry
 
-[atomos-entry](../crates/atomos-entry/src/lib.rs) is a standalone Rust library. It depends on transport and parsing libraries only. A trusted caller owns its listener and supplies configuration explicitly. No startup path in the CLI or worker links it to a running service. The only protocol result is [entry readiness](linux-cli-deployment.md#isolated-readiness). Keep sessions, worker supervision and deployment separate.
+[atomos-entry](../crates/atomos-entry/src/lib.rs) is a standalone Rust library. It owns transient browser sessions and calls one fixed, non-setuid [PAM helper](../crates/atomos-entry/pam/main.c) only for explicitly enabled login. A trusted caller owns its listener and supplies configuration explicitly. No startup path in the CLI or worker links it to a running service. The default protocol is [entry readiness](linux-cli-deployment.md#isolated-readiness). [Owner sessions](linux-cli-deployment.md#owner-sessions) add a scoped access check. Discarding this library's state revokes browser access without sending any command to the worker.
 
 ## Proposed project workspace
 
