@@ -147,15 +147,22 @@ impl SqliteMemory {
 
     /// Reject a delayed create even when its previous fact has since been forgotten.
     pub fn remember_after(&mut self, s: &str, p: &str, after: i64, value: Value) -> Result<Fact> {
-        self.write_fact(s, p, None, value, Some(after))
+        self.write_fact(s, p, None, value, Some(after), None)
     }
 
     /// An edit based on a project snapshot requires both version checks in the write transaction.
     pub fn correct_after(&mut self, s: &str, p: &str, after: i64, revision: i64, value: Value) -> Result<Fact> {
-        self.write_fact(s, p, Some(revision), value, Some(after))
+        self.write_fact(s, p, Some(revision), value, Some(after), None)
     }
 
-    fn write_fact(&mut self, subject: &str, predicate: &str, expected: Option<i64>, value: Value, after: Option<i64>) -> Result<Fact> {
+    /// Write a same-key dependent assertion only while its entire basis remains current.
+    /// Checking the sequence alone cannot detect an intervening deletion.
+    pub fn record_against(&mut self, subject: &str, expected: Option<i64>, after: i64, basis: &Fact, value: Value) -> Result<Fact> {
+        if subject == basis.subject { return Err(Error::Conflict); }
+        self.write_fact(subject, &basis.predicate, expected, value, Some(after), Some(basis))
+    }
+
+    fn write_fact(&mut self, subject: &str, predicate: &str, expected: Option<i64>, value: Value, after: Option<i64>, basis: Option<&Fact>) -> Result<Fact> {
         key(subject)?; key(predicate)?;
         if let Value::Text(s) = &value { text(s,1024)?; }
         let owner = &self.identity.owner_scope;
@@ -163,6 +170,12 @@ impl SqliteMemory {
         let sid = entity_id(&tx,owner,subject)?;
         if let Some(seq) = after {
             if generation(&tx)? != seq { return Err(Error::Conflict); }
+        }
+        if let Some(fact) = basis {
+            let parent = entity_id(&tx, owner, &fact.subject)?;
+            if current(&tx, owner, parent, predicate)?.as_ref() != Some(fact) {
+                return Err(Error::Conflict);
+            }
         }
         let old = current(&tx,owner,sid,predicate)?;
         if old.as_ref().map(|f| f.revision) != expected { return Err(Error::Conflict); }
@@ -197,15 +210,22 @@ fn generation(conn: &Connection) -> Result<i64> {
 impl SqliteMemory {
     /// Check the caller's revision in the same transaction that deletes its history.
     pub fn forget_revision(&mut self, s: &str, p: &str, revision: i64) -> Result<usize> {
-        self.delete_fact(s, p, Some(revision), None)
+        self.delete_fact(s, p, Some(revision), None, None)
     }
 
     /// Require the selected project generation as well as the current revision.
     pub fn forget_after(&mut self, s: &str, p: &str, after: i64, revision: i64) -> Result<usize> {
-        self.delete_fact(s, p, Some(revision), Some(after))
+        self.delete_fact(s, p, Some(revision), Some(after), None)
     }
 
-    fn delete_fact(&mut self, s: &str, p: &str, expected: Option<i64>, after: Option<i64>) -> Result<usize> {
+    /// Remove the dependent history in the same transaction. Count parent revisions only.
+    pub fn forget_pair_after(&mut self, s: &str, dependent: &str, p: &str, after: i64, revision: i64) -> Result<usize> {
+        key(dependent)?;
+        if s == dependent { return Err(Error::Conflict); }
+        self.delete_fact(s, p, Some(revision), Some(after), Some(dependent))
+    }
+
+    fn delete_fact(&mut self, s: &str, p: &str, expected: Option<i64>, after: Option<i64>, dependent: Option<&str>) -> Result<usize> {
         key(p)?;
         let o=&self.identity.owner_scope;
         let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -217,6 +237,10 @@ impl SqliteMemory {
             if current(&tx, o, sid, p)?.map(|f| f.revision) != Some(revision) {
                 return Err(Error::Conflict);
             }
+        }
+        if let Some(child) = dependent {
+            tx.execute("DELETE FROM assertion WHERE owner_scope=?1 AND predicate=?2 AND subject_id=(
+                SELECT id FROM entity WHERE owner_scope=?1 AND entity_key=?3)", params![o,p,child])?;
         }
         let n=tx.execute("DELETE FROM assertion WHERE owner_scope=?1 AND subject_id=?2 AND predicate=?3",params![o,sid,p])?;
         // Schema v3 trigger cleans only sources associated with deleted assertions.
@@ -235,15 +259,15 @@ impl MemoryStore for SqliteMemory {
         if n != 1 { return Err(Error::Conflict); }
         Ok(())
     }
-    fn remember(&mut self, s:&str, p:&str, v:Value) -> Result<Fact> { self.write_fact(s,p,None,v,None) }
-    fn correct(&mut self, s:&str,p:&str,expected:i64,v:Value) -> Result<Fact> { self.write_fact(s,p,Some(expected),v,None) }
+    fn remember(&mut self, s:&str, p:&str, v:Value) -> Result<Fact> { self.write_fact(s,p,None,v,None,None) }
+    fn correct(&mut self, s:&str,p:&str,expected:i64,v:Value) -> Result<Fact> { self.write_fact(s,p,Some(expected),v,None,None) }
     fn recall(&self, s:&str,p:&str) -> Result<Option<Fact>> {
         key(p)?;
         let o=&self.identity.owner_scope;
         current(&self.conn,o,entity_id(&self.conn,o,s)?,p)
     }
     fn forget(&mut self,s:&str,p:&str) -> Result<usize> {
-        self.delete_fact(s, p, None, None)
+        self.delete_fact(s, p, None, None, None)
     }
     fn history(&self,s:&str,p:&str) -> Result<Retrieval> {
         key(p)?;

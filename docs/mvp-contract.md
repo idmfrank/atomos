@@ -118,6 +118,6 @@ For A11 and A13, test loss of connection, a reused request, a foreign instance w
 
 ## Next implementation
 
-The [project command](project-memory.md) supports notes, sourced decisions, explicit work transitions and a selective [handoff](project-memory.md#session-handoff). It cannot start a task. [Private drafts](project-specifications.md) support explicit saves and same-root recovery. The [next increment](agent-roadmap.md#immediate-next-step) addresses conversation and owner review. No draft is approved automatically.
+The [project command](project-memory.md) supports notes, sourced decisions, explicit work transitions and a selective [handoff](project-memory.md#session-handoff). It cannot start a task. [Private drafts](project-specifications.md) support explicit saves and same-root recovery. [Conversation review](conversation-review.md) records explicit owner decisions with reasons. The [next increment](agent-roadmap.md#immediate-next-step) addresses selective handoff of current specification revisions. No draft is approved automatically.
 
 The [reviewed summary improvement](ssh-workspace.md#learning-from-a-verified-outcome) exercises part of A08 and A09. Automatic ingestion, retention enforcement and backup reconciliation still need separate qualification. The sample checks exercise A10. Deployment pressure, last logout and boot recovery need evidence for each release. Preserve existing stores and all outstanding accounting.

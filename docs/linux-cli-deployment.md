@@ -22,7 +22,7 @@ Use the [storage lifecycle policy](storage-lifecycle.md) when retiring developme
 
 ## Recovery before specification writes
 
-The opt-in [stable launcher](project-specifications.md#stable-launcher) keeps a private selection outside release directories. Its [logical recovery procedure](project-specifications.md#stopped-recovery) restores only a missing project under its original root. Use owner-reconciled backups and preserve interrupted stages for private review.
+The opt-in [stable launcher](project-specifications.md#stable-launcher) keeps a private selection outside release directories. Its [logical recovery procedure](project-specifications.md#stopped-recovery) restores only a missing project under its original root. Use owner-reconciled backups and preserve interrupted stages for private review. After [owner decisions](conversation-review.md) are adopted, retain a review-aware rollback release. Disable mutations if only an older binary is available. Keep the decision command separate from the ordinary launcher.
 
 The [project fixture](../scripts/test-project.py) stops each synthetic writer before copying. It checks refusal of an identical store under another root and recovery of unchanged bytes, scope, handoff and open work under the original private root. It does not cover a lost root, old snapshots after deletion, host replacement or production power loss. Preserve the existing root and owner binding. Do not copy databases into a replacement path or bypass checks.
 

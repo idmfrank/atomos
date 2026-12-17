@@ -1,8 +1,13 @@
-//! Current private drafts only. No approval, dispatch or transcript ingestion.
+//! Private drafts and explicit owner decisions. No dispatch or transcript ingestion.
+#[path = "conversation.rs"]
+mod conversation;
+#[path = "review.rs"]
+mod review;
 use super::{check, space, Locked, Result};
 use crate::receipt;
 use atomos_memory::{Error, Fact, MemoryReader, MemoryStore, SqliteReader, Value as Stored};
 use atomos_spec::{Draft, MAX_RECORD};
+pub(super) use review::record;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -14,6 +19,12 @@ const SUBJECT: &str = "specifications";
 pub(super) enum Action {
     Status {},
     List {},
+    Propose {
+        intent: Box<conversation::Intent>,
+    },
+    Review {
+        key: String,
+    },
     Get {
         key: String,
     },
@@ -78,7 +89,9 @@ fn index(reader: &SqliteReader, generation: i64) -> Result<Option<BTreeMap<Strin
 }
 
 pub(super) fn validate_index(reader: &SqliteReader) -> Result<()> {
-    index(reader, reader.field_index(crate::SUBJECT)?.0)?;
+    let generation = reader.field_index(crate::SUBJECT)?.0;
+    index(reader, generation)?;
+    review::validate(reader, generation)?;
     Ok(())
 }
 
@@ -95,6 +108,8 @@ pub(super) fn apply(
         Action::List {} => Ok(
             json!({"generation":generation,"items":index(&reader,generation)?.unwrap_or_default()}),
         ),
+        Action::Propose { intent } => conversation::propose(&reader, generation, *intent),
+        Action::Review { key } => review::show(&reader, generation, &key),
         Action::Get { key } => {
             let (fact, document) = read(&reader, &key)?;
             let mut data = receipt(&fact);
@@ -142,9 +157,13 @@ pub(super) fn apply(
         } => {
             check(after == generation && read(&reader, &key)?.0.revision == revision)?;
             drop(reader);
-            let removed = locked
-                .writer()?
-                .forget_after(SUBJECT, &key, after, revision)?;
+            let removed = locked.writer()?.forget_pair_after(
+                SUBJECT,
+                review::SUBJECT,
+                &key,
+                after,
+                revision,
+            )?;
             Ok(json!({"removed_revisions":removed}))
         }
     }

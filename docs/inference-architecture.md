@@ -6,7 +6,7 @@ The [project command](project-memory.md) and [sample workspace](ssh-workspace.md
 
 ## Specification context
 
-The [draft preview](specifications.md#offline-draft-experiment) consumes only explicit structured fields. The experiment performs no conversation extraction, credential lookup or model request. Future extraction belongs in an authorized interactive session. Present a small proposal and explicit unknowns. Retrieve only selected scoped revisions and source freshness. Never replay a transcript to establish identity.
+The [draft preview](specifications.md#offline-draft-experiment) consumes only explicit structured fields. The experiment performs no conversation extraction, credential lookup or model request. In [conversation review](conversation-review.md), ChatGPT or Codex selects one intent in the authorized interactive session. The host only checks the proposed fields and can split a single explicit acceptance sentence. No local model or background transcript reader is needed. Present a small proposal and explicit unknowns. Retrieve only selected scoped revisions and source freshness. Never replay a transcript to establish identity.
 
 A [presentation hint](instance-interaction.md#optional-persona) is optional data for one session. Keep visual assets local. Tag model proposals independently of any retrieved host evidence. A saved requirement never alters admission, usage reservations, approval limits or the paused qualification state.
 
