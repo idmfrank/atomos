@@ -37,6 +37,8 @@ The new interpreter receives scope, disclosure choices and, for the full check, 
 
 For the proposed [single conversation](../openspec/changes/design-project-conversation/design.md), repeat the return journey from a fresh client in the same project. Check whether the owner can explain why the choice matters and what changes with each option. Score that separately from retrieving the right records. Keep any observations private.
 
+The [workspace release checks](workspace-release.md#release-checks) extend this journey with private browser entry, migration and unattended execution. Count routine access prompts separately from project decisions. Verify progress with no client connected, including a blocked outside effect and an independent authorized task.
+
 ## Release gaps
 
 | Gate | Evidence still required |

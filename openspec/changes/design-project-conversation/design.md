@@ -57,13 +57,19 @@ Owner policy can authorize repository operations including commits, pushes and m
 
 Evaluate effective destinations and subprocess effects, including hooks, submodules, CI triggers and downloaded dependencies. An action outside standing authority waits for approval bound to its exact effect. Reject attempts to change the enforcement mechanism. A repository checkout and a scheduled time confer no administrative authority.
 
+### Keep the session separate from accepted work
+
+Use the [workspace release contract](../../../docs/workspace-release.md) for the effective scope of repository and host work. Apply the same checks to scheduled and immediate actions. The browser can submit and observe but has no worker lease to keep alive. Reconnect to the saved task by identity. A logout revokes interactive access. Revoking a task grant or cancelling has a separate effect.
+
+Use the [private entry checks](../../../docs/linux-cli-deployment.md#private-browser-entry) and [admission budget](../../../docs/resource-budget.md#workspace-admission). Keep the listener disabled until separately configured. Fail independently of the worker if the private address, access policy or trusted certificate is unavailable.
+
 ## Risks / Trade-offs
 
 A single history can be noisy. Group progress by task and collapse detail while retaining searchable entries. Durable history expands privacy and recovery obligations. Test deletion and restore before retaining real conversations. A provider may lack usable quota signals or a safe execution mode. In that case keep that capability unavailable and preserve local operation.
 
 ## Migration Plan
 
-Deliver behind disabled features with disposable stores first. Test recovery and rollback before enabling persistence. Roll back by stopping new intake, reconciling outstanding work and disabling the new entry point. Preserve data for a compatible reader. Never pass a newer store to an older writer or silently import external chats.
+Follow the [staged migration and rollback procedure](../../../docs/linux-cli-deployment.md#workspace-migration-and-rollback). Deliver behind disabled features with disposable stores first. Test recovery and rollback before enabling persistence. Roll back by stopping new intake, reconciling outstanding work and disabling the new entry point. Preserve data for a compatible reader. Never pass a newer store to an older writer or silently import external chats.
 
 ## Open Questions
 

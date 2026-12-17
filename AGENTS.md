@@ -14,6 +14,8 @@ Routine authorized local actions should not repeatedly prompt. External effects 
 
 Treat the [project conversation proposal](openspec/changes/design-project-conversation/proposal.md) as a future design. It grants no authority to collect transcripts, change projects, enable providers, expose a listener or expand worker access. Preserve existing commands and release gates. Keep proposed scenarios separate from baseline specs until the matching behavior is implemented and independently reviewed. When retiring the proposal, reconcile references to its artifacts.
 
+Follow the [workspace release contract](docs/workspace-release.md) for future implementation. Accepted work must outlive the browser. Enforce the assigned repository and host scope without per-step permission prompts, including on schedules. Hold an uncovered outside effect once, allow independent work and never infer a grant from silence. Keep deployment origins, certificates and network details private. The design does not change present execution or publication permissions.
+
 ## Specifications and attribution
 
 For engineering behavior changes, consult the relevant [baseline requirements](docs/specifications.md#baseline-evidence) and check the implementation and evidence. Use the reviewed [project launcher and lock](docs/specifications.md#development-setup). Keep generated project skills local. Review proposals, deltas, removals and acceptance scenarios before applying changes. Update the affected public specs and documentation with the behavior. Run strict validation after specification changes. Do not commit change archives, generated client instructions, private paths or raw CLI JSON.

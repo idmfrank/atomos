@@ -4,11 +4,11 @@ Release requirements. [Roadmap](agent-roadmap.md) · [State](../PROJECT_STATE.md
 
 ## Proposed workspace and release scope
 
-The [workspace design](../openspec/changes/design-project-conversation/design.md) adds a future browser journey and a provider wait condition. The requirements below remain the current release criteria. A conversation is separate from a bounded task record. The design grants no standing permission, changes no deployed task states and waives none of A01–A13. Reconcile additional acceptance and migration requirements before enabling the workspace.
+The [workspace design](../openspec/changes/design-project-conversation/design.md) adds a future browser journey and a provider wait condition. The requirements below remain the current release criteria. A conversation is separate from a bounded task record. The design grants no standing permission, changes no deployed task states and waives none of A01–A13. The [workspace release contract](workspace-release.md#release-checks) adds required checks for private access, unattended work, migration and recovery before workspace activation. It does not broaden the current sample registry.
 
 ## Outcome and scope
 
-One owner asks for work in ChatGPT or Codex. An authorized session connects through SSH as needed. A supervised Linux worker owns durable execution and verification. A later session can recover scoped results and project knowledge without replaying the conversation. Established procedures operate independently of chat and inference. Novel decisions wait for the owner.
+One owner asks for work in ChatGPT or Codex. An authorized session connects through SSH as needed. A supervised Linux worker owns durable execution and verification. In the proposed browser workspace, assignment covers in-scope work even after logout. Separate any needed product choice from a request for outside access. A later session can recover scoped results and project knowledge without replaying the conversation. Established procedures operate independently of chat and inference. Novel decisions wait for the owner.
 
 Start with one owner, one active task and bounded pending work. No dedicated application server, resident model, ambient collection, service administration or automatic provider access is required. Keep the existing CLI for maintenance and recovery.
 
@@ -33,7 +33,7 @@ A current owner goal and standing local policy cover their designated local step
 
 Check outbound requests, package downloads, pushes, remote mounts and subprocess effects. The existing authorized SSH transport is permitted. Limit replies to evidence approved for this conversation. Access to local data alone does not authorize disclosure.
 
-For an unapproved external operation, persist a `waiting_approval` state before any external dispatch. Present destination, operation/effect, data fields or bounded payload preview, reason, cost exposure, expiry and requested use count. Never include credentials in the preview. Approval binds the action and payload digest, policy version and limits; changing them invalidates the approval. Denial/expiry does not dispatch. Consume one-use approval durably with action intent so restart cannot reuse it. A reviewed standing policy can permit a bounded class of repeated requests without repeated prompts; no general network or inference standing grant exists by default.
+For an unapproved external operation, persist a `waiting_approval` state before any external dispatch. Present destination, operation/effect, data fields or bounded payload preview, reason, cost exposure, expiry and requested use count. Never include credentials in the preview. Approval binds the action and payload digest, policy version and limits; changing them invalidates the approval. Denial/expiry does not dispatch. Consume one-use approval durably with action intent so restart cannot reuse it. A reviewed standing policy can permit a bounded class of repeated requests without repeated prompts; no general network or inference standing grant exists by default. In the proposed workspace, the verified repository binding covers assigned Git operations on that exact destination. Recheck effective scope, never prompt again for an already covered step and deduplicate pending outside requests across sessions.
 
 No model or tool output can approve its own action. Separate execution privilege from network/disclosure authority. An unrestricted root shell capable of bypassing the boundary is a failed acceptance result. Protect SSH, the service control plane, credential storage and recovery from accidental self-disable; report a blocked local plan rather than creating routine local approval prompts. Credentials and private memory are not exportable merely because the agent has local access.
 
@@ -71,7 +71,7 @@ These are proposed implementation defaults, not current measurements. Changes re
 | Resource pressure | Preserve control-plane/SSH responsiveness; throttle/pause learning and refuse new work before exhausting reserved memory/disk. Do not allocate all RAM to a model. Deployment CPU/RAM limits require measured calibration. |
 | Idle behavior | No remote inference; no periodic local model calls without useful queued work |
 
-The supervised worker must recover after reboot and report truthful readiness. Preserve an independent stop and recovery path over SSH. Allow inspection and cancellation through the bounded command. Test identity and project isolation before enabling writes. No new network listener is needed.
+The supervised worker must recover after reboot and report truthful readiness. Preserve an independent stop and recovery path over SSH. Allow inspection and cancellation through the bounded command. Test identity and project isolation before enabling writes. The existing SSH release requires no new listener. The proposed private browser has [separate activation gates](linux-cli-deployment.md#private-browser-entry).
 
 ## Acceptance gates
 

@@ -15,6 +15,7 @@ Propose a private browser workspace with one continuous conversation per Git-bou
 - `project-conversation` binds a project to Git, keeps one local history and connects conversation to reviewed OpenSpec changes.
 - `provider-access` defines replaceable AI sessions, limited disclosure and a recoverable pause on usage exhaustion.
 - `project-authority` separates repository work, host administration and outside effects for interactive and scheduled tasks.
+- `workspace-access` requires a private authenticated HTTPS origin, session isolation and safe migration.
 
 ### Modified Capabilities
 
