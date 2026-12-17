@@ -1,6 +1,6 @@
 # Can another session pick up the project?
 
-**Hold the release.** A fresh client can exercise the project commands in a disposable workspace. Real conversation quality, the independent transport check and the full [acceptance gates](mvp-contract.md#acceptance-gates) still need evidence. Keep the existing installation and authority unchanged.
+**Hold the release.** A fresh client can exercise the project commands in a disposable workspace. Broader usability evaluation, the independent transport check and the full [acceptance gates](mvp-contract.md#acceptance-gates) still need evidence. Keep the existing installation and authority unchanged.
 
 An owner might ask, “What needs my decision, what's still open, and did the export meet its target?” The answer requires three kinds of evidence.
 
@@ -34,6 +34,8 @@ The new interpreter receives scope, disclosure choices and, for the full check, 
 3. In a new conversation without the first transcript or answer key, authorize the project and request a summary in the owner's words. Use the trusted client for private references. Check each answer against the frozen expectations before offering hints. Ask the owner whether the next action is clear.
 4. Count required decisions separately from repeated questions, corrections, missing and incorrect facts, extra lookups and time to a usable answer. Record whether the owner had to retell the request. Keep only agreed aggregate observations privately. Exclude transcripts, keys and raw replies. Stop on unintended disclosure, unauthorized effects or false completion.
 5. Reconcile the trial and account for its disposable data using the [storage lifecycle](storage-lifecycle.md). Review any omissions or friction with the owner before extending access. One successful journey cannot qualify the broader workload.
+
+For the proposed [single conversation](../openspec/changes/design-project-conversation/design.md), repeat the return journey from a fresh client in the same project. Check whether the owner can explain why the choice matters and what changes with each option. Score that separately from retrieving the right records. Keep any observations private.
 
 ## Release gaps
 

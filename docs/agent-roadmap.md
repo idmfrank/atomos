@@ -1,12 +1,12 @@
 # Hybrid execution and memory roadmap
 
-Use ChatGPT or Codex for conversation, planning and review. Reach one Linux host through authorized SSH when needed. Keep verified work, evidence and selected knowledge on the host. No resident model, dedicated UI, inbound application port or automatic call back to chat is required.
+Today an owner can reach a Linux host from an authorized ChatGPT or Codex session over SSH. The [proposed workspace](../openspec/changes/design-project-conversation/design.md) moves the primary interaction into AtomOS. A project has one conversation across devices and provider sessions. Keep the existing command path available for maintenance and recovery.
 
 [State](../PROJECT_STATE.md) · [Architecture](architecture.md) · [Acceptance](mvp-contract.md) · [Validation](resource-budget.md)
 
 ## MVP definition
 
-A second authorized session can recover the last verified result and project context without a transcript or repeat execution. A reviewed procedure can run on a schedule while chat is closed. When a procedure needs judgment, the worker saves the outcome or stop reason for owner review. The core path must pass with all inference disconnected on the host. Chat itself may use tokens.
+A returning owner can see what changed, what still needs a decision and why. An authorized session can recover the last verified result without replaying work. A reviewed procedure can run while the browser is closed. Local operations must remain useful with inference disconnected. Evaluate the proposed workspace separately from the current [release gates](mvp-contract.md#acceptance-gates).
 
 ## Delivery stages
 
@@ -31,11 +31,26 @@ These are source capabilities. Installation and release acceptance require separ
 | 15f · Work links | [Explicit pairs](specification-work-links.md) bind open work to current draft revisions. Changed pairs appear as stale. Dispatch, review and closure remain separate. |
 | 15g · Evidence links | [Sample receipt checks](criterion-evidence.md) bind an exact criterion to a verified observation. A recheck can return met, unmet, stale or unknown without dispatch. |
 | 15h · Interchange | [One-draft interchange](draft-interchange.md) offers two projections, three-way review and separately confirmed application. Archive and forgetting invalidate old bases. |
-| 15i · Qualification | [Controlled cross-session trial](integrated-qualification.md) covers synthetic retrieval, local overhead, restore and stale links. Real owner usability and release qualification remain open. |
+| 15i · Qualification | [Controlled cross-session trial](integrated-qualification.md) covers synthetic retrieval, local overhead, restore and stale links. Use the consent-based return trial to assess clarity. Full release qualification remains open. |
+
+## Project workspace plan
+
+These are planned outcomes. The design adds no operational privileges.
+
+| Step | Deliverable | Review question |
+| --- | --- | --- |
+| 16a | [Architecture and proposed requirements](../openspec/changes/design-project-conversation/proposal.md) | Can one local history outlive a provider session, restart and device change? |
+| 16b | Offline OpenAI adapter evaluation | Which limits, recovery signals and action boundaries can be enforced? |
+| 16c | Interactive prototype using synthetic data | Can the owner find the next decision and understand the trade-offs in one view? |
+| 16d | Reconcile contracts, documentation and migration | What must be verified before implementation and release? |
+| 17–19 | Private browser access, Git provisioning and local history | Is each project isolated, recoverable and usable offline? |
+| 20–21 | First provider and conversational OpenSpec changes | Are proposals, review, execution and verification distinct? |
+| 22–23 | Scoped repository and host operations, scheduling and recovery | Can work pause safely and continue within current grants? |
+| 24 | Integrated qualification | Do the reviewed release gates pass with independent evidence? |
 
 ## Immediate next step
 
-With explicit consent, run the [two-conversation owner trial](integrated-qualification.md#owner-trial) on disposable data. Measure missing or incorrect context, retelling and extra lookups. Review the gap between the available worker and the [proposed corpus](mvp-contract.md#core-evaluation-corpus) before expanding scope. Keep release promotion on hold. Production installation, signed-read enrollment and sample summary activation remain separate owner decisions.
+Evaluate the [provider contract](../openspec/changes/design-project-conversation/specs/provider-access/spec.md) offline in Step 16b. Compare an OpenAI integration with a deterministic substitute. Simulate loss of a provider thread, exhausted shared usage, unknown reset, revoked access and cancellation. Record supported, unsupported and unverified behavior. Stop at the offline boundary. Live inference, deployment, enrollment and any expansion of authority require separate decisions.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

@@ -1,0 +1,71 @@
+# Project conversation
+
+## Purpose
+
+Give an owner one durable place to discuss, review and recover work on a Git project across sessions.
+
+## ADDED Requirements
+
+### Requirement: Bind the project before activation
+
+AtomOS SHALL require a verified existing or newly created Git repository for every new workspace project and SHALL preserve the project identity across ordinary branch and display name changes.
+
+#### Scenario: Provisioning fails
+- **WHEN** the repository cannot be created or verified
+- **THEN** no active project or runnable job is exposed and any partial effect is reconciled before retry
+
+#### Scenario: Existing records have no binding
+- **WHEN** a legacy project is encountered
+- **THEN** its existing access remains intact and no repository is inferred or modified
+
+### Requirement: Keep one continuous conversation
+
+Each project SHALL have exactly one locally stored conversation. The primary view SHALL present project selection, that conversation and one composer. Search, milestones and task details SHALL navigate within the project without creating additional conversations.
+
+#### Scenario: Return after disconnect
+- **WHEN** the owner selects a project after a restart, device change or provider change
+- **THEN** the same history resumes with unread activity identifiable and no thread selection or resubmission
+
+#### Scenario: Two clients submit concurrently
+- **WHEN** two authorized clients submit different entries and one repeats its submission after a lost acknowledgement
+- **THEN** both see the same committed order with one entry per submission and conflicting key reuse is refused
+
+#### Scenario: Search older work
+- **WHEN** the owner follows a search result or milestone beyond the current context window
+- **THEN** the view opens the original retained entry and can return to the latest position without creating a fork
+
+### Requirement: Attribute and protect interactions
+
+AtomOS SHALL retain owner-visible messages, decisions, proposals, activity, interruptions and outcomes locally under project access and retention rules. It SHALL distinguish the owner, named AI service, instance activity and verified results with text and appropriate icons or the configured avatar. Only independently checked evidence SHALL support a verified result.
+
+#### Scenario: A model claims success
+- **WHEN** generated text says a task succeeded but the receipt is missing
+- **THEN** the text remains attributed to the provider, verification is unknown and no instance completion is fabricated
+
+#### Scenario: A client changes projects during streaming
+- **WHEN** a late event arrives for the previous project
+- **THEN** only the authorized original project can display it and a foreign cursor cannot read that event
+
+#### Scenario: Rebuild after forgetting
+- **WHEN** authorized content is forgotten and a summary, search index or backup is restored
+- **THEN** the forgotten content stays unavailable after reconciliation and required outstanding accounting survives
+
+### Requirement: Explain the next decision
+
+A return summary SHALL reconcile authorized saved selections with fresh open work and relevant evidence. It SHALL identify changes, pending decisions, reasons, options, consequences and missing evidence, distinguishing recommendations from owner decisions.
+
+#### Scenario: Later work is outside the current selection
+- **WHEN** a new item requires a decision after the briefing was saved
+- **THEN** the owner can see that choice, its known trade-offs and a way to inspect the sources without repeating earlier context or implying that a choice has been made
+
+### Requirement: Develop specifications through conversation
+
+AtomOS SHALL support OpenSpec change proposals, requirement scenarios, design and tasks linked to reviewed project revisions. It SHALL withhold private conversation content from Git and require authority for each effect.
+
+#### Scenario: Reviewed change is ready
+- **WHEN** the owner confirms a specific revision and publication of its selected engineering content is authorized
+- **THEN** only validated artifacts for that revision may be written to the bound repository and their links are retained in the project
+
+#### Scenario: Base changed during review
+- **WHEN** the draft or repository base changes before application
+- **THEN** the pending write stops for reconciliation without overwriting current work or inheriting the earlier decision

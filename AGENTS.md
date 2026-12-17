@@ -10,6 +10,10 @@ The maintenance CLI, synthetic service, scoped local worker library, graph and o
 
 Routine authorized local actions should not repeatedly prompt. External effects require approval or a standing policy, including subprocess/remote-mount/admin effects. Protect SSH and recovery. Broad local authority does not authorize credential export, private disclosure or real inference outside their concrete policy. Do not unlock owner vaults or initiate live requests without explicit owner action for the reviewed procedure. Never reset account identity or unknown usage. Human approval is required before merging runtime changes.
 
+## Proposed workspace
+
+Treat the [project conversation proposal](openspec/changes/design-project-conversation/proposal.md) as a future design. It grants no authority to collect transcripts, change projects, enable providers, expose a listener or expand worker access. Preserve existing commands and release gates. Keep proposed scenarios separate from baseline specs until the matching behavior is implemented and independently reviewed. When retiring the proposal, reconcile references to its artifacts.
+
 ## Specifications and attribution
 
 For engineering behavior changes, consult the relevant [baseline requirements](docs/specifications.md#baseline-evidence) and check the implementation and evidence. Use the reviewed [project launcher and lock](docs/specifications.md#development-setup). Keep generated project skills local. Review proposals, deltas, removals and acceptance scenarios before applying changes. Update the affected public specs and documentation with the behavior. Run strict validation after specification changes. Do not commit change archives, generated client instructions, private paths or raw CLI JSON.

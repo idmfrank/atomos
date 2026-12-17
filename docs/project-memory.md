@@ -4,6 +4,8 @@ Use `atomos-project` to keep a few selected facts across authorized sessions. Th
 
 For one enrolled project the optional [instance adapter](instance-interaction.md) signs the open-work index. It cannot attest the handoff or item descriptions. Keep checking selected records and current external evidence separately.
 
+The proposed [continuous conversation](../openspec/changes/design-project-conversation/specs/project-conversation/spec.md) has a separate history store. An entry there would not itself create a curated fact or approve a task. The current command continues to store only selected records and has no automatic import or Git binding.
+
 ## Project intent and specifications
 
 A note can describe a goal. A decision can explain a choice. A work item can track a follow-up. None is an approved specification or a worker receipt. Do not encode an entire specification into a note, infer permission from its text or copy a private project into the public OpenSpec tree. The optional [private draft command](project-specifications.md) uses a dedicated graph subject and requires a stable selection. [Specification decisions](conversation-review.md) stay separate from the project decision list. The ordinary handoff and signed open-work index omit drafts.

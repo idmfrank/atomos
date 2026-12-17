@@ -2,6 +2,12 @@
 
 [Roadmap](agent-roadmap.md) · [Current state](../PROJECT_STATE.md) · [Contract](mvp-contract.md)
 
+## Proposed project workspace
+
+The [design](../openspec/changes/design-project-conversation/design.md) assigns one local conversation to each new Git-bound project. The browser reads durable events. The graph retains selected knowledge. The worker owns effects and receipts. A replaceable provider handles only authorized context and proposals. These roles keep the history usable after a lost provider session.
+
+The sections below describe the existing paths and their constraints. The proposal leaves their authority unchanged.
+
 ## Two ways to resume work
 
 An owner starts a session and grants access to a specific project or task. The session uses the appropriate command over SSH. These paths share Rust libraries but keep separate stores, identities and authority.

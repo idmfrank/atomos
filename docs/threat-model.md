@@ -4,6 +4,10 @@ Current boundaries and target controls, not production security certification. [
 
 [The MVP contract](mvp-contract.md) defines approved task scope, bound external approval, privileged confinement, protected recovery and acceptance gates. No standing external grant is activated by writing it.
 
+## Proposed workspace boundary
+
+The [authority proposal](../openspec/changes/design-project-conversation/specs/project-authority/spec.md) adds a future browser and provider boundary. Require authenticated private access, origin and session checks, per-project streams and output escaping. Treat chat text, Markdown, tool output, repository configuration and model suggestions as untrusted data. Prevent cross-project reads, credential disclosure and direct provider access to privileged tools. Verify actual destinations even for local commands and scheduled jobs. Keep the browser and provider processes separate from the executor. No new service or standing grants are enabled.
+
 ## Owner authority
 
 Limit work to the current owner goal and registered scope. Keep routine authorized actions free of repeated prompts. Protect SSH, cancellation and recovery. A shell session can exceed application privileges and must never stand in for worker policy.

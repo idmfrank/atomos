@@ -1,5 +1,9 @@
 # Specifications and OpenSpec
 
+## Active proposal
+
+[Project conversation](../openspec/changes/design-project-conversation/proposal.md) proposes three new capabilities. Review the [conversation](../openspec/changes/design-project-conversation/specs/project-conversation/spec.md), [provider](../openspec/changes/design-project-conversation/specs/provider-access/spec.md) and [authority](../openspec/changes/design-project-conversation/specs/project-authority/spec.md) scenarios alongside the [implementation checklist](../openspec/changes/design-project-conversation/tasks.md). Use `openspec validate design-project-conversation --strict --no-interactive` and the all-contract check below. Artifact completion checks structure only. Baseline evidence still applies to current implementations.
+
 ## Decision
 
 Use OpenSpec for public engineering requirements. The [private project command](project-specifications.md) keeps the authoritative draft in the owner's graph. [Draft interchange](draft-interchange.md) supports one existing draft using the same small Markdown layout as the offline example. No upstream CLI is invoked by the project command.
