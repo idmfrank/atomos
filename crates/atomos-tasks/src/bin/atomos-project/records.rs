@@ -16,7 +16,7 @@ pub(super) enum Kind {
 }
 
 impl Kind {
-    fn subject(self) -> &'static str {
+    pub(super) fn subject(self) -> &'static str {
         match self {
             Self::Decision => "decisions",
             Self::Work => "work",
@@ -172,6 +172,28 @@ fn read(reader: &SqliteReader, kind: Kind, key: &str) -> Result<(Fact, Record)> 
     let record: Record = serde_json::from_str(text)?;
     check(record.validate()? == kind)?;
     Ok((fact, record))
+}
+
+#[cfg(feature = "project-specs")]
+pub(super) fn open_description(
+    reader: &SqliteReader,
+    key: &str,
+    revision: i64,
+) -> Result<Option<String>> {
+    let (fact, record) = read(reader, Kind::Work, key)?;
+    check(fact.revision == revision)?;
+    match record {
+        Record::Work {
+            state: State::Open,
+            description,
+            ..
+        } => Ok(Some(description)),
+        Record::Work {
+            state: State::Closed,
+            ..
+        } => Ok(None),
+        _ => Err("type".into()),
+    }
 }
 
 fn list(reader: &SqliteReader, generation: i64, view: View) -> Result<Value> {

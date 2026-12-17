@@ -60,12 +60,18 @@ Use the same envelope for every request. Replace the example generation with the
 | `get` | `key` | Current document, version, source, generation and revision metadata |
 | `save` | `generation`, `source`, `draft` | Insert into an absent key. To replace, also supply the current `revision`. Returns a local write receipt. |
 | `forget` | `key`, `generation`, `revision` | Atomically remove draft and review histories, search entries and unshared sources. Count draft revisions only. |
+| `spec_handoff_status` | None | Generation, selection revision and status without entries |
+| `save_spec_handoff` | `generation`, `specifications`, `work` | Save selected revision numbers. Include the current selection `revision` for replacement. |
+| `spec_handoff` | `revision`, `disclose` | [Briefing](specification-handoff.md) restricted to current selected entries permitted on this read |
+| `clear_spec_handoff` | `generation`, `revision` | Forget only the specification selection and its history |
 
 Version 1 stores one [validated draft](specifications.md#offline-draft-experiment) and a nonblank source reference of up to 80 UTF-8 bytes without control characters. The complete encoded document, including version, source and escaping, must fit 1024 bytes. A project supports 32 current drafts. The key inside the draft identifies the record. Renaming is not an update. Note, work and decision keys are independent.
 
 Read `list` first and fetch only the selected item. The graph insertion generation advances on any assertion insert or correction, including unrelated notes. Deletion preserves that high-water mark. An edit or forget also requires the exact current revision. Reusing a key creates a new revision. If input is refused, an edit races or a response is lost, read the current state and reconcile with the owner. Never replay a write automatically. Keep untrusted prose out of launcher configuration and tool requests.
 
 The separate [owner decision command](conversation-review.md#exact-owner-review) records one approval or rejection for an exact saved revision. An edit requires a new review. Once reviews are enabled, use a review-aware release for writes, forgetting and recovery. Earlier draft-only commands cannot maintain dependent review records.
+
+Use a handoff-aware command for backup and recovery after saving a selection. During restore, recheck both handoffs independently and renew disclosure before reading selected content.
 
 ## Stopped recovery
 

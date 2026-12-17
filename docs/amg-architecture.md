@@ -22,6 +22,8 @@ The logical export includes retained history and sequence values. Recovery rebui
 
 ## Session selection
 
+The optional [specification handoff](specification-handoff.md) stores only draft and open work revision numbers in `spec-handoff` under `selection`. Saving and clearing compare generation and selection revision. The read intersects those references with the caller's disclosure list before reporting changes. A later decision can be shown for the same draft. Editing or forgetting a draft leaves an unresolved number until the owner replaces or clears the selection. Recovery validates the selection and retains its revision baseline.
+
 A dedicated graph subject stores one selection using only decision and work revision numbers and the proposed next revision. The [handoff](project-memory.md#session-handoff) resolves those numbers against the current per-subject indexes under the project command lock. It reads no history. A correction or deletion removes the old revision from the current index. No saved copy of a key, source or record body can reappear through this selection. Numeric references may remain until the selection history is cleared. A stale backup could restore both a record and a selection. Review them before reuse.
 
 ## Reviewed improvement

@@ -6,9 +6,9 @@ For one enrolled project the optional [instance adapter](instance-interaction.md
 
 ## Project intent and specifications
 
-A note can describe a goal. A decision can explain a choice. A work item can track a follow-up. None is an approved specification or a worker receipt. Do not encode an entire specification into a note, infer permission from its text or copy a private project into the public OpenSpec tree. The optional [private draft command](project-specifications.md) uses a dedicated graph subject and requires a stable selection. [Specification decisions](conversation-review.md) stay separate from the project decision list. A draft is never included in the handoff or the signed open-work index.
+A note can describe a goal. A decision can explain a choice. A work item can track a follow-up. None is an approved specification or a worker receipt. Do not encode an entire specification into a note, infer permission from its text or copy a private project into the public OpenSpec tree. The optional [private draft command](project-specifications.md) uses a dedicated graph subject and requires a stable selection. [Specification decisions](conversation-review.md) stay separate from the project decision list. The ordinary handoff and signed open-work index omit drafts.
 
-When resuming, state whether the session opened the project or is relying on [saved context](instance-interaction.md). A future specification selection must resolve current revisions and disclose stale selections independently of the existing work list.
+When resuming, state whether the session opened the project or is relying on [saved context](instance-interaction.md). For selected requirements, use the separate [specification handoff](specification-handoff.md). Recheck disclosure each time. Neither selection replaces a fresh open list.
 
 ## Try a disposable project
 

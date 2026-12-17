@@ -112,12 +112,12 @@ The corpus is proposed. Freeze new, unseen requests separately when qualifying a
 
 ## Specification acceptance boundary
 
-[Development validation](specifications.md) checks document structure. Owner intent, exact revision approval, execution permission and independently verified outcomes require separate evidence. Before claiming cross-session specification support, test conflicts after edits and deletion, recovery under the intended binding, selective disclosure, stale handoffs, revoked access and non-software acceptance criteria. Reconcile unknown outcomes without another effect.
+[Development validation](specifications.md) checks document structure. Owner intent, exact revision approval, execution permission and independently verified outcomes require separate evidence. Before deploying cross-session specification support, test conflicts after edits and deletion, recovery under the intended binding, selective disclosure, stale handoffs, revoked access and non-software acceptance criteria. Reconcile unknown outcomes without another effect.
 
 For A11 and A13, test loss of connection, a reused request, a foreign instance with an identical avatar and a receipt that describes a failed result. [Interaction attribution](instance-interaction.md) must never upgrade saved context or assistant prose to live evidence. Synthetic classifier cases do not qualify a live session.
 
 ## Next implementation
 
-The [project command](project-memory.md) supports notes, sourced decisions, explicit work transitions and a selective [handoff](project-memory.md#session-handoff). It cannot start a task. [Private drafts](project-specifications.md) support explicit saves and same-root recovery. [Conversation review](conversation-review.md) records explicit owner decisions with reasons. The [next increment](agent-roadmap.md#immediate-next-step) addresses selective handoff of current specification revisions. No draft is approved automatically.
+The [project command](project-memory.md) supports notes, sourced decisions, explicit work transitions and a selective [handoff](project-memory.md#session-handoff). It cannot start a task. [Private drafts](project-specifications.md) support explicit saves and same-root recovery. [Conversation review](conversation-review.md) records explicit owner decisions with reasons. The [specification handoff](specification-handoff.md) summarizes authorized current selections across sessions. The [next increment](agent-roadmap.md#immediate-next-step) addresses explicit work links. No draft is approved automatically.
 
 The [reviewed summary improvement](ssh-workspace.md#learning-from-a-verified-outcome) exercises part of A08 and A09. Automatic ingestion, retention enforcement and backup reconciliation still need separate qualification. The sample checks exercise A10. Deployment pressure, last logout and boot recovery need evidence for each release. Preserve existing stores and all outstanding accounting.

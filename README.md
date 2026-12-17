@@ -18,6 +18,7 @@ ChatGPT or Codex handles conversation and planning. When you authorize access, a
 | --- | --- | --- |
 | Resume a project | [`atomos-project`](docs/project-memory.md) | Selected decisions with reasons and sources, open work and a suggested next action. Works with the worker stopped. |
 | Revise a private requirement | [Optional project drafts](docs/project-specifications.md) | The selected requirement, acceptance criterion and source, with an exact revision for the next edit. |
+| Resume a review in another chat | [Selected specification handoff](docs/specification-handoff.md) | Which requirements still need a decision, which reviews changed since selection and which selected items remain open. |
 | Review a requirement in chat | [Conversation review](docs/conversation-review.md) | Questions for missing details, a proposal, and an optional owner decision tied to the saved revision. |
 | Check a result after disconnecting | [`atomos-workspace`](docs/ssh-workspace.md) | The verified result for the original task key. The only registered check reads a fixed sample report. |
 
@@ -48,7 +49,7 @@ For the worker, prepare the [frozen test references](docs/resource-budget.md#off
 
 ## Specifications and interaction evidence
 
-AtomOS uses [OpenSpec for engineering](docs/specifications.md). Developers can check public requirements against the existing [project](openspec/specs/project-continuity/spec.md), [draft](openspec/specs/project-specifications/spec.md), [review](openspec/specs/conversation-review/spec.md), [worker](openspec/specs/sample-workspace/spec.md), [instance](openspec/specs/instance-binding/spec.md) and [avatar](openspec/specs/instance-presentation/spec.md) behavior. The host needs no OpenSpec service or Node.js installation for everyday work.
+AtomOS uses [OpenSpec for engineering](docs/specifications.md). Developers can check public requirements against the existing [project](openspec/specs/project-continuity/spec.md), [draft](openspec/specs/project-specifications/spec.md), [review](openspec/specs/conversation-review/spec.md), [handoff](openspec/specs/specification-handoff/spec.md), [worker](openspec/specs/sample-workspace/spec.md), [instance](openspec/specs/instance-binding/spec.md) and [avatar](openspec/specs/instance-presentation/spec.md) behavior. The host needs no OpenSpec service or Node.js installation for everyday work.
 
 The [offline Rust experiment](docs/specifications.md#offline-draft-experiment) shows how a selected requirement can become a reviewable document. A valid specification grants no permission. With the optional [private draft command](docs/project-specifications.md), you can save one requirement and its acceptance criterion, return in another session and revise the exact version you read. You can also [recover a stopped project](docs/project-specifications.md#stopped-recovery) under its original root. In [a review conversation](docs/conversation-review.md#example-conversation), the assistant selects the relevant fields. AtomOS checks for gaps and records your explicit approval or rejection against the saved version. Neither decision starts a task. The [interaction guide](docs/instance-interaction.md) explains when a statement can be attributed to a host and when it comes from saved context or the assistant.
 
