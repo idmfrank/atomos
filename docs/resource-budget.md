@@ -164,6 +164,10 @@ The service test reports 30 synthetic process cancellation samples, verifies ter
 
 [Local-task bounds and measurements](durable-local-tasks.md#tests-and-measurement) measure 20 independently checked 8-KiB creates, durable acceptance/verified-completion percentiles and saved identity after restart. The child retains its sandbox/resource limits; parent pipe buffering is combined 64 KiB and the deadline starts at durable intent. Idle database scans are avoided. Do not compare this complete pipeline as equivalent work to a standalone read or claim a device/power/token improvement. Numeric public evidence is hosted-only; actual device-load/soak remain pending.
 
+## Browser prototype
+
+Use [the preview instructions](../prototype/README.md) and run `node --test prototype/model.test.js` locally. No dependencies or hosted jobs are needed. The page uses local static files only. Messages are bounded individually to 1,000 characters in the composer. Project count and conversation length are uncapped in this disposable demo. It redraws the selected history on interaction. Keep trials short and reset the tab between runs. Production paging, storage budgets and long-history performance still need qualification.
+
 ## Provider access experiment
 
 Use the reviewed development tree and cached dependencies. Set the decoder to the absolute path of the local release build. No live credentials, provider installation, account store, external transport or new dependency is needed.

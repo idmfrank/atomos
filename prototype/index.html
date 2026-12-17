@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>AtomOS · Workspace preview</title>
+  <link rel="stylesheet" href="workspace.css">
+</head>
+<body>
+  <aside id="rail">
+    <div class="brand"><img src="../assets/atomos-mark.svg" alt="">Atom<span>OS</span>
+      <button class="compact mobile" data-act="close" aria-label="Close projects" data-icon="x"></button>
+    </div>
+    <button class="new" data-act="new" data-icon="plus">New project</button>
+    <button class="plain" data-act="find" data-icon="search">Search history <kbd>Ctrl K</kbd></button>
+    <h2>Projects</h2>
+    <nav id="projects" aria-label="Projects"></nav>
+    <div class="lower">
+      <button class="plain" data-act="demo" data-icon="flask">Prototype controls</button>
+      <div id="identity"></div>
+    </div>
+  </aside>
+  <button id="shade" data-act="close" aria-label="Close project list" tabindex="-1" hidden></button>
+  <main>
+    <header>
+      <button id="menu" class="compact mobile" data-act="menu" aria-label="Open projects" data-icon="menu"></button>
+      <div class="title"><h1 id="name"></h1><div id="repo"></div></div>
+      <button id="mode" data-act="demo"></button>
+      <button class="compact" data-act="activity" title="Project activity" aria-label="Project activity" data-icon="history"></button>
+    </header>
+    <div id="history" role="region" tabindex="0" aria-label="Conversation"><div id="feed" class="column"></div></div>
+    <div id="tray" class="column">
+      <section id="pauseBar" hidden></section>
+      <form id="composer">
+        <button type="button" class="compact" data-act="quick" data-icon="bolt" title="Quick actions" aria-label="Quick actions"></button>
+        <textarea id="message" rows="1" maxlength="1000" aria-label="Message"></textarea>
+        <button id="send" class="compact" data-icon="up" aria-label="Send message" disabled></button>
+      </form>
+      <div class="foot">Interactive prototype · Sample data only · Reload to reset</div>
+    </div>
+  </main>
+  <dialog aria-labelledby="dialogTitle">
+    <div class="dialogHead"><h2 id="dialogTitle"></h2><button class="compact" data-act="dismiss" data-icon="x" aria-label="Close"></button></div>
+    <div id="content"></div>
+  </dialog>
+  <div class="sr" id="status" aria-live="polite"></div>
+  <script src="model.js"></script>
+  <script src="workspace.js"></script>
+</body>
+</html>

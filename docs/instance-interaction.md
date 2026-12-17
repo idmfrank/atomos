@@ -2,6 +2,8 @@
 
 The [proposed workspace](../openspec/changes/design-project-conversation/specs/project-conversation/spec.md) labels the owner, AI service and instance activity in one history. Pair text with the [local avatar](instance-avatars.md) for instance events and a distinct provider icon for generated suggestions. Identify an outcome as verified only from checked evidence for that operation. Neither a portrait nor a provider name proves a connection.
 
+The [offline preview](../prototype/README.md) uses a fictional portrait and scripted provider replies. No identity is enrolled, no real source is checked and the displayed evidence belongs solely to the sample scenario.
+
 ## What works now
 
 The optional Linux [read adapter](../scripts/read-instance.sh) can answer one question for one enrolled project. **Which work keys are open, at which revisions?** A successful read reports `project_memory` with the project, operation, generation and index. A result such as *Project memory · inspect is open at revision 2* describes retrieval. *I suggest reviewing it next* is the assistant's proposal. Neither statement proves the work succeeded.

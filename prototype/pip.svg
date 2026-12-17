@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+  <title>Pip, a fictional instance</title>
+  <rect width="80" height="80" rx="23" fill="#c3f3ef"/>
+  <path d="M40 26V13" stroke="#143557" stroke-width="5"/>
+  <circle cx="40" cy="13" r="6" fill="#09807d"/>
+  <rect x="8" y="32" width="64" height="19" rx="7" fill="#24b7b1"/>
+  <rect x="13" y="21" width="54" height="43" rx="17" fill="white" stroke="#168f91" stroke-width="2"/>
+  <rect x="18" y="27" width="44" height="30" rx="12" fill="#122d4d"/>
+  <path d="M30 37v5m20-5v5m-14 5q4 5 8 0" fill="none" stroke="#50f7cc" stroke-width="4" stroke-linecap="round"/>
+</svg>
