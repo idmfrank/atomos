@@ -12,6 +12,20 @@ The [entry library](../crates/atomos-entry/src/lib.rs) is available for isolated
 
 Each `serve_one` waits for a peer and handles at most one connection. Only a matching TLS connection and HTTP/1.1 `GET /ready` return a fixed `ready` line. It says nothing about login, task progress or worker health. Dropping the entry releases its socket. Never install a test harness or route browser traffic to the sample worker. Run the [isolated checks](resource-budget.md#https-entry-checks) without privileges.
 
+### Owner sessions
+
+A trusted caller can opt in with `enable_owner_sessions(owner, project)` after private binding. Supply the designated non-root Linux username and a single project key from trusted configuration. Each value is 1–64 ASCII letters, digits, periods, underscores or hyphens. This is an isolated scope check ahead of Git provisioning. A browser cannot select another binding. Reconfiguring, disabling sessions or dropping the entry clears access.
+
+| Request | Requirements | Successful result |
+| --- | --- | --- |
+| `POST /login` | Exact Origin, `X-AtomOS-User`, `application/octet-stream` and a canonical Content-Length for 1–512 password bytes without NUL | Fresh session cookie and a separate anti-forgery token in the body. Replaces the previous session. |
+| `GET /session` | Current session cookie | Returns the current anti-forgery token on a new connection. No project contents or task actions. |
+| `POST /logout` | Exact Origin, current cookie and matching `X-AtomOS-CSRF`, empty body | Invalidates the session and clears its cookie. |
+
+All three require the configured Host and an exact `X-AtomOS-Project` header. Only the login accepts a body. Use same-origin requests. Never put credentials or tokens in URLs, logs or persistent browser storage. A malformed request may close without a reply. Authentication and scope failures return an empty 403. A lost login response requires a fresh login if no cookie was received. Check a lost logout result with the current session. No browser operation manages worker lifetime.
+
+The helper source is separate from the Rust build. The fixed path is `/usr/libexec/atomos-entry-pam`. Run it without elevated privileges as the designated OS user. The dedicated `/etc/pam.d/atomos-entry` policy must be a regular root-owned file without group or other write access. Protect the executable and parent directories. Require both authentication and account checks, a single hidden password prompt and no user mapping. Never install the synthetic module. No policy or installation is supplied by the [isolated checks](resource-budget.md#https-entry-checks).
+
 ### Activation requirements
 
 1. Verify local name resolution, the intended LAN address, port ownership and a trusted certificate covering the canonical hostname. Use HTTPS on TCP 443 only. Provision trust independently. Never suppress certificate errors. Reject an unspecified address, wildcard exposure, plaintext downgrade, port substitution or a conflicting listener.

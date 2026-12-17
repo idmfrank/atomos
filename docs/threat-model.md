@@ -6,7 +6,15 @@ Current boundaries and target controls, not production security certification. [
 
 ## Readiness boundary
 
-The [entry library](linux-cli-deployment.md#isolated-readiness) checks the certificate chain against caller-supplied trust, server name and clock before binding and again for allowed peers. It requires a matching key and TLS 1.3. It checks the socket peer before TLS, ignores forwarded identity and requires the configured SNI and HTTP Host. An Origin header, if supplied, must match. Other requests receive no application data. Only entry readiness is public to eligible peers. No owner login or project data is exposed.
+The [entry library](linux-cli-deployment.md#isolated-readiness) checks the certificate chain against caller-supplied trust, server name and clock before binding and again for allowed peers. It requires a matching key and TLS 1.3. It checks the socket peer before TLS, ignores forwarded identity and requires the configured SNI and HTTP Host. An Origin header, if supplied, must match. Other requests receive no application data. Eligible peers can check readiness. Login is disabled until separately configured. No project data is exposed.
+
+### Owner access
+
+The [session protocol](linux-cli-deployment.md#owner-sessions) requires an exact project header even on login. Check the configured origin on both POST routes and any supplied read origin. Reject duplicate security headers, ambiguous message framing and requests for a different project. No CORS grants are issued. A browser cannot supply an OS identity through a provider token. The fixed PAM helper receives a bounded pipe record with no inherited environment, password arguments or response diagnostics. Its real and effective IDs must match. It verifies the configured username against its non-root process account and rechecks PAM identity after authentication and account validation. Missing helpers, policy failures, additional prompts and expired accounts deny login.
+
+Use independent 256-bit random values for the session and anti-forgery proof. The `__Host-atomos` cookie is Secure, HttpOnly, SameSite=Strict, Path=/ and host-only. Treat the origin as dedicated because cookies are shared across ports. Session responses forbid caching. Login rotates both secrets. Check idle and absolute expiry on access, and require a session-bound proof for logout. Expiry, logout or explicit revocation cuts off subsequent requests. Recheck authority before any future stream event. No stream exists yet.
+
+The one-owner rate limit can temporarily deny legitimate logins under load and resets with the entry. PAM checks account state at login only. Revoke active sessions explicitly if policy or account access changes. Before deployment verify the service identity, dedicated local PAM stack, protected helper, credential handling, core dump restrictions and resource isolation. Session access never grants worker authority.
 
 Trust the configuration source, system clock and directly connected network boundary. Do not place a forwarding proxy in front of the subnet check. Provision trust independently of the served certificate. DNS ownership, revocation, certificate rotation, network filtering and availability under load require separate operational checks before activation. A slow allowed peer can occupy the single connection slot until timeout.
 

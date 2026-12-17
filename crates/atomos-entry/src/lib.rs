@@ -1,5 +1,9 @@
-//! Private HTTPS readiness only. No launcher, configuration discovery or worker access.
+//! Private HTTPS readiness and opt-in owner sessions. No launcher, configuration discovery or worker access.
 #![forbid(unsafe_code)]
+
+mod session;
+use session::Sessions;
+use zeroize::Zeroizing;
 
 use std::{
     io,
@@ -180,6 +184,7 @@ pub struct Entry {
     socket: TcpListener,
     lan: Lan,
     identity: Identity,
+    sessions: Option<Sessions>,
 }
 
 fn listen(address: SocketAddr) -> io::Result<TcpListener> {
@@ -213,7 +218,21 @@ impl Entry {
             socket,
             lan,
             identity,
+            sessions: None,
         }))
+    }
+
+    /// Set a single trusted scope and invalidate all previous browser sessions.
+    /// The helper must run as this non-root OS user. Never take these settings from a request.
+    pub fn enable_owner_sessions(&mut self, owner: &str, project: &str) -> Result<(), Error> {
+        self.sessions = None;
+        self.sessions = Some(Sessions::new(owner, project)?);
+        Ok(())
+    }
+
+    /// Stop accepting credentials and revoke the current session without touching the worker.
+    pub fn disable_owner_sessions(&mut self) {
+        self.sessions = None;
     }
 
     /// Wait for one peer. No spawned tasks, retries, redirects or worker health claims.
@@ -231,7 +250,7 @@ impl Entry {
             .map_err(|_| Error::Timeout)?
     }
 
-    async fn respond(&self, client: TcpStream) -> Result<(), Error> {
+    async fn respond(&mut self, client: TcpStream) -> Result<(), Error> {
         self.identity.verify(UnixTime::now())?;
         let mut tls = self
             .identity
@@ -243,7 +262,7 @@ impl Entry {
         if tls.get_ref().1.server_name() != Some(host) {
             return Err(Error::Denied);
         }
-        let mut buf = [0u8; 4096];
+        let mut buf = Zeroizing::new([0u8; 4096]);
         let mut used = 0;
         while used < buf.len() {
             let n = tls
@@ -254,14 +273,31 @@ impl Entry {
                 break;
             }
             used += n;
-            if buf[used.saturating_sub(n + 3)..used]
+            if let Some(offset) = buf[used.saturating_sub(n + 3)..used]
                 .windows(4)
-                .any(|s| s == b"\r\n\r\n")
+                .position(|s| s == b"\r\n\r\n")
             {
-                if !readiness(&buf[..used], host) {
-                    return Err(Error::Denied);
-                }
-                tls.write_all(READY).await.map_err(|_| Error::Transport)?;
+                let end = used.saturating_sub(n + 3) + offset + 4;
+                let req = session::Request::parse(&buf[..end], host)?;
+                let reply = if req.ready {
+                    if end != used {
+                        return Err(Error::Denied);
+                    }
+                    Zeroizing::new(READY.to_vec())
+                } else {
+                    let sessions = self.sessions.as_mut().ok_or(Error::Denied)?;
+                    let mut body = Zeroizing::new([0u8; 512]);
+                    let count = used - end;
+                    if count > req.length {
+                        return Err(Error::Denied);
+                    }
+                    body[..count].copy_from_slice(&buf[end..used]);
+                    tls.read_exact(&mut body[count..req.length])
+                        .await
+                        .map_err(|_| Error::Transport)?;
+                    sessions.handle(&req, &body[..req.length]).await?
+                };
+                tls.write_all(&reply).await.map_err(|_| Error::Transport)?;
                 return tls.shutdown().await.map_err(|_| Error::Transport);
             }
         }
@@ -269,45 +305,9 @@ impl Entry {
     }
 }
 
+#[cfg(test)]
 fn readiness(bytes: &[u8], host: &str) -> bool {
-    if !bytes.starts_with(b"GET /ready HTTP/1.1\r\n")
-        || bytes.windows(2).any(|w| w[1] == b'\n' && w[0] != b'\r')
-    {
-        return false;
-    }
-    let mut headers = [httparse::EMPTY_HEADER; 32];
-    let mut req = httparse::Request::new(&mut headers);
-    if req.parse(bytes) != Ok(httparse::Status::Complete(bytes.len())) {
-        return false;
-    }
-    let mut seen_host = false;
-    let mut seen_origin = false;
-    for h in req.headers.iter() {
-        match h.name.to_ascii_lowercase().as_str() {
-            "host" => {
-                if seen_host
-                    || !(h.value == host.as_bytes() || h.value == format!("{host}:443").as_bytes())
-                {
-                    return false;
-                }
-                seen_host = true;
-            }
-            "origin" => {
-                if seen_origin
-                    || std::str::from_utf8(h.value)
-                        .ok()
-                        .and_then(|v| hostname(v).ok())
-                        != Some(host)
-                {
-                    return false;
-                }
-                seen_origin = true;
-            }
-            "content-length" | "transfer-encoding" | "expect" | "upgrade" => return false,
-            _ => {}
-        }
-    }
-    seen_host
+    session::Request::parse(bytes, host).is_ok_and(|r| r.ready)
 }
 
 #[cfg(test)]

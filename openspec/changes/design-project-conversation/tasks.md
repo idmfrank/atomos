@@ -13,7 +13,9 @@ These work items describe the proposed capability. Completing the design does no
 ## 2. Private project workspace
 
 - [x] 2.1 Implement a disabled-by-default [readiness entry](../../../crates/atomos-entry/src/lib.rs). Verify certificate and address failure, port conflicts and off-network rejection with [synthetic settings](../../../docs/resource-budget.md#https-entry-checks).
-- [ ] 2.1.1 Verify owner authentication, session expiry, origin checks, cross-project denial and recovery with the browser disconnected.
+- [x] 2.1.1 Implement [single-owner sessions](../../../docs/linux-cli-deployment.md#owner-sessions) and test synthetic authentication, rotation, expiry, logout, origin checks, cross-project denial and reconnect.
+- [ ] 2.1.2 Verify independent service lifetime, worker recovery after browser disconnect, restart and rollback with disposable services. Require separate approval before installation and real account checks.
+- [ ] 2.1.3 Test revocation on active event streams and reads against provisioned projects before exposing project data.
 - [ ] 2.2 Exercise Git provisioning failures, missing bindings, remote substitution and branch changes using disposable repositories.
 - [ ] 2.3 Verify concurrent input, lost acknowledgements, late events, restart, scoped search, retention and backup reconciliation in one local history.
 - [ ] 2.4 Compare context size, local latency and storage growth with fixed histories. Check retrieval beyond the provider window and label unknown measurements.
