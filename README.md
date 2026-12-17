@@ -1,8 +1,10 @@
 <h1><img src="assets/atomos.svg" width="320" alt="AtomOS"></h1>
 
-**AtomOS helps you pick up a project in a new chat without replaying the conversation or repeating completed work.** It runs on Linux for one owner. Its goal is to keep decisions, unfinished work and evidence available after you disconnect, and to let approved routine checks continue while chat is closed.
+**AtomOS keeps project decisions, unfinished work and verified results on a Linux host you control.** Return to a project, see what changed and pick up where you left off.
 
-ChatGPT or Codex handles conversation and planning. When you authorize access, a session can reach the host over SSH. AtomOS stores selected records locally and verifies the results of supported tasks. The host needs no resident model, web application or unattended access to a chat account.
+**Available today.** An authorized ChatGPT or Codex session can use SSH to read selected records and check supported tasks. The sample worker can continue after disconnect. This path needs no resident model or web service.
+
+**Proposed workspace.** [One continuous conversation per Git project](openspec/changes/design-project-conversation/design.md) brings messages, decisions and local actions together in a private browser interface. Choose a project and ask “Where did we leave off?” Open details only when needed. AtomOS would own the history, with OpenAI as the first planned provider. The browser and provider integration are design targets.
 
 [Current state](PROJECT_STATE.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/agent-roadmap.md) · [Release criteria](docs/mvp-contract.md)
 

@@ -4,6 +4,8 @@ ChatGPT or Codex supplies interactive reasoning in an owner-initiated session. T
 
 The [project command](project-memory.md) and [sample workspace](ssh-workspace.md) operate without this provider stack. Live qualification is paused. The transport and accounting sections describe isolated fixtures and owner-controlled safeguards. None authorizes a request.
 
+The [proposed provider adapter](../openspec/changes/design-project-conversation/specs/provider-access/spec.md) must preserve local conversation identity across provider changes and block new calls when an applicable allowance is exhausted. Step 16b will evaluate those signals offline. A provider handle is private, replaceable state. No existing qualification grant or consumed attempt can be reused.
+
 ## Specification context
 
 The [draft preview](specifications.md#offline-draft-experiment) consumes only explicit structured fields. The experiment performs no conversation extraction, credential lookup or model request. In [conversation review](conversation-review.md), ChatGPT or Codex selects one intent in the authorized interactive session. The host only checks the proposed fields and can split a single explicit acceptance sentence. No local model or background transcript reader is needed. Present a small proposal and explicit unknowns. Retrieve only selected scoped revisions and source freshness. Never replay a transcript to establish identity.

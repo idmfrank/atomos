@@ -1,0 +1,39 @@
+# Provider access
+
+## Purpose
+
+Let a project use an eligible AI service within owner limits while retaining continuity and local control.
+
+## ADDED Requirements
+
+### Requirement: Separate conversation identity from provider state
+
+AtomOS SHALL own the project history and mediate authentication, capabilities, context, streaming, cancellation, proposed actions and usage through a replaceable adapter. It SHALL keep unsupported capabilities unavailable.
+
+#### Scenario: Replace an expired session
+- **WHEN** the provider handle is lost or the owner selects another authorized adapter
+- **THEN** the project keeps its identity and prior attribution, and only a bounded authorized context can be sent after checking destination and account
+
+#### Scenario: Provider is unavailable
+- **WHEN** no eligible adapter is connected
+- **THEN** authorized local history, search and independent local work remain available and no fallback request is made
+
+### Requirement: Respect the owner's usage controls
+
+AtomOS SHALL enforce applicable provider and owner limits across projects sharing an account. It SHALL keep inference disabled if the spending boundary cannot be enforced. It SHALL NOT automatically buy credits, consume paid fallback, use a reset entitlement or switch accounts.
+
+#### Scenario: Shared allowance exhausted
+- **WHEN** an applicable limit is reached during a task
+- **THEN** the affected task checkpoints, releases its execution slot and displays why it is waiting while new requests in the exhausted scope stop
+
+#### Scenario: Limit status is uncertain
+- **WHEN** a reset is predicted but fresh availability cannot be confirmed
+- **THEN** the task remains paused with a recheck option and no speculative inference is sent
+
+#### Scenario: Confirmed recovery after restart
+- **WHEN** capacity is confirmed again and the task, scope, policy and completed effects have been reconciled
+- **THEN** an eligible task resumes automatically at its first unfinished safe step without repeating completed effects or reviving cancelled work
+
+#### Scenario: Interrupted attempt has unknown usage
+- **WHEN** a request may have been sent and no completion was received
+- **THEN** the reservation survives restart and no blind retry or inferred refund occurs

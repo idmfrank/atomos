@@ -1,8 +1,12 @@
 # AtomOS current engineering state
 
-**AtomOS provides project continuity and a verified sample worker for one Linux owner.** An authorized session can reopen [project records](docs/project-memory.md) and inspect unfinished work without a running service. The separate [sample workspace](docs/ssh-workspace.md) can recover evidence for an accepted check without repeating it. This page describes source capabilities. See the [proposed next step](docs/agent-roadmap.md#immediate-next-step) for recovery and review priorities.
+**AtomOS provides project continuity and a verified sample worker for one Linux owner.** An authorized session can reopen [project records](docs/project-memory.md) and inspect unfinished work without a running service. The separate [sample workspace](docs/ssh-workspace.md) can recover evidence for an accepted check without repeating it. This page describes source capabilities. See the [proposed next step](docs/agent-roadmap.md#immediate-next-step) for the next design check.
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
+
+## Proposed workspace
+
+The [active OpenSpec change](openspec/changes/design-project-conversation/proposal.md) defines a private, single-owner browser workspace. Each new project binds to Git and keeps one continuous local conversation. Provider sessions are replaceable. OpenAI is the first planned adapter. [Step 16b](docs/agent-roadmap.md#immediate-next-step) evaluates feasibility offline. There is no new runtime, automatic transcript collection, registration, migration or grant.
 
 ## Implemented scope
 
@@ -31,9 +35,9 @@ The [scratch helper](docs/storage-lifecycle.md) scopes temporary OpenSpec test d
 
 ## Candidate validation
 
-The [reviewed baseline](https://github.com/idmfrank/atomos/commit/79eec4143e40f5839a8b2e2470c6c5d28a24cf80) includes single-draft interchange. The [integrated fixture](scripts/test-project-journey.py) exercises selective recall, a fresh open index, separate receipt verification, restart, same-root restore and a guarded criterion change. It adds no production code. Use the [offline checks](docs/resource-budget.md#draft-and-recovery-checks) and a recovery build that understands every saved feature.
+The [reviewed baseline](https://github.com/idmfrank/atomos/commit/18af80342567ef43a0c9839c1ca5a436141b1b29) includes the [integrated fixture](scripts/test-project-journey.py) for selective recall, a fresh open index, separate receipt verification, restart, same-root restore and a guarded criterion change. Use the [offline checks](docs/resource-budget.md#draft-and-recovery-checks) and a recovery build that understands every saved feature.
 
-[Qualification remains open](docs/integrated-qualification.md#release-gaps). The current workspace cannot meet the proposed useful-work corpus. Consenting owner sessions, independent transport checks, sustained load, hardware failure testing and release review remain outstanding. No production enrollment, hosted jobs or live inference are included.
+[Qualification remains open](docs/integrated-qualification.md#release-gaps). The current workspace cannot meet the proposed useful-work corpus. Broader usability evaluation, independent transport checks, sustained load, hardware failure testing and release review remain outstanding. No production enrollment, hosted jobs or live inference are included.
 
 ## Operations and remaining gates
 

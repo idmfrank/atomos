@@ -2,6 +2,10 @@
 
 Release requirements. [Roadmap](agent-roadmap.md) · [State](../PROJECT_STATE.md) · [Architecture](architecture.md)
 
+## Proposed workspace and release scope
+
+The [workspace design](../openspec/changes/design-project-conversation/design.md) adds a future browser journey and a provider wait condition. The requirements below remain the current release criteria. A conversation is separate from a bounded task record. The design grants no standing permission, changes no deployed task states and waives none of A01–A13. Reconcile additional acceptance and migration requirements before enabling the workspace.
+
 ## Outcome and scope
 
 One owner asks for work in ChatGPT or Codex. An authorized session connects through SSH as needed. A supervised Linux worker owns durable execution and verification. A later session can recover scoped results and project knowledge without replaying the conversation. Established procedures operate independently of chat and inference. Novel decisions wait for the owner.
@@ -120,6 +124,6 @@ For A11 and A13, test loss of connection, a reused request, a foreign instance w
 
 ## Next implementation
 
-The [project command](project-memory.md) supports notes, sourced decisions, explicit work transitions and a selective [handoff](project-memory.md#session-handoff). It cannot start a task. [Private drafts](project-specifications.md) support explicit saves and same-root recovery. [Conversation review](conversation-review.md) records explicit owner decisions with reasons. The [specification handoff](specification-handoff.md) summarizes authorized current selections across sessions. [Work links](specification-work-links.md) record which open work addresses an exact requirement. [Sample evidence](criterion-evidence.md) supports only the fixed count and failure detection criteria. [Interchange](draft-interchange.md) handles a single existing draft in a strict Markdown layout. The [next evaluation](integrated-qualification.md#owner-trial) requires consent to observe the owner workflow across conversations. No draft is approved automatically.
+The [project command](project-memory.md) supports notes, sourced decisions, explicit work transitions and a selective [handoff](project-memory.md#session-handoff). It cannot start a task. [Private drafts](project-specifications.md) support explicit saves and same-root recovery. [Conversation review](conversation-review.md) records explicit owner decisions with reasons. The [specification handoff](specification-handoff.md) summarizes authorized current selections across sessions. [Work links](specification-work-links.md) record which open work addresses an exact requirement. [Sample evidence](criterion-evidence.md) supports only the fixed count and failure detection criteria. [Interchange](draft-interchange.md) handles a single existing draft in a strict Markdown layout. The [owner trial](integrated-qualification.md#owner-trial) requires consent to observe the owner workflow across conversations. No draft is approved automatically.
 
 The [reviewed summary improvement](ssh-workspace.md#learning-from-a-verified-outcome) exercises part of A08 and A09. Automatic ingestion, retention enforcement and backup reconciliation still need separate qualification. The sample checks exercise A10. Deployment pressure, last logout and boot recovery need evidence for each release. Preserve existing stores and all outstanding accounting.
