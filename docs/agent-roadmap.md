@@ -23,8 +23,8 @@ These are source capabilities. Installation and release acceptance require separ
 
 | Increment | Outcome and evidence required |
 | --- | --- |
-| 15a · Development foundation | [Public requirements](specifications.md), pinned authoring tools and synthetic Rust draft and attribution checks. No live instance binding or private spec writes. |
-| 15b · Instance identity | Prove enrollment, fresh SSH correlation and fail-closed [source labels](instance-interaction.md). Test expiry, wrong instance, unavailable connections, replays and compact presentation. |
+| 15a · Development foundation | [Public requirements](specifications.md), pinned authoring tools and synthetic Rust draft and attribution checks. No private spec writes. |
+| 15b · Instance identity | Optional [signed open-work read](instance-interaction.md) with explicit enrollment, per-request SSH correlation, expiry, replay rejection and compact local display. Other operations remain outside this binding. |
 | 15c · Recovery before persistence | Prove stable launcher and restore, then add scoped native revisions. Verify deletion, rollback, conflict and compatibility with earlier stores. |
 | 15d · Conversation and review | Convert selected intent into a bounded draft. Ask about ambiguity and record an explicit review of the exact revision. |
 | 15e · Handoff | Answer what changed, what remains open and what needs a decision. Include only selected, current and authorized records. |
@@ -35,7 +35,7 @@ These are source capabilities. Installation and release acceptance require separ
 
 ## Immediate next step
 
-Start 15b with read-only, request-specific identity checks. Prove recovery of the instance binding and loss of trust after replacement before relying on attribution. The same-root synthetic project restore is only an initial check. Keep stable project selection and a safe recovery path as prerequisites to persistent specification writes in 15c. Sample summary activation remains a separate owner decision.
+Start 15c by proving stable project selection across launcher upgrades and rollback. Test interrupted recovery, foreign roots and stale revisions before adding persistent specification writes. Keep the in-place identity recovery check separate from project restore. Deployment of the signed read requires separate owner enrollment. Sample summary activation remains a separate owner decision.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

@@ -2,6 +2,8 @@
 
 Use `atomos-project` to keep a few selected facts across authorized sessions. The command runs once over an existing owner connection. It has no worker, listener, schedule, inference or transcript import. Use the [sample workspace](ssh-workspace.md#project-memory) for assessments tied to verified task receipts.
 
+For one enrolled project the optional [instance adapter](instance-interaction.md) signs the open-work index. It cannot attest the handoff or item descriptions. Keep checking selected records and current external evidence separately.
+
 ## Project intent and specifications
 
 A note can describe a goal. A decision can explain a choice. A work item can track a follow-up. None is an approved specification or a worker receipt. Do not encode an entire specification into a note, infer permission from its text or copy a private project into the public OpenSpec tree. The [native draft experiment](specifications.md) is separate from this command.

@@ -25,6 +25,8 @@ A work item records intent. Closing it records your decision. Neither operation 
 
 ## Give your instance its own identity
 
+With the optional [signed project read](docs/instance-interaction.md), you can tell which open-work keys came from a fresh request to the instance you enrolled. A saved briefing stays saved context. Recommendations remain assistant proposals. The adapter requires separate setup on Linux.
+
 The [wordmark](assets/atomos.svg) and [symbol](assets/atomos-mark.svg) identify AtomOS. Your instance can have a completely different name, portrait, personality, color and frame. No product badge is required.
 
 The optional [avatar framework](docs/instance-avatars.md) turns a private profile and a square PNG into a self-contained card you can open offline. It changes presentation only. Keep personal profiles, images and exported cards outside the repository.
@@ -44,9 +46,9 @@ For the worker, prepare the [frozen test references](docs/resource-budget.md#off
 
 ## Specifications and interaction evidence
 
-AtomOS uses [OpenSpec for engineering](docs/specifications.md). Developers can check public requirements against the existing [project](openspec/specs/project-continuity/spec.md), [worker](openspec/specs/sample-workspace/spec.md) and [avatar](openspec/specs/instance-presentation/spec.md) behavior. The host needs no OpenSpec service or Node.js installation for everyday work.
+AtomOS uses [OpenSpec for engineering](docs/specifications.md). Developers can check public requirements against the existing [project](openspec/specs/project-continuity/spec.md), [worker](openspec/specs/sample-workspace/spec.md), [instance](openspec/specs/instance-binding/spec.md) and [avatar](openspec/specs/instance-presentation/spec.md) behavior. The host needs no OpenSpec service or Node.js installation for everyday work.
 
-The [offline Rust experiment](docs/specifications.md#offline-draft-experiment) shows how a selected requirement can become a reviewable document. A valid specification grants no permission. Saving private specs, extracting them from chat and authenticating instance labels are future work. The [interaction guide](docs/instance-interaction.md) explains when a statement can be attributed to a host and when it comes from saved context or the assistant.
+The [offline Rust experiment](docs/specifications.md#offline-draft-experiment) shows how a selected requirement can become a reviewable document. A valid specification grants no permission. Saving private specs and extracting them from chat are future work. The [interaction guide](docs/instance-interaction.md) explains when a statement can be attributed to a host and when it comes from saved context or the assistant.
 
 ## Development and operations
 

@@ -14,6 +14,9 @@ use std::{
 
 #[path = "shared/input.rs"]
 mod input;
+#[cfg(feature = "instance-read")]
+#[path = "atomos-project/instance.rs"]
+mod instance;
 #[path = "atomos-project/records.rs"]
 mod records;
 
@@ -252,6 +255,10 @@ fn execute(request: Request) -> Result<Value> {
 }
 
 fn run() -> Result<()> {
+    #[cfg(feature = "instance-read")]
+    if env::args_os().len() > 1 {
+        return instance::run();
+    }
     let mut out = serde_json::to_vec(&execute(read_request()?)?)?;
     out.push(b'\n');
     check(out.len() <= LIMIT)?;
