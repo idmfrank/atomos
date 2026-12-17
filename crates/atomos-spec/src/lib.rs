@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod interaction;
+pub mod interchange;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -18,7 +19,7 @@ pub enum Refusal {
 
 /// One deliberately narrow, non-executable interchange format.
 /// No scope, instructions for tools, decisions or evidence come from this input.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Fields {
     key: String,

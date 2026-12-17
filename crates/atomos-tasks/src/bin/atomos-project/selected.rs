@@ -202,6 +202,10 @@ pub(super) fn run() -> Result<Value> {
             let (locked, reader, generation, request) = selected()?;
             drafts::evidence::query(&locked, reader, generation, request)
         }
+        [mode] if mode == "--apply-import" => {
+            let (locked, reader, generation, request) = selected()?;
+            drafts::interchange::apply(&locked, reader, generation, request)
+        }
         [mode] if mode == "--record-review" => {
             let (locked, reader, generation, decision) = selected()?;
             drafts::record(&locked, reader, generation, decision)

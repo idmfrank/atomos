@@ -2,7 +2,7 @@
 
 ## Decision
 
-Use OpenSpec for public engineering requirements. The [private project command](project-specifications.md) keeps the authoritative draft in the owner's graph. The offline example projects a deliberately small subset into Markdown. No upstream CLI is invoked by the project command.
+Use OpenSpec for public engineering requirements. The [private project command](project-specifications.md) keeps the authoritative draft in the owner's graph. [Draft interchange](draft-interchange.md) supports one existing draft using the same small Markdown layout as the offline example. No upstream CLI is invoked by the project command.
 
 | Approach | Benefit | Cost and consequence |
 | --- | --- | --- |
@@ -49,6 +49,7 @@ The CLI generates project-local Codex workflows in `.agents/skills`. Open Codex 
 | [Specification handoff](../openspec/specs/specification-handoff/spec.md) | [New sessions](../scripts/test-project-specs.py) check disclosure, review changes, stale records, clearing and recovery. |
 | [Specification work links](../openspec/specs/specification-work-links/spec.md) | [Relationship tests](../scripts/test-project-specs.py) check exact pairs, conflicts, capacity, stale references, withdrawal and recovery. |
 | [Criterion evidence](../openspec/specs/criterion-evidence/spec.md) | [Worker and project fixtures](../scripts/test-criterion-evidence.py) check exact observations, changed bindings, uncertainty and independent withdrawal. |
+| [Draft interchange](../openspec/specs/draft-interchange/spec.md) | [Round-trip fixtures](../scripts/test-interchange.py) check strict OpenSpec validation, conflicts, lifecycle and guarded application. |
 | [Presentation](../openspec/specs/instance-presentation/spec.md) | The [renderer](../scripts/render-avatar.py) was checked with disposable images, markup, unknown fields and an existing output file. |
 
 These are initial contracts. They do not certify deployment or cover every library. The [release gates](mvp-contract.md#acceptance-gates) still apply.
@@ -74,7 +75,7 @@ The example accepts one finite JSON document up to 4096 bytes. It permits a lowe
 - **Revision.** [Storage](project-specifications.md) compares scope, assertion generation and revision or absence. The [preview target](../crates/atomos-spec/src/lib.rs) covers draft fields and snapshot only. The [owner review target](conversation-review.md#exact-owner-review) uses a separate domain and covers the entire stored document including version and source. Show differences and seek fresh review after a change.
 - **Decision.** The separate owner command records one approval or rejection and a reason against that exact revision. New text requires a new decision. A reviewed or approved specification conveys intent only. The worker separately binds a permitted action to local policy and any required external approval.
 - **Relationships.** [Work links](specification-work-links.md) check both scoped keys and revisions. A pair expresses intent only. Keep the acceptance criterion identity and expected observation separate from the worker task key, verifier version and receipt digest. [Criterion evidence](criterion-evidence.md) compares one of two exact sample criteria with a freshly checked historical receipt. A successful task may verify a failed business outcome. Never infer closure or compliance from a task state.
-- **Lifecycle.** Drafts can have a pending, approved or rejected review. A replacement supersedes the prior revision. Archive remains proposed. Retain source references, decision reasons and revision links. Archive removes an item from active selection. Forgetting must handle derived indices, pending references, private exports and backup reconciliation. Neither may erase required usage accounting.
-- **Exchange.** Future imports enter a bounded, non-executing staging area. Validate content and compare the last shared base, current local revision and incoming text. Stop on foreign scope, conflicting edits, unknown sections, renames, removals, duplicate keys or lossy mappings. Never interpret templates or instruction files from an imported project. Require a reviewed mapping before mutation and separate disclosure approval before export.
+- **Lifecycle.** [Archive and reactivation](draft-interchange.md#archive-reactivate-and-forget) retain private history and issue fresh revisions. Archived drafts are excluded from active selection. Forgetting deletes draft and review histories. Reconcile stale references, private copies and backups separately. Never erase required usage accounting.
+- **Exchange.** [One-draft reconciliation](draft-interchange.md) checks the scoped base, local revision and incoming text. The trusted client keeps the private reference, handles disclosure and confirms the proposed change. General repositories, delta formats, renamed keys and extra sections are unsupported.
 
 Follow [stopped recovery](project-specifications.md#stopped-recovery) before adopting persistent drafts. Keep task evidence, recorded decisions and the project graph separate.

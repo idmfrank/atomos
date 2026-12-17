@@ -5,6 +5,8 @@ mod conversation;
 pub(super) mod evidence;
 #[path = "spec_handoff.rs"]
 mod handoff;
+#[path = "interchange.rs"]
+pub(super) mod interchange;
 #[path = "work_links.rs"]
 mod links;
 #[path = "review.rs"]
@@ -25,6 +27,25 @@ const SUBJECT: &str = "specifications";
 pub(super) enum Action {
     Status {},
     List {},
+    Archived {},
+    Archive {
+        generation: i64,
+        key: String,
+        revision: i64,
+    },
+    Reactivate {
+        generation: i64,
+        key: String,
+        revision: i64,
+    },
+    ExportSpec {
+        key: String,
+        revision: i64,
+        profile: atomos_spec::interchange::Profile,
+    },
+    PreviewImport {
+        input: Box<interchange::Input>,
+    },
     EvidenceLinks {},
     UnlinkEvidence {
         generation: i64,
@@ -85,10 +106,15 @@ struct Document {
     draft: Draft,
 }
 
+// Same fields and size budget. An earlier reader rejects an archived
+// document instead of treating it as active.
+const ACTIVE: u8 = 1;
+const ARCHIVED: u8 = 2;
+
 impl Document {
     fn encode(&self) -> Result<String> {
         check(
-            self.version == 1
+            matches!(self.version, ACTIVE | ARCHIVED)
                 && !self.source.trim().is_empty()
                 && self.source.len() <= 80
                 && !self.source.chars().any(char::is_control),
@@ -99,27 +125,60 @@ impl Document {
     }
 }
 
-fn read(reader: &SqliteReader, key: &str) -> Result<(Fact, Document)> {
-    crate::name(key)?;
-    let fact = reader.recall(SUBJECT, key)?.ok_or("missing")?;
+fn decode(fact: &Fact, key: &str) -> Result<Document> {
     let Stored::Text(text) = &fact.value else {
         return Err("type".into());
     };
     let document: Document = serde_json::from_str(text)?;
     check(document.draft.key() == key && document.encode()? == *text)?;
+    Ok(document)
+}
+
+fn read_any(reader: &SqliteReader, key: &str) -> Result<(Fact, Document)> {
+    crate::name(key)?;
+    let fact = reader.recall(SUBJECT, key)?.ok_or("missing")?;
+    let document = decode(&fact, key)?;
     Ok((fact, document))
 }
 
-fn index(reader: &SqliteReader, generation: i64) -> Result<Option<BTreeMap<String, i64>>> {
+fn read(reader: &SqliteReader, key: &str) -> Result<(Fact, Document)> {
+    let (fact, document) = read_any(reader, key)?;
+    check(document.version == ACTIVE)?;
+    Ok((fact, document))
+}
+
+#[derive(Default)]
+struct Index {
+    active: BTreeMap<String, i64>,
+    archived: BTreeMap<String, i64>,
+}
+
+impl Index {
+    fn editable(&self, key: &str) -> Result<Option<i64>> {
+        let revision = self.active.get(key).copied();
+        check(
+            !self.archived.contains_key(key)
+                && (revision.is_some() || self.active.len() + self.archived.len() < 32),
+        )?;
+        Ok(revision)
+    }
+}
+
+fn index(reader: &SqliteReader, generation: i64) -> Result<Option<Index>> {
     let (seq, fields) = match reader.field_index(SUBJECT) {
         Err(Error::Missing) => return Ok(None),
         other => other?,
     };
     check(seq == generation)?;
-    let mut items = BTreeMap::new();
+    let mut items = Index::default();
     for (key, revision) in fields {
-        check(read(reader, &key)?.0.revision == revision)?;
-        items.insert(key, revision);
+        let (fact, document) = read_any(reader, &key)?;
+        check(fact.revision == revision)?;
+        if document.version == ACTIVE {
+            items.active.insert(key, revision);
+        } else {
+            items.archived.insert(key, revision);
+        }
     }
     Ok(Some(items))
 }
@@ -159,9 +218,47 @@ pub(super) fn apply(
         Action::Status {} => {
             Ok(json!({"project":locked.selection.project,"generation":generation}))
         }
-        Action::List {} => Ok(
-            json!({"generation":generation,"items":index(&reader,generation)?.unwrap_or_default()}),
-        ),
+        Action::List {} | Action::Archived {} => {
+            let items = index(&reader, generation)?.unwrap_or_default();
+            let entries = if matches!(action, Action::Archived {}) {
+                items.archived
+            } else {
+                items.active
+            };
+            Ok(json!({"generation":generation,"items":entries}))
+        }
+        Action::Archive {
+            generation: after,
+            ref key,
+            revision,
+        }
+        | Action::Reactivate {
+            generation: after,
+            ref key,
+            revision,
+        } => {
+            let archive = matches!(action, Action::Archive { .. });
+            let (basis, mut doc) = read_any(&reader, key)?;
+            check(
+                after == generation
+                    && basis.revision == revision
+                    && (doc.version == ACTIVE) == archive,
+            )?;
+            doc.version = if archive { ARCHIVED } else { ACTIVE };
+            let value = Stored::Text(doc.encode()?);
+            drop(reader);
+            space(&locked.path)?;
+            let saved = locked
+                .writer()?
+                .correct_after(SUBJECT, key, generation, revision, value)?;
+            Ok(json!({"revision":saved.revision,"archived":archive}))
+        }
+        Action::ExportSpec {
+            key,
+            revision,
+            profile,
+        } => interchange::export(&reader, &key, revision, profile),
+        Action::PreviewImport { input } => interchange::preview(&reader, generation, &input),
         Action::EvidenceLinks {} => evidence::list(&reader, generation),
         Action::UnlinkEvidence {
             generation: after,
@@ -209,7 +306,7 @@ pub(super) fn apply(
         Action::Propose { intent } => conversation::propose(&reader, generation, *intent),
         Action::Review { key } => review::show(&reader, generation, &key),
         Action::Get { key } => {
-            let (fact, document) = read(&reader, &key)?;
+            let (fact, document) = read_any(&reader, &key)?;
             let mut data = receipt(&fact);
             data["generation"] = json!(generation);
             data["document"] = serde_json::to_value(document)?;
@@ -230,11 +327,11 @@ pub(super) fn apply(
             let key = document.draft.key();
             let value = Stored::Text(document.encode()?);
             let items = index(&reader, generation)?;
-            let current = items.as_ref().and_then(|map| map.get(key)).copied();
-            check(
-                current == revision
-                    && (current.is_some() || items.as_ref().map_or(0, BTreeMap::len) < 32),
-            )?;
+            let current = match &items {
+                Some(index) => index.editable(key)?,
+                None => None,
+            };
+            check(current == revision)?;
             drop(reader);
             space(&locked.path)?;
             let mut graph = locked.writer()?;
@@ -253,7 +350,7 @@ pub(super) fn apply(
             generation: after,
             revision,
         } => {
-            check(after == generation && read(&reader, &key)?.0.revision == revision)?;
+            check(after == generation && read_any(&reader, &key)?.0.revision == revision)?;
             drop(reader);
             let removed = locked.writer()?.forget_pair_after(
                 SUBJECT,

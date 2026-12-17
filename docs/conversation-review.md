@@ -113,4 +113,6 @@ The target covers the project scope, generation, draft revision and canonical do
 
 ## Recovery and privacy
 
+An [import](draft-interchange.md) confirms an edit only. Imported and reactivated revisions require a new decision. Archived records stay out of active review.
+
 Use the [stopped recovery procedure](project-specifications.md#stopped-recovery). Keep the review-aware executable for writes, forgetting, backup and recovery after adopting reviews. Earlier draft-only versions cannot validate or purge linked decisions. Do not use them for mutations. Forgotten drafts and their review histories are removed together from the active graph. Protected older backups may retain both. Treat a raw search hit as historical data until `review` confirms applicability. Signed interaction evidence remains limited to the open-work index.

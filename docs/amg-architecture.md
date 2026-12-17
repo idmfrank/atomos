@@ -20,6 +20,10 @@ The [structured record commands](project-memory.md#decisions-and-unfinished-work
 
 The logical export includes retained history and sequence values. Recovery rebuilds current search entries and verifies the graph and draft index before publishing. An old export can retain forgotten facts. Reconcile it separately. [Owner review](conversation-review.md) uses a separate `spec-reviews` subject with the same key. A decision compares the full basis fact, insertion generation and previous review revision in the write transaction. The review digest also covers the private scope and complete document. A later edit makes the previous decision historical. Only the review command projects a decision onto a current revision. Raw search hits can refer to earlier decisions. Forgetting the draft removes both histories in one transaction. Future work links must also observe revision changes and deletion. No draft supplies execution authority.
 
+## Draft interchange and archive
+
+The [interchange command](draft-interchange.md) follows at most 32 predecessor references using exact owner, subject, predicate and assertion ID. Missing, archived or out-of-order ancestors invalidate the base. Preview creates no graph staging records. Apply checks the private target and uses the existing generation and revision guard. An archived draft uses version 2 of the same document shape. Reactivation writes a fresh version 1. The graph schema is unchanged. Review history remains on its original revisions until explicit forgetting.
+
 ## Specification work links
 
 [Work links](specification-work-links.md) occupy a dedicated `spec-work-links` subject. Each unique pair uses a predicate derived from the work and draft revisions and a canonical JSON value containing those two numbers. A link has its own assertion revision. The project lock protects endpoint checks through insertion. Graph writes compare generation and absence or the exact link revision. Reads resolve both indexes and check open state. Forgetting an endpoint leaves a stale numeric reference until explicit unlink. Backup and recovery validate link structure and preserve stale references.

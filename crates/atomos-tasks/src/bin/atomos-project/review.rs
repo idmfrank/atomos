@@ -143,7 +143,7 @@ pub(super) fn validate(reader: &SqliteReader, generation: i64) -> Result<()> {
             let (seq, keys) = result?;
             check(seq == generation)?;
             for (key, revision) in keys {
-                let (basis, doc) = read(reader, &key)?;
+                let (basis, doc) = super::read_any(reader, &key)?;
                 check(state(reader, &basis, &doc)?.latest == Some(revision))?;
             }
             Ok(())

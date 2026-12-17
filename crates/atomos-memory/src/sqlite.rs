@@ -339,6 +339,27 @@ pub struct SqliteReader {
     identity: Identity,
 }
 impl SqliteReader {
+    /// Read one retained assertion by exact owner, subject, predicate and id.
+    /// The caller must authorize historical access and check the revision chain.
+    pub fn retained_revision(
+        &self,
+        subject: &str,
+        predicate: &str,
+        revision: i64,
+    ) -> Result<Option<Fact>> {
+        key(subject)?;
+        key(predicate)?;
+        let sql = format!(
+            "{SELECT_FACT} WHERE a.owner_scope=?1 AND s.entity_key=?2
+             AND a.predicate=?3 AND a.id=?4"
+        );
+        Ok(self.conn.query_row(
+            &sql,
+            params![self.identity.owner_scope, subject, predicate, revision],
+            row_fact,
+        ).optional()?)
+    }
+
     /// Read a bounded list of current keys and their revisions with the insertion
     /// generation from the same snapshot. Never silently omit a current field.
     pub fn field_index(&self, subject: &str) -> Result<(i64, Vec<(String, i64)>)> {

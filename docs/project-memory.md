@@ -129,6 +129,8 @@ In a later session, open the project and list the desired view. The reply contai
 
 Use [work links](specification-work-links.md) to associate an open work revision with a specific draft. Editing, closing or forgetting work invalidates existing pairs. Reopening it leaves those pairs stale. Review the separate private index before deciding whether to remove or replace a relationship.
 
+[Draft interchange](draft-interchange.md) can create a new revision after owner review. Import, archive and reactivation leave existing handoffs and work relationships on their original revisions. Recheck stale entries explicitly.
+
 ## Session handoff
 
 Save one short briefing for the next authorized session. Select only relevant decisions and open work. No transcript, note text or task output is imported. A later session needs the trusted command, project name and owner access. Opening a conversation alone does not retrieve project data.
