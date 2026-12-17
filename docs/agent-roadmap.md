@@ -6,7 +6,7 @@ Today an owner can reach a Linux host from an authorized ChatGPT or Codex sessio
 
 ## MVP definition
 
-A returning owner can see what changed, what still needs a decision and why. An authorized session can recover the last verified result without replaying work. A reviewed procedure can run while the browser is closed. Local operations must remain useful with inference disconnected. Evaluate the proposed workspace separately from the current [release gates](mvp-contract.md#acceptance-gates).
+A returning owner can see what changed, what still needs a decision and why. An authorized session can recover the last verified result without replaying work. Accepted tasks and scheduled work continue after the last browser disconnects. Assigned repository and host work should require zero routine access prompts. An uncovered outside effect waits for one scoped decision. Local operations must remain useful with inference disconnected. Evaluate the proposed workspace separately from the current [release gates](mvp-contract.md#acceptance-gates).
 
 ## Delivery stages
 
@@ -42,15 +42,23 @@ These are planned outcomes. The design adds no operational privileges.
 | 16a | [Architecture and proposed requirements](../openspec/changes/design-project-conversation/proposal.md) | Can one local history outlive a provider session, restart and device change? |
 | 16b | [Offline provider evaluation](provider-feasibility.md) | Simulated recovery requires fresh capacity and reconciliation. Live usage signals and tool confinement remain unverified. |
 | 16c | [Interactive prototype](../prototype/README.md) using synthetic data | Can the owner find the next decision and understand the trade-offs in one view? |
-| 16d | Reconcile contracts, documentation and migration | What must be verified before implementation and release? |
-| 17–19 | Private browser access, Git provisioning and local history | Is each project isolated, recoverable and usable offline? |
-| 20–21 | First provider and conversational OpenSpec changes | Are proposals, review, execution and verification distinct? |
-| 22–23 | Scoped repository and host operations, scheduling and recovery | Can work pause safely and continue within current grants? |
+| 16d | [Release contract](workspace-release.md), [admission](resource-budget.md#workspace-admission) and [migration](linux-cli-deployment.md#workspace-migration-and-rollback) | What must be verified before implementation and release? |
+| 17 | Private HTTPS and local owner sessions | Is the browser isolated from worker lifetime and SSH recovery? |
+| 18 | Verified Git binding and project creation | Can an interrupted creation be reconciled without duplication? |
+| 19 | One persistent conversation per project | Can a fresh client recover the right project without resubmitting? |
+| 20 | First provider behind the adapter | Can it stay inside disclosure and spending limits, including during interruption? |
+| 21 | Conversational OpenSpec changes | Can the owner distinguish intent, publication, execution and evidence? |
+| 22 | Repository and host execution | Are covered operations autonomous and outside effects held before dispatch? |
+| 23 | Unattended scheduling and recovery | Does work survive disconnection, waits and restart without duplicate effects? |
 | 24 | Integrated qualification | Do the reviewed release gates pass with independent evidence? |
 
 ## Immediate next step
 
-Review the [prototype return journey](../prototype/README.md#try-a-return-visit) with the owner. Confirm that the pending decision, its trade-offs and the difference between suggestions and evidence are clear. In Step 16d reconcile the contracts, documentation, resource bounds, migration and recovery plan before implementation. Keep the preview separate from production. Live inference, deployment, enrollment and any expansion of authority require separate decisions.
+Keep the [simple prototype layout](../prototype/README.md) and implement private access in small increments. Use the [release checks](workspace-release.md#release-checks) before promoting any behavior.
+
+1. **17a · Private entry.** Build a disabled-by-default HTTPS entry point. Validate the configured origin, certificate, private address and port 443 policy with disposable fixtures. Serve only a minimal readiness response in isolation. Test missing addresses and conflicts without changing an installation.
+2. **17b · Owner sessions.** Authenticate the designated OS user and test logout, session expiry, origin checks and access denial before serving private data.
+3. **17c · Service isolation.** Prove last-logout survival, independent supervision, restart and rollback with a disposable worker. Keep provider and Git access off. Installation and live access remain separate decisions.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

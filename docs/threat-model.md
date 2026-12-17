@@ -8,6 +8,10 @@ Current boundaries and target controls, not production security certification. [
 
 The [authority proposal](../openspec/changes/design-project-conversation/specs/project-authority/spec.md) adds a future browser and provider boundary. Require authenticated private access, origin and session checks, per-project streams and output escaping. Treat chat text, Markdown, tool output, repository configuration and model suggestions as untrusted data. Prevent cross-project reads, credential disclosure and direct provider access to privileged tools. Verify actual destinations even for local commands and scheduled jobs. Keep the browser and provider processes separate from the executor. No new service or standing grants are enabled.
 
+The [release contract](workspace-release.md#what-the-owner-delegates) treats the verified repository remote as an explicitly bounded destination. Keep it separate from other repositories on the same host. Check downstream effects and outbound data, including hooks and triggered workflows. No repeated prompt is needed for a matching assigned effect. An uncovered external effect gets one durable request before dispatch. Reconnecting cannot approve, duplicate or replay it.
+
+For the [private entry point](linux-cli-deployment.md#private-browser-entry), follow the OWASP guidance on [TLS](https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html), [sessions](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) and [request forgery](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html). Require Secure, HttpOnly and SameSite session cookies. Rotate session identity at login. Never carry owner credentials into jobs. Browser logout invalidates the session and streams. Explicit task cancellation or authority revocation stops new effects.
+
 ## Owner authority
 
 Limit work to the current owner goal and registered scope. Keep routine authorized actions free of repeated prompts. Protect SSH, cancellation and recovery. A shell session can exceed application privileges and must never stand in for worker policy.

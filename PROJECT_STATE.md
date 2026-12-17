@@ -1,12 +1,14 @@
 # AtomOS current engineering state
 
-**AtomOS provides project continuity and a verified sample worker for one Linux owner.** An authorized session can reopen [project records](docs/project-memory.md) and inspect unfinished work without a running service. The separate [sample workspace](docs/ssh-workspace.md) can recover evidence for an accepted check without repeating it. This page describes source capabilities. See the [proposed next step](docs/agent-roadmap.md#immediate-next-step) for the next design check.
+**AtomOS provides project continuity and a verified sample worker for one Linux owner.** An authorized session can reopen [project records](docs/project-memory.md) and inspect unfinished work without a running service. The separate [sample workspace](docs/ssh-workspace.md) can recover evidence for an accepted check without repeating it. This page describes source capabilities. See the [proposed next step](docs/agent-roadmap.md#immediate-next-step) for the first implementation increment.
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
 ## Proposed workspace
 
 The [active OpenSpec change](openspec/changes/design-project-conversation/proposal.md) defines a private, single-owner browser workspace. Each new project binds to Git and keeps one continuous local conversation. Provider sessions are replaceable. OpenAI is the first planned adapter. The [offline comparison](docs/provider-feasibility.md) exercises synthetic provider replacement, shared admission and recovery. It establishes no live entitlement or authoritative capacity signal. The [interactive preview](prototype/README.md) demonstrates one in-memory conversation per fictional project, a decision with evidence, and simulated usage controls. It has no connection to an account, task store or repository. Browser persistence and deployment remain proposed.
+
+The [workspace release contract](docs/workspace-release.md) defines unattended ownership, the access boundary, admission limits and recovery checks. The next implementation step is an isolated, disabled-by-default [private HTTPS entry point](docs/linux-cli-deployment.md#private-browser-entry). The current service has no new listener, repository authority or general-purpose scheduler.
 
 ## Implemented scope
 
@@ -35,7 +37,7 @@ The [scratch helper](docs/storage-lifecycle.md) scopes temporary OpenSpec test d
 
 ## Candidate validation
 
-The [reviewed baseline](https://github.com/idmfrank/atomos/commit/a94e32fc6f9a1725996623f47f63ee545f02485f) includes offline provider evaluation. The [prototype checks](prototype/model.test.js) exercise simulated behavior. Clarity of the choice requires owner feedback. The [provider fixture](scripts/test-provider-access.py) replays a fixed stream through the existing decoder and models selected Codex events, cancellation and usage holds in a disposable store. See [commands and limitations](docs/resource-budget.md#provider-access-experiment). Use the [integrated fixture](scripts/test-project-journey.py) for project continuity and a compatible release for recovery.
+The [reviewed baseline](https://github.com/idmfrank/atomos/commit/7769db76667c6a38eeabd3887c982c429bc72396) includes the offline workspace prototype. The [prototype checks](prototype/model.test.js) exercise simulated behavior. The simple layout is the design direction. Test decision comprehension separately at qualification. The [provider fixture](scripts/test-provider-access.py) replays a fixed stream through the existing decoder and models selected Codex events, cancellation and usage holds in a disposable store. See [commands and limitations](docs/resource-budget.md#provider-access-experiment). Use the [integrated fixture](scripts/test-project-journey.py) for project continuity and a compatible release for recovery.
 
 [Qualification remains open](docs/integrated-qualification.md#release-gaps). The current workspace cannot meet the proposed useful-work corpus. Broader usability evaluation, independent transport checks, sustained load, hardware failure testing and release review remain outstanding. No production enrollment, hosted jobs or live inference are included.
 

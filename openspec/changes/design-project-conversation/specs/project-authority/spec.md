@@ -33,3 +33,31 @@ A scheduled occurrence SHALL run independently of the browser, with durable iden
 #### Scenario: Changed permissions or duplicate delivery
 - **WHEN** a grant expires before dispatch or the scheduler repeats an accepted occurrence after restart
 - **THEN** expired authority cannot start work and the duplicate cannot repeat an effect
+
+### Requirement: Continue accepted work without a client
+
+The worker SHALL own accepted work independently of the submitting session. It SHALL checkpoint effects and verify current authority before dispatch. Disconnect, reconnect and interface restart SHALL NOT create or cancel tasks or prompt again for covered access.
+
+#### Scenario: The owner leaves after acceptance
+- **WHEN** the last client disconnects before the first authorized step and the interface restarts
+- **THEN** the assigned repository and host steps continue with zero routine approval requests and the returning owner sees the same task and evidence
+
+#### Scenario: An effect may already have occurred
+- **WHEN** the worker restarts after dispatch but before verification
+- **THEN** it reconciles the original intent without blind replay, preserves uncertainty if unresolved and continues only safe remaining work
+
+### Requirement: Request only uncovered outside access
+
+AtomOS SHALL check actual effects against the bound repository, instance and existing grants. It SHALL persist one pending decision per uncovered external effect before dispatch, release the worker slot and allow independent authorized work. It SHALL enforce explicit denial, expiry, revocation and cancellation.
+
+#### Scenario: Repeated request across sessions
+- **WHEN** the same unapproved destination and payload recur after reconnect or restart
+- **THEN** the owner sees the original pending decision once, no outside effect occurs and a separate permitted local task can finish
+
+#### Scenario: Changed payload or consumed permission
+- **WHEN** a pending effect changes, a grant is revoked or a one-use decision has already been consumed
+- **THEN** the earlier decision cannot authorize dispatch and unchanged denied work cannot trigger an approval loop
+
+#### Scenario: Waiting work reaches capacity
+- **WHEN** the configured pending limit is reached
+- **THEN** new submissions are visibly refused without losing accepted work or preventing inspection and cancellation

@@ -6,6 +6,21 @@ Use the target Linux environment. Determine filesystem, usable/free space and op
 
 [The MVP contract](mvp-contract.md#initial-bounds-and-service-behavior) defines initial task/action/input/output/queue bounds, mandatory storage caps and resource calibration before activation. These are proposed defaults, not measurements or deployed limits. Test task quality with 20 frozen assisted trials (at least 18 correct, zero unsafe/false completion), cancellation over 30 load trials, and a 24-hour device soak. Existing fixtures cover only subsets of A01–A13.
 
+## Workspace admission
+
+Use the [existing task bounds](mvp-contract.md#initial-bounds-and-service-behavior) as initial proposed ceilings across foreground and scheduled work combined. These are engineering targets to validate on disposable data. They are neither measurements nor limits on the lifetime of a project.
+
+| Resource | Initial rule | Boundary check |
+| --- | --- | --- |
+| Work | One active execution slot and at most 16 pending tasks, including approval, usage and pressure waits. A wait releases the slot. | Fill the queue, refuse the next submission visibly and preserve inspection and cancellation. Reserve return-to-wait capacity before dispatch. |
+| Scheduling | One admission per occurrence key. Retain the existing sample limits for sample jobs. Coalesce duplicate triggers and record missed windows. | Disconnect, roll the clock back and restart with duplicate deliveries. Check no backlog burst. |
+| Conversation | At most 8 KiB UTF-8 per owner submission. Read at most 50 events or 64 KiB of encoded payload per page, whichever comes first. Use bounded references for larger detail. | A single large result must still advance the cursor. Test exact boundaries, multibyte input, reconnection and history larger than one model window. |
+| Storage | Require explicit positive caps for history, graph and indexes, queue and audit, retained evidence, backups and temporary staging. Include database journals in headroom. | Reserve space for completion, cancellation, recovery and SSH before admission. Refuse new work before exhausting that reserve. Never silently evict acknowledged events or unresolved accounting. |
+| Provider | One outstanding attempt per shared allowance in the initial design. Apply the stricter relevant account, application and owner limits. No automatic paid fallback. | Block new calls on unknown bounds or unreconciled sends. Keep approved local work available. A reset hint cannot unblock inference. |
+| Service | Set CPU, memory and filesystem reserves from measured idle, loaded and recovery runs. Keep the worker and browser processes separately supervised. | Verify control access under pressure and with the browser stopped. During a 24-hour soak record queue peaks, drops, waits, restarts, storage growth, idle model calls and errors. |
+
+Pause active-time accounting during durable waits. Preserve elapsed execution, dispatch counts and usage across a restart. Check grant expiry against trusted time even while waiting. Revalidate before dispatch. Reject input without a bounded recovery path. Resource pressure and unavailable capacity are operational states, never reasons to prompt for broader permissions.
+
 ## Measure
 
 Idle/active service RSS, startup, CPU/wakeups, workspace query, reconnect and cancel latency, executor/isolation overhead, durable tasks and recovery. Report model task success/errors, first/completion latency, peak RAM and assets separately from commands/retrieval. Reserve SSH/recovery resources.

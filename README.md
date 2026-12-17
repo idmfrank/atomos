@@ -6,6 +6,8 @@
 
 **Proposed workspace.** [One continuous conversation per Git project](openspec/changes/design-project-conversation/design.md) brings messages, decisions and local actions together in a private browser interface. Choose a project and ask “Where did we leave off?” Open details only when needed. AtomOS would own the history, with OpenAI as the first planned provider. The production browser and provider integration are design targets. The [offline evaluation](docs/provider-feasibility.md) explains when the interface should show a pause. Live inference and automatic resumption remain disabled.
 
+**Assign work and step away.** The [workspace plan](docs/workspace-release.md) calls for accepted tasks and scheduled jobs to continue without an open browser. Assigned work on the instance and its bound repository should run without repeated approvals. When outside access is missing, hold that step, show one request and let independent work continue. The future browser entry point uses private LAN HTTPS on port 443.
+
 [Current state](PROJECT_STATE.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/agent-roadmap.md) · [Release criteria](docs/mvp-contract.md)
 
 ## Try the workspace preview

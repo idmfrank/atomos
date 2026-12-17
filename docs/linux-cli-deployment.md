@@ -2,6 +2,28 @@
 
 Use authorized SSH for interactive work. Keep connection details, account configuration and deployment manifests private. No host model or network listener beyond SSH is required. The [sample workspace](ssh-workspace.md) uses a private Unix socket. Supervise it separately from the login shell. Test user-manager lifetime and startup before claiming unattended availability.
 
+## Private browser entry
+
+Future workspace only. The existing CLI and sample worker keep their private interfaces. A merge or local preview never starts a listener. Require a separate installation decision. Keep the actual origin, LAN ranges, OS identity, certificate, key paths and recovery manifest in private operator configuration outside Git. An operator note records intent and must never be loaded as configuration.
+
+1. Verify local name resolution, the intended LAN address, port ownership and a trusted certificate covering the canonical hostname. Use HTTPS on TCP 443 only. Provision trust independently. Never suppress certificate errors. Reject an unspecified address, wildcard exposure, plaintext downgrade, port substitution or a conflicting listener.
+2. Use a supervised, least-privileged entry service separate from the worker. Give only the entry point permission to accept the HTTPS socket. Keep internal worker and provider channels private. Enforce the LAN allowlist for IPv4 and IPv6 before login. Disable unused address families. Test both on- and off-network access using isolated clients.
+3. Validate the designated OS owner through a service-specific authentication policy. Preserve existing SSH and system login policies. Keep provider authorization separate. Enforce bounded login attempts, exact host and origin checks, anti-forgery protection on mutations, expiring secure sessions and project scope on streams and reads. Never save passwords. Test logout, session expiry and revoked access with an open stream.
+4. If name, address, certificate or policy checks fail at boot or renewal, keep browser intake unavailable. Recheck safely when the address becomes available. Do not stop the worker or alter SSH to recover a listener. Confirm boot readiness independently of an interactive login.
+5. Before activation, verify an accepted task with the browser closed, the last user signed out, the entry service restarted and the host rebooted in separate trials. Reconnect with a fresh login. Check the original task, occurrence and receipt with no new dispatch. Preserve independent inspection, cancellation and rollback over SSH.
+
+## Workspace migration and rollback
+
+Apply these proposed steps only after the matching readers, writers and recovery tests exist. Rehearse on disposable stores first.
+
+1. Inventory the selected release, schema versions, owner and project IDs, repository identities, open work, task keys, receipts, grants, cancellations, schedule positions, usage holds and deletion records. Reserve space for a stopped backup, staged copy, journals and recovery. Stop new admissions and scheduling. Drain or checkpoint accepted work. Record ambiguous effects before stopping writers.
+2. Export a consistent cut across stores. Retain an independent checksum and test restoration with a compatible reader. Keep secrets and pins separately protected. Never move a root-bound live graph to obtain a test copy.
+3. Stage the upgrade without dispatch or external access. Keep existing unbound records available through the original command. Require explicit repository binding before workspace activation. Preserve existing identities and revisions. Never infer links from folder names or import prototype data, chat transcripts or credentials. Link authorized records to the new history by source reference. Rerunning a stage must not duplicate imports.
+4. Compare counts, bindings, revisions, pending decisions, consumed approvals, hold totals, occurrence positions and deletion markers against the inventory. Activate the verified release and matching store generation as one recoverable selection with a single writer. Verify read-only access and independent SSH recovery before resuming intake. Do not admit missed runs in bulk.
+5. Before any new writes, a failed candidate can return to the intact prior selection after confirming the original stores are unchanged. After new writes or a possible external effect, fence intake and retain both generations. Reconcile changes with a compatible recovery reader before enabling any writer. Do not replay effects, reopen spent decisions, drop holds, undo cancellations or expose forgotten records from a stale backup. If reconciliation fails, stay stopped for that scope and preserve evidence.
+
+See [workspace release checks](workspace-release.md#release-checks) and [retention rules](storage-lifecycle.md#recovery-and-future-integration). Verify rollback after a staged failure and after a new write separately.
+
 ## Installed layout
 
 Use a private, versioned release with a selected-current link and owner-local launchers. Keep task stores, graph, approval records and credentials outside the development checkout and execution workspace. Never seed fixtures into owner stores. A Git merge does not change installed software.

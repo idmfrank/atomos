@@ -8,9 +8,13 @@ The [design](../openspec/changes/design-project-conversation/design.md) assigns 
 
 The [browser prototype](../prototype/README.md) models this interaction in a single tab using static HTML, CSS and JavaScript. The in-memory model contains sample messages, choices and one shared pause. It has no persistence or access to the worker. The prototype leaves the production framework choice open.
 
-The sections below describe the existing paths and their constraints. The proposal leaves their authority unchanged.
+### Unattended work
+
+The [release contract](workspace-release.md) puts acceptance, scheduling, authorization and recovery in the supervised execution service. The proposed private browser submits a bounded request and observes the project history. Browser sessions own no task lease. Reopening a project retrieves current state. No client heartbeat or open chat is needed for accepted work. Keep the [HTTPS endpoint](linux-cli-deployment.md#private-browser-entry) independent of worker health and SSH recovery.
 
 ## Two ways to resume work
+
+The sections below describe the existing paths and their constraints. The proposal leaves their authority unchanged.
 
 An owner starts a session and grants access to a specific project or task. The session uses the appropriate command over SSH. These paths share Rust libraries but keep separate stores, identities and authority.
 

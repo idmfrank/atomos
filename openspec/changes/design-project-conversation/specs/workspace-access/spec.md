@@ -1,0 +1,43 @@
+# Private workspace access
+
+## Purpose
+
+Let one owner securely return to the project from the local network while the worker remains independent.
+
+## ADDED Requirements
+
+### Requirement: Enable only an explicit private HTTPS origin
+
+The browser service SHALL default to disabled. When enabled it SHALL use the privately configured canonical HTTPS hostname on TCP port 443, a trusted matching certificate and an explicit LAN boundary. It SHALL fail closed if the binding, certificate or access policy cannot be verified.
+
+#### Scenario: Private deployment is incomplete
+- **WHEN** the address is missing, the certificate is invalid or the port belongs to another service
+- **THEN** the interface stays unavailable without opening a wildcard, plaintext or alternate listener, and independent recovery remains accessible
+
+#### Scenario: A request comes from outside the private network
+- **WHEN** an unapproved IPv4 or IPv6 client attempts to connect
+- **THEN** it receives no workspace response or login page
+
+### Requirement: Authorize every browser operation
+
+AtomOS SHALL authenticate the OS owner, scope requests and event streams to the selected project and reject forged origins, invalid sessions and cross-project references. Provider login SHALL confer no application access.
+
+#### Scenario: Logout with work in progress
+- **WHEN** a session expires or the owner logs out after a task was accepted
+- **THEN** its requests and streams lose access while accepted work retains its independent task authority
+
+#### Scenario: A client attempts a foreign mutation
+- **WHEN** a request has a foreign origin, invalid anti-forgery proof or a project identifier outside the current grant
+- **THEN** no data is disclosed, no task is admitted and no decision is consumed
+
+### Requirement: Preserve acknowledged state during migration
+
+Workspace upgrades SHALL preserve stable project identity, outstanding accounting, consumed decisions and task intent. They SHALL require a verified recovery path and refuse incompatible or unreconciled state before dispatch.
+
+#### Scenario: Upgrade interrupted during import
+- **WHEN** a staged migration fails before activation
+- **THEN** the original binding and records remain usable and the staging copy has no dispatch authority
+
+#### Scenario: Recovery encounters newer effects
+- **WHEN** a backup predates a completed action, cancellation, forgotten record or consumed grant
+- **THEN** the affected state remains unavailable until reconciled and restore cannot replay an effect, restore disclosure or renew authority
