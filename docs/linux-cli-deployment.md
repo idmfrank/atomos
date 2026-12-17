@@ -26,6 +26,17 @@ All three require the configured Host and an exact `X-AtomOS-Project` header. On
 
 The helper source is separate from the Rust build. The fixed path is `/usr/libexec/atomos-entry-pam`. Run it without elevated privileges as the designated OS user. The dedicated `/etc/pam.d/atomos-entry` policy must be a regular root-owned file without group or other write access. Protect the executable and parent directories. Require both authentication and account checks, a single hidden password prompt and no user mapping. Never install the synthetic module. No policy or installation is supplied by the [isolated checks](resource-budget.md#https-entry-checks).
 
+### Disposable service rehearsal
+
+Run the [isolated process test](resource-budget.md#service-isolation-checks) before considering activation. It uses the sample worker command with a new private project and a separate test-only HTTPS process. The HTTPS peer uses a synthetic login, a new certificate and an ephemeral loopback port on each launch. All task operations go through the workspace command. No browser task route is implied.
+
+1. Save a one-occurrence schedule, log out the only browser session and confirm the old cookie is denied. Stop the entry before the check becomes due.
+2. Observe the task, verified receipt and completed schedule together in a read-only database transaction before reconnecting. The actor can finalize a schedule on a later tick than its task. Read the original occurrence by scope, generation and position without resubmission.
+3. Restart the entry under supervision after a forced process exit. Require a fresh login, unchanged worker identity and the same result. Then force a separate worker exit after completion. Require automatic recovery with the same scope, one dispatch, zero model calls, the original receipt and the existing browser session.
+4. Disable session intake by replacing the test entry with a readiness-only peer. Reject the session route, stop that peer and recheck the result. This exercises configuration rollback while retaining the current store. No older database is restored.
+
+Last browser logout, last OS logout and reboot are separate observations. An optional last-login run samples login state before the due time and at completion. A user service may finish short work during the [user manager stop delay](https://man7.org/linux/man-pages/man5/logind.conf.5.html). Before activation also verify a task due beyond that delay under the intended independent system supervisor. Keep SSH recovery available. Do not enable lingering, change login policy or sign out other users to make a test pass.
+
 ### Activation requirements
 
 1. Verify local name resolution, the intended LAN address, port ownership and a trusted certificate covering the canonical hostname. Use HTTPS on TCP 443 only. Provision trust independently. Never suppress certificate errors. Reject an unspecified address, wildcard exposure, plaintext downgrade, port substitution or a conflicting listener.

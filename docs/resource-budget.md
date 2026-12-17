@@ -43,6 +43,16 @@ One listener requests a backlog of eight. One accepted connection has five secon
 
 The Rust tests use a synthetic password verifier. They cover fresh TLS connections, rotation, logout, expiry, throttling, malformed and foreign requests, project isolation and loss of session state. Separately run `python3 -I crates/atomos-entry/pam/test.py` as an unprivileged user with a C compiler, Linux-PAM development headers and library supporting `pam_start_confdir`, and a private executable temporary directory. It builds the helper and exercises the shared verification code with a test driver, temporary policy and synthetic module. It makes no system policy changes and never runs the production helper. These checks do not establish real login or worker recovery.
 
+## Service isolation checks
+
+Run `python3 -I scripts/test-entry-isolation.py` from the reviewed checkout as a non-root user with a running systemd user manager, Python 3, OpenSSL, loopback access and the offline build prerequisites below. Use a trusted private local `TMPDIR` short enough for the sample Unix socket. The script builds the locked workspace command and tool plus the entry test binary. The ignored Rust peer is started explicitly by this script. It has no production launcher.
+
+The [rehearsal](linux-cli-deployment.md#disposable-service-rehearsal) limits each trial unit to two starts in 120 seconds, 45 seconds per start and a three-second stop timeout. The peer serves at most 48 connections for up to 40 seconds. Units use random names, a private working directory per role, a clean command environment and no elevated privileges. The worker can create Unix sockets only. The test entry permits Unix and IPv4 sockets and listens only on loopback. The script waits for unit collection before removing its temporary tree. Inspect incomplete runs privately before retiring leftovers.
+
+The optional `--observe-logout` mode needs a separately supervised controller, a logind session list with JSON output and a dedicated test login. Capture output privately. On the disconnect signal, end only that test login before the scheduled time. A login present at completion, missing success records or a stopped controller are insufficient evidence. Check the controller exit, cleanup and original worker identity separately after reconnect. The ordinary run never ends an OS session.
+
+This check covers independent lifetimes and recovery of completed effects. It does not establish filesystem isolation between same-user processes, recovery from an in-flight side effect, cross-version data rollback or availability across reboot.
+
 ## Offline checks
 
 Work directly in a separate checkout on the approved Linux development host. Use reviewed code, temporary synthetic stores, no owner credentials and no live inference. Do not register the host as a GitHub runner. Select the commands relevant to the change. Provision locked dependencies before testing.

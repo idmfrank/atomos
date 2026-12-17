@@ -6,6 +6,8 @@
 
 [atomos-entry](../crates/atomos-entry/src/lib.rs) is a standalone Rust library. It owns transient browser sessions and calls one fixed, non-setuid [PAM helper](../crates/atomos-entry/pam/main.c) only for explicitly enabled login. A trusted caller owns its listener and supplies configuration explicitly. No startup path in the CLI or worker links it to a running service. The default protocol is [entry readiness](linux-cli-deployment.md#isolated-readiness). [Owner sessions](linux-cli-deployment.md#owner-sessions) add a scoped access check. Discarding this library's state revokes browser access without sending any command to the worker.
 
+The [service rehearsal](linux-cli-deployment.md#disposable-service-rehearsal) uses an independent supervisor for each role. The browser fixture never submits work. A separate workspace client schedules a single sample, then disconnects. Restarting either role must leave the other's process intact. Only the worker holds the task store lease.
+
 ## Proposed project workspace
 
 The [design](../openspec/changes/design-project-conversation/design.md) assigns one local conversation to each new Git-bound project. The browser reads durable events. The graph retains selected knowledge. The worker owns effects and receipts. A replaceable provider handles only authorized context and proposals. These roles keep the history usable after a lost provider session. The [offline comparison](provider-feasibility.md) favors a text-only Responses adapter for initial evaluation. Agent execution remains conditional on enforcing per-call limits and tool isolation.
