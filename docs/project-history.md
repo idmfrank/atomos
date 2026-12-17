@@ -2,7 +2,7 @@
 
 A [verified Git project](git-projects.md) starts with an instance event at position 1. Every owner client uses that same sequence. Selecting a different branch, opening a second terminal or looking up an old entry leaves the sequence intact. There is no thread selector.
 
-This optional development command stores only messages you submit to it. Use synthetic data in a disposable catalog. The command never imports chats, sends messages to a provider, executes instructions, writes conversation content to Git or promotes it to curated memory. No network or browser route serves this history.
+The basic history stores only messages you submit to it. A separate [offline replay upgrade](project-provider.md) adds labeled fixture events in disposable catalogs. Use synthetic data in a disposable catalog. The command never imports chats, sends messages to a provider, executes instructions, writes conversation content to Git or promotes it to curated memory. No network or browser route serves this history.
 
 ## Start and reconnect
 

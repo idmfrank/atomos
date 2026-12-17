@@ -37,3 +37,23 @@ AtomOS SHALL enforce applicable provider and owner limits across projects sharin
 #### Scenario: Interrupted attempt has unknown usage
 - **WHEN** a request may have been sent and no completion was received
 - **THEN** the reservation survives restart and no blind retry or inferred refund occurs
+
+### Requirement: Isolate project provider simulations
+
+The offline adapter SHALL restrict a turn to a reviewed owner revision, label simulated suggestions and keep their delivery separate from accounting and execution.
+
+#### Scenario: An input is withdrawn
+- **WHEN** an owner corrects or forgets a source before or after the simulated reply
+- **THEN** the old reply is unavailable in history and search while its accounting survives
+
+#### Scenario: A second project claims capacity
+- **WHEN** a simulated account pause or outstanding hold exists after restart
+- **THEN** a new submission in another project cannot clear it or switch adapters implicitly
+
+#### Scenario: Cancellation precedes completion
+- **WHEN** a complete response arrives after cancellation
+- **THEN** usage may be recorded for separate reconciliation but no suggestion appears and cancellation remains final
+
+#### Scenario: A stream proposes an operation
+- **WHEN** a text-only turn encounters a tool event or incomplete response
+- **THEN** it records interruption without delivering text, invoking an operation or releasing unknown usage

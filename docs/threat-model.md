@@ -26,6 +26,8 @@ Run the [catalog](git-projects.md#supported-boundary) only from a protected owne
 
 [Local history](project-history.md) trusts the same OS owner. Reader IDs and cursors provide navigation only. Treat owner text as untrusted content even if it resembles a verified receipt. Keep the private files, journals, backups and client caches out of Git and logs. A matching guard cannot prove freshness after paired rollback. Require independent backup digests and reconciliation of every later deletion. Browser access needs separate session, revocation and project authorization checks.
 
+[Project replay](project-provider.md) accepts only canned outcomes. The review digest detects a changed projection. All access and settlement signals are synthetic and must never authorize live operations. Keep the simulation isolated from credential stores, usage ledgers, task admission and transport. A provider suggestion cannot become a verified result through replay, editing or a change of project.
+
 ## Proposed workspace boundary
 
 The [authority proposal](../openspec/changes/design-project-conversation/specs/project-authority/spec.md) adds a future browser and provider boundary. Require authenticated private access, origin and session checks, per-project streams and output escaping. Treat chat text, Markdown, tool output, repository configuration and model suggestions as untrusted data. Prevent cross-project reads, credential disclosure and direct provider access to privileged tools. Verify actual destinations even for local commands and scheduled jobs. Keep the browser and provider processes separate from the executor. No new service or standing grants are enabled.

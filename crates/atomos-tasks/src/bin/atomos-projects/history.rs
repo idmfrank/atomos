@@ -1,4 +1,4 @@
-//! Local owner messages. No dispatch, provider, transcript import or graph writes.
+//! Local owner messages. No external dispatch, transcript import or graph writes.
 use super::{check, key, space, Result};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
@@ -38,7 +38,7 @@ PRAGMA main.user_version=1;";
 // both files still requires an independently retained current backup manifest.
 pub(super) fn attach(db: &mut Connection, root: &Path, enable: bool) -> Result<bool> {
     let version: i64 = db.query_row("PRAGMA main.user_version", [], |r| r.get(0))?;
-    check(version == 0 || version == 1)?;
+    check(version == 0 || version == 1 || (cfg!(feature = "provider-replay") && version == 2))?;
     if version == 0 {
         check(
             matches!(fs::symlink_metadata(GUARD),Err(e) if e.kind()==std::io::ErrorKind::NotFound),
@@ -99,7 +99,7 @@ pub(super) fn rotate(tx: &Connection) -> Result<()> {
     Ok(())
 }
 
-fn commit(tx: Transaction<'_>) -> Result<()> {
+pub(super) fn commit(tx: Transaction<'_>) -> Result<()> {
     rotate(&tx)?;
     tx.commit()?;
     Ok(())
@@ -143,11 +143,11 @@ pub(super) enum Action {
     },
 }
 
-fn cursor(id: &str, pos: i64) -> String {
+pub(super) fn cursor(id: &str, pos: i64) -> String {
     format!("{id}:{pos}")
 }
 
-fn position(id: &str, value: &str, head: i64) -> Result<i64> {
+pub(super) fn position(id: &str, value: &str, head: i64) -> Result<i64> {
     let (_, raw) = value.split_once(':').ok_or("cursor")?;
     let pos: i64 = raw.parse()?;
     check((1..=head).contains(&pos) && value == cursor(id, pos))?;
@@ -245,6 +245,14 @@ fn write(db: &mut Connection, root: &Path, id: &str, head: i64, action: Action) 
     let (target, revision) = edit.unwrap_or((next, 1));
     let tx = db.transaction()?;
     if edit.is_some() {
+        // A provider suggestion may be forgotten, never rewritten as owner text.
+        if body.is_some() {
+            check(tx.query_row(
+                "SELECT kind='message' FROM history WHERE project=? AND position=?",
+                params![id, target],
+                |r| r.get(0),
+            )?)?;
+        }
         check(tx.execute("UPDATE message_event SET body=NULL,content_digest=NULL WHERE project=? AND target=?
             AND revision=? AND body IS NOT NULL",params![id,target,revision-1])?==1)?;
     }
@@ -342,6 +350,16 @@ fn page(db: &Connection, id: &str, head: i64, action: Action) -> Result<Value> {
                 event["actor"] = json!("owner");
                 event["target"] = json!(cursor(id, row.get(2)?));
                 event["revision"] = json!(row.get::<_, i64>(3)?);
+            }
+            #[cfg(feature = "provider-replay")]
+            "replay_started" | "replay_cancelled" | "replay_interrupted" | "replay_suggestion"
+            | "replay_settled" => {
+                super::replay::annotate(db, id, pos, &mut event)?;
+                if kind == "replay_suggestion" {
+                    event["revision"] = json!(row.get::<_, i64>(4)?);
+                    event["text"] = json!(row.get::<_, Option<String>>(5)?);
+                    event["forgotten"] = json!(event["text"].is_null());
+                }
             }
             _ => return Err("invalid event".into()),
         }

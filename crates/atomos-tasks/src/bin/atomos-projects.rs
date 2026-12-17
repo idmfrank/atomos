@@ -17,6 +17,9 @@ use std::{
 mod history;
 #[path = "shared/input.rs"]
 mod input;
+#[cfg(feature = "provider-replay")]
+#[path = "atomos-projects/replay.rs"]
+mod replay;
 #[path = "atomos-projects/repository.rs"]
 mod repository;
 
@@ -62,6 +65,13 @@ enum Request {
     },
     List,
     EnableHistory,
+    #[cfg(feature = "provider-replay")]
+    EnableReplay,
+    #[cfg(feature = "provider-replay")]
+    Replay {
+        id: String,
+        action: replay::Action,
+    },
     Conversation {
         id: String,
         action: history::Action,
@@ -186,7 +196,7 @@ fn publish(db: &Connection, id: &str, pin: &str) -> Result<()> {
         "INSERT INTO history(project,position,kind) VALUES(?1,1,'project_created')",
         [id],
     )?;
-    if db.query_row("PRAGMA main.user_version", [], |r| r.get::<_, i64>(0))? == 1 {
+    if db.query_row("PRAGMA main.user_version", [], |r| r.get::<_, i64>(0))? >= 1 {
         db.execute("UPDATE history SET recorded_s=CAST(strftime('%s','now') AS INTEGER) WHERE project=? AND position=1", [id])?;
         history::rotate(db)?;
     }
@@ -327,6 +337,8 @@ fn run() -> Result<(Value, usize)> {
     let bytes = input::read_frame(history::FRAME)?;
     let request: Request = serde_json::from_slice(&bytes)?;
     let conversation = matches!(request, Request::Conversation { .. });
+    #[cfg(feature = "provider-replay")]
+    let conversation = conversation || matches!(request, Request::Replay { .. });
     check(conversation || bytes.len() <= LIMIT)?;
     let root = env::current_dir()?;
     let lock = File::open(&root)?;
@@ -347,6 +359,17 @@ fn run() -> Result<(Value, usize)> {
     let enabled = history::attach(&mut db, &root, matches!(request, Request::EnableHistory))?;
     let reply = match request {
         Request::EnableHistory => Ok(json!({"state":"enabled"})),
+        #[cfg(feature = "provider-replay")]
+        Request::EnableReplay => {
+            check(enabled)?;
+            replay::enable(&mut db, &root)
+        }
+        #[cfg(feature = "provider-replay")]
+        Request::Replay { id, action } => {
+            check(enabled)?;
+            open(&db, &id)?;
+            replay::apply(&mut db, &root, &id, action)
+        }
         Request::Conversation { id, action } => {
             check(enabled)?;
             open(&db, &id)?;
