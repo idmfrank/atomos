@@ -14,11 +14,11 @@ The [project command](project-memory.md) opens a separate graph per project. It 
 
 The [structured record commands](project-memory.md#decisions-and-unfinished-work) store decisions and work under separate graph subjects. Each current value is one validated JSON text assertion. Older stores gain each subject on its first insertion. An empty subject after an interruption is safe to reuse. The note index stays separate. One project generation protects insertions across all subjects. Lists validate record types and revisions under the project command lock before returning keys. Sources are owner references, separate from the graph's local source IDs and verified task evidence.
 
-## Proposed specification records
+## Private specification drafts
 
-Reuse the existing owner, graph identity, revision sequence and source metadata. The [draft experiment](specifications.md#offline-draft-experiment) fits a 1024-byte text assertion. No new subject, migration or write API is active. Test the full stored value including version and metadata before choosing the persistent schema. Use a dedicated subject and typed validated fields if they fit. Never split a revision across unrelated transactions to bypass a limit.
+[Selected project operations](project-specifications.md) use the `specifications` subject. One versioned JSON assertion stores source and draft within 1024 bytes. The project lock protects selection, quota and scope checks. An empty subject can survive an interrupted first insert. A schema migration is unnecessary. Correction and forgetting check the project assertion sequence and current revision in the write transaction. Forgetting preserves the sequence while removing the selected history, unshared provenance and search entries. The next insertion gets a new revision.
 
-Bind later decisions and links to immutable revision IDs. On lookup resolve the current subject and revision under the same lock as the handoff. Refuse stale or foreign references, redact forgotten content and preserve the generation through deletion. An observation needs a separate verified receipt. Validate any new type through logical export, restore, index rebuild, quota and interrupted-write tests.
+The logical export includes retained history and sequence values. Recovery rebuilds current search entries and verifies the graph and draft index before publishing. An old export can retain forgotten facts. Reconcile it separately. Future approvals and links must refer to an exact, current document and observe deletion. No draft supplies execution authority.
 
 ## Session selection
 

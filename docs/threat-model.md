@@ -30,6 +30,8 @@ The [project assessment](ssh-workspace.md#project-memory) accepts a closed set o
 
 ## Specification and identity boundaries
 
+A [private draft](project-specifications.md) is untrusted text. A saved source reference and local receipt cannot authenticate that source. Keep the stable selection and executable under owner control. Backups include plaintext revision history. A digest supplied by the same untrusted backup cannot establish authenticity or freshness. Require a separately retained value, reconcile deletions and stop on uncertainty. The project lock coordinates cooperating commands only. A malicious same-user process or restored whole filesystem can bypass local checks.
+
 Public engineering tools operate only on reviewed development trees. The [pinned launcher](specifications.md#development-setup) disables telemetry and updates. Keep dependency setup separate from offline checks. Never load repository configuration, plugins, instructions, absolute paths or commands from an imported project. Validate private content as data in isolation. Treat Markdown links, hidden instructions and contradictory acceptance criteria as untrusted. Prevent disclosure through prompts, exports, error output and tool JSON.
 
 The preview fixture accepts no approval, destination, identity or tool selection. Equality of a review hash cannot prove who approved it. An accepted requirement cannot authorize any effect. Future import must reject ambiguous mappings and conflicts without partial writes. Obsolete approval or deleted text must never reappear through a stale backup.

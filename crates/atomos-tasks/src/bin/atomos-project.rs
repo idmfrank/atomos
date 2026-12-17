@@ -19,6 +19,9 @@ mod input;
 mod instance;
 #[path = "atomos-project/records.rs"]
 mod records;
+#[cfg(feature = "project-specs")]
+#[path = "atomos-project/selected.rs"]
+mod selected;
 
 const SUBJECT: &str = "project";
 const LIMIT: usize = 4096;
@@ -122,6 +125,10 @@ fn receipt(f: &Fact) -> Value {
            "source_id":f.source_id,"provenance":"owner_local","supersedes":f.supersedes})
 }
 
+fn project_owner(uid: u32, m: &fs::Metadata, project: &str) -> String {
+    digest(format!("projects-v1:{uid}:{}:{}:{project}", m.dev(), m.ino()).as_bytes())
+}
+
 fn execute(request: Request) -> Result<Value> {
     use Request::*;
     let (project, expected) = match &request {
@@ -163,7 +170,7 @@ fn execute(request: Request) -> Result<Value> {
     let guard = fs::File::open(&root)?;
     flock(&guard, FlockOperation::NonBlockingLockExclusive)?;
     let path = root.join(project);
-    let owner = digest(format!("projects-v1:{uid}:{}:{}:{project}", m.dev(), m.ino()).as_bytes());
+    let owner = project_owner(uid, &m, project);
     if matches!(request, Create { .. }) {
         space(&root)?;
         check(
@@ -254,16 +261,27 @@ fn execute(request: Request) -> Result<Value> {
     }
 }
 
-fn run() -> Result<()> {
-    #[cfg(feature = "instance-read")]
-    if env::args_os().len() > 1 {
-        return instance::run();
-    }
-    let mut out = serde_json::to_vec(&execute(read_request()?)?)?;
+fn respond(value: Value) -> Result<()> {
+    let mut out = serde_json::to_vec(&value)?;
     out.push(b'\n');
     check(out.len() <= LIMIT)?;
     io::stdout().lock().write_all(&out)?;
     Ok(())
+}
+
+fn run() -> Result<()> {
+    #[cfg(feature = "project-specs")]
+    if matches!(
+        env::args_os().nth(1).as_deref().and_then(|a| a.to_str()),
+        Some("--selected" | "--backup" | "--restore")
+    ) {
+        return respond(selected::run()?);
+    }
+    #[cfg(feature = "instance-read")]
+    if env::args_os().len() > 1 {
+        return instance::run();
+    }
+    respond(execute(read_request()?)?)
 }
 
 fn main() {

@@ -96,6 +96,22 @@ The local task suite exercises one direct read followed by five mock submissions
 
 Run [scratch lifecycle checks](storage-lifecycle.md#working-development-helper) after changing development workspace management. A count of zero under one scratch root cannot certify all host storage.
 
+## Draft and recovery checks
+
+Freeze the earlier release `atomos-project` built with `local-tools` from the reviewed baseline before changing the checkout. Set `ATOMOS_PROJECT_REFERENCE` to its verified absolute executable path outside the active release output. Use an isolated private development root and the [pinned developer setup](specifications.md#development-setup).
+
+```sh
+cargo build --release --locked --offline -p atomos-tasks --features project-specs,instance-read --bin atomos-project
+export ATOMOS_PROJECT_BIN="${CARGO_TARGET_DIR:-target}/release/atomos-project"
+export ATOMOS_PROJECT_REFERENCE
+python3 -I scripts/test-project-specs.py -v
+python3 -I scripts/test-project.py
+python3 -I scripts/test-instance.py
+AMG_SAMPLES=100 AMG_RECOVERY=1 bash scripts/benchmark-amg.sh 1000 10000 100000
+```
+
+The selected command permits 32 current drafts per project, one 1024-byte assertion per revision and a 4096-byte frame. Lists validate all current values while returning keys and revisions only. The [recovery path](project-specifications.md#stopped-recovery) uses the existing graph limits, including a 256 MiB logical export ceiling. Budget separately for the backup, staged database, journal and recovery reserve. Measure on the intended filesystem before adoption.
+
 ## Instance read checks
 
 Use disposable projects and private test identities. No real account, listener or installed service is needed.
@@ -114,7 +130,7 @@ One operation uses two short-lived Rust processes plus the SSH adapter. Frames a
 
 ## Specification experiment
 
-Follow the [pinned setup](specifications.md#development-setup) before offline work. Check `cargo fmt --check -p atomos-spec` and `cargo clippy --locked --offline -p atomos-spec --all-targets -- -D warnings`. Run the [fixture commands](specifications.md#offline-draft-experiment) and strict baseline validation. Recheck project recovery with the release project command and the affected workspace suites. OpenSpec remains a development dependency. Only the opt-in project feature uses the Rust attribution helpers. No hosted workflow is required.
+Follow the [pinned setup](specifications.md#development-setup) before offline work. Check `cargo fmt --check -p atomos-spec` and `cargo clippy --locked --offline -p atomos-spec --all-targets -- -D warnings`. Run the [fixture commands](specifications.md#offline-draft-experiment) and strict baseline validation. Recheck project recovery with the release project command and the affected workspace suites. OpenSpec remains a development dependency. The opt-in read uses Rust attribution helpers and the optional draft command uses Rust field validation. No hosted workflow is required.
 
 Use a private persistent temporary directory. Record the exact tree, build profile and filesystem. With the same single reading-group fixture, measure the release preview against expected bytes, upstream strict validation against the expected item count, and upstream `show --json` against the expected requirement. These do different work. Measure separate processes with one warm-up and at least 15 timed samples each. Record median, p95, errors and peak process RSS including launcher costs. Measure the release example, dependency tree and generated instructions separately. Trace network activity separately from timing. Keep paths, raw JSON and device results private.
 

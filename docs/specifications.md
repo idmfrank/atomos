@@ -2,7 +2,7 @@
 
 ## Decision
 
-Use OpenSpec for public engineering requirements. For owner projects, keep the authoritative revision in the project graph once recovery is proven. Translate a deliberately small, reviewed subset at the boundary. A developer can validate a public change today. A private project can only be modeled with the [offline experiment](../crates/atomos-spec/src/lib.rs). No private store has been extended.
+Use OpenSpec for public engineering requirements. The [private project command](project-specifications.md) keeps the authoritative draft in the owner's graph. The offline example projects a deliberately small subset into Markdown. No upstream CLI is invoked by the project command.
 
 | Approach | Benefit | Cost and consequence |
 | --- | --- | --- |
@@ -42,6 +42,7 @@ The CLI generates project-local Codex workflows in `.agents/skills`. Open Codex 
 | Public contract | Independent checks |
 | --- | --- |
 | [Project continuity](../openspec/specs/project-continuity/spec.md) | [Project sessions](../scripts/test-project.py) check selection, stale revisions, explicit transitions, copied roots and forgotten entries. |
+| [Project specifications](../openspec/specs/project-specifications/spec.md) | [Recovery and draft tests](../scripts/test-project-specs.py) check release selection, interrupted operations, bounds, deletion and conflicting changes. |
 | [Sample workspace](../openspec/specs/sample-workspace/spec.md) | [Workspace clients](../scripts/test-workspace.py) check reconnect, substitution, cancellation, restart, assessment and rollback. |
 | [Instance binding](../openspec/specs/instance-binding/spec.md) | [Instance sessions](../scripts/test-instance.py) check recovery, changed keys, mismatched bindings, replay, expiry, bounded display and channel failures. |
 | [Presentation](../openspec/specs/instance-presentation/spec.md) | The [renderer](../scripts/render-avatar.py) was checked with disposable images, markup, unknown fields and an existing output file. |
@@ -63,13 +64,13 @@ The last check requires the pinned CLI. It uses a [managed disposable directory]
 
 The example accepts one finite JSON document up to 4096 bytes. It permits a lower-case key up to 32 bytes and five short plain-text fields up to 160 ASCII bytes each. The v1 subset excludes markup, line breaks, unknown and duplicate keys. Canonical JSON must fit 1024 bytes. The projection contains one objective, one constraint in the purpose, one normative requirement and one WHEN/THEN scenario. It omits private identities, revisions, provenance, approvals, work and receipts. The output is an unapproved preview for an isolated directory. It is never written into the active specs by this example. General Markdown ingestion, localization, deltas and bidirectional round trips are outside this experiment.
 
-## Native record contract under evaluation
+## Native draft storage and proposed review
 
 - **Proposal.** Select only the relevant intent. Show the owner the objective, constraints, requirements, acceptance criteria, source and unresolved questions. Reject ambiguous scope. A source is an assertion. Keep project notes, decisions and work in their existing types.
-- **Revision.** Bind the canonical draft to the project scope, generation, current record revision or absence, and a versioned domain separator. The [Rust review target](../crates/atomos-spec/src/lib.rs) includes the key and every field. Reordering JSON keys does not change it. Any new generation invalidates the comparison conservatively, including unrelated writes. The hash supports equality only. Re-read and compare inside the future write transaction. On conflict, show differences and require fresh review.
+- **Revision.** [Storage](project-specifications.md) compares scope, assertion generation and revision or absence. The [experimental review target](../crates/atomos-spec/src/lib.rs) covers the draft fields and snapshot. A future approval must also cover the stored version and source. Never treat the experimental digest as an approval. Show differences and seek fresh review after a change.
 - **Decision.** Future records need an explicit owner decision against that exact revision. New text requires a new decision. A reviewed or approved specification conveys intent only. The worker separately binds a permitted action to local policy and any required external approval.
 - **Relationships.** Link work by scoped key and revision. Keep the acceptance criterion identity and expected observation separate from the worker task key, verifier version and receipt digest. A matching successful task may verify a failed business outcome. Never infer closure or compliance from a task state.
 - **Lifecycle.** Proposed states are draft, reviewed, approved or rejected, superseded and archived. Retain source references, decision reasons and revision links. Archive removes an item from active selection. Forgetting must handle derived indices, pending references, private exports and backup reconciliation. Neither may erase required usage accounting.
 - **Exchange.** Future imports enter a bounded, non-executing staging area. Validate content and compare the last shared base, current local revision and incoming text. Stop on foreign scope, conflicting edits, unknown sections, renames, removals, duplicate keys or lossy mappings. Never interpret templates or instruction files from an imported project. Require a reviewed mapping before mutation and separate disclosure approval before export.
 
-Before adding persistence, prove [project recovery](linux-cli-deployment.md) and check limits, concurrent edits, crash points and deletion semantics against existing stores. No duplicate task engine, approval ledger or project database is proposed.
+Follow [stopped recovery](project-specifications.md#stopped-recovery) before adopting persistent drafts. Keep task evidence, recorded decisions and the project graph separate.
