@@ -1,0 +1,375 @@
+#![forbid(unsafe_code)]
+//! Explicit, private workspace catalog. No legacy graph, browser or worker access.
+use atomos_tools::digest;
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
+use rustix::fs::{flock, statvfs, FlockOperation};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{
+    env,
+    fs::{self, File},
+    io::{self, Write},
+    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
+    path::{Path, PathBuf},
+};
+
+#[path = "shared/input.rs"]
+mod input;
+#[path = "atomos-projects/repository.rs"]
+mod repository;
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+const DB: &str = "projects.db";
+const LIMIT: usize = 4096;
+const SCHEMA: &str = "
+CREATE TABLE catalog(root TEXT PRIMARY KEY,owner INTEGER NOT NULL,policy INTEGER NOT NULL) STRICT;
+CREATE TABLE project(
+ id TEXT PRIMARY KEY, request_key TEXT UNIQUE NOT NULL, intent TEXT NOT NULL,
+ name TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
+ checkout TEXT UNIQUE NOT NULL, origin TEXT, stage TEXT, origin_pin TEXT, candidate TEXT, binding TEXT
+) STRICT;
+CREATE TABLE history(
+ project TEXT NOT NULL REFERENCES project(id), position INTEGER NOT NULL,
+ kind TEXT NOT NULL, PRIMARY KEY(project,position)
+) STRICT;";
+
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+enum Request {
+    Init,
+    Create {
+        key: String,
+        name: String,
+    },
+    Bind {
+        key: String,
+        name: String,
+        checkout: String,
+        origin: Option<String>,
+    },
+    Status {
+        key: String,
+    },
+    Open {
+        id: String,
+    },
+    Rename {
+        id: String,
+        revision: i64,
+        name: String,
+    },
+    List,
+}
+
+fn check(ok: bool) -> Result<()> {
+    if !ok {
+        return Err("refused".into());
+    }
+    Ok(())
+}
+
+fn key(value: &str) -> Result<()> {
+    check(
+        value.len() == 32
+            && value
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+    )
+}
+
+fn label(name: &str) -> Result<()> {
+    check(
+        (1..=64).contains(&name.len())
+            && name.trim() == name
+            && !name.chars().any(char::is_control),
+    )
+}
+
+fn space(root: &Path) -> Result<()> {
+    let v = statvfs(root)?;
+    check(v.f_bavail.saturating_mul(v.f_frsize) >= 16 << 20)
+}
+
+fn catalog(root: &Path, init: bool) -> Result<Connection> {
+    let uid = rustix::process::geteuid();
+    check(
+        uid == rustix::process::getuid()
+            && uid.as_raw() != 0
+            && root.metadata()?.mode() & 0o777 == 0o700,
+    )?;
+    let identity = repository::directory(root)?;
+    for p in root.ancestors() {
+        check(
+            !(p.join(".git").try_exists()?
+                || p.join("HEAD").try_exists()? && p.join("objects").try_exists()?),
+        )?;
+    }
+    if init {
+        check(fs::read_dir(root)?.next().is_none())?;
+        space(root)?;
+        File::options()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(DB)?;
+    }
+    let m = fs::symlink_metadata(DB)?;
+    check(
+        m.is_file()
+            && m.uid() == uid.as_raw()
+            && m.nlink() == 1
+            && m.mode() & 0o777 == 0o600
+            && m.len() <= 4 << 20,
+    )?;
+    let mut db = Connection::open_with_flags(
+        DB,
+        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )?;
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;")?;
+    if !init {
+        check(
+            db.query_row(
+                "SELECT count(*) FROM catalog WHERE root=?1 AND owner=?2 AND policy=1",
+                params![identity, uid.as_raw()],
+                |r| r.get::<_, i64>(0),
+            )? == 1,
+        )?;
+    }
+    db.execute_batch(
+        "PRAGMA synchronous=FULL;
+        PRAGMA journal_mode=DELETE; PRAGMA page_size=4096; PRAGMA max_page_count=1024;",
+    )?;
+    if init {
+        let tx = db.transaction()?;
+        tx.execute_batch(SCHEMA)?;
+        tx.execute(
+            "INSERT INTO catalog VALUES(?1,?2,1)",
+            params![identity, uid.as_raw()],
+        )?;
+        tx.commit()?;
+        File::open(root)?.sync_all()?;
+    }
+    Ok(db)
+}
+
+fn open(db: &Connection, id: &str) -> Result<Value> {
+    key(id)?;
+    let (name, revision, checkout, origin, pin): (String, i64, String, Option<String>, String) = db
+        .query_row(
+            "SELECT name,revision,checkout,origin,binding FROM project
+         WHERE id=? AND binding IS NOT NULL AND EXISTS(
+         SELECT 1 FROM history WHERE project=id AND position=1 AND kind='project_created')",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )?;
+    check(repository::verify(Path::new(&checkout), origin.as_deref())? == pin)?;
+    Ok(
+        json!({"state":"verified","id":id,"name":name,"revision":revision,"local_origin":origin.is_some()}),
+    )
+}
+
+fn publish(db: &Connection, id: &str, pin: &str) -> Result<()> {
+    check(
+        db.execute(
+            "UPDATE project SET binding=?1 WHERE id=?2 AND binding IS NULL",
+            params![pin, id],
+        )? == 1,
+    )?;
+    db.execute("INSERT INTO history VALUES(?1,1,'project_created')", [id])?;
+    Ok(())
+}
+
+fn mkdir(path: &Path) -> Result<()> {
+    fs::DirBuilder::new().mode(0o700).create(path)?;
+    File::open(path.parent().ok_or("parent")?)?.sync_all()?;
+    Ok(())
+}
+
+fn create(db: &mut Connection, root: &Path, request: &Request) -> Result<Value> {
+    let (token, name, existing) = match request {
+        Request::Create { key, name } => (key, name, None),
+        Request::Bind {
+            key,
+            name,
+            checkout,
+            origin,
+        } => (key, name, Some((checkout, origin))),
+        _ => return Err("operation".into()),
+    };
+    label(name)?;
+    key(token)?;
+    let intent = digest(&serde_json::to_vec(request)?);
+    let prior: Option<(String, String, bool)> = db
+        .query_row(
+            "SELECT id,intent,binding IS NOT NULL FROM project WHERE request_key=?",
+            [token],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    let id = if let Some((id, saved, active)) = prior {
+        check(intent == saved)?;
+        if active {
+            return open(db, &id);
+        }
+        check(existing.is_none())?;
+        id
+    } else {
+        space(root)?;
+        check(db.query_row("SELECT count(*) FROM project", [], |r| r.get::<_, i64>(0))? < 32)?;
+        let id: String = db.query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))?;
+        let project = root.join(&id);
+        let (checkout, origin) = if let Some((checkout, origin)) = existing {
+            for path in std::iter::once(checkout).chain(origin.iter()) {
+                let p = Path::new(path);
+                check(!p.starts_with(root) && !root.starts_with(p))?;
+            }
+            (PathBuf::from(checkout), origin.clone())
+        } else {
+            let url = project.join("origin.git");
+            let url = url.to_str().ok_or("path")?;
+            repository::local_url(url)?;
+            (project.join("checkout"), Some(url.to_owned()))
+        };
+        let tx = db.transaction()?;
+        tx.execute(
+            "INSERT INTO project(id,request_key,intent,name,checkout,origin) VALUES(?,?,?,?,?,?)",
+            params![
+                id,
+                token,
+                intent,
+                name,
+                checkout.to_str().ok_or("path")?,
+                origin
+            ],
+        )?;
+        if existing.is_some() {
+            let pin = repository::verify(&checkout, origin.as_deref())?;
+            publish(&tx, &id, &pin)?;
+            tx.commit()?;
+            return open(db, &id);
+        }
+        tx.commit()?;
+        id
+    };
+
+    // Intent precedes all filesystem writes. Never adopt an unexpected directory.
+    key(&id)?;
+    space(root)?;
+    let project = root.join(&id);
+    let checkout = project.join("checkout");
+    let bare = project.join("origin.git");
+    let stage: Option<String> = db.query_row(
+        "SELECT stage FROM project WHERE id=? AND checkout=? AND origin=?",
+        params![id, checkout.to_str(), bare.to_str()],
+        |r| r.get(0),
+    )?;
+    let pin = if let Some(pin) = stage {
+        pin
+    } else {
+        for path in [&project, &checkout, &checkout.join(".git"), &bare] {
+            mkdir(path)?;
+        }
+        let pin = repository::stage_pin(&checkout, &bare)?;
+        db.execute("UPDATE project SET stage=? WHERE id=?", params![pin, id])?;
+        pin
+    };
+    let saved: Option<String> =
+        db.query_row("SELECT candidate FROM project WHERE id=?", [&id], |r| {
+            r.get(0)
+        })?;
+    let binding = if let Some(expected) = saved {
+        check(repository::verify(&checkout, bare.to_str())? == expected)?;
+        expected
+    } else {
+        let saved_origin: Option<String> =
+            db.query_row("SELECT origin_pin FROM project WHERE id=?", [&id], |r| {
+                r.get(0)
+            })?;
+        let origin_pin = if let Some(saved) = saved_origin {
+            saved
+        } else {
+            let remote = repository::prepare_origin(&checkout, &bare, &pin)?;
+            db.execute(
+                "UPDATE project SET origin_pin=? WHERE id=?",
+                params![remote, id],
+            )?;
+            remote
+        };
+        let observed = repository::provision(&checkout, &bare, &pin, &origin_pin)?;
+        db.execute(
+            "UPDATE project SET candidate=? WHERE id=?",
+            params![observed, id],
+        )?;
+        observed
+    };
+    let tx = db.transaction()?;
+    publish(&tx, &id, &binding)?;
+    tx.commit()?;
+    open(db, &id)
+}
+
+fn run() -> Result<Value> {
+    check(env::args_os().len() == 1)?;
+    let request: Request = serde_json::from_slice(&input::read_frame(LIMIT)?)?;
+    let root = env::current_dir()?;
+    let lock = File::open(&root)?;
+    flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
+    let mut db = catalog(&root, matches!(request, Request::Init))?;
+    match request {
+        Request::Init => Ok(json!({"state":"initialized"})),
+        Request::Create { .. } | Request::Bind { .. } => create(&mut db, &root, &request),
+        Request::Status { key: token } => {
+            key(&token)?;
+            let row: Option<(String, bool)> = db
+                .query_row(
+                    "SELECT id,binding IS NOT NULL FROM project WHERE request_key=?",
+                    [token],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            match row {
+                None => Ok(json!({"state":"missing"})),
+                Some((_, false)) => Ok(json!({"state":"pending"})),
+                Some((id, true)) => open(&db, &id),
+            }
+        }
+        Request::Open { id } => open(&db, &id),
+        Request::Rename { id, revision, name } => {
+            label(&name)?;
+            open(&db, &id)?;
+            space(&root)?;
+            check(
+                db.execute(
+                    "UPDATE project SET name=?,revision=revision+1 WHERE id=? AND revision=?",
+                    params![name, id, revision],
+                )? == 1,
+            )?;
+            open(&db, &id)
+        }
+        Request::List => {
+            let mut stmt = db.prepare(
+                "SELECT id,name FROM project WHERE binding IS NOT NULL ORDER BY id LIMIT 32",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                Ok(json!({"id":r.get::<_,String>(0)?,"name":r.get::<_,String>(1)?}))
+            })?;
+            Ok(
+                json!({"state":"unverified_index","items":rows.collect::<rusqlite::Result<Vec<_>>>()?}),
+            )
+        }
+    }
+}
+
+fn main() {
+    let result = run().and_then(|v| {
+        let mut data = serde_json::to_vec(&v)?;
+        data.push(b'\n');
+        check(data.len() <= 8192)?;
+        io::stdout().lock().write_all(&data)?;
+        Ok(())
+    });
+    if result.is_err() {
+        eprintln!("project catalog request refused or incomplete");
+        std::process::exit(1);
+    }
+}

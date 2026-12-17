@@ -17,7 +17,8 @@ These work items describe the proposed capability. Completing the design does no
 - [x] 2.1.2 [Rehearse independent service lifetime](../../../docs/linux-cli-deployment.md#disposable-service-rehearsal), completion after browser disconnect, supervised restarts and rollback to readiness only with disposable services.
 - [ ] 2.1.3 Test revocation on active event streams and reads against provisioned projects before exposing project data.
 - [ ] 2.1.4 Before activation, verify sustained operation after the user manager exits, reboot, SSH recovery and release rollback under the deployment supervisor. Require separate approval for installation and real account checks.
-- [ ] 2.2 Exercise Git provisioning failures, missing bindings, remote substitution and branch changes using disposable repositories.
+- [x] 2.2 [Exercise local Git provisioning](../../../docs/resource-budget.md#git-project-checks), missing bindings, bare origin substitution, branch changes, conflicting keys and interrupted activation using disposable repositories.
+- [ ] 2.2.1 Before hosted provisioning, verify authenticated remote identity and reconcile an ambiguous external creation without repeating it. Require separate authority for any remote write.
 - [ ] 2.3 Verify concurrent input, lost acknowledgements, late events, restart, scoped search, retention and backup reconciliation in one local history.
 - [ ] 2.4 Compare context size, local latency and storage growth with fixed histories. Check retrieval beyond the provider window and label unknown measurements.
 

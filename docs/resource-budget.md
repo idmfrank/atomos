@@ -53,6 +53,17 @@ The optional `--observe-logout` mode needs a separately supervised controller, a
 
 This check covers independent lifetimes and recovery of completed effects. It does not establish filesystem isolation between same-user processes, recovery from an in-flight side effect, cross-version data rollback or availability across reboot.
 
+## Git project checks
+
+Use an unprivileged Linux account, locked dependencies and `/usr/bin/git`. Use a private local temporary directory outside repositories with a simple ASCII path and filesystem support for creation timestamps. The [fixture](../scripts/test-git-projects.py) exercises real local repositories and interrupts SQLite writes with disposable triggers. It tests incomplete publication and loss of an origin checkpoint. It does not simulate power loss or authenticate a hosted repository.
+
+```sh
+cargo build --locked --offline -p atomos-tasks --features git-projects --bin atomos-projects
+ATOMOS_PROJECTS_BIN="${CARGO_TARGET_DIR:-target}/debug/atomos-projects" python3 -I scripts/test-git-projects.py
+```
+
+The [catalog](git-projects.md) limits requests to 4 KiB and five seconds on stdin. Replies are at most 8 KiB. Labels use 1–64 UTF-8 bytes. Each Git child has a two-second wait budget. The catalog has 32 slots including pending intents and a 4 MiB SQLite page limit. Require at least 16 MiB free before initialization and admission of new writes. Allow additional space for journals, repositories and backups. Enforce independent quotas and verify stopped recovery before storing real work. Run existing project tests separately to protect the unbound path.
+
 ## Offline checks
 
 Work directly in a separate checkout on the approved Linux development host. Use reviewed code, temporary synthetic stores, no owner credentials and no live inference. Do not register the host as a GitHub runner. Select the commands relevant to the change. Provision locked dependencies before testing.

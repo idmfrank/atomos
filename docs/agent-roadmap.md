@@ -60,7 +60,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 2. **17b · Owner sessions.** [Scoped login and logout](linux-cli-deployment.md#owner-sessions) are available in source. Test authentication with disposable identities. No project data is served.
 3. **17c · Service isolation.** The [disposable rehearsal](linux-cli-deployment.md#disposable-service-rehearsal) checks unattended completion, logout, independent crash recovery and intake rollback. Installation, real account checks, continued operation after the user manager exits and reboot remain [activation gates](linux-cli-deployment.md#activation-requirements).
 
-**Next · Step 18, verified Git binding.** Start with disposable local repositories. Verify identity, reject a missing or substituted repository, and recover an interrupted project creation without duplicating state. Keep remote writes and browser activation separate.
+**Step 18 · Local Git binding.** The [project catalog](git-projects.md) supports a private checkout and local bare origin, verifies existing repositories and reconciles interrupted creation. Keep hosted repository identity, remote writes and browser activation under separate review.
+
+**Next · Step 19, one persistent conversation.** Build on the verified project ID and first local event. Start with ordered local messages, duplicate submission protection, isolation and recovery after disconnect. Verify concurrent clients and bounded navigation before exposing project contents.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 
