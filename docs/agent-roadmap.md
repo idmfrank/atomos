@@ -40,7 +40,7 @@ These are planned outcomes. The design adds no operational privileges.
 | Step | Deliverable | Review question |
 | --- | --- | --- |
 | 16a | [Architecture and proposed requirements](../openspec/changes/design-project-conversation/proposal.md) | Can one local history outlive a provider session, restart and device change? |
-| 16b | Offline OpenAI adapter evaluation | Which limits, recovery signals and action boundaries can be enforced? |
+| 16b | [Offline provider evaluation](provider-feasibility.md) | Simulated recovery requires fresh capacity and reconciliation. Live usage signals and tool confinement remain unverified. |
 | 16c | Interactive prototype using synthetic data | Can the owner find the next decision and understand the trade-offs in one view? |
 | 16d | Reconcile contracts, documentation and migration | What must be verified before implementation and release? |
 | 17–19 | Private browser access, Git provisioning and local history | Is each project isolated, recoverable and usable offline? |
@@ -50,7 +50,7 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
-Evaluate the [provider contract](../openspec/changes/design-project-conversation/specs/provider-access/spec.md) offline in Step 16b. Compare an OpenAI integration with a deterministic substitute. Simulate loss of a provider thread, exhausted shared usage, unknown reset, revoked access and cancellation. Record supported, unsupported and unverified behavior. Stop at the offline boundary. Live inference, deployment, enrollment and any expansion of authority require separate decisions.
+Build the Step 16c interactive prototype with synthetic projects and a deterministic provider. Show one conversation per project. Let the owner find a pending decision, inspect why it matters and compare the consequences. Demonstrate a [usage pause](provider-feasibility.md#what-the-owner-sees) without inventing a reset time. Show cancellation, independent local work and explicitly simulated recovery. Use no account access, automatic calls or production data. Live inference, deployment, enrollment and any expansion of authority require separate decisions.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

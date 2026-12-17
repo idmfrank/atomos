@@ -67,4 +67,4 @@ Deliver behind disabled features with disposable stores first. Test recovery and
 
 ## Open Questions
 
-Step 16b must establish which OpenAI account and limit signals are reliable, how tool execution can be constrained and what remains unavailable offline. Step 16c must demonstrate that a returning owner can identify the next decision and its consequences without navigating technical panels.
+The [offline comparison](../../../docs/provider-feasibility.md) recommends a deterministic prototype. The documented plan configuration does not establish a trustworthy application capacity check. Per-call accounting and tool confinement still need independent evidence before connecting a provider. Step 16c must demonstrate that a returning owner can identify the next decision and its consequences without navigating technical panels.

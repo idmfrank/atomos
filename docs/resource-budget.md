@@ -164,6 +164,20 @@ The service test reports 30 synthetic process cancellation samples, verifies ter
 
 [Local-task bounds and measurements](durable-local-tasks.md#tests-and-measurement) measure 20 independently checked 8-KiB creates, durable acceptance/verified-completion percentiles and saved identity after restart. The child retains its sandbox/resource limits; parent pipe buffering is combined 64 KiB and the deadline starts at durable intent. Idle database scans are avoided. Do not compare this complete pipeline as equivalent work to a standalone read or claim a device/power/token improvement. Numeric public evidence is hosted-only; actual device-load/soak remain pending.
 
+## Provider access experiment
+
+Use the reviewed development tree and cached dependencies. Set the decoder to the absolute path of the local release build. No live credentials, provider installation, account store, external transport or new dependency is needed.
+
+```sh
+cargo build --release --locked --offline -p atomos-provider --bin qualification-decode
+export ATOMOS_QUALIFICATION_DECODER="$(realpath "${CARGO_TARGET_DIR:-target}/release/qualification-decode")"
+python3 -I scripts/test-provider-access.py -v
+cargo test --locked --offline -p atomos-provider
+cargo test --locked --offline -p atomos-tasks --test attempts
+```
+
+The [offline experiment](provider-feasibility.md) uses disposable SQLite files, synthetic events and a bounded single-message context. Its one-use permits and test clock are simulated. Preserve the distinction between reported counts, accepted local reservations and account headroom. The test launches only the fixed decoder with an empty child environment. There is no resident process. Keep measurements private.
+
 ## Owner qualification bounds
 
 Each [one-use operation](owner-auth.md#one-use-qualification) runs outside the service. The optional diagnostic adds at most three encrypted records and holds the same per-request limits. The [stream checks](inference-architecture.md#stream-check-policy) add at most six encrypted records across two separately approved requests. Each operation holds the account writer lock during interactive review (up to two minutes), the single HTTPS exchange (30-second deadline), decoding and journal writes. Allow 16 KiB for response headers, 256 KiB for the body and two seconds for a single decoder process with bounded output. The optional end marker shares the existing event and wire limits. Decoder output remains bounded to 256 bytes. Rejection diagnostics use the same receipt and require no additional requests or processes. Local timeouts and byte limits cannot bound provider generation. Keep terminal and release evidence private. Use only synthetic data in automated checks.

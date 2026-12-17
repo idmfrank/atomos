@@ -6,7 +6,7 @@
 
 ## Proposed workspace
 
-The [active OpenSpec change](openspec/changes/design-project-conversation/proposal.md) defines a private, single-owner browser workspace. Each new project binds to Git and keeps one continuous local conversation. Provider sessions are replaceable. OpenAI is the first planned adapter. [Step 16b](docs/agent-roadmap.md#immediate-next-step) evaluates feasibility offline. There is no new runtime, automatic transcript collection, registration, migration or grant.
+The [active OpenSpec change](openspec/changes/design-project-conversation/proposal.md) defines a private, single-owner browser workspace. Each new project binds to Git and keeps one continuous local conversation. Provider sessions are replaceable. OpenAI is the first planned adapter. The [offline comparison](docs/provider-feasibility.md) exercises synthetic provider replacement, shared admission and recovery. It establishes no live entitlement or authoritative capacity signal. [Step 16c](docs/agent-roadmap.md#immediate-next-step) uses a simulated provider. There is no new runtime, automatic transcript collection, registration, migration or grant.
 
 ## Implemented scope
 
@@ -35,7 +35,7 @@ The [scratch helper](docs/storage-lifecycle.md) scopes temporary OpenSpec test d
 
 ## Candidate validation
 
-The [reviewed baseline](https://github.com/idmfrank/atomos/commit/18af80342567ef43a0c9839c1ca5a436141b1b29) includes the [integrated fixture](scripts/test-project-journey.py) for selective recall, a fresh open index, separate receipt verification, restart, same-root restore and a guarded criterion change. Use the [offline checks](docs/resource-budget.md#draft-and-recovery-checks) and a recovery build that understands every saved feature.
+The [reviewed baseline](https://github.com/idmfrank/atomos/commit/cc67457709ca585bee8aa8115bc89b4a30ff134c) defines the workspace proposal. The [provider fixture](scripts/test-provider-access.py) replays a fixed stream through the existing decoder and models selected Codex events, cancellation and usage holds in a disposable store. See [commands and limitations](docs/resource-budget.md#provider-access-experiment). Use the [integrated fixture](scripts/test-project-journey.py) for project continuity and a compatible release for recovery.
 
 [Qualification remains open](docs/integrated-qualification.md#release-gaps). The current workspace cannot meet the proposed useful-work corpus. Broader usability evaluation, independent transport checks, sustained load, hardware failure testing and release review remain outstanding. No production enrollment, hosted jobs or live inference are included.
 
