@@ -58,7 +58,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 1. **17a · Private entry.** The [readiness library](linux-cli-deployment.md#private-browser-entry) and [isolated checks](resource-budget.md#https-entry-checks) are in source. No launcher or installation is included.
 2. **17b · Owner sessions.** [Scoped login and logout](linux-cli-deployment.md#owner-sessions) are available in source. Test authentication with disposable identities. No project data is served.
-3. **17c · Service isolation (next).** Prove last-logout survival, independent supervision, restart and rollback with a disposable worker. Keep provider and Git access off. Installation and live access remain separate decisions.
+3. **17c · Service isolation.** The [disposable rehearsal](linux-cli-deployment.md#disposable-service-rehearsal) checks unattended completion, logout, independent crash recovery and intake rollback. Installation, real account checks, continued operation after the user manager exits and reboot remain [activation gates](linux-cli-deployment.md#activation-requirements).
+
+**Next · Step 18, verified Git binding.** Start with disposable local repositories. Verify identity, reject a missing or substituted repository, and recover an interrupted project creation without duplicating state. Keep remote writes and browser activation separate.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

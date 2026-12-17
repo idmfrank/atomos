@@ -50,7 +50,7 @@ Use disposable projects and synthetic identities first. Each row supplements the
 
 | Step | Required demonstration | Gates |
 | --- | --- | --- |
-| 17 · Private entry | Verify [HTTPS and session isolation](linux-cli-deployment.md#private-browser-entry), listener absence by default, off-network denial, expired sessions, logout and independent worker lifetime. | A01, A03, A11 |
+| 17 · Private entry | Verify [HTTPS and session isolation](linux-cli-deployment.md#private-browser-entry), listener absence by default, off-network denial, expired sessions, logout and [independent worker lifetime](linux-cli-deployment.md#disposable-service-rehearsal). Check beyond the user manager stop delay and across reboot before activation. | A01, A03, A11 |
 | 18 · Repository binding | Reject missing or substituted repositories. Reconcile partially created remotes. Keep legacy records usable without guessing a binding. | A03–A05, A09 |
 | 19 · Local conversation | Two devices recover one history without duplicate input or cross-project events. Exercise [migration and rollback](linux-cli-deployment.md#workspace-migration-and-rollback), correction, forgetting, page limits and full storage. | A01, A05–A06, A08–A09, A11–A12 |
 | 20 · Provider | Simulate account changes, shared exhaustion, cancellation, late settlement and loss of provider state. Prove no fallback, hidden calls or duplicate effects. Keep live access off until the [separate gates](provider-feasibility.md#before-a-live-integration) pass. | A04–A07, A13 |

@@ -18,6 +18,8 @@ The one-owner rate limit can temporarily deny legitimate logins under load and r
 
 Trust the configuration source, system clock and directly connected network boundary. Do not place a forwarding proxy in front of the subnet check. Provision trust independently of the served certificate. DNS ownership, revocation, certificate rotation, network filtering and availability under load require separate operational checks before activation. A slow allowed peer can occupy the single connection slot until timeout.
 
+The [supervision test](linux-cli-deployment.md#disposable-service-rehearsal) demonstrates lifetime separation with trusted test code. Its units share an OS identity. Treat separate working directories and restricted socket families as test controls. The production entry still needs a reviewed privilege boundary, explicit filesystem access limits and independent network enforcement before activation. Never deploy the loopback test peer or use it with real credentials.
+
 ## Proposed workspace boundary
 
 The [authority proposal](../openspec/changes/design-project-conversation/specs/project-authority/spec.md) adds a future browser and provider boundary. Require authenticated private access, origin and session checks, per-project streams and output escaping. Treat chat text, Markdown, tool output, repository configuration and model suggestions as untrusted data. Prevent cross-project reads, credential disclosure and direct provider access to privileged tools. Verify actual destinations even for local commands and scheduled jobs. Keep the browser and provider processes separate from the executor. No new service or standing grants are enabled.

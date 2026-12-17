@@ -476,3 +476,42 @@ async fn reject_ambiguous_or_cross_origin_requests_before_effects() {
     }
     assert!(ok(&mut e, &c, &status(&key)).await.ends_with(&csrf));
 }
+
+// Only the isolated process rehearsal starts this test binary. A fresh
+// certificate and port are published to the caller's empty private directory.
+#[tokio::test]
+#[ignore = "bounded loopback peer for scripts/test-entry-isolation.py"]
+async fn isolation_peer() {
+    use std::{fs, os::unix::fs::PermissionsExt};
+
+    let mode = std::env::var("ATOMOS_TEST_ENTRY").unwrap();
+    assert!(matches!(mode.as_str(), "sessions" | "ready"));
+    assert_eq!(
+        fs::metadata(".").unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    let mut entry = Entry::bind_with(Some(fixture()), |_| listen(local()))
+        .unwrap()
+        .unwrap();
+    entry.lan.ip = Ipv4Addr::LOCALHOST.into();
+    if mode == "sessions" {
+        entry.enable_owner_sessions("fixture", "alpha").unwrap();
+        entry.sessions.as_mut().unwrap().synthetic = true;
+    }
+    let port = entry.socket.local_addr().unwrap().port();
+    let pid = std::process::id();
+    let mut info = format!("{pid} {port}\n").into_bytes();
+    info.extend_from_slice(entry.identity.chain[0].as_ref());
+    let mut file = fs::File::create_new(format!("peer-{pid}")).unwrap();
+    std::io::Write::write_all(&mut file, &info).unwrap();
+    drop(file);
+    fs::rename(format!("peer-{pid}"), "peer").unwrap();
+
+    timeout(Duration::from_secs(40), async {
+        for _ in 0..48 {
+            let _ = entry.serve_one().await;
+        }
+    })
+    .await
+    .ok();
+}

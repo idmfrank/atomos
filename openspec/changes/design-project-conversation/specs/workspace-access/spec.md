@@ -65,3 +65,19 @@ Workspace upgrades SHALL preserve stable project identity, outstanding accountin
 #### Scenario: Recovery encounters newer effects
 - **WHEN** a backup predates a completed action, cancellation, forgotten record or consumed grant
 - **THEN** the affected state remains unavailable until reconciled and restore cannot replay an effect, restore disclosure or renew authority
+
+### Requirement: Supervise the entry and worker independently
+
+Accepted work SHALL remain independent of browser sessions and entry process lifetime. Recovery SHALL inspect the existing task and receipt without dispatching the work again.
+
+#### Scenario: Last browser leaves before scheduled work
+- **WHEN** the owner signs out and the entry stops before an accepted schedule becomes due
+- **THEN** the available worker completes the scheduled check with no connected client and a reconnect reads the original occurrence
+
+#### Scenario: One service crashes
+- **WHEN** the entry or worker restarts independently after the scheduled check completed
+- **THEN** the other service stays running, entry restart invalidates old sessions and recovery returns the same receipt with no additional dispatch
+
+#### Scenario: Roll back browser intake after completion
+- **WHEN** the operator rolls the entry back to readiness only
+- **THEN** session access is unavailable and the original task and receipt remain inspectable through the independent workspace command
