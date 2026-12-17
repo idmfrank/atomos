@@ -12,6 +12,8 @@ The [service rehearsal](linux-cli-deployment.md#disposable-service-rehearsal) us
 
 The [Git catalog](git-projects.md) gives each workspace project a stable ID, one checkout and a first history event. A private catalog root carries the OS owner and policy version. Directory identities and an explicit local origin check protect the binding across process restarts. Creation keys identify retries. Only verified opens establish current local identity. No list, project note or repository setting grants authority.
 
+The [conversation command](project-history.md) extends the same private store. A project ID and position identify each event. The same transaction appends a revision and retires the previous body and digest. Search reads current bodies directly. Per-reader progress is separate from submission receipts. [History code](../crates/atomos-tasks/src/bin/atomos-projects/history.rs) has no connection to a provider, worker or graph.
+
 ## Proposed project workspace
 
 The [design](../openspec/changes/design-project-conversation/design.md) assigns one local conversation to each new Git-bound project. The browser reads durable events. The graph retains selected knowledge. The worker owns effects and receipts. A replaceable provider handles only authorized context and proposals. These roles keep the history usable after a lost provider session. The [offline comparison](provider-feasibility.md) favors a text-only Responses adapter for initial evaluation. Agent execution remains conditional on enforcing per-call limits and tool isolation.

@@ -13,6 +13,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[path = "atomos-projects/history.rs"]
+mod history;
 #[path = "shared/input.rs"]
 mod input;
 #[path = "atomos-projects/repository.rs"]
@@ -59,6 +61,11 @@ enum Request {
         name: String,
     },
     List,
+    EnableHistory,
+    Conversation {
+        id: String,
+        action: history::Action,
+    },
 }
 
 fn check(ok: bool) -> Result<()> {
@@ -175,7 +182,14 @@ fn publish(db: &Connection, id: &str, pin: &str) -> Result<()> {
             params![pin, id],
         )? == 1,
     )?;
-    db.execute("INSERT INTO history VALUES(?1,1,'project_created')", [id])?;
+    db.execute(
+        "INSERT INTO history(project,position,kind) VALUES(?1,1,'project_created')",
+        [id],
+    )?;
+    if db.query_row("PRAGMA main.user_version", [], |r| r.get::<_, i64>(0))? == 1 {
+        db.execute("UPDATE history SET recorded_s=CAST(strftime('%s','now') AS INTEGER) WHERE project=? AND position=1", [id])?;
+        history::rotate(db)?;
+    }
     Ok(())
 }
 
@@ -308,14 +322,36 @@ fn create(db: &mut Connection, root: &Path, request: &Request) -> Result<Value> 
     open(db, &id)
 }
 
-fn run() -> Result<Value> {
+fn run() -> Result<(Value, usize)> {
     check(env::args_os().len() == 1)?;
-    let request: Request = serde_json::from_slice(&input::read_frame(LIMIT)?)?;
+    let bytes = input::read_frame(history::FRAME)?;
+    let request: Request = serde_json::from_slice(&bytes)?;
+    let conversation = matches!(request, Request::Conversation { .. });
+    check(conversation || bytes.len() <= LIMIT)?;
     let root = env::current_dir()?;
     let lock = File::open(&root)?;
-    flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
+    // Serialize short-lived conversation clients without changing fail-fast catalog operations.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        match flock(&lock, FlockOperation::NonBlockingLockExclusive) {
+            Ok(()) => break,
+            Err(rustix::io::Errno::AGAIN)
+                if conversation && std::time::Instant::now() < deadline =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(10))
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
     let mut db = catalog(&root, matches!(request, Request::Init))?;
-    match request {
+    let enabled = history::attach(&mut db, &root, matches!(request, Request::EnableHistory))?;
+    let reply = match request {
+        Request::EnableHistory => Ok(json!({"state":"enabled"})),
+        Request::Conversation { id, action } => {
+            check(enabled)?;
+            open(&db, &id)?;
+            history::apply(&mut db, &root, &id, action)
+        }
         Request::Init => Ok(json!({"state":"initialized"})),
         Request::Create { .. } | Request::Bind { .. } => create(&mut db, &root, &request),
         Request::Status { key: token } => {
@@ -357,14 +393,22 @@ fn run() -> Result<Value> {
                 json!({"state":"unverified_index","items":rows.collect::<rusqlite::Result<Vec<_>>>()?}),
             )
         }
-    }
+    }?;
+    Ok((
+        reply,
+        if conversation {
+            history::PAGE_BYTES
+        } else {
+            8192
+        },
+    ))
 }
 
 fn main() {
-    let result = run().and_then(|v| {
+    let result = run().and_then(|(v, limit)| {
         let mut data = serde_json::to_vec(&v)?;
         data.push(b'\n');
-        check(data.len() <= 8192)?;
+        check(data.len() <= limit)?;
         io::stdout().lock().write_all(&data)?;
         Ok(())
     });

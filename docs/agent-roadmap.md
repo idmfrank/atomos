@@ -62,7 +62,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 18 · Local Git binding.** The [project catalog](git-projects.md) supports a private checkout and local bare origin, verifies existing repositories and reconciles interrupted creation. Keep hosted repository identity, remote writes and browser activation under separate review.
 
-**Next · Step 19, one persistent conversation.** Build on the verified project ID and first local event. Start with ordered local messages, duplicate submission protection, isolation and recovery after disconnect. Verify concurrent clients and bounded navigation before exposing project contents.
+**Step 19 · Local conversation.** The [opt-in command](project-history.md) keeps one history per verified project. Independent readers can recover a lost reply, navigate earlier entries and see later corrections. Keep the data private until browser authorization and recovery checks pass.
+
+**Next · Step 20, first provider adapter.** Start offline with OpenAI and a deterministic replacement. Test minimized disclosure, attribution, cancellation, provider session loss and usage limits against the local history. Keep live requests behind the [qualification gates](provider-feasibility.md#before-a-live-integration).
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 
