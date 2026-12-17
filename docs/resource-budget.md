@@ -107,6 +107,7 @@ export ATOMOS_PROJECT_BIN="${CARGO_TARGET_DIR:-target}/release/atomos-project"
 export ATOMOS_PROJECT_REFERENCE ATOMOS_DRAFT_REFERENCE
 python3 -I scripts/test-project-specs.py -v
 python3 -I scripts/test-criterion-evidence.py -v
+python3 -I scripts/test-interchange.py -v
 python3 -I scripts/test-project.py
 python3 -I scripts/test-instance.py
 AMG_SAMPLES=100 AMG_RECOVERY=1 bash scripts/benchmark-amg.sh 1000 10000 100000
@@ -135,6 +136,8 @@ A [specification handoff](specification-handoff.md) saves up to four draft and f
 [Work links](specification-work-links.md) use one graph assertion per pair, bounded to 32 current and stale relationships combined. The private index fits one 4096-byte reply. Check exact output and unchanged database bytes for both one pair and a full index. Use the same warm-up and timing procedure as for the handoff.
 
 [Evidence](criterion-evidence.md) uses at most 32 links per project including stale entries. Each record fits 1024 bytes. A link or recheck sends one local proof request with a nonblocking connect and write, a three-second response deadline and a 1024-byte reply limit. No retry, external call or new task occurs. Measure repeated complete rechecks after warm-up on an isolated worker. Require identical outcomes, unchanged project bytes and no added dispatches.
+
+[Interchange](draft-interchange.md) limits Markdown to 2048 bytes inside the existing 4096-byte request. The base can be at most 32 predecessor steps back. Active and archived drafts share the existing quota. Test cold source changes, unsupported edits and stale generations. Measure repeated previews against both the current and oldest allowed base, checking expected projections and unchanged database bytes. Run graph recovery and scale checks after changes to historical reads.
 
 ## Specification experiment
 

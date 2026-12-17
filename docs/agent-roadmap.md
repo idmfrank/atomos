@@ -30,12 +30,12 @@ These are source capabilities. Installation and release acceptance require separ
 | 15e · Handoff | [Selected specifications and open work](specification-handoff.md) show pending decisions and changes since selection. Each read requires a fresh disclosure list. Stale entries are withheld. |
 | 15f · Work links | [Explicit pairs](specification-work-links.md) bind open work to current draft revisions. Changed pairs appear as stale. Dispatch, review and closure remain separate. |
 | 15g · Evidence links | [Sample receipt checks](criterion-evidence.md) bind an exact criterion to a verified observation. A recheck can return met, unmet, stale or unknown without dispatch. |
-| 15h · Interchange | Stage explicit imports, exports and three-way reconciliation. Test incompatible sections, conflicts, redaction, archive and forgetting. |
+| 15h · Interchange | [One-draft interchange](draft-interchange.md) offers two projections, three-way review and separately confirmed application. Archive and forgetting invalidate old bases. |
 | 15i · Qualification | Observe real owner sessions with consent. Measure usability, retrieval, overhead and recovery. Apply the release gates before promotion. |
 
 ## Immediate next step
 
-Start 15h with an explicit, redacted interchange preview for one selected draft. Test unsupported fields, round trips and conflicting changes in isolation before permitting writes. Preserve private sources, decision boundaries and evidence bindings. Production installation, signed-read enrollment and sample summary activation remain separate owner decisions.
+Start 15i with a controlled end-to-end trial in a disposable project. Verify a handoff in a fresh session, reconcile an external edit and recheck work and receipt relationships. Measure owner effort, missed or incorrect context, resource use and recovery. Obtain consent before observing real sessions. Production installation, signed-read enrollment and sample summary activation remain separate owner decisions.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

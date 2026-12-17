@@ -90,8 +90,7 @@ pub(super) fn propose(reader: &SqliteReader, generation: i64, mut intent: Intent
     };
     document.encode()?;
     let items = index(reader, generation)?.unwrap_or_default();
-    let revision = items.get(&intent.key);
-    check(revision.is_some() || items.len() < 32)?;
+    let revision = items.editable(&intent.key)?;
     Ok(
         json!({"state":"proposal","document":document,"generation":generation,
         "revision":revision,"questions":[],"saved":false}),

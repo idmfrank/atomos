@@ -273,7 +273,14 @@ fn run() -> Result<()> {
     #[cfg(feature = "project-specs")]
     if matches!(
         env::args_os().nth(1).as_deref().and_then(|a| a.to_str()),
-        Some("--selected" | "--evidence" | "--record-review" | "--backup" | "--restore")
+        Some(
+            "--selected"
+                | "--apply-import"
+                | "--evidence"
+                | "--record-review"
+                | "--backup"
+                | "--restore"
+        )
     ) {
         return respond(selected::run()?);
     }

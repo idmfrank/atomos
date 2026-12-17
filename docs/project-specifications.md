@@ -54,7 +54,11 @@ Use the same envelope for every request. Replace the example generation with the
 | Action | Required fields beyond `op` | Result |
 | --- | --- | --- |
 | `status` | None | Project and generation |
-| `list` | None | Generation and current key-to-revision map |
+| `list` | None | Generation and active key-to-revision map |
+| `archived` | None | Generation and archived key-to-revision map |
+| `archive` or `reactivate` | `key`, `revision`, `generation` | Move to the other state by creating a fresh revision |
+| `export_spec` | `key`, `revision`, `profile` | [Markdown projection and private base reference](draft-interchange.md) |
+| `preview_import` | `input` | Read-only comparison. Only a ready change can use the separate `--apply-import` mode. |
 | `propose` | `intent` | [Clarification or proposal](conversation-review.md#proposal-and-clarification) without a write |
 | `review` | `key` | Current document and either the pending target or an applicable decision |
 | `get` | `key` | Current document, version, source, generation and revision metadata |
@@ -70,13 +74,13 @@ Use the same envelope for every request. Replace the example generation with the
 | `evidence_links` | None | Offline index of saved and stale evidence revisions without outcomes |
 | `unlink_evidence` | `generation`, `revision` | Withdraw the exact evidence link independently of worker availability |
 
-Version 1 stores one [validated draft](specifications.md#offline-draft-experiment) and a nonblank source reference of up to 80 UTF-8 bytes without control characters. The complete encoded document, including version, source and escaping, must fit 1024 bytes. A project supports 32 current drafts. The key inside the draft identifies the record. Renaming is not an update. Note, work and decision keys are independent.
+Version 1 identifies an active record. Version 2 identifies an archived record with the same fields. Each stores one [validated draft](specifications.md#offline-draft-experiment) and a nonblank source reference of up to 80 UTF-8 bytes without control characters. The complete encoded document, including version, source and escaping, must fit 1024 bytes. A project supports 32 active and archived drafts combined. The key inside the draft identifies the record. Renaming is not an update. Note, work and decision keys are independent.
 
 Read `list` first and fetch only the selected item. The graph insertion generation advances on any assertion insert or correction, including unrelated notes. Deletion preserves that high-water mark. An edit or forget also requires the exact current revision. Reusing a key creates a new revision. If input is refused, an edit races or a response is lost, read the current state and reconcile with the owner. Never replay a write automatically. Keep untrusted prose out of launcher configuration and tool requests.
 
 The separate [owner decision command](conversation-review.md#exact-owner-review) records one approval or rejection for an exact saved revision. An edit requires a new review. Once reviews are enabled, use a review-aware release for writes, forgetting and recovery. Earlier draft-only commands cannot maintain dependent review records.
 
-Use a command that understands all saved selections, work links and evidence for backup and recovery. Recheck evidence with the original trusted worker before using it. Reconcile the link index with the restored draft and work lists. During restore, recheck both handoffs independently and renew disclosure before reading selected content.
+Use a command that understands all saved selections, archived drafts, work links and evidence for backup and recovery. Earlier draft binaries reject archived documents and may refuse the entire draft list. Keep an archive-aware release for rollback and distinguish archived records with `archived` after restore. Recheck evidence with the original trusted worker before using it. Reconcile the link index with the restored draft and work lists. During restore, recheck both handoffs independently and renew disclosure before reading selected content.
 
 ## Stopped recovery
 
