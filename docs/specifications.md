@@ -46,6 +46,7 @@ The CLI generates project-local Codex workflows in `.agents/skills`. Open Codex 
 | [Sample workspace](../openspec/specs/sample-workspace/spec.md) | [Workspace clients](../scripts/test-workspace.py) check reconnect, substitution, cancellation, restart, assessment and rollback. |
 | [Instance binding](../openspec/specs/instance-binding/spec.md) | [Instance sessions](../scripts/test-instance.py) check recovery, changed keys, mismatched bindings, replay, expiry, bounded display and channel failures. |
 | [Conversation review](../openspec/specs/conversation-review/spec.md) | [Review checks](../scripts/test-project-specs.py) exercise missing fields, explicit decisions, source substitution, replay and deletion. |
+| [Specification handoff](../openspec/specs/specification-handoff/spec.md) | [New sessions](../scripts/test-project-specs.py) check disclosure, review changes, stale records, clearing and recovery. |
 | [Presentation](../openspec/specs/instance-presentation/spec.md) | The [renderer](../scripts/render-avatar.py) was checked with disposable images, markup, unknown fields and an existing output file. |
 
 These are initial contracts. They do not certify deployment or cover every library. The [release gates](mvp-contract.md#acceptance-gates) still apply.

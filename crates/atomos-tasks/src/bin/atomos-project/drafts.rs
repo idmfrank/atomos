@@ -1,6 +1,8 @@
 //! Private drafts and explicit owner decisions. No dispatch or transcript ingestion.
 #[path = "conversation.rs"]
 mod conversation;
+#[path = "spec_handoff.rs"]
+mod handoff;
 #[path = "review.rs"]
 mod review;
 use super::{check, space, Locked, Result};
@@ -19,6 +21,21 @@ const SUBJECT: &str = "specifications";
 pub(super) enum Action {
     Status {},
     List {},
+    SpecHandoffStatus {},
+    SpecHandoff {
+        revision: i64,
+        disclose: Vec<i64>,
+    },
+    SaveSpecHandoff {
+        generation: i64,
+        revision: Option<i64>,
+        specifications: Vec<i64>,
+        work: Vec<i64>,
+    },
+    ClearSpecHandoff {
+        generation: i64,
+        revision: i64,
+    },
     Propose {
         intent: Box<conversation::Intent>,
     },
@@ -92,6 +109,7 @@ pub(super) fn validate_index(reader: &SqliteReader) -> Result<()> {
     let generation = reader.field_index(crate::SUBJECT)?.0;
     index(reader, generation)?;
     review::validate(reader, generation)?;
+    handoff::validate(reader, generation)?;
     Ok(())
 }
 
@@ -108,6 +126,26 @@ pub(super) fn apply(
         Action::List {} => Ok(
             json!({"generation":generation,"items":index(&reader,generation)?.unwrap_or_default()}),
         ),
+        Action::SpecHandoffStatus {} => handoff::status(&reader, generation),
+        Action::SpecHandoff { revision, disclose } => {
+            handoff::show(&reader, generation, revision, &disclose)
+        }
+        Action::SaveSpecHandoff {
+            generation: after,
+            revision,
+            specifications,
+            work,
+        } => {
+            check(generation == after)?;
+            handoff::save(locked, reader, generation, revision, specifications, work)
+        }
+        Action::ClearSpecHandoff {
+            generation: after,
+            revision,
+        } => {
+            check(generation == after)?;
+            handoff::clear(locked, reader, generation, revision)
+        }
         Action::Propose { intent } => conversation::propose(&reader, generation, *intent),
         Action::Review { key } => review::show(&reader, generation, &key),
         Action::Get { key } => {

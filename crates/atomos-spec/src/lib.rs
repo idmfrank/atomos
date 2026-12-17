@@ -97,6 +97,11 @@ impl Draft {
         &self.0.key
     }
 
+    /// Compact projection for a selected owner briefing.
+    pub fn requirement(&self) -> &str {
+        &self.0.requirement
+    }
+
     fn validate(fields: Fields) -> Result<Self, Refusal> {
         let k = fields.key.as_bytes();
         if !(1..=32).contains(&k.len())

@@ -72,9 +72,18 @@ impl Record {
     }
 }
 
+#[derive(Serialize)]
+struct Current {
+    revision: i64,
+    recorded_at: i64,
+    draft_revision: i64,
+    decision: Decision,
+    reason: String,
+}
+
 struct State {
     latest: Option<i64>,
-    current: Option<Value>,
+    current: Option<Current>,
 }
 
 // Keep the old record as history after edits. Never project it onto another revision.
@@ -92,10 +101,13 @@ fn state(reader: &SqliteReader, basis: &Fact, doc: &Document) -> Result<State> {
     check(record.encode()? == *text && record.generation.checked_add(1) == Some(fact.revision))?;
     let current = if record.revision == basis.revision {
         check(record.target == target(reader, record.generation, basis.revision, doc)?)?;
-        Some(
-            json!({"revision":fact.revision,"recorded_at":fact.recorded_at,"draft_revision":basis.revision,
-            "decision":record.decision,"reason":record.reason}),
-        )
+        Some(Current {
+            revision: fact.revision,
+            recorded_at: fact.recorded_at,
+            draft_revision: basis.revision,
+            decision: record.decision,
+            reason: record.reason,
+        })
     } else {
         check(fact.revision < basis.revision)?;
         None
@@ -104,6 +116,24 @@ fn state(reader: &SqliteReader, basis: &Fact, doc: &Document) -> Result<State> {
         latest: Some(fact.revision),
         current,
     })
+}
+
+// Never project a reason, review token or private source into the handoff.
+pub(super) fn summary(
+    reader: &SqliteReader,
+    basis: &Fact,
+    doc: &Document,
+    since: i64,
+) -> Result<(&'static str, bool)> {
+    let review = state(reader, basis, doc)?;
+    let Some(current) = review.current else {
+        return Ok(("pending", false));
+    };
+    let label = match current.decision {
+        Decision::Approve => "approved",
+        Decision::Reject => "rejected",
+    };
+    Ok((label, current.revision > since))
 }
 
 pub(super) fn validate(reader: &SqliteReader, generation: i64) -> Result<()> {

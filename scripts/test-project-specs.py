@@ -18,7 +18,7 @@ BIN = Path(os.environ["ATOMOS_PROJECT_BIN"]).resolve(strict=True)
 REFERENCE = Path(os.environ["ATOMOS_PROJECT_REFERENCE"]).resolve(strict=True)
 
 
-class Projects(unittest.TestCase):
+class ProjectFixture(unittest.TestCase):
     def setUp(self):
         stack = ExitStack()
         self.addCleanup(stack.close)
@@ -64,6 +64,30 @@ class Projects(unittest.TestCase):
         self.assertEqual(result["sha256"], hashlib.sha256((self.backup / "project.amg").read_bytes()).hexdigest())
         return result["sha256"]
 
+    def draft(self, **values):
+        doc = dict(key="reading-group", objective="Include remote participants",
+                   constraint="Keep contact details private", requirement="add a remote option",
+                   when="a member cannot attend", then="the agenda lists a remote option")
+        return dict(doc, **values)
+
+    def save(self, generation, revision=None, ok=True, source="Owner note", **values):
+        return self.ask("save", generation=generation, revision=revision, draft=self.draft(**values),
+                        ok=ok, source=source)
+
+    def review(self, key="reading-group", ok=True):
+        return self.ask("review", key=key, ok=ok)
+
+    def decision(self, show, **changes):
+        action = dict(op="decide", key=show["document"]["draft"]["key"],
+                      generation=show["generation"], revision=show["revision"],
+                      target=show["target"], decision="approve", reason="Matches the agreed scope")
+        return dict(project="alpha", scope=self.scope, action=dict(action, **changes))
+
+    def decide(self, show, ok=True, **changes):
+        return self.invoke("--record-review", data=self.decision(show, **changes), ok=ok)
+
+
+class Projects(ProjectFixture):
     def test_release_switch_and_restore(self):
         self.old("remember", generation=0, key="goal", text="check the report")
         self.old("records", action=dict(op="add_work", key="inspect", generation=1,
@@ -130,16 +154,6 @@ class Projects(unittest.TestCase):
         finally:
             os.close(fd)
         self.assertEqual(self.db.read_bytes(), before)
-
-    def draft(self, **values):
-        doc = dict(key="reading-group", objective="Include remote participants",
-                   constraint="Keep contact details private", requirement="add a remote option",
-                   when="a member cannot attend", then="the agenda lists a remote option")
-        return dict(doc, **values)
-
-    def save(self, generation, revision=None, ok=True, source="Owner note", **values):
-        return self.ask("save", generation=generation, revision=revision, draft=self.draft(**values),
-                        ok=ok, source=source)
 
     def test_revisions_and_binary_rollback(self):
         self.assertEqual(self.ask("list"), dict(generation=0, items={}))
@@ -261,18 +275,6 @@ class Projects(unittest.TestCase):
         self.save(32, 1, key="k" + str(0).zfill(31))
         self.ask("forget", key="k" + str(1).zfill(31), generation=33, revision=2)
         self.assertEqual(self.save(33, key="extra")["revision"], 34)
-
-    def review(self, key="reading-group", ok=True):
-        return self.ask("review", key=key, ok=ok)
-
-    def decision(self, show, **changes):
-        action = dict(op="decide", key=show["document"]["draft"]["key"],
-                      generation=show["generation"], revision=show["revision"],
-                      target=show["target"], decision="approve", reason="Matches the agreed scope")
-        return dict(project="alpha", scope=self.scope, action=dict(action, **changes))
-
-    def decide(self, show, ok=True, **changes):
-        return self.invoke("--record-review", data=self.decision(show, **changes), ok=ok)
 
     def test_proposal_and_clarification_never_write(self):
         before = self.db.read_bytes()
@@ -446,6 +448,161 @@ class Projects(unittest.TestCase):
             db.execute("DROP TRIGGER refuse")
         self.decide(shown)
         self.assertEqual(self.review()["review"]["decision"], "approve")
+
+
+class Handoffs(ProjectFixture):
+    def choose(self, generation, specs, work=(), revision=None, ok=True):
+        return self.ask("save_spec_handoff", generation=generation, revision=revision,
+                        specifications=specs, work=work, ok=ok)
+
+    def resume(self, revision, disclose, ok=True):
+        return self.ask("spec_handoff", revision=revision, disclose=disclose, ok=ok)
+
+    def work(self, generation, key="invite", description="Invite members"):
+        return self.old("records", action=dict(op="add_work", key=key, generation=generation,
+                                               description=description, source="Private work source"))
+
+    def test_separate_processes_and_legacy_briefing(self):
+        self.work(0)
+        self.old("records", action=dict(op="save_handoff", generation=1,
+                                        selection=dict(decisions=[], work=[1], next=1)))
+        legacy = self.old("records", action=dict(op="handoff"))
+        self.assertEqual(self.ask("spec_handoff_status"), dict(status="unset", generation=2, revision=None))
+        self.save(2)
+        self.assertEqual(self.choose(3, [3], [1]), {"revision": 4})
+        self.save(4, key="private", requirement="Do not share")
+        self.work(5, key="extra", description="Unselected work")
+        self.assertEqual(self.old("records", action=dict(op="handoff")), legacy)
+        self.assertEqual(self.old("records", action=dict(op="list", view="open"))["items"],
+                         {"invite": 1, "extra": 6})
+        status = self.ask("spec_handoff_status")
+        self.assertEqual(status, dict(status="selected", generation=6, revision=4))
+        before = self.db.read_bytes()
+        # Even a broad authorized list cannot add anything to the selection.
+        result = self.resume(status["revision"], [1, 3, 5, 6])
+        self.assertEqual(result, dict(status="current", revision=4, stale=0, withheld=0,
+                         sources_verified=False, execution_authorized=False,
+                         specifications=[dict(key="reading-group", revision=3,
+                                              requirement="add a remote option", decision="pending",
+                                              decision_changed=False)],
+                         open=[dict(key="invite", revision=1, description="Invite members")]))
+        self.assertEqual(before, self.db.read_bytes())
+        earlier = Path(os.environ["ATOMOS_DRAFT_REFERENCE"]).resolve(strict=True)
+        self.invoke("--selected", binary=earlier, data=dict(project="alpha", scope=self.scope,
+                                                            action=dict(op="spec_handoff_status")), ok=False)
+        self.assertEqual(self.invoke("--selected", binary=earlier, data=dict(
+            project="alpha", scope=self.scope, action=dict(op="list")))["items"],
+            {"reading-group": 3, "private": 5})
+
+    def test_changed_decisions_and_reselection(self):
+        self.save(0, source="Secret source")
+        self.save(1, key="garden", requirement="plant herbs")
+        self.decide(self.review("garden"), decision="reject", reason="Private rejection")
+        self.choose(3, [2, 1])
+        self.decide(self.review(), reason="Private approval")
+        result = self.resume(4, [1, 2])
+        self.assertEqual([(r["revision"], r["decision"], r["decision_changed"])
+                          for r in result["specifications"]], [(2, "rejected", False), (1, "approved", True)])
+        for text in ("Private", "Secret", "target", "reason", "objective", "constraint", "when", "then"):
+            self.assertNotIn(text, json.dumps(result))
+        self.choose(5, [1], revision=4)
+        self.resume(4, [1, 2], ok=False)
+        self.assertFalse(self.resume(6, [1])["specifications"][0]["decision_changed"])
+        self.assertEqual(self.review()["review"]["decision"], "approve")
+
+    def test_reduced_and_revoked_access(self):
+        self.save(0)
+        self.work(1)
+        self.choose(2, [1], [2])
+        self.assertEqual(self.resume(3, [1])["open"], [])
+        self.assertEqual(self.resume(3, [2])["specifications"], [])
+        self.assertEqual(self.resume(3, []), dict(status="partial", revision=3, specifications=[],
+                         open=[], withheld=2, stale=0, execution_authorized=False, sources_verified=False))
+        self.ask("spec_handoff", revision=3, ok=False)
+        self.resume(3, [1, 1], ok=False)
+        self.resume(3, [0], ok=False)
+        self.resume(3, list(range(1, 66)), ok=False)
+        self.invoke("--selected", data=dict(project="alpha", scope="0"*64,
+            action=dict(op="spec_handoff", revision=3, disclose=[1])), ok=False)
+        self.selection.chmod(0o644)
+        self.resume(3, [1, 2], ok=False)
+        self.selection.chmod(0o600)
+        self.select(self.root, "a"*64)
+        self.resume(3, [1, 2], ok=False)
+
+    def test_edit_close_forget_recreate(self):
+        self.save(0)
+        self.work(1)
+        self.save(2, key="garden")
+        self.save(3, key="keep")
+        self.choose(4, [1, 3, 4], [2])
+        restricted = self.resume(5, [4])
+        self.save(5, 1, requirement="changed")
+        self.old("records", action=dict(op="close", key="invite", revision=2,
+                                        reason="done", source="owner"))
+        self.ask("forget", generation=7, revision=3, key="garden")
+        self.save(7, key="garden")
+        self.assertEqual(self.resume(5, [4]), restricted)
+        result = self.resume(5, [1, 2, 3, 4, 6, 7, 8])
+        self.assertEqual((result["status"], result["stale"], result["open"]), ("stale", 3, []))
+        self.assertEqual([item["key"] for item in result["specifications"]], ["keep"])
+        for text in ("garden", "reading-group", "invite", "Invite members"):
+            self.assertNotIn(text, json.dumps(result))
+        self.choose(8, [6, 8], [7], revision=5, ok=False)
+        self.assertEqual(self.ask("spec_handoff_status")["revision"], 5)
+
+    def test_selection_guards_and_clear(self):
+        self.save(0)
+        self.work(1)
+        self.choose(2, [1])
+        for specs, work in [([], [2]), ([0], []), ([1, 1], []), ([1], [1]), ([2], []),
+                            ([1], [3]), ([4], []), ([1, 2, 3, 4, 5], [])]:
+            self.choose(3, specs, work, revision=3, ok=False)
+        self.choose(2, [1], revision=3, ok=False)
+        self.choose(3, [1], revision=2, ok=False)
+        self.choose(3, [1], ok=False)
+        self.assertEqual(self.resume(3, [1])["status"], "current")
+        self.choose(3, [1], [2], revision=3)
+        self.ask("clear_spec_handoff", generation=4, revision=3, ok=False)
+        self.ask("clear_spec_handoff", generation=3, revision=4, ok=False)
+        self.assertEqual(self.ask("clear_spec_handoff", generation=4, revision=4), {"removed_revisions": 2})
+        self.resume(4, [1, 2], ok=False)
+        self.assertEqual(self.ask("spec_handoff_status")["status"], "unset")
+        self.assertEqual(self.ask("get", key="reading-group")["revision"], 1)
+        self.assertEqual(self.old("records", action=dict(op="list", view="open"))["items"], {"invite": 2})
+        self.choose(4, [1], revision=4, ok=False)
+
+    def test_restore_and_reference_only_storage(self):
+        self.save(0)
+        self.save(1, key="garden")
+        self.choose(2, [1, 2])
+        self.decide(self.review())
+        self.ask("forget", generation=4, revision=2, key="garden")
+        before = self.resume(3, [1, 2])
+        self.assertEqual(before["stale"], 1)
+        with sqlite3.connect(self.db) as db:
+            rows = db.execute("SELECT text_value FROM assertion JOIN entity ON subject_id=entity.id "
+                              "WHERE entity_key='spec-handoff'").fetchall()
+            self.assertEqual([json.loads(row[0]) for row in rows], [dict(specifications=[1, 2], work=[])])
+        sha = self.export()
+        self.project.rename(self.tmp / "stopped")
+        self.invoke("--restore", self.backup, sha)
+        self.assertEqual(self.resume(3, [1, 2]), before)
+        self.assertEqual(self.resume(3, [])["specifications"], [])
+
+    def test_bounds_and_failed_replace(self):
+        for i in range(4):
+            self.save(i, key="s" + str(i).zfill(31), requirement="x"*160)
+        for i in range(4, 8):
+            self.work(i, key="w" + str(i).zfill(31), description='"'*160)
+        self.choose(8, [1, 2, 3], [5, 6, 7, 8], ok=False)
+        self.choose(8, [1, 2], [5, 6, 7, 8])
+        result = self.resume(9, list(range(1, 9)))
+        self.assertEqual((len(result["specifications"]), len(result["open"])), (2, 4))
+        with sqlite3.connect(self.db) as db:
+            db.execute("CREATE TRIGGER refuse BEFORE INSERT ON assertion BEGIN SELECT RAISE(ABORT,'stop'); END")
+        self.choose(9, [1, 2, 3, 4], revision=9, ok=False)
+        self.assertEqual(self.resume(9, list(range(1, 9))), result)
 
 
 if __name__ == "__main__":
