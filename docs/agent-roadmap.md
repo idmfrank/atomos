@@ -56,8 +56,8 @@ These are planned outcomes. The design adds no operational privileges.
 
 Keep the [simple prototype layout](../prototype/README.md) and implement private access in small increments. Use the [release checks](workspace-release.md#release-checks) before promoting any behavior.
 
-1. **17a · Private entry.** Build a disabled-by-default HTTPS entry point. Validate the configured origin, certificate, private address and port 443 policy with disposable fixtures. Serve only a minimal readiness response in isolation. Test missing addresses and conflicts without changing an installation.
-2. **17b · Owner sessions.** Authenticate the designated OS user and test logout, session expiry, origin checks and access denial before serving private data.
+1. **17a · Private entry.** The [readiness library](linux-cli-deployment.md#private-browser-entry) and [isolated checks](resource-budget.md#https-entry-checks) are in source. No launcher or installation is included.
+2. **17b · Owner sessions (next).** Authenticate the designated OS user and test logout, session expiry, origin checks and access denial before serving private data.
 3. **17c · Service isolation.** Prove last-logout survival, independent supervision, restart and rollback with a disposable worker. Keep provider and Git access off. Installation and live access remain separate decisions.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.

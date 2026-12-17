@@ -4,7 +4,15 @@ Use authorized SSH for interactive work. Keep connection details, account config
 
 ## Private browser entry
 
-Future workspace only. The existing CLI and sample worker keep their private interfaces. A merge or local preview never starts a listener. Require a separate installation decision. Keep the actual origin, LAN ranges, OS identity, certificate, key paths and recovery manifest in private operator configuration outside Git. An operator note records intent and must never be loaded as configuration.
+The [entry library](../crates/atomos-entry/src/lib.rs) is available for isolated evaluation. There is no web executable or installation command. The existing CLI and sample worker keep their private interfaces. A merge or local preview never starts a listener. Require a separate installation decision. Keep the actual origin, LAN ranges, OS identity, certificate, key paths and recovery manifest in private operator configuration outside Git. An operator note records intent and must never be loaded as configuration.
+
+### Isolated readiness
+
+`Entry::bind(None)` opens nothing. A trusted caller in a Tokio runtime can explicitly supply one `Settings` value with an HTTPS origin, socket address, prefix length, certificate chain, matching private key and independently trusted anchor. The library never discovers configuration, reads credentials from disk or resolves DNS. Use a lowercase ASCII DNS name with no path and optional explicit `:443`. Bind a single assigned address on port 443. Supply an IPv4 private subnet contained in one RFC 1918 block (up to /30) or an IPv6 unique local subnet (/48 to /128). Only that family and subnet can reach the handshake. IPv4 network and broadcast addresses are excluded.
+
+Each `serve_one` waits for a peer and handles at most one connection. Only a matching TLS connection and HTTP/1.1 `GET /ready` return a fixed `ready` line. It says nothing about login, task progress or worker health. Dropping the entry releases its socket. Never install a test harness or route browser traffic to the sample worker. Run the [isolated checks](resource-budget.md#https-entry-checks) without privileges.
+
+### Activation requirements
 
 1. Verify local name resolution, the intended LAN address, port ownership and a trusted certificate covering the canonical hostname. Use HTTPS on TCP 443 only. Provision trust independently. Never suppress certificate errors. Reject an unspecified address, wildcard exposure, plaintext downgrade, port substitution or a conflicting listener.
 2. Use a supervised, least-privileged entry service separate from the worker. Give only the entry point permission to accept the HTTPS socket. Keep internal worker and provider channels private. Enforce the LAN allowlist for IPv4 and IPv6 before login. Disable unused address families. Test both on- and off-network access using isolated clients.
