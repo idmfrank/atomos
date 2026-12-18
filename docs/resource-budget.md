@@ -293,7 +293,7 @@ python3 -I scripts/test-git-projects.py
 
 ## Provider access experiment
 
-Use the reviewed development tree and cached dependencies. Set the decoder to the absolute path of the local release build. No live credentials, provider installation, account store, external transport or new dependency is needed.
+Use the reviewed development tree and cached dependencies. Set the decoder to the absolute path of the local release build. Provision the [pinned SDK](owner-auth.md#sdk-setup-for-qualification) first. No real credentials, owner store or external transport is used during these checks.
 
 ```sh
 cargo build --release --locked --offline -p atomos-provider --bin qualification-decode
@@ -302,9 +302,12 @@ python3 -I scripts/test-provider-access.py -v
 bash scripts/test-auth.sh
 timeout 240s node --test scripts/auth/plan-policy.test.mjs
 node scripts/test-plan-response.mjs
+node --test scripts/auth/openai-provider.test.mjs
 cargo test --locked --offline -p atomos-provider
 cargo test --locked --offline -p atomos-tasks --test attempts
 ```
+
+The [SDK tests](../scripts/auth/openai-provider.test.mjs) exercise the installed client with an in-memory transport and disposable credentials. Block socket connections and global fetch. Check the first failure with trailing events, redirects, interrupted transport, malformed usage, a valid answer, request correlation, refusal to replay and encrypted recovery. Run the reader and SDK tests against the same release binary.
 
 The [plan policy tests](../scripts/auth/plan-policy.test.mjs) use disposable encrypted stores and stubbed catalog traffic. Run them separately from the shorter authentication suite. The [reader test](../scripts/test-plan-response.mjs) copies the selected decoder and matching source modules to temporary storage, injects synthetic fragments and removes its private directory. It makes no model calls. The [terminal observation](inference-architecture.md#terminal-observation) checks both failure positions, compact output, conflicting frames and malformed usage against the same synthetic reader.
 

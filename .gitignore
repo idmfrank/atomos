@@ -14,3 +14,6 @@ __pycache__/
 /.agents/skills/openspec-*/
 /openspec/specs/.gitkeep
 /openspec/changes/archive/.gitkeep
+
+# Locked Node provider dependency, provisioned separately.
+/scripts/auth/node_modules/

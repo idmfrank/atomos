@@ -4,6 +4,12 @@
 
 The owner-run Node utility manages official authorization, account continuity and model discovery. The authentication command cannot send an inference request. The separate qualification utility has its own gates. Credentials are separate from AMG and task state. [Inference](inference-architecture.md) | [Security](threat-model.md).
 
+## SDK setup for qualification
+
+Only the standalone inference review needs the [OpenAI Node SDK](inference-architecture.md#openai-sdk-adapter). Use Node.js 22 or newer and provision the [locked dependency](../scripts/auth/package-lock.json) in the development checkout with `npm ci --prefix scripts/auth --ignore-scripts --no-audit --no-fund`. Package provisioning can contact npm. Run the [offline tests](resource-budget.md#provider-access-experiment) separately. Never install packages inside the account store. For a separately reviewed private release, include the manifest, lock and matching installed dependency beside the auth modules and decoder.
+
+Run from a clean environment without `OPENAI_*` overrides. The SDK receives the current plan grant only through the owner approval path. Model discovery, local status and receipt recovery work without the SDK. Switching clients cannot reopen a consumed decision or recover an error absent from an earlier receipt. There is no additional attempt in this change.
+
 ## Existing utility
 
 ```text
@@ -96,6 +102,8 @@ This optional procedure can send one real request. It is separate from login and
 5. Keep the result private. If interrupted, inspect status when safe. Preserve the encrypted review, intent, receipt and any stale lock. A consumed intent without a receipt is unresolved even if no answer appeared. Stop on incomplete files or a lock conflict for manual recovery. Never replay, restore older accounting or infer that failure was free. Even a verified result conveys no tool or further request authority.
 
 ### Response diagnostics
+
+When available, `provider_failure` records the first SDK failure kind, HTTP status and recognized code and parameter. An unrecognized value becomes `unknown` or null. Never share the raw stream, credentials, challenge or complete receipt. Preserve the unresolved hold on an invalid stream. Inspect [OpenAI recovery guidance](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery) before considering any future request. A subsequent event cannot clear a failure.
 
 A closed `media` result means the HTTP client saw status 200 and rejected the response headers before decoding any events. It cannot confirm an answer or consumption. New receipts use `media_diagnostic` for header rejection and bounded inspection of untyped responses. Each value comes from a fixed set.
 

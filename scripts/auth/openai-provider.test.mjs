@@ -1,0 +1,200 @@
+// Run the pinned client and the release verifier. No account or external socket.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import net from 'node:net';
+import https from 'node:https';
+import {syncBuiltinESMExports} from 'node:module';
+import {EventEmitter} from 'node:events';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
+import {preview} from './proposal.mjs';
+
+const here=path.dirname(fileURLToPath(import.meta.url));
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'atomos-sdk-'));
+let provider,network=0;
+const forbid=()=>{network++;throw Error('outbound transport forbidden');};
+test.before(async t=>{
+  t.mock.method(net.Socket.prototype,'connect',forbid);
+  t.mock.method(globalThis,'fetch',forbid);
+  for (const n of fs.readdirSync(here)) if(n.endsWith('.mjs') && !n.endsWith('.test.mjs'))
+    fs.copyFileSync(path.join(here,n),path.join(tmp,n));
+  fs.symlinkSync(path.join(here,'node_modules'),path.join(tmp,'node_modules'),'dir');
+  fs.copyFileSync(process.env.ATOMOS_QUALIFICATION_DECODER,path.join(tmp,'qualification-decode'));
+  ({provider}=await import(pathToFileURL(path.join(tmp,'openai-provider.mjs'))));
+});
+test.after(()=>{
+  fs.rmSync(tmp,{recursive:true,force:true});
+  assert.equal(network,0);
+});
+const token='disposable-access';
+const id='15720439-8d31-4194-89a5-581abd74e283';
+const good=fs.readFileSync(path.join(here,'../../crates/atomos-provider/fixtures/qualification.sse'),'utf8').trimEnd()+'\n\n';
+const frames=good.trimEnd().split('\n\n').map(line=>JSON.parse(line.slice(6)));
+const render=list=>list.map((v,i)=>'data: '+JSON.stringify({...v,sequence_number:i})+'\n\n').join('');
+const prefix=[...frames.slice(0,2),{type:'response.fixture.notice'}];
+const error={code:'subscription_sharing_unsupported_capability',param:'reasoning.effort',message:'private_detail'};
+const failure={type:'response.failed',response:{...frames[0].response,status:'failed',error}};
+const hash=v=>createHash('sha256').update(v).digest('hex');
+
+async function run(body,{status=200,headers={},complete=true,trailers=[],profile='plan'}={}) {
+  let calls=0,request;
+  const send=provider(profile,async (url,options)=>{
+    calls++;
+    request={url,...options};
+    return {headersDistinct:headers,statusCode:status,rawTrailers:trailers,complete,destroy(){},
+      async *[Symbol.asyncIterator](){
+        const bytes=Buffer.from(body);
+        for(let i=0;i<bytes.length;i+=41)yield bytes.subarray(i,i+41);
+      }};
+  });
+  const result=await send(token,id);
+  assert.equal(calls,1);
+  assert.equal(request.url,preview().proposal.destination);
+  assert.equal(request.method,'POST');
+  assert.equal(request.headers.authorization,'Bearer '+token);
+  assert.equal(request.headers['x-client-request-id'],id);
+  assert.equal(request.headers['content-length'],Buffer.byteLength(JSON.stringify(preview().proposal.body)));
+  assert.deepEqual(Object.keys(request.headers).sort(),['accept','accept-encoding','authorization',
+    'connection','content-length','content-type','x-client-request-id']);
+  assert.doesNotMatch(JSON.stringify(result),/private_detail|disposable-access|resp_test|req_fixture|msg_test|15720439/);
+  return result;
+}
+
+test('SDK handles the fixed response with and without HTTP correlation',async()=>{
+  const ok=await run(good+'data: [DONE]\n\n',{headers:{'x-request-id':['req_fixture'],'content-type':['text/event-stream']}});
+  assert.equal(ok.outcome,'matched');
+  assert.equal(ok.response_id_sha256,hash('resp_test'));
+  assert.equal(ok.reference_sha256,hash('req_fixture'));
+  assert.deepEqual(ok.usage,{input:35,output:12,cached:10,reasoning:4});
+  const plain=await run(good);
+  assert.equal(plain.reference_sha256,null);
+  assert.equal(plain.outcome,'matched');
+  assert.equal((await run(good,{profile:'basic'})).outcome,'matched');
+});
+
+test('observation stays separate when a complete stream has one opaque frame',async()=>{
+  const observed=await run(render([...prefix,...frames.slice(2)]),{profile:'evidence'});
+  assert.equal(observed.outcome,'invalid_stream');
+  assert.equal(observed.observation.response_id_sha256,hash('resp_test'));
+  assert.equal(observed.usage,undefined);
+});
+
+test('first failure survives an opaque event, later terminal and misleading success',async()=>{
+  for (const [event,code,param] of [
+    [failure,error.code,error.param],
+    [{type:'error',...error},error.code,error.param],
+    [{type:'error',error},error.code,error.param],
+    [{type:'response.incomplete',response:{...frames[0].response,status:'incomplete',
+      incomplete_details:{reason:'max_output_tokens'}}},'max_output_tokens',null],
+    [{type:'error',code:'private_detail',param:'private_detail'},'unknown',null]
+  ]) {
+    const r=await run(render([...prefix,event,failure,frames.at(-1)]),{profile:'evidence'});
+    assert.equal(r.observation?.usage,undefined);
+    assert.equal(r.outcome,'invalid_stream');
+    assert.equal(r.usage,undefined);
+    assert.equal(r.decoder_diagnostic.validated_events,2);
+    assert.deepEqual(r.provider_failure,{kind:event.type,status:200,code,param});
+  }
+});
+
+test('HTTP admission failures and redirects cannot retry or expose arbitrary details',async()=>{
+  for (const [status,outcome] of [[401,'authorization'],[403,'authorization'],[429,'rate_limited'],
+      [400,'unsupported'],[503,'unavailable'],[307,'http']]) {
+    const r=await run(JSON.stringify({error}),{status,headers:{'location':['https://example.invalid/']}});
+    assert.equal(r.outcome,outcome);
+    if(status!==307) assert.deepEqual(r.provider_failure,{kind:'http',status,code:error.code,param:error.param});
+  }
+  const unknown=await run('{"detail":"private_detail"}',{status:403});
+  assert.equal(unknown.provider_failure.code,'unknown');
+});
+
+test('SDK success alone cannot release an invalid or truncated response',async()=>{
+  for (const s of [good+good,good+'data: [DONE]\n\ndata: private_detail\n\n',good.slice(0,-7),
+    good.replace('gpt-6.3-astra','wrong'),good.replace('"delta":"5"','"delta":"4"'),
+    good.replace('"total_tokens":47','"total_tokens":48'),
+    good.replace('"total_tokens":47','"total_tokens":0,"total_tokens":47'),
+    render([...prefix,...frames.slice(2)]),render([...frames.slice(0,2),{type:'response.function_call_arguments.delta'},...frames.slice(2)]),
+    'data: private_detail\n\n','x'.repeat(262145)]) {
+    const r=await run(s);
+    assert.equal(r.outcome,'invalid_stream');
+    assert.equal(r.usage,undefined);
+  }
+  for(const options of [{complete:false},{trailers:['x','v']},{headers:{'content-type':['text/plain']}},
+      {headers:{'content-type':['text/event-stream','text/event-stream']}},{headers:{'content-encoding':['gzip']}}])
+    assert.ok(['media','invalid_stream'].includes((await run(good,options)).outcome));
+});
+
+test('bad ID and network loss cannot trigger another attempt',async()=>{
+  let calls=0;
+  const send=provider('plan',async()=>{calls++;throw Error('private_detail');});
+  await assert.rejects(send(token,'bad'),/invalid_client_request_id/);
+  assert.equal(calls,0);
+  assert.deepEqual(await send(token,id),{outcome:'transport'});
+  assert.equal(calls,1);
+});
+
+test('sanitized SDK failure survives an encrypted receipt and cannot be replayed',async()=>{
+  const at=n=>import(pathToFileURL(path.join(tmp,n)));
+  const {installReturning,withStore}=await at('store.mjs');
+  const {SCOPES}=await at('protocol.mjs');
+  const {qualify}=await at('qualification.mjs');
+  const pass=Buffer.from('strictly disposable passphrase');
+  const dir=path.join(tmp,'account');
+  installReturning(dir,pass,'oaiapp_fixture','fixture',{records:3,retained_planning_units:3072,
+    provider_usage:'unknown',chain_sha256:'a'.repeat(64)});
+  const now=Math.floor(Date.now()/1000);
+  await withStore(dir,pass,s=>s.save({...s.profile,status:'active',access_token:token,
+    refresh_token:'private_detail',id_token:'fixture-id',nonce:'fixture',scopes:SCOPES,
+    saved_at:now,expires_at:now+3600}));
+  let calls=0;
+  const send=provider('basic',async()=>{
+    calls++;
+    assert.ok(fs.existsSync(path.join(dir,'qualification-intent.json')));
+    return {headersDistinct:{},statusCode:200,rawTrailers:[],complete:true,destroy(){},
+      async *[Symbol.asyncIterator](){yield Buffer.from(render([...prefix,failure,frames.at(-1)]));}};
+  });
+  const operation={confirm:r=>r.approval_sha256,send};
+  const receipt=await qualify(dir,pass,operation);
+  assert.deepEqual(receipt.provider_failure,{kind:'response.failed',status:200,code:error.code,param:error.param});
+  assert.equal(receipt.usage_status,'unknown');
+  assert.equal(receipt.retained_units,1050000);
+  assert.equal(receipt.verified,false);
+  assert.equal(receipt.authorized_requests,0);
+  assert.doesNotMatch(JSON.stringify(receipt),/private_detail|disposable-access|msg_test|resp_test/);
+  assert.deepEqual(await qualify(dir,pass),receipt);
+  await assert.rejects(qualify(dir,pass,operation),/already_consumed/);
+  assert.equal(calls,1);
+});
+
+test('default HTTPS path writes only the approved body and binds the deadline',async t=>{
+  // Stub the TLS boundary before calling the real sender. No DNS or sockets.
+  let writes=0,seen;
+  const stub=t.mock.method(https,'request',(url,options,respond)=>{
+    const req=new EventEmitter();
+    req.end=body=>{
+      writes++;
+      seen={url,options,body};
+      respond({headersDistinct:{},statusCode:200,rawTrailers:[],complete:true,destroy(){},
+        async *[Symbol.asyncIterator](){yield Buffer.from(good);}});
+    };
+    return req;
+  });
+  syncBuiltinESMExports();
+  try {
+    const answer=await provider('plan')(token,id);
+    assert.equal(answer.outcome,'matched');
+    assert.equal(writes,1);
+    assert.equal(seen.url,preview().proposal.destination);
+    assert.equal(hash(seen.body),'a49e66054add723e9539fa843274f3d2f58c6d8426989a004b282099f5f3ca79');
+    assert.equal(seen.options.agent,false);
+    assert.equal(seen.options.rejectUnauthorized,true);
+    assert.equal(seen.options.minVersion,'TLSv1.2');
+    assert.ok(seen.options.signal instanceof AbortSignal);
+  } finally {
+    stub.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
