@@ -31,6 +31,16 @@ On a closed `invalid_stream` receipt, inspect the saved status only. A recognize
 | `usage`, `verifier_rejected` | Usage fields or the reduced record rejected by Rust, including inconsistent totals |
 | `verifier_unavailable`, `verifier_output` | Verifier execution or unreadable proof |
 
+## Metadata compatibility qualification
+
+Use the reviewed private build and the existing account on the original installation. Keep the passphrase, challenge and full receipt private. The [metadata compatibility policy](inference-architecture.md#metadata-compatibility-policy) requires the original generic metadata rejection. A more specific diagnostic does not qualify.
+
+1. Run `node qualify-once.mjs metadata-status ABSOLUTE_PRIVATE_DIR` offline. Expect `unused`, thirteen prior records, 10,503,072 prior retained units, zero authorized requests and `previous.sdk_diagnostic` equal to `metadata`. Inspect the same arithmetic request, 1,050,000-unit reservation and 11,553,072-unit ceiling. This command cannot renew, discover models, issue a challenge or reserve a send. Stop on missing, conflicting, interrupted or closed evidence. A pending review must expire.
+2. Independently verify the same personal account, a single sending installation, included usage available in every applicable plan window and the app, the app limit below 100% and connected-app credit spending off. Review all unresolved holds before accepting the cumulative ceiling.
+3. Only after deciding to permit account traffic, run `node qualify-once.mjs metadata-review ABSOLUTE_PRIVATE_DIR --check-model-and-renew-if-needed --confirm-included-only`. This may renew authentication and list models. It cannot establish remaining capacity.
+4. Compare the proposal with the offline preview. Press Enter alone to decline. Entering the fresh `METADATA` challenge within two minutes sends one request immediately. There is no provider output cap. The request could consume remaining included usage.
+5. After a lost reply use only `metadata-status`. Check `completion_confirmed` for answer and usage, `verified` for additional HTTP correlation and the [fixed diagnostic codes](#plan-response-diagnostics) for rejection evidence. Any consumed intent stays closed. Do not repeat the request.
+
 ## Final response qualification
 
 Use only the reviewed private installation and its existing account. Preserve all previous journals. The [final response policy](inference-architecture.md#final-response-policy) requires the exact closed native rejection without a recorded diagnosis. Keep the vault passphrase, challenge and full receipt private.

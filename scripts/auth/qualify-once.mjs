@@ -2,7 +2,7 @@
 import {unlock} from './prompt.mjs';
 import {require, AuthError} from './protocol.mjs';
 import {checkPlanModel} from './atomos-auth.mjs';
-import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck, sdkCheck, recoveryCheck, nativeCheck, finalCheck} from './qualification.mjs';
+import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck, sdkCheck, recoveryCheck, nativeCheck, finalCheck, metadataCheck} from './qualification.mjs';
 import {preflight} from './qualification-http.mjs';
 
 async function confirm(review) {
@@ -10,15 +10,15 @@ async function confirm(review) {
   const stream = review.purpose === 'stream_check';
   const plan = review.purpose === 'plan_completion';
   const evidence = review.purpose === 'terminal_evidence';
-  const native = review.purpose === 'native_answer';
-  const final = review.purpose === 'final_response';
-  if (final) process.stderr.write(
-    'Model listed. No prompt sent. All twelve previous attempts remain closed with unknown usage.\n' +
-    'One SDK final response check. No project data, automatic retry or fallback.\n' +
-    'Confirm included capacity in every applicable plan window and the app.\n');
-  if (native) process.stderr.write(
-    'Model listed. No prompt sent. All eleven prior attempts remain closed with unknown usage.\n' +
-    'One separate SDK answer check. No project data, automatic retry or fallback.\n' +
+  const checks = {
+    native_answer:['NATIVE','eleven','answer'],
+    final_response:['FINAL','twelve','final response'],
+    metadata_check:['METADATA','thirteen','metadata compatibility']
+  };
+  const check=checks[review.purpose];
+  if (check) process.stderr.write(
+    'Model listed. No prompt sent. All '+check[1]+' prior attempts remain closed with unknown usage.\n' +
+    'One SDK '+check[2]+' check. No project data, automatic retry or fallback.\n' +
     'Confirm included capacity in every applicable plan window and the app.\n');
   const recovery = review.purpose === 'usage_recovery';
   if (recovery) process.stderr.write(
@@ -38,7 +38,7 @@ async function confirm(review) {
     'The account catalog lists the requested model. No prompt has been sent yet.\n' +
     'This is a NEW one-use decision. Both previous stream checks stay closed.\n' +
     'It cannot enable project chat. No follow-up request will run.\n');
-  const verb = final ? 'FINAL' : native ? 'NATIVE' : recovery ? 'RECOVER' : sdk ? 'SDK' :
+  const verb = check ? check[0] : recovery ? 'RECOVER' : sdk ? 'SDK' :
     evidence ? 'EVIDENCE' : plan ? 'PLAN' : stream ? 'CHECK' : diagnostic ? 'DIAGNOSE' : 'APPROVE';
   const challenge = verb + ' ' + review.approval_sha256.slice(0,16);
   if (stream) process.stderr.write(
@@ -78,14 +78,14 @@ async function main() {
   const routes = new Map([
     ['',qualify],['diagnostic-',diagnoseMedia],['stream-',streamCheck],
     ['plan-',planCheck],['evidence-',evidenceCheck],['sdk-',sdkCheck],['recovery-',recoveryCheck],
-    ['native-',nativeCheck],['final-',finalCheck]
+    ['native-',nativeCheck],['final-',finalCheck],['metadata-',metadataCheck]
   ]);
-  const match = /^(diagnostic-|stream-|plan-|evidence-|sdk-|recovery-|native-|final-)?(review|status)$/.exec(cmd);
-  require(match && dir,'expected_status_or_review');
+  const match = /^([a-z]+-)?(review|status)$/.exec(cmd);
+  require(match && dir && routes.has(match[1] ?? ''),'expected_status_or_review');
   const [,prefix='',action]=match;
   const run=routes.get(prefix);
   const review=action==='review';
-  const includedOnly=['recovery-','native-','final-'].includes(prefix);
+  const includedOnly=['recovery-','native-','final-','metadata-'].includes(prefix);
   const catalog=includedOnly || ['plan-','evidence-','sdk-'].includes(prefix);
   if (review && includedOnly)
     require(extra.pop()==='--confirm-included-only','included_usage_check_required');

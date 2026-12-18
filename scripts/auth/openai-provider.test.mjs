@@ -437,7 +437,7 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   const at=n=>import(pathToFileURL(path.join(tmp,n)));
   const {installReturning,withStore}=await at('store.mjs');
   const {SCOPES}=await at('protocol.mjs');
-  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck,recoveryCheck,nativeCheck,finalCheck}=await at('qualification.mjs');
+  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck,recoveryCheck,nativeCheck,finalCheck,metadataCheck}=await at('qualification.mjs');
   const pass=Buffer.from('disposable sdk policy passphrase');
   const dir=path.join(tmp,'sdk-history');
   installReturning(dir,pass,'oaiapp_fixture','fixture',{records:3,retained_planning_units:3072,
@@ -766,5 +766,68 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   await assert.rejects(finalCheck(finalDir,pass,reject),/final_closed_check_status/);
   assert.deepEqual(originalHashes(),finalSaved);
   assert.equal(calls,7);
+  assert.equal(surprises,0);
+
+  // Only a closed, generic metadata rejection may precede this one-use decision.
+  const metadataDir=path.join(tmp,'receipt-metadata');
+  await assert.rejects(metadataCheck(finalDir,pass,reject),/closed_final_metadata_required/);
+  await assert.rejects(metadataCheck(path.join(tmp,'receipt-metadata_fields'),pass,reject),
+    /closed_final_metadata_required/);
+  const priorFiles=fs.readdirSync(metadataDir).sort();
+  const fingerprint=()=>priorFiles.map(n=>hash(fs.readFileSync(path.join(metadataDir,n))));
+  const unchanged=fingerprint();
+  const metaStatus=await metadataCheck(metadataDir,pass);
+  assert.equal(metaStatus.state,'unused');
+  assert.equal(metaStatus.purpose,'metadata_check');
+  assert.equal(metaStatus.previous.sdk_diagnostic,'metadata');
+  assert.equal(metaStatus.prior_records,13);
+  assert.equal(metaStatus.prior_retained_units,10503072);
+  assert.equal(metaStatus.prior_provider_usage,'unknown');
+  assert.equal(metaStatus.authorized_requests,0);
+  assert.deepEqual(metaStatus.preview,{...offline.preview,limits:{...offline.preview.limits,
+    policy:'personal-plan-metadata-once-v1',task:'metadata_check',aggregate_calls:14,
+    aggregate_planning_units:11553072}});
+  assert.doesNotMatch(JSON.stringify(metaStatus),/approval_sha256|request_headers|disposable-access/);
+  assert.deepEqual(fs.readdirSync(metadataDir).sort(),priorFiles);
+  await assert.rejects(metadataCheck(metadataDir,pass,blocked),/included_usage_check_required/);
+  const decline=await metadataCheck(metadataDir,pass,{...recovery,confirm:()=>null});
+  assert.equal(decline.state,'not_approved');
+  assert.equal(fs.existsSync(path.join(metadataDir,'qualification-metadata-intent.json')),false);
+  await assert.rejects(metadataCheck(metadataDir,pass,reject),/review_in_progress/);
+  now+=121000;
+  const tampered=path.join(tmp,'changed-final');
+  fs.cpSync(metadataDir,tampered,{recursive:true});
+  await assert.rejects(metadataCheck(tampered,pass,{...recovery,confirm:r=>{
+    fs.unlinkSync(path.join(tampered,'qualification-final-receipt.json'));
+    return approve(r);
+  }}),/journal_conflict/);
+
+  // Rehearse a keepalive outside text. The legacy code does not identify the actual event.
+  const heartbeat=render([...frames.slice(0,2),{type:'keepalive'},...frames.slice(2)]);
+  const checked=await metadataCheck(metadataDir,pass,{...recovery,confirm:r=>{
+    assert.deepEqual(r.proposal,metaStatus.preview.proposal);
+    assert.deepEqual(r.limits,metaStatus.preview.limits);
+    return approve(r);
+  },send:provider('plan',async()=>{
+    calls++;
+    assert.ok(fs.existsSync(path.join(metadataDir,'qualification-metadata-intent.json')));
+    return {headersDistinct:{},statusCode:200,rawTrailers:[],complete:true,destroy(){},
+      async *[Symbol.asyncIterator](){yield Buffer.from(heartbeat);}};
+  })});
+  assert.equal(checked.state,'closed');
+  assert.equal(checked.completion_confirmed,true);
+  assert.equal(checked.verified,false);
+  assert.equal(checked.supplemental_events,1);
+  assert.equal(checked.retained_units,47);
+  assert.equal((await metadataCheck(metadataDir,pass)).completion_confirmed,true);
+  assert.equal((await finalCheck(metadataDir,pass)).sdk_diagnostic,'metadata');
+  await assert.rejects(metadataCheck(metadataDir,pass,reject),/metadata_closed_check_status/);
+  fs.unlinkSync(path.join(metadataDir,'qualification-metadata-receipt.json'));
+  const missing=await metadataCheck(metadataDir,pass);
+  assert.equal(missing.state,'interrupted');
+  assert.equal(missing.retained_units,1050000);
+  await assert.rejects(metadataCheck(metadataDir,pass,reject),/metadata_closed_check_status/);
+  assert.deepEqual(fingerprint(),unchanged);
+  assert.equal(calls,8);
   assert.equal(surprises,0);
 });
