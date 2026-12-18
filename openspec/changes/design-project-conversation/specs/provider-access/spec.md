@@ -169,6 +169,18 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **THEN** the utility consumes a distinct intent before a single SDK request
 - **AND** a rejection, lost reply or missing receipt never reopens any decision
 
+#### Scenario: Inspect the metadata compatibility decision
+
+- **WHEN** the complete sealed history ends in the exact closed generic metadata rejection
+- **THEN** the owner can inspect the unchanged proposal and cumulative limits offline without renewal, discovery, a challenge or any authority to send
+- **AND** a missing or different receipt, including a refined metadata diagnosis, blocks discovery and dispatch
+
+#### Scenario: Approve one metadata compatibility check
+
+- **WHEN** the owner confirms included capacity and supplies a fresh approval against unchanged history
+- **THEN** the utility consumes a separate intent before one fixed SDK request
+- **AND** a lost receipt, rejection or interruption never reopens that intent or any previous decision
+
 #### Scenario: A separate SDK review follows a matching rejection
 
 - **WHEN** the original owner approves one fixed SDK request against unchanged sealed history and cumulative limits
