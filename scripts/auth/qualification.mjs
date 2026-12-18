@@ -393,6 +393,12 @@ const recoveryLimits = Object.freeze({...initialLimits,policy:'personal-plan-rec
 const limitedSdk = planResult({...invalidReply,decoder_diagnostic:rejectedPlan.decoder_diagnostic,
   provider_failure:{kind:'error',status:200,code:exhausted,param:null}});
 
+// Only the prior reader's exact closed recovery rejection can precede this
+// separate decision. A new SDK rejection does not mint another review.
+const nativeLimits = Object.freeze({...initialLimits,policy:'personal-plan-native-once-v1',
+  task:'native_answer',aggregate_calls:12,aggregate_planning_units:9453072});
+const rejectedRecovery = planResult({...invalidReply,decoder_diagnostic:lastDiagnostic});
+
 // Preserve the exact policy objects used in the sealed review hashes.
 const completionPolicies = [
   {prefix:'plan-',limits:planLimits,settle:planResult,
@@ -402,7 +408,9 @@ const completionPolicies = [
   {prefix:'sdk-',limits:sdkLimits,settle:planResult,
     previous:rejectedEvidence,missing:'closed_evidence_rejection_required'},
   {prefix:'recovery-',limits:recoveryLimits,settle:planResult,
-    previous:limitedSdk,missing:'closed_sdk_limit_required'}
+    previous:limitedSdk,missing:'closed_sdk_limit_required'},
+  {prefix:'native-',limits:nativeLimits,settle:planResult,
+    previous:rejectedRecovery,missing:'closed_recovery_rejection_required'}
 ];
 const filesFor = policy => keys.map(key=>'qualification-'+policy.prefix+key+'.json');
 const completionFiles = completionPolicies.flatMap(filesFor);
@@ -410,8 +418,9 @@ const completionFiles = completionPolicies.flatMap(filesFor);
 export const planCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,0);
 export const evidenceCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,1);
 export const sdkCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,2);
-
 export const recoveryCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,3);
+
+export const nativeCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,4);
 
 async function checkCompletion(dir,pass,operation,index) {
   const policy=completionPolicies[index];
@@ -452,10 +461,17 @@ async function checkCompletion(dir,pass,operation,index) {
         ...usageState(receipt?.result)};
     }
     const pending=review && Date.now()<review.expires_ms;
-    if (!operation) return {...summary,state:pending?'waiting_expiry':'unused',...usageState(previous)};
+    if (!operation) {
+      const status={...summary,state:pending?'waiting_expiry':'unused',...usageState(previous)};
+      // No grant, challenge, reference or provider traffic for an offline preview.
+      if (limits===nativeLimits && !pending)
+        status.preview={proposal:structuredClone(proposal),limits,reserved_units:reservation};
+      return status;
+    }
     // No model discovery or token renewal until the owner has independently
     // checked all applicable allowances and disabled paid use.
-    if (limits===recoveryLimits) require(operation.includedOnly===true,'included_usage_check_required');
+    if (limits===recoveryLimits || limits===nativeLimits)
+      require(operation.includedOnly===true,'included_usage_check_required');
     require(!pending,'review_in_progress');
     if (review) log.expireReview();
     // Catalog lookup uses the same active account as the reviewed POST.

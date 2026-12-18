@@ -2,7 +2,7 @@
 import {unlock} from './prompt.mjs';
 import {require, AuthError} from './protocol.mjs';
 import {checkPlanModel} from './atomos-auth.mjs';
-import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck, sdkCheck, recoveryCheck} from './qualification.mjs';
+import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck, sdkCheck, recoveryCheck, nativeCheck} from './qualification.mjs';
 import {preflight} from './qualification-http.mjs';
 
 async function confirm(review) {
@@ -10,6 +10,11 @@ async function confirm(review) {
   const stream = review.purpose === 'stream_check';
   const plan = review.purpose === 'plan_completion';
   const evidence = review.purpose === 'terminal_evidence';
+  const native = review.purpose === 'native_answer';
+  if (native) process.stderr.write(
+    'Model listed. No prompt sent. All eleven prior attempts remain closed with unknown usage.\n' +
+    'One separate SDK answer check. No project data, automatic retry or fallback.\n' +
+    'Confirm included capacity in every applicable plan window and the app.\n');
   const recovery = review.purpose === 'usage_recovery';
   if (recovery) process.stderr.write(
     'All ten prior attempts stay closed. The previous usage limit has no known reset time.\n' +
@@ -28,7 +33,9 @@ async function confirm(review) {
     'The account catalog lists the requested model. No prompt has been sent yet.\n' +
     'This is a NEW one-use decision. Both previous stream checks stay closed.\n' +
     'It cannot enable project chat. No follow-up request will run.\n');
-  const challenge = (recovery ? 'RECOVER ' : sdk ? 'SDK ' : evidence ? 'EVIDENCE ' : plan ? 'PLAN ' : stream ? 'CHECK ' : diagnostic ? 'DIAGNOSE ' : 'APPROVE ') + review.approval_sha256.slice(0,16);
+  const verb = native ? 'NATIVE' : recovery ? 'RECOVER' : sdk ? 'SDK' :
+    evidence ? 'EVIDENCE' : plan ? 'PLAN' : stream ? 'CHECK' : diagnostic ? 'DIAGNOSE' : 'APPROVE';
+  const challenge = verb + ' ' + review.approval_sha256.slice(0,16);
   if (stream) process.stderr.write(
     'Review the previous result and all retained usage below. Only one test can run now.\n' +
     'Approval accepts the unresolved holds and locks the displayed limit. No automatic follow-up.\n');
@@ -65,16 +72,17 @@ async function main() {
   const [cmd, dir, ...extra] = process.argv.slice(2);
   const routes = new Map([
     ['',qualify],['diagnostic-',diagnoseMedia],['stream-',streamCheck],
-    ['plan-',planCheck],['evidence-',evidenceCheck],['sdk-',sdkCheck],['recovery-',recoveryCheck]
+    ['plan-',planCheck],['evidence-',evidenceCheck],['sdk-',sdkCheck],['recovery-',recoveryCheck],
+    ['native-',nativeCheck]
   ]);
-  const match = /^(diagnostic-|stream-|plan-|evidence-|sdk-|recovery-)?(review|status)$/.exec(cmd);
+  const match = /^(diagnostic-|stream-|plan-|evidence-|sdk-|recovery-|native-)?(review|status)$/.exec(cmd);
   require(match && dir,'expected_status_or_review');
   const [,prefix='',action]=match;
   const run=routes.get(prefix);
   const review=action==='review';
-  const recovery=prefix==='recovery-';
-  const catalog=recovery || ['plan-','evidence-','sdk-'].includes(prefix);
-  if (review && recovery)
+  const includedOnly=prefix==='recovery-' || prefix==='native-';
+  const catalog=includedOnly || ['plan-','evidence-','sdk-'].includes(prefix);
+  if (review && includedOnly)
     require(extra.pop()==='--confirm-included-only','included_usage_check_required');
   require(review && catalog ? extra.length===1 && extra[0]==='--check-model-and-renew-if-needed' :
     review && prefix==='stream-' ? extra.length===1 && ['1','2'].includes(extra[0]) : !extra.length,
@@ -86,7 +94,7 @@ async function main() {
   const send=review ? (await import('./openai-provider.mjs')).provider(profile) : null;
   const pass = unlock('AtomOS vault passphrase (at least 20 characters):');
   try {
-    const operation = catalog ? {confirm,send,prepare:checkPlanModel,includedOnly:recovery} : {confirm,send,limit:Number(extra[0])};
+    const operation = catalog ? {confirm,send,prepare:checkPlanModel,includedOnly} : {confirm,send,limit:Number(extra[0])};
     const result = await run(dir, pass, review ? operation : null);
     console.log(JSON.stringify(result,null,2));
     if (review && !(catalog ? result.completion_confirmed : result.verified)) process.exitCode = 1;

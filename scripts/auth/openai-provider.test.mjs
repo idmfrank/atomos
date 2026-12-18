@@ -304,7 +304,7 @@ test('SDK policy binds the closed ninth receipt and permits one separately revie
   const at=n=>import(pathToFileURL(path.join(tmp,n)));
   const {installReturning,withStore}=await at('store.mjs');
   const {SCOPES}=await at('protocol.mjs');
-  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck,recoveryCheck}=await at('qualification.mjs');
+  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck,recoveryCheck,nativeCheck}=await at('qualification.mjs');
   const pass=Buffer.from('disposable sdk policy passphrase');
   const dir=path.join(tmp,'sdk-history');
   installReturning(dir,pass,'oaiapp_fixture','fixture',{records:3,retained_planning_units:3072,
@@ -437,6 +437,10 @@ test('SDK policy binds the closed ninth receipt and permits one separately revie
   assert.deepEqual(paused.previous.provider_failure,{kind:'error',status:200,code,param:null});
   await assert.rejects(recoveryCheck(limited,pass,blocked),/included_usage_check_required/);
   const recovery={includedOnly:true,prepare,confirm:approve,send:deny};
+  // The earlier build emitted a rejection at the content part. Reuse
+  // the authenticated ten-record fixture, never a live journal.
+  const native=path.join(tmp,'native');
+  fs.cpSync(limited,native,{recursive:true});
   const declinedAgain=await recoveryCheck(limited,pass,{...recovery,confirm:r=>{
     assert.equal(r.purpose,'usage_recovery');
     assert.equal(r.limits.aggregate_calls,11);
@@ -475,5 +479,69 @@ test('SDK policy binds the closed ninth receipt and permits one separately revie
   assert.equal((await recoveryCheck(limited,pass)).state,'interrupted');
   await assert.rejects(recoveryCheck(limited,pass,reject),/recovery_closed_check_status/);
   assert.equal(calls,5);
+  assert.equal(surprises,0);
+
+  // A different eleventh result or a missing receipt must stop before discovery.
+  await assert.rejects(nativeCheck(repeat,pass,reject),/closed_recovery_rejection_required/);
+  await assert.rejects(nativeCheck(limited,pass,reject),/closed_recovery_rejection_required/);
+  await recoveryCheck(native,pass,{...recovery,send:()=>({...invalid,decoder_diagnostic:detail})});
+  const originals=fs.readdirSync(native);
+  const signature=()=>originals.map(n=>hash(fs.readFileSync(path.join(native,n))));
+  const priorSignature=signature();
+  const status24c=await nativeCheck(native,pass);
+  assert.equal(status24c.state,'unused');
+  assert.equal(status24c.purpose,'native_answer');
+  assert.equal(status24c.prior_records,11);
+  assert.equal(status24c.prior_retained_units,8403072);
+  assert.equal(status24c.authorized_requests,0);
+  assert.deepEqual(status24c.previous.decoder_diagnostic,detail);
+  assert.equal(status24c.preview.reserved_units,1050000);
+  assert.equal(status24c.preview.limits.aggregate_calls,12);
+  assert.equal(status24c.preview.limits.aggregate_planning_units,9453072);
+  assert.equal(status24c.preview.limits.app_credits,false);
+  assert.equal(status24c.preview.limits.app_limit_below_100_percent,true);
+  assert.equal(status24c.preview.limits.new_calls,1);
+  assert.equal(status24c.preview.limits.incremental_spend,0);
+  assert.deepEqual(status24c.preview.proposal,preview().proposal);
+  assert.doesNotMatch(JSON.stringify(status24c),/approval_sha256|request_headers|disposable-access/);
+  await assert.rejects(nativeCheck(native,pass,blocked),/included_usage_check_required/);
+  const refused=await nativeCheck(native,pass,{...recovery,confirm:()=>null});
+  assert.equal(refused.state,'not_approved');
+  assert.deepEqual(signature(),priorSignature);
+  assert.equal(fs.existsSync(path.join(native,'qualification-native-intent.json')),false);
+  await assert.rejects(nativeCheck(native,pass,reject),/review_in_progress/);
+  now+=121000;
+  const conflict=path.join(tmp,'native-conflict');
+  fs.cpSync(native,conflict,{recursive:true});
+  await assert.rejects(nativeCheck(conflict,pass,{...recovery,confirm:r=>{
+    fs.unlinkSync(path.join(conflict,'qualification-recovery-receipt.json'));
+    return approve(r);
+  }}),/journal_conflict/);
+  const data=render([...frames.slice(0,5),{type:'response.fixture.notice'},...frames.slice(5)]);
+  const completed=await nativeCheck(native,pass,{...recovery,confirm:r=>{
+    assert.deepEqual(r.proposal,status24c.preview.proposal);
+    assert.deepEqual(r.limits,status24c.preview.limits);
+    return approve(r);
+  },send:provider('plan',async()=>{
+    calls++;
+    assert.ok(fs.existsSync(path.join(native,'qualification-native-intent.json')));
+    return {headersDistinct:{},statusCode:200,rawTrailers:[],complete:true,destroy(){},
+      async *[Symbol.asyncIterator](){yield Buffer.from(data);}};
+  })});
+  assert.equal(completed.state,'closed');
+  assert.equal(completed.completion_confirmed,true);
+  assert.equal(completed.verified,false);
+  assert.equal(completed.supplemental_events,1);
+  assert.equal(completed.retained_units,47);
+  assert.equal((await nativeCheck(native,pass)).completion_confirmed,true);
+  assert.equal((await recoveryCheck(native,pass)).state,'closed');
+  await assert.rejects(nativeCheck(native,pass,reject),/native_closed_check_status/);
+  fs.unlinkSync(path.join(native,'qualification-native-receipt.json'));
+  const lost=await nativeCheck(native,pass);
+  assert.equal(lost.state,'interrupted');
+  assert.equal(lost.retained_units,1050000);
+  await assert.rejects(nativeCheck(native,pass,reject),/native_closed_check_status/);
+  assert.deepEqual(signature(),priorSignature);
+  assert.equal(calls,6);
   assert.equal(surprises,0);
 });
