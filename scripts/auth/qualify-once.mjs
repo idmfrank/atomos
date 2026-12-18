@@ -3,7 +3,7 @@ import {unlock} from './prompt.mjs';
 import {require, AuthError} from './protocol.mjs';
 import {checkPlanModel} from './atomos-auth.mjs';
 import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck} from './qualification.mjs';
-import {preflight, send, sendPlan, sendEvidence} from './qualification-http.mjs';
+import {preflight} from './qualification-http.mjs';
 
 async function confirm(review) {
   const diagnostic = review.purpose === 'diagnose_media';
@@ -64,10 +64,12 @@ async function main() {
     'expected_status_or_review');
   require(process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY,'interactive_tty_required');
   preflight(review);
+  // Status and account recovery work without the optional SDK installation.
+  const send = review ? (await import('./openai-provider.mjs')).provider(evidence ? 'evidence' : plan ? 'plan' : 'basic') : null;
   const pass = unlock('AtomOS vault passphrase (at least 20 characters):');
   try {
     const run = evidence ? evidenceCheck : plan ? planCheck : stream ? streamCheck : diagnostic ? diagnoseMedia : qualify;
-    const operation = plan || evidence ? {confirm,send:evidence ? sendEvidence : sendPlan,prepare:checkPlanModel} : {confirm,send,limit:Number(extra[0])};
+    const operation = plan || evidence ? {confirm,send,prepare:checkPlanModel} : {confirm,send,limit:Number(extra[0])};
     const result = await run(dir, pass, review ? operation : null);
     console.log(JSON.stringify(result,null,2));
     if (review && !(plan || evidence ? result.completion_confirmed : result.verified)) process.exitCode = 1;

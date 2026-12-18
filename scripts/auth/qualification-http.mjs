@@ -1,4 +1,3 @@
-import {request} from 'node:https';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -8,7 +7,6 @@ import {require} from './protocol.mjs';
 
 const {proposal} = preview();
 const decoder = fileURLToPath(new URL('./qualification-decode', import.meta.url));
-const body = Buffer.from(JSON.stringify(proposal.body));
 const media = /^text\/event-stream(?:\s*;\s*charset\s*=\s*(?:"utf-8"|utf-8))?$/i;
 
 export function preflight(review) {
@@ -16,6 +14,7 @@ export function preflight(review) {
     'NODE_TLS_REJECT_UNAUTHORIZED','NODE_USE_ENV_PROXY','SSL_CERT_FILE','SSL_CERT_DIR']
     .some(k => process.env[k]) && !process.execArgv.length, 'clean_environment_required');
   if (!review) return;
+  require(!Object.keys(process.env).some(k=>k.startsWith('OPENAI_')), 'clean_environment_required');
   const st = fs.lstatSync(decoder);
   require(st.isFile() && [0,process.getuid()].includes(st.uid) && !(st.mode & 0o022),
     'unsafe_decoder');
@@ -143,62 +142,36 @@ export async function readResponse(res, decodeBody = decode) {
   const inspected = (reply, inspection) => untyped
     ? {...reply, media_diagnostic:{...diagnostic,inspection}} : reply;
   const invalid = reason => inspected(fail('invalid_stream'), reason);
-  const data = Buffer.alloc(proposal.response_byte_limit);
-  let count = 0;
   try {
-    for await (const chunk of res) {
-      if (chunk.length > data.length-count) return invalid('oversize');
-      count += chunk.copy(data, count);
-    }
-    if (!res.complete || res.rawTrailers.length) return invalid('incomplete');
-    if (!count) return invalid('empty');
+    const {data,error} = await boundedBody(res);
+    if (error) return invalid(error);
     // The same Rust decoder must validate every frame, including the terminal.
-    const decoded = decodeBody(data.subarray(0, count));
+    const decoded = decodeBody(data);
     return inspected({...decoded,reference_sha256},
       decoded.outcome === 'invalid_stream' ? 'invalid_stream' : 'decoded');
   } catch { return invalid('incomplete'); }
 }
 
-// One fresh TLS connection with no redirects, client retries, proxy or alternate route.
+export async function boundedBody(res) {
+  const data = Buffer.alloc(proposal.response_byte_limit);
+  let count = 0;
+  for await (const chunk of res) {
+    if (chunk.length > data.length-count) return {error:'oversize'};
+    count += chunk.copy(data, count);
+  }
+  if (!res.complete || res.rawTrailers.length) return {error:'incomplete'};
+  return count ? {data:data.subarray(0,count)} : {error:'empty'};
+}
+
+// The SDK handles Responses events. Only this independent verifier can settle usage.
 export const readPlanResponse = res => readResponse(res, data => decode(data,true));
 // Both readers use the same complete bounded buffer. No retry or second connection.
 // Keep invalid_stream intact, including the first failure of the strict reader.
-export const readEvidence = res => readResponse(res, data => {
+export const readEvidence = res => readResponse(res, data => verifyBody(data,'evidence'));
+export function verifyBody(data,profile) {
+  if (profile!=='evidence') return decode(data,profile==='plan');
   const strict = decode(data,true);
   if (strict.outcome !== 'invalid_stream' ||
       !['unsupported','protocol'].includes(strict.decoder_diagnostic?.reason)) return strict;
   return {...strict,observation:decode(data,false,true)};
-});
-export const sendEvidence = (token, id) => exchange(token, id, readEvidence);
-export const send = (token, id) => exchange(token, id, readResponse);
-export const sendPlan = (token, id) => exchange(token, id, readPlanResponse);
-function exchange(token, clientRequestId, reader) {
-  require(typeof clientRequestId === 'string' &&
-    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(clientRequestId),
-    'invalid_client_request_id');
-  return new Promise(resolve => {
-    let reference_sha256 = null;
-    const deadline = performance.now()+proposal.deadline_ms;
-    const req = request(proposal.destination, {
-      method:proposal.method, agent:false, rejectUnauthorized:true, minVersion:'TLSv1.2',
-      maxHeaderSize:16384, headers:{authorization:'Bearer '+token, accept:'text/event-stream',
-        'accept-encoding':'identity', 'content-type':'application/json', 'content-length':body.length,
-        'x-client-request-id':clientRequestId, connection:'close'}
-    });
-    const timer = setTimeout(() => finish({outcome:'timeout'}), proposal.deadline_ms);
-    function finish(result) {
-      clearTimeout(timer);
-      resolve(performance.now() >= deadline ? {outcome:'timeout', reference_sha256} :
-        {reference_sha256, ...result});
-      req.destroy();
-    }
-    req.on('error', () => finish({outcome:'transport'}));
-    req.once('upgrade', (_res, socket) => { socket.destroy(); finish({outcome:'http'}); });
-    req.once('response', res => {
-      reference_sha256 = reference(res);
-      res.on('error', () => {});
-      reader(res).then(finish, () => finish({outcome:'invalid_stream'}));
-    });
-    req.end(body);
-  });
 }

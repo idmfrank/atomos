@@ -5,6 +5,7 @@ import {createHash, randomBytes, randomUUID} from 'node:crypto';
 import {openRead, withStore} from './store.mjs';
 import {seal, unseal} from './vault.mjs';
 import {catalogAllowed, require} from './protocol.mjs';
+import {safeFailure} from './provider-failure.mjs';
 import {safeDecoderDiagnostic} from './qualification-http.mjs';
 import {preview} from './proposal.mjs';
 
@@ -67,6 +68,9 @@ function result(reply) {
     const detail = safeDecoderDiagnostic(reply?.decoder_diagnostic);
     if (detail) settled.decoder_diagnostic = detail;
   }
+  const failure = safeFailure(reply?.provider_failure);
+  if (failure && !['matched','mismatch','refused'].includes(settled.outcome))
+    settled.provider_failure = failure;
   return settled;
 }
 
@@ -348,7 +352,7 @@ function planResult(reply) {
 // Validate the projected record identically during dispatch and status reads.
 function evidenceResult(reply) {
   const strict = planResult(reply);
-  const observed = strict.outcome==='invalid_stream' ? reply?.observation : null;
+  const observed = strict.outcome==='invalid_stream' && !strict.provider_failure ? reply?.observation : null;
   const detail = safeDecoderDiagnostic(observed?.decoder_diagnostic);
   const count = observed?.opaque_events;
   const digest = observed?.response_id_sha256;

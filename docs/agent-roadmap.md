@@ -74,7 +74,7 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 24a · Integrated qualification.** The [qualification checklist](workspace-qualification.md) ties the synthetic project journey and owner page to A01–A13. Validate HTTPS, the actual OS account, logout and rollback independently in a bounded trial. Keep the installed worker independent.
 
-**Step 24b · Provider connectivity.** The [standalone owner check](owner-auth.md#plan-completion-check) tests a single fixed completion after model discovery. Separate successful inference from request correlation, quota evidence and approval to send. A [terminal observation](owner-auth.md#terminal-observation) can report the fixed answer separately when an intermediate event is unfamiliar. Keep the project provider offline until independently qualified.
+**Step 24b · Provider connectivity.** The [standalone owner check](owner-auth.md#plan-completion-check) tests a single fixed completion after model discovery. Separate successful inference from request correlation, quota evidence and approval to send. A [terminal observation](owner-auth.md#terminal-observation) can report the fixed answer separately when an intermediate event is unfamiliar. Test the [official SDK adapter](inference-architecture.md#openai-sdk-adapter) offline with synthetic responses. Keep the project provider offline until independently qualified.
 
 **Next · Verify the owner result.** Resolve any remaining stream or accounting uncertainty without resending. Connect project history to authenticated sessions separately. The release stays on hold until the remaining integrated gates have evidence.
 

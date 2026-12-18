@@ -1,0 +1,8 @@
+{
+  "name": "atomos-owner-provider",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "openai": "7.77.0"
+  }
+}

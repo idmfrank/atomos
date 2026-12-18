@@ -38,6 +38,8 @@ A [catalog schedule](project-schedules.md) authorizes only the built-in health c
 
 ## Plan connectivity
 
+The [SDK](inference-architecture.md#openai-sdk-adapter) runs only in the owner qualification process. Pin the exact dependency and integrity, disable install scripts, SDK logs and automatic retries. Reject ambient provider configuration and filter outgoing headers. Never forward raw SDK exceptions or replace an earlier failure with a later event. An SDK completion alone cannot release output or settle usage.
+
 Treat the [owner check](owner-auth.md#plan-completion-check) as a separate external action. Authentication-only permission can renew an expiring grant and list models. Only the bound terminal challenge permits generation. No metadata frame, missing header, client-generated reference or prior approval can stand in for a new decision. Distinguish validated response identity from request correlation. Keep unknown usage and unanswered attempts closed. An [observer](inference-architecture.md#terminal-observation) may count opaque events without interpreting them. Never promote partial evidence to a valid stream, billing settlement, message or execution grant.
 
 ## Owner access trial

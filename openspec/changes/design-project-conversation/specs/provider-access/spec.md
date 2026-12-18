@@ -86,3 +86,13 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 
 - **WHEN** an opaque frame conflicts with required identity, output, tool restrictions or usage
 - **THEN** no terminal match is reported and no additional request is sent
+
+#### Scenario: A provider failure precedes a later stream event
+
+- **WHEN** the SDK encounters an explicit failure followed by another event in the same response
+- **THEN** the check retains only bounded diagnostic labels for the first failure and cannot deliver an answer, retry or unlock another request
+
+#### Scenario: The SDK stops at a completion marker
+
+- **WHEN** the SDK reports completion but independent verification finds invalid trailing bytes
+- **THEN** the check withholds the answer and preserves unresolved usage

@@ -1,0 +1,108 @@
+// Owner-only adapter. The journal supplies one grant and one client request ID.
+// No automatic auth, key lookup, retries, tools, alternate endpoint or logging.
+import OpenAI from 'openai';
+import {request} from 'node:https';
+import {createHash} from 'node:crypto';
+import {preview} from './proposal.mjs';
+import {require} from './protocol.mjs';
+import {boundedBody,readResponse,verifyBody} from './qualification-http.mjs';
+import {safeFailure} from './provider-failure.mjs';
+
+const {proposal} = preview();
+const wire = JSON.stringify(proposal.body);
+const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+
+// Retain raw header multiplicity, EOF, trailer checks and a fresh TLS socket.
+// Only these headers may leave the host, including when SDK defaults change.
+function post(url, options) {
+  return new Promise((resolve,reject)=>{
+    const req = request(url,{...options,agent:false,rejectUnauthorized:true,
+      minVersion:'TLSv1.2',maxHeaderSize:16384},resolve);
+    req.once('error',reject);
+    req.once('upgrade',(_res,socket)=>{socket.destroy(); reject(Error('upgrade'));});
+    req.end(wire);
+  });
+}
+
+function failure(kind,status,error) {
+  return safeFailure({kind,status,code:error?.code ?? error?.reason,param:error?.param});
+}
+
+export function provider(profile, transport=post) {
+  require(['basic','plan','evidence'].includes(profile),'unknown_profile');
+  return async (token,id)=>{
+    require(typeof token==='string' && token.length>0 && typeof id==='string' &&
+      idPattern.test(id),'invalid_client_request_id');
+    const deadline=performance.now()+proposal.deadline_ms;
+    const signal=AbortSignal.timeout(proposal.deadline_ms);
+    let sent=false, status, data, firstFailure, completed, result={outcome:'transport'};
+    const client=new OpenAI({
+      apiKey:token,baseURL:'https://api.openai.com/v1',maxRetries:0,
+      timeout:proposal.deadline_ms,logLevel:'off',organization:null,project:null,
+      fetch:async (url,init)=>{
+        const headers=new Headers(init.headers);
+        require(!sent && !signal.aborted && String(url)===proposal.destination &&
+          init.method==='POST' && init.body===wire && headers.get('authorization')==='Bearer '+token &&
+          headers.get('x-client-request-id')===id,'provider_request_conflict');
+        sent=true;
+        const res=await transport(proposal.destination,{method:'POST',signal,
+          headers:{authorization:headers.get('authorization'),'x-client-request-id':id,
+            accept:'text/event-stream','accept-encoding':'identity','content-type':'application/json',
+            'content-length':Buffer.byteLength(wire),connection:'close'}});
+        status=res.statusCode;
+        try {
+          // Buffer once within the wire limit. Only a complete, admitted stream
+          // reaches the SDK. A rejected body can never become a completion.
+          result=await readResponse(res,bytes=>{data=bytes;return {outcome:'invalid_stream'};});
+          if (status===200 && data) return new Response(data,{headers:{'content-type':'text/event-stream'}});
+          if (status>=400 && status<=599) {
+            const error=await boundedBody(res);
+            return new Response(error.data ?? null,{status,headers:{'content-type':'application/json'}});
+          }
+          throw Error('response_rejected');
+        } finally {res.destroy();}
+      }
+    });
+    try {
+      const events=await client.responses.create(structuredClone(proposal.body),{
+        signal,headers:{'X-Client-Request-Id':id}
+      });
+      let count=0;
+      for await (const event of events) {
+        if (++count>128 || signal.aborted) throw Error('stream_limit');
+        if (event.type==='error' || event.type==='response.failed' || event.type==='response.incomplete') {
+          firstFailure=failure(event.type,status,event.error ?? event.response?.error ??
+            event.response?.incomplete_details ?? event);
+          break;
+        }
+        if (event.type==='response.completed') completed=event.response;
+      }
+    } catch (e) {
+      if (e instanceof OpenAI.APIError && status>=400)
+        firstFailure=failure('http',status,e.error ?? e);
+      else if (e instanceof OpenAI.APIError && status===200 && e.error)
+        firstFailure=failure('error',status,e.error);
+      completed=undefined;
+    }
+    // The SDK may stop at a failure or [DONE]. Check the entire original body
+    // independently before accepting any answer, identity or usage.
+    if (data) {
+      const proof=verifyBody(data,profile);
+      const answer=['matched','mismatch'].includes(proof.outcome);
+      const responseId=proof.response_id_sha256 ?? proof.observation?.response_id_sha256;
+      const consistent=!firstFailure && completed?.status==='completed' &&
+        completed.model===proposal.body.model && typeof completed.id==='string' &&
+        (profile==='basic' || createHash('sha256').update(completed.id).digest('hex')===responseId);
+      if (!consistent && proof.observation?.usage) delete proof.observation;
+      if (!answer || consistent) {
+        result={...result,...proof};
+        if (result.media_diagnostic && proof.outcome!=='invalid_stream')
+          result.media_diagnostic.inspection='decoded';
+      }
+    }
+    if (signal.aborted || performance.now()>=deadline)
+      return {outcome:'timeout',reference_sha256:result.reference_sha256};
+    if (firstFailure) result.provider_failure=firstFailure;
+    return result;
+  };
+}
