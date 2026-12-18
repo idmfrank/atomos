@@ -38,7 +38,14 @@ PRAGMA main.user_version=1;";
 // both files still requires an independently retained current backup manifest.
 pub(super) fn attach(db: &mut Connection, root: &Path, enable: bool) -> Result<bool> {
     let version: i64 = db.query_row("PRAGMA main.user_version", [], |r| r.get(0))?;
-    check(version == 0 || version == 1 || (cfg!(feature = "provider-replay") && version == 2))?;
+    // Schema 3 adds change review to history, 4 includes replay too.
+    check((0..=4).contains(&version))?;
+    if matches!(version, 2 | 4) {
+        check(cfg!(feature = "provider-replay"))?;
+    }
+    if matches!(version, 3 | 4) {
+        check(cfg!(feature = "project-changes"))?;
+    }
     if version == 0 {
         check(
             matches!(fs::symlink_metadata(GUARD),Err(e) if e.kind()==std::io::ErrorKind::NotFound),
@@ -360,6 +367,11 @@ fn page(db: &Connection, id: &str, head: i64, action: Action) -> Result<Value> {
                     event["text"] = json!(row.get::<_, Option<String>>(5)?);
                     event["forgotten"] = json!(event["text"].is_null());
                 }
+            }
+            #[cfg(feature = "project-changes")]
+            "change_saved" | "change_approved" | "change_rejected" | "change_pending"
+            | "change_published" => {
+                super::changes::annotate(db, id, pos, &mut event)?;
             }
             _ => return Err("invalid event".into()),
         }

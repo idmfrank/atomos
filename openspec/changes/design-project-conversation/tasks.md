@@ -27,7 +27,8 @@ These work items describe the proposed capability. Completing the design does no
 
 - [x] 3.1 [Test adapter replacement](../../../docs/project-provider.md) across fresh processes. Exercise scoped disclosure, cancellation, attribution, revocation and shared simulated holds. Refuse tool streams and prevent proposals from causing effects.
 - [ ] 3.1.1 Before live access, verify independent identity, allowance and settlement evidence, actual provider compatibility and confinement. Obtain separate approval for any live qualification.
-- [ ] 3.2 Round-trip a reviewed OpenSpec change in a disposable repository and reject stale bases, private fields and unsupported changes.
+- [x] 3.2 [Round-trip an add-only change](../../../docs/project-changes.md) in a disposable repository. Reject stale bases, private fields and unsupported changes. Verify the four files separately from execution.
+- [ ] 3.2.1 Before hosted publication, qualify remote identity, outbound content, branch rules, recovery after an ambiguous write and independent task evidence.
 - [ ] 3.3 Verify unattended repository and host operations, zero routine prompts, one pending decision per uncovered effect, revocation, cancellation, restart and independent progress.
 - [ ] 3.4 Exhaust a simulated shared allowance with concurrent projects. Check paused, unknown, cancelled and recovered cases with zero duplicate dispatches and no paid fallback.
 - [ ] 3.5 Check decision comprehension without technical panels. Run applicable security, usability, recovery, resource and release gates before proposing promotion of verified behavior into baseline specs.

@@ -2,7 +2,7 @@
 
 The optional [catalog command](../crates/atomos-tasks/src/bin/atomos-projects.rs) creates a new local Git project or registers a verified checkout. A name or branch can change without changing the project ID. A missing repository, replaced directory or different origin blocks opening. No Git network request, scheduled job, browser operation or inference is part of this command.
 
-Use [atomos-project](project-memory.md) for existing curated records. No old project is scanned, imported or implicitly bound. Every published project starts with one creation event. Explicitly [enable local conversation](project-history.md) to add owner messages and navigate that history. An upgraded catalog requires its matching recovery file.
+Use [atomos-project](project-memory.md) for existing curated records. No old project is scanned, imported or implicitly bound. Every published project starts with one creation event. Explicitly [enable local conversation](project-history.md) to add owner messages and navigate that history. An upgraded catalog requires its matching recovery file. The optional [change feature](project-changes.md) needs an existing Git commit before review and a separate decision before creating any engineering files.
 
 ## Try a disposable project
 

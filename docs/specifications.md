@@ -6,7 +6,7 @@
 
 ## Decision
 
-Use OpenSpec for public engineering requirements. The [private project command](project-specifications.md) keeps the authoritative draft in the owner's graph. [Draft interchange](draft-interchange.md) supports one existing draft using the same small Markdown layout as the offline example. No upstream CLI is invoked by the project command.
+Use OpenSpec for public engineering requirements. The [private project command](project-specifications.md) keeps the authoritative draft in the owner's graph. [Draft interchange](draft-interchange.md) supports one existing draft using the same small Markdown layout as the offline example. No upstream CLI is invoked by the project command. The separate [catalog change command](project-changes.md) renders one new capability from a reviewed message revision. Its fixture runs the pinned validator on disposable output.
 
 | Approach | Benefit | Cost and consequence |
 | --- | --- | --- |

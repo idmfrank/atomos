@@ -36,20 +36,22 @@ BEGIN
    WHERE t.project=old.project AND t.source=old.target AND t.revision=old.revision
  );
 END;
-PRAGMA main.user_version=2;";
+";
 
 fn version(db: &Connection) -> Result<i64> {
     Ok(db.query_row("PRAGMA main.user_version", [], |r| r.get(0))?)
 }
 
 pub(super) fn enable(db: &mut Connection, root: &Path) -> Result<Value> {
-    if version(db)? == 1 {
+    let v = version(db)?;
+    if matches!(v, 1 | 3) {
         space(root)?;
         let tx = db.transaction()?;
         tx.execute_batch(SCHEMA)?;
+        tx.pragma_update(None, "user_version", v + 1)?;
         commit(tx)?;
     }
-    check(version(db)? == 2)?;
+    check(matches!(version(db)?, 2 | 4))?;
     Ok(json!({"state":"simulation_only","live":false}))
 }
 
@@ -458,7 +460,7 @@ fn finish(tx: &Transaction, id: &str, k: &str, t: &Turn, outcome: Outcome) -> Re
 }
 
 pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) -> Result<Value> {
-    check(version(db)? == 2)?;
+    check(matches!(version(db)?, 2 | 4))?;
     match action {
         Action::Recheck { access } => {
             space(root)?;

@@ -13,6 +13,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(feature = "project-changes")]
+#[path = "atomos-projects/artifacts.rs"]
+mod artifacts;
+#[cfg(feature = "project-changes")]
+#[path = "atomos-projects/changes.rs"]
+mod changes;
 #[path = "atomos-projects/history.rs"]
 mod history;
 #[path = "shared/input.rs"]
@@ -65,6 +71,14 @@ enum Request {
     },
     List,
     EnableHistory,
+    #[cfg(feature = "project-changes")]
+    EnableChanges,
+    #[cfg(feature = "project-changes")]
+    Change {
+        id: String,
+        change: String,
+        action: changes::Action,
+    },
     #[cfg(feature = "provider-replay")]
     EnableReplay,
     #[cfg(feature = "provider-replay")]
@@ -339,6 +353,8 @@ fn run() -> Result<(Value, usize)> {
     let conversation = matches!(request, Request::Conversation { .. });
     #[cfg(feature = "provider-replay")]
     let conversation = conversation || matches!(request, Request::Replay { .. });
+    #[cfg(feature = "project-changes")]
+    let conversation = conversation || matches!(request, Request::Change { .. });
     check(conversation || bytes.len() <= LIMIT)?;
     let root = env::current_dir()?;
     let lock = File::open(&root)?;
@@ -369,6 +385,17 @@ fn run() -> Result<(Value, usize)> {
             check(enabled)?;
             open(&db, &id)?;
             replay::apply(&mut db, &root, &id, action)
+        }
+        #[cfg(feature = "project-changes")]
+        Request::EnableChanges => {
+            check(enabled)?;
+            changes::enable(&mut db, &root)
+        }
+        #[cfg(feature = "project-changes")]
+        Request::Change { id, change, action } => {
+            check(enabled)?;
+            open(&db, &id)?;
+            changes::apply(&mut db, &root, &id, &change, action)
         }
         Request::Conversation { id, action } => {
             check(enabled)?;
