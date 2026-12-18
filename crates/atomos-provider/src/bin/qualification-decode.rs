@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 use atomos_core::responses::{stream::Stream, DecodeDiagnostics, DecodeError, ExtendedTerminal};
+use sha2::{Digest, Sha256};
 use std::io::{self, Read};
 
 // Only fixed error classes and parser state cross the process boundary.
@@ -23,8 +24,17 @@ fn rejection(error: DecodeError, d: DecodeDiagnostics) -> String {
     )
 }
 
+#[cfg(test)]
 fn decode(reader: impl Read) -> Result<String, String> {
-    let mut stream = Stream::new("gpt-6.3-astra");
+    decode_mode(reader, false)
+}
+
+fn decode_mode(reader: impl Read, probe: bool) -> Result<String, String> {
+    let mut stream = if probe {
+        Stream::plan_probe()
+    } else {
+        Stream::new("gpt-6.3-astra")
+    };
     let mut bytes = Vec::new();
     reader
         .take(262145)
@@ -34,7 +44,22 @@ fn decode(reader: impl Read) -> Result<String, String> {
         .push(&bytes)
         .map_err(|e| rejection(e, stream.diagnostics()))?;
     let state = stream.diagnostics();
-    let result = stream.finish().map_err(|e| rejection(e, state))?;
+    let mut proof = String::new();
+    let result = if probe {
+        let (result, id, notes) = stream
+            .finish_probe(|s| Sha256::digest(s.as_bytes()).into())
+            .map_err(|e| rejection(e, state))?;
+        if matches!(result.terminal, ExtendedTerminal::Completed(_)) {
+            use std::fmt::Write;
+            write!(proof, " {notes} ").unwrap();
+            for b in id {
+                write!(proof, "{b:02x}").unwrap();
+            }
+        }
+        result
+    } else {
+        stream.finish().map_err(|e| rejection(e, state))?
+    };
     let (outcome, u) = match result.terminal {
         ExtendedTerminal::Failed(_, None) => return Ok("failed".into()),
         ExtendedTerminal::Failed(_, Some(u)) => ("failed", u),
@@ -43,13 +68,18 @@ fn decode(reader: impl Read) -> Result<String, String> {
         ExtendedTerminal::Completed(u) => ("mismatch", u),
     };
     Ok(format!(
-        "{outcome} {} {} {} {}",
+        "{outcome} {} {} {} {}{proof}",
         u.input, u.output, u.cached_input, u.reasoning_output
     ))
 }
 
 fn main() {
-    match decode(io::stdin().lock()) {
+    let probe = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => false,
+        [arg] if arg == "--plan-probe" => true,
+        _ => std::process::exit(2),
+    };
+    match decode_mode(io::stdin().lock(), probe) {
         Ok(record) => println!("{record}"),
         Err(record) => {
             println!("{record}");
@@ -96,4 +126,54 @@ fn failures_only_report_categories_and_progress() {
         decode(b"data: private\n\n".as_slice()).unwrap_err(),
         "invalid json initial unparsed none 0"
     );
+}
+
+#[test]
+fn supplemental_metadata_is_scoped_and_cannot_supply_any_evidence() {
+    let ordinary = concat!(include_str!("../../fixtures/qualification.sse"), "\n");
+    let mut frames: Vec<_> = ordinary
+        .trim_end()
+        .split("\n\n")
+        .map(str::to_owned)
+        .collect();
+    for n in (5..frames.len()).rev() {
+        frames[n] = frames[n].replace(
+            &format!("\"sequence_number\":{n}"),
+            &format!("\"sequence_number\":{}", n + 1),
+        );
+    }
+    let extra = r#"data: {"type":"response.output_text.metadata","sequence_number":5,"item_id":"msg_test","output_index":0,"content_index":0,"metadata":null}"#;
+    frames.insert(5, extra.to_string());
+    let wire = frames.join("\n\n") + "\n\n";
+    assert_eq!(
+        decode(wire.as_bytes()).unwrap_err(),
+        "invalid unsupported part other none 5"
+    );
+    let evidence = decode_mode(wire.as_bytes(), true).unwrap();
+    assert_eq!(
+        evidence,
+        format!("matched 35 12 10 4 1 {:x}", Sha256::digest(b"resp_test"))
+    );
+    for altered in [
+        wire.replace(extra, &extra.replace("msg_test", "wrong")),
+        wire.replace(
+            extra,
+            &extra.replace(
+                "response.output_text.metadata",
+                "response.function_call_arguments.delta",
+            ),
+        ),
+        wire.replace(extra, &extra.replace("metadata\":null", "delta\":\"5\"")),
+        wire.replace(extra, &extra.replace("metadata\":null", "error\":{}")),
+        wire.replace(extra, &extra.replace("metadata\":null", "usage\":null")),
+        wire.replace("\"sequence_number\":5", "\"sequence_number\":2"),
+        wire.replace("\"total_tokens\":47", "\"total_tokens\":46"),
+        wire.replace("\"store\":false", "\"store\":true"),
+        wire.replace("\"delta\":\"5\"", "\"delta\":\"4\""),
+        wire.replace("response.completed", "response.missing"),
+        wire.replacen("resp_test", "wrong", 1),
+        wire.clone() + extra + "\n\n",
+    ] {
+        assert!(decode_mode(altered.as_bytes(), true).is_err());
+    }
 }

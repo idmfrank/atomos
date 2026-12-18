@@ -132,7 +132,7 @@ function attempt(dir, pass, operation, diagnostic) {
         for (const key of ['review','intent','receipt'])
           expected.add('qualification-diagnostic-' + key + '.json');
       }
-      if (!operation) for (const file of streamFiles) expected.add(file);
+      if (!operation) for (const file of [...streamFiles,...planFiles]) expected.add(file);
       const entries = fs.opendirSync(dir);
       try {
         for (let entry; (entry = entries.readSync()); )
@@ -165,7 +165,7 @@ function attempt(dir, pass, operation, diagnostic) {
   }, {existing:true});
 }
 
-async function runOnce({p, log, binding, summary, limits, operation, recheck}) {
+async function runOnce({p, log, binding, summary, limits, operation, recheck, settle = result}) {
   const check = now => {
     catalogAllowed(p, Math.floor(now/1000));
     require(p.expires_at*1000 > now + proposal.deadline_ms + 5000, 'grant_too_short');
@@ -205,7 +205,7 @@ async function runOnce({p, log, binding, summary, limits, operation, recheck}) {
     check(Date.now());
     if (current()) reply = await operation.send(p.access_token, client_request_id);
   } catch { /* Keep the full reservation. Never log an exception from transport. */ }
-  const settled = result(reply);
+  const settled = settle(reply);
   log.write('receipt', {intent:hash(consumed), result:settled});
   return {...summary, state:'closed', ...settled};
 }
@@ -226,15 +226,15 @@ function streamLimits(max) {
 
 // Check the exact sealed files again after interactive review. Avoid keeping
 // credentials or raw account records in the history snapshot.
-function snapshot(dir, skip) {
-  const allowed = new Set(['host.json','profile.json','writer.lock',...streamFiles]);
+function snapshot(dir, skip, extra = [], omitProfile = false) {
+  const allowed = new Set(['host.json','profile.json','writer.lock',...streamFiles,...extra]);
   for (const prefix of ['','diagnostic-'])
     for (const key of keys) allowed.add('qualification-' + prefix + key + '.json');
   const entries = fs.opendirSync(dir), files = [];
   try {
     for (let e; (e = entries.readSync()); ) {
       require(allowed.delete(e.name), 'unreviewed_store_state');
-      if (e.name !== 'writer.lock' && e.name !== skip)
+      if (e.name !== 'writer.lock' && e.name !== skip && !(omitProfile && e.name==='profile.json'))
         files.push([e.name,hash(openRead(path.join(dir,e.name)))]);
     }
   } finally { entries.closeSync(); }
@@ -306,5 +306,86 @@ export async function streamCheck(dir, pass, operation = null) {
       binding = hash([binding,receipt]);
     }
     throw Error('journal_conflict');
+  },{existing:true});
+}
+
+// A separate owner decision, never an increase to the locked stream ceiling.
+const planFiles = keys.map(k => 'qualification-plan-' + k + '.json');
+const planLimits = Object.freeze({...initialLimits,policy:'personal-plan-completion-once-v1',
+  task:'plan_completion',aggregate_calls:8,aggregate_planning_units:5253072});
+const invalidMedia = {...missingHeaders.media_diagnostic,inspection:'invalid_stream'};
+const invalidReply = {outcome:'invalid_stream',media_diagnostic:invalidMedia};
+const lastDiagnostic = {reason:'unsupported',body_hint:'sse_like',stage:'part',
+  event_class:'other',item_class:'none',validated_events:5};
+
+function planBinding(log, p) {
+  const identity = hash([p.host,p.client_id,p.subject,p.continuity]);
+  const first = mediaHistory(log(''),identity);
+  const second = closedHistory(log('diagnostic-'),first,diagnosticLimits,
+    missingHeaders,'missing_headers_receipt_required');
+  const third = closedHistory(log('stream-1-'),second,streamLimits(2),
+    result(invalidReply),'first_stream_receipt_required');
+  return closedHistory(log('stream-2-'),third,
+    streamLimits(2),result({...invalidReply,decoder_diagnostic:lastDiagnostic}),
+    'second_stream_receipt_required');
+}
+
+function planResult(reply) {
+  const response = reply?.response_id_sha256;
+  const notes = reply?.supplemental_events;
+  const hasResponse = ['matched','mismatch'].includes(reply?.outcome) &&
+    typeof response === 'string' && /^[0-9a-f]{64}$/.test(response) &&
+    Number.isSafeInteger(notes) && notes>=0 && notes<=4;
+  const settled = result(reply);
+  const confirmed = hasResponse && settled.outcome==='matched' && settled.usage_status==='reported';
+  // Response identity is distinct from a transport request ID. Preserve both facts.
+  return {...settled,verified:confirmed && settled.verified,
+    response_id_sha256:hasResponse ? response : null,supplemental_events:hasResponse ? notes : null,
+    completion_confirmed:confirmed};
+}
+
+export async function planCheck(dir,pass,operation=null) {
+  return withStore(dir,pass,async store=>{
+    const p=store.profile, prior=p.continuity;
+    require(prior && prior.records===3 && prior.retained_planning_units===3072 &&
+      prior.provider_usage==='unknown' && !store.pendingRegistration,'returning_account_required');
+    const open = prefix => journal(dir,pass,p.host,prefix);
+    const log=open('plan-');
+    const snapshotNow=(omitProfile=false)=>snapshot(dir,planFiles[0],planFiles,omitProfile);
+    const original=snapshotNow(),history=snapshotNow(true);
+    const binding=planBinding(open,p);
+    const summary={purpose:'plan_completion',prior_records:prior.records+4,
+      prior_provider_usage:prior.provider_usage,prior_retained_units:prior.retained_planning_units+4*reservation,
+      authorized_requests:0,previous:result({...invalidReply,decoder_diagnostic:lastDiagnostic})};
+    const review=log.read('review'),intent=log.read('intent'),receipt=log.read('receipt');
+    if (review) require(review.state==='waiting_approval' && review.binding===binding &&
+      review.proposal_sha256===proposal_sha256 && review.body_sha256===body_sha256 &&
+      hash(review.limits)===hash(planLimits) && Number.isSafeInteger(review.created_ms) &&
+      review.created_ms>0 && review.created_ms<=Date.now() &&
+      review.expires_ms===review.created_ms+ttl,'journal_conflict');
+    if (intent || receipt) {
+      require(review && intent && hash(intent)===hash({review:hash(review),state:'consumed',
+        reserved:reservation,usage:'unknown'}),'journal_conflict');
+      if (receipt) require(receipt.intent===hash(intent) &&
+        hash(receipt.result)===hash(planResult(receipt.result)),'journal_conflict');
+      require(!operation,'plan_closed_check_status');
+      return {...summary,state:receipt?'closed':'interrupted',...(receipt?.result??planResult(null))};
+    }
+    const pending=review && Date.now()<review.expires_ms;
+    if (!operation) return {...summary,state:pending?'waiting_expiry':'unused'};
+    require(!pending,'review_in_progress');
+    if (review) log.expireReview();
+    // Catalog lookup uses the same active account as the reviewed POST.
+    // Rebind after a possible token rotation, without accepting changed history.
+    require(snapshotNow()===original,'journal_conflict');
+    const active=await operation.prepare(store,proposal.body.model);
+    require(active===store.profile && active.host===p.host && active.subject===p.subject &&
+      active.client_id===p.client_id && hash(active.continuity)===hash(prior) &&
+      !store.pendingRegistration,'account_conflict');
+    require(snapshotNow(true)===history,'journal_conflict');
+    const saved=snapshotNow();
+    require(active!==p || saved===original,'journal_conflict');
+    return runOnce({p:active,log,binding,summary:{...summary,model_listed:true},
+      limits:planLimits,operation,recheck:()=>snapshotNow()===saved,settle:planResult});
   },{existing:true});
 }

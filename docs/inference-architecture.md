@@ -2,7 +2,7 @@
 
 ChatGPT or Codex supplies interactive reasoning in an owner-initiated session. The host runs deterministic work. It does not need a model or API credentials. [Roadmap](agent-roadmap.md).
 
-The [project command](project-memory.md) and [sample workspace](ssh-workspace.md) operate without this provider stack. Live qualification is paused. The transport and accounting sections describe isolated fixtures and owner-controlled safeguards. None authorizes a request.
+The [project command](project-memory.md) and [sample workspace](ssh-workspace.md) operate without this provider stack. Only the [owner procedure](owner-auth.md#plan-completion-check) can request a separately reviewed plan check after the earlier stream ceiling is exhausted. The transport and accounting sections describe isolated fixtures and owner-controlled safeguards. None authorizes a request.
 
 The [project replay](project-provider.md) uses the optional catalog feature to simulate a turn in a verified project. Its state and usage holds are independent of all qualification accounts and task attempt records.
 
@@ -34,7 +34,7 @@ Retries and restart use the saved normalized proposal. No script output can set 
 
 ## External augmentation
 
-Unattended escalation and live qualification are paused. Live inference is disabled by default. Current policy permits zero incremental spend. Any paid use requires an explicit policy change, approved credentials, a disclosure scope and a spending ceiling. Never switch to a paid fallback, purchase credits automatically or assume that successful login or model discovery grants API access.
+Unattended escalation is disabled. Live inference is disabled by default. Current policy permits zero incremental spend. Any paid use requires an explicit policy change, approved credentials, a disclosure scope and a spending ceiling. Never switch to a paid fallback, purchase credits automatically or assume that successful login or model discovery grants API access.
 
 The owner qualification command targets [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) through the OpenAI Responses API. Make the model identifier, supported reasoning effort, request deadline, output limit and enablement explicit. Verify supported options and account access at qualification time. Keep this utility separate from the worker.
 
@@ -109,6 +109,15 @@ The initial policy remains capped at four calls. The diagnostic policy permits o
 Each new review binds the existing identity and receipt chain, fixed proposal, random client request ID, selected limits and expiry. Recheck the sealed history after confirmation under the writer lock. Persist a separate consumed intent reserving 1,050,000 units before each send. Settle only that reservation with validated terminal usage. Unknown usage keeps the full hold. These are local planning bounds. The provider has no per-request output cap on this route.
 
 Each review can authorize only one request with the one-use transport and spending rules. A verified result, usage overrun, authorization failure, rate limit, unsupported response or exhausted ceiling closes the sequence. A consumed intent without a receipt blocks further attempts. Any remaining review requires a fresh owner decision that includes the last result and cumulative holds. Report validated usage even when the server reference is missing. Verification still requires independent server evidence.
+
+## Plan completion policy
+
+The [owner procedure](owner-auth.md#plan-completion-check) uses the same fixed body and direct plan transport. It adds one independent decision after an authenticated chain with two closed stream rejections. The second rejection must have the recognized unsupported event diagnostic at the text part after five validated events. The diagnostic never identified the original event type. A compatible synthetic example cannot prove live compatibility.
+
+- Seven previous records retain 4,203,072 local planning units. The new ceiling is eight cumulative attempts and 5,253,072 units. The additional reservation covers the model's full input and output bounds. These figures do not measure provider consumption or plan capacity. No incremental spend is authorized.
+- Before review, validate the original history, refresh only an expiring grant and check the exact catalog slug using the selected account. Detect changes to sealed files after the owner's decision. The exclusive writer, two-minute challenge, durable intent before transport and separate encrypted receipt remain mandatory. The old policies do not gain another attempt.
+- Only the fixed probe profile can recognize up to four supplemental text or content-part metadata frames after the expected digit. Require the current item, output and content indices, continuous event sequence and a restricted set of metadata fields. No such event can contribute text, authority, usage or completion. The ordinary decoder remains strict. Every normal terminal check, model binding, deadline and size limit still applies.
+- A matching completed stream can establish the synthetic answer with a digest of its response ID. Never substitute that ID for the required HTTP request reference. Keep the stricter verification flag false if the header is unavailable. A cancelled, malformed or uncertain send cannot be replayed. Neither signal authorizes general inference.
 
 ## Proposed qualification sequence
 

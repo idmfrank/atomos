@@ -57,3 +57,22 @@ The offline adapter SHALL restrict a turn to a reviewed owner revision, label si
 #### Scenario: A stream proposes an operation
 - **WHEN** a text-only turn encounters a tool event or incomplete response
 - **THEN** it records interruption without delivering text, invoking an operation or releasing unknown usage
+
+### Requirement: Separate an owner completion check from project inference
+
+The standalone owner check SHALL bind a new decision to the original account, closed history, one fixed synthetic request and a cumulative budget. It SHALL preserve prior attempts and confer no project authority.
+
+#### Scenario: Catalog succeeds without a send decision
+
+- **WHEN** the model appears in the selected account catalog and the owner declines the challenge
+- **THEN** no prompt is sent and project inference remains disabled
+
+#### Scenario: Completed response without a request header
+
+- **WHEN** the validated answer and usage match but the server provides no request reference
+- **THEN** the check reports completion separately and leaves request verification false
+
+#### Scenario: Lost acknowledgement of a consumed check
+
+- **WHEN** the same account has a consumed decision without a receipt after restart
+- **THEN** the reservation remains unresolved and the check cannot dispatch again

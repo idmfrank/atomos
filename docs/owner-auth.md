@@ -1,6 +1,6 @@
 # Owner authentication
 
-**Live qualification is paused.** This standalone utility is outside the chat and SSH workflow. Preserve the existing store and consumed decisions. No procedure on this page grants permission to send a request. Skip this utility when setting up [project continuity](project-memory.md) or the [sample worker](ssh-workspace.md).
+**Project inference is disabled.** The optional [plan completion check](#plan-completion-check) requires a separate owner decision. This standalone utility is outside the chat and SSH workflow. Preserve the existing store and consumed decisions. No procedure on this page grants permission to send a request. Skip this utility when setting up [project continuity](project-memory.md) or the [sample worker](ssh-workspace.md).
 
 The owner-run Node utility manages official authorization, account continuity and model discovery. The authentication command cannot send an inference request. The separate qualification utility has its own gates. Credentials are separate from AMG and task state. [Inference](inference-architecture.md) | [Security](threat-model.md).
 
@@ -51,6 +51,29 @@ Use only after reviewing both installations. Follow the [registration rules](htt
    `node scripts/auth/atomos-auth.mjs sign-in-existing NEW_DIR --confirm-eligible-auth-only`
 
    Open the emitted local link and select the original account. This command requires the imported profile and never falls back to new registration. Verify active status and plan scope separately. The usage hold survives sign-in, refresh and sign-out. Preserve the source for reconciliation. Do not infer a zero balance, send inference or enroll another account.
+
+## Plan completion check
+
+This is a separate, single-use test of one streamed arithmetic answer on the existing personal ChatGPT plan. It cannot accept custom text, call tools, initiate a project conversation or run unattended. Both earlier stream decisions stay closed. Missing records, other outcomes or conflicting identities block the check. Never erase evidence, register another client or increase a previous limit to run it.
+
+Use the [reviewed private build](#one-use-qualification), including the matching decoder and auth modules. Do not run from an unreviewed checkout or in CI. Only the owner types the passphrase into the local terminal. Keep the encrypted store, prompts, support references and digests private.
+
+1. For an offline inspection run `node qualify-once.mjs plan-status ABSOLUTE_PRIVATE_DIR`. It checks the sealed history locally. An unused check grants zero requests.
+2. Review the [policy](inference-architecture.md#plan-completion-policy). Confirm the original personal account, the sole active installation, available included plan and application usage, an application limit below 100% and connected-app credit spending off. Stop if uncertain. Preserve every existing hold.
+3. To authorize authentication traffic and model discovery run `node qualify-once.mjs plan-review ABSOLUTE_PRIVATE_DIR --check-model-and-renew-if-needed`. This may rotate an expiring grant once before reading the catalog. A missing model or unconfirmed refresh stops the procedure. No password goes to the web entry. A catalog result cannot establish remaining usage.
+4. Review the exact prompt, destination, model, held amounts and limits. Press Enter alone to decline. Typing the fresh `PLAN` challenge authorizes one immediate POST. The response has no provider-side output cap and may use the remaining included allowance. No automatic retry, fallback or further approval is included.
+5. Use `plan-status` after a lost reply. A closed or interrupted attempt cannot send again. Respect a pending review and preserve any stale lock for private recovery. Never use a different machine to bypass a blocked state.
+
+| Field | Meaning |
+| --- | --- |
+| `completion_confirmed` | The selected model returned the expected answer with consistent identity and reported usage inside the planning bounds. |
+| `response_id_sha256` | Digest of the response object ID validated across the stream. It does not identify the HTTP request. |
+| `verified` | The completion also has the separately required server request reference. This can remain false even with a confirmed answer. |
+| `reference_sha256` | Digest from a single valid server request header. A local support ID can never fill it. |
+| `supplemental_events` | Number of constrained metadata frames observed on a decoded completion. |
+| `usage_status` | Reported counts, an overrun or unknown usage. Missing evidence never refunds a hold. |
+
+Keep any unverified transport or accounting result open for investigation. The browser and worker remain disconnected from this standalone command.
 
 ## One-use qualification
 

@@ -36,6 +36,10 @@ Run the [catalog](git-projects.md#supported-boundary) only from a protected owne
 
 A [catalog schedule](project-schedules.md) authorizes only the built-in health check. Bind the owner, project, repository, policy and finite plan. Reject caller-supplied occurrence keys. Never infer approval for publication or an outside effect from the timer. The supervisor can run other assignments under their own grants, so protect the whole catalog. Checkpoint comparisons can detect some backward clock changes but cannot establish trustworthy time after a restore. Keep cloned stores offline.
 
+## Plan connectivity
+
+Treat the [owner check](owner-auth.md#plan-completion-check) as a separate external action. Authentication-only permission can renew an expiring grant and list models. Only the bound terminal challenge permits generation. No metadata frame, missing header, client-generated reference or prior approval can stand in for a new decision. Distinguish validated response identity from request correlation. Keep unknown usage and unanswered attempts closed.
+
 ## Owner access trial
 
 Keep the [owner entry](linux-cli-deployment.md#owner-page-trial) outside the worker and account stores. The fixed entry scope authenticates an owner without granting any project read. Serve only embedded assets under a same-origin content policy. The login page must not receive a provider token or vault password. A separate operator must verify the OS identity, PAM configuration, certificate trust and listener restrictions before drawing conclusions from a trial.

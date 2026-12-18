@@ -151,6 +151,7 @@ struct State{
     refusal:bool,
     created_queued:bool,
     null_annotations:u64,
+    probe_notes:Option<u8>,
     seq:u64,
     response:String,
     item:String,
@@ -161,7 +162,7 @@ struct State{
     validated_events:u64,
 }
 impl State{
-    fn new(compat:bool,extended:bool)->Self{Self{stage:Stage::Initial,compat,extended,expected_model:None,reasoning_id:None,reasoning_encrypted:None,refusal:false,created_queued:false,null_annotations:0,seq:0,response:String::new(),item:String::new(),text:String::new(),terminal:None,event_class:"none",item_class:"none",validated_events:0}}
+    fn new(compat:bool,extended:bool)->Self{Self{stage:Stage::Initial,compat,extended,expected_model:None,reasoning_id:None,reasoning_encrypted:None,refusal:false,created_queued:false,null_annotations:0,probe_notes:None,seq:0,response:String::new(),item:String::new(),text:String::new(),terminal:None,event_class:"none",item_class:"none",validated_events:0}}
     fn diagnostics(&self)->DecodeDiagnostics{
         let stage=match self.stage{Stage::Initial=>"initial",Stage::Created=>"created",Stage::Queued=>"queued",Stage::InProgress=>"in_progress",Stage::Reasoning=>"reasoning",Stage::ReasoningDone=>"reasoning_done",Stage::Item=>"item",Stage::Part=>"part",Stage::TextDone=>"text_done",Stage::PartDone=>"part_done",Stage::ItemDone=>"item_done",Stage::Terminal=>"terminal"};
         DecodeDiagnostics{stage,event_class:self.event_class,item_class:self.item_class,validated_events:self.validated_events}
@@ -222,6 +223,32 @@ impl State{
     }
     fn indices(&self,v:&Value)->Result<()>{
         require(number(v,"output_index")?==self.output_index()&&number(v,"content_index")?==0&&string(v,"item_id")?==self.item)
+    }
+    // Only the separate fixed-answer probe may observe supplemental text metadata.
+    // No authority, text, usage or terminal transition can come from these frames.
+    fn probe_note(&mut self,kind:&str,v:&Value)->Result<()> {
+        let unsupported=DecodeError::Unsupported;
+        let count=self.probe_notes.ok_or(unsupported)?;
+        let suffix=kind.strip_prefix("response.output_text.")
+            .or_else(||kind.strip_prefix("response.content_part."))
+            .ok_or(unsupported)?;
+        if count>=4 || self.stage!=Stage::Part || self.refusal || self.text!="5"
+            || suffix.is_empty() || suffix.len()>64
+            || !suffix.bytes().all(|b|b.is_ascii_lowercase()||matches!(b,b'_'|b'.'))
+            || suffix.split(['.','_']).any(|s|matches!(s,""|"failed"|"error"|"refusal"|"tool"|"call"|"cancelled"|"incomplete"))
+            {return Err(unsupported);}
+        self.indices(v)?;
+        for (key,value) in v.as_object().ok_or(unsupported)? {
+            match key.as_str() {
+                "type"|"sequence_number"|"item_id"|"output_index"|"content_index"=>(),
+                "obfuscation" if value.as_str().is_some_and(|s|s.len()<=256)=>(),
+                "annotation_index" if value.as_u64().is_some()=>(),
+                "annotation"|"metadata" if value.is_null()=>(),
+                _=>return Err(unsupported),
+            }
+        }
+        self.probe_notes=Some(count+1);
+        Ok(())
     }
     fn event(&mut self,data:&[u8],name:Option<&str>)->Result<()>{
         self.event_class="unparsed";self.item_class="none";
@@ -362,6 +389,7 @@ impl State{
                 let code=v.get("code").and_then(Value::as_str);
                 self.terminal=Some(Terminal::Failed(failure(code),None));self.stage=Stage::Terminal;
             }
+            _ if self.event_class=="other" && self.probe_notes.is_some()=>self.probe_note(kind,&v)?,
             _=>return Err(DecodeError::Unsupported),
         }
         self.validated_events+=1;
