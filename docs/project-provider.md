@@ -31,13 +31,22 @@ Use the same envelope for the next actions. Send one request per process through
 | Action kind | Other fields in action | Expected behavior |
 | --- | --- | --- |
 | `begin` | Unchanged `selection`, returned `review`, fixture `access` of `eligible` | Record the possible send and any hold before returning pending. |
+| `queue` | Same fields as `begin`, OpenAI fixture only | Opt into checkpointing when preflight reports exhausted, unknown or unavailable usage. Eligible admission follows the usual bounds. |
 | `status` | Turn `key` | Read current state after a lost response. No new submission. |
 | `finish` | Turn `key`, `outcome` of `complete` | Deliver at most one simulated suggestion. Report fixture usage separately. |
 | `cancel` | Turn `key` | Stop delivery while pending. A late complete fixture can still report usage. |
 | `settle` | Turn `key` | Simulate a separate accounting decision for a reported result. No allowance is replenished. |
-| `recheck` | Fixture `access` | Update the shared synthetic account pause. This cannot clear a hold, undo revocation on a pending turn or resume work. |
+| `recheck` | Fixture `access` | Update the shared pause. A fresh eligible signal resumes at most one safe queued turn in the selected project. Check the returned `resumed` flag. |
 
 Read the same conversation with `page` or `resume`. Instance events mark progress. Suggestions carry provider, original source and revision, `simulated: true` and `verified: false`. The OpenAI fixture always supplies the digit 5 for a complete stream, even if given other text. Choose `substitute` in a fresh selection to review the deterministic second adapter. Each process starts without a provider session. Neither adapter can select the other.
+
+## Pause and resume
+
+Use `queue` with `access: exhausted` to save a reviewed, unsent turn in `waiting_usage`. It holds no execution slot or send reservation. Check status by the same key after restart. Other projects share the account pause. Local history and independently selected substitutes remain available. Ordinary `begin` stays admission-only.
+
+An explicit `recheck` with synthetic `eligible` access revalidates the selected project, original message revision, review digest, account continuity, shared holds and admission ceiling. It moves the first safe waiter to `pending` atomically with its hold and start event. Use the original key for `finish`. Cancellation, revocation, withdrawal or a changed preview prevent resumption. Correcting or forgetting the input clears its stored review digest. A repeated or concurrent recheck cannot start the same turn twice.
+
+A `limit` after a possible send pauses the shared account and preserves the original hold. A capacity signal cannot resolve that send. No timer, model probe or live account operation runs. Use a disposable catalog with the updated reader for the new wait event and checkpoint table.
 
 ## What the checks establish
 

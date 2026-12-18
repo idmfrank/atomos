@@ -203,7 +203,7 @@ test('SDK policy binds the closed ninth receipt and permits one separately revie
   const at=n=>import(pathToFileURL(path.join(tmp,n)));
   const {installReturning,withStore}=await at('store.mjs');
   const {SCOPES}=await at('protocol.mjs');
-  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck}=await at('qualification.mjs');
+  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck,recoveryCheck}=await at('qualification.mjs');
   const pass=Buffer.from('disposable sdk policy passphrase');
   const dir=path.join(tmp,'sdk-history');
   installReturning(dir,pass,'oaiapp_fixture','fixture',{records:3,retained_planning_units:3072,
@@ -243,6 +243,7 @@ test('SDK policy binds the closed ninth receipt and permits one separately revie
     stage:'terminal',event_class:'unparsed',item_class:'none',validated_events:4}}};
   await evidenceCheck(dir,pass,prior(()=>ninth));
   const failed=copy('sdk-failed');
+  const limited=copy('sdk-limited');
   const changed=copy('sdk-changed');
   const names=fs.readdirSync(dir);
   const history=()=>names.map(n=>fs.readFileSync(path.join(dir,n)));
@@ -302,4 +303,66 @@ test('SDK policy binds the closed ninth receipt and permits one separately revie
   await assert.rejects(sdkCheck(failed,pass,blocked),/sdk_closed_check_status/);
   assert.equal(surprises,0);
   assert.equal(calls,2); // One each in two independent disposable histories.
+  const reject={...blocked,includedOnly:true};
+  await assert.rejects(recoveryCheck(dir,pass,reject),/closed_sdk_limit_required/);
+  await assert.rejects(recoveryCheck(failed,pass,reject),/closed_sdk_limit_required/);
+  const code='subscription_sharing_usage_limit_exceeded';
+  const wire=render([...prefix,{type:'error',code,message:'private_detail'}]);
+  const limit=await sdkCheck(limited,pass,operation(limited,wire));
+  assert.equal(limit.state,'closed');
+  assert.equal(limit.usage_state,'paused');
+  assert.equal(limit.pause_reason,'usage_limit');
+  assert.equal((await sdkCheck(limited,pass)).pause_reason,'usage_limit');
+  assert.equal(calls,3);
+  const files=fs.readdirSync(limited);
+  const sealed=()=>files.map(n=>hash(fs.readFileSync(path.join(limited,n))));
+  const before=sealed();
+  const paused=await recoveryCheck(limited,pass);
+  assert.equal(paused.state,'unused');
+  assert.equal(paused.usage_state,'paused');
+  assert.equal(paused.authorized_requests,0);
+  assert.equal(paused.prior_records,10);
+  assert.equal(paused.prior_retained_units,7353072);
+  assert.deepEqual(paused.previous.provider_failure,{kind:'error',status:200,code,param:null});
+  await assert.rejects(recoveryCheck(limited,pass,blocked),/included_usage_check_required/);
+  const recovery={includedOnly:true,prepare,confirm:approve,send:deny};
+  const declinedAgain=await recoveryCheck(limited,pass,{...recovery,confirm:r=>{
+    assert.equal(r.purpose,'usage_recovery');
+    assert.equal(r.limits.aggregate_calls,11);
+    assert.equal(r.limits.aggregate_planning_units,8403072);
+    assert.equal(r.limits.app_credits,false);
+    assert.equal(r.limits.app_limit_below_100_percent,true);
+    assert.equal(r.proposal.retries,0);
+    assert.equal(r.proposal.incremental_spend,0);
+    return null;
+  }});
+  assert.equal(declinedAgain.usage_state,'paused');
+  await assert.rejects(recoveryCheck(limited,pass,reject),/review_in_progress/);
+  now+=121000;
+  const repeat=path.join(tmp,'repeat-limit');
+  fs.cpSync(limited,repeat,{recursive:true});
+  const resume=(d,data)=>recoveryCheck(d,pass,{...recovery,send:provider('plan',async()=>{
+    calls++;
+    assert.ok(fs.existsSync(path.join(d,'qualification-recovery-intent.json')));
+    return {headersDistinct:{},statusCode:200,rawTrailers:[],complete:true,destroy(){},
+      async *[Symbol.asyncIterator](){yield Buffer.from(data);}};
+  })});
+  const again=await resume(repeat,wire);
+  assert.equal(again.usage_state,'paused');
+  assert.equal(again.state,'closed');
+  assert.equal(again.retained_units,1050000);
+  await assert.rejects(recoveryCheck(repeat,pass,reject),/recovery_closed_check_status/);
+  const answer=await resume(limited,good);
+  assert.equal(answer.completion_confirmed,true);
+  assert.equal(answer.usage_state,undefined);
+  assert.equal(answer.retained_units,47);
+  assert.deepEqual(await recoveryCheck(limited,pass),
+    Object.fromEntries(Object.entries(answer).filter(([k])=>k!=='model_listed')));
+  assert.deepEqual(sealed(),before);
+  await assert.rejects(recoveryCheck(limited,pass,reject),/recovery_closed_check_status/);
+  fs.unlinkSync(path.join(limited,'qualification-recovery-receipt.json'));
+  assert.equal((await recoveryCheck(limited,pass)).state,'interrupted');
+  await assert.rejects(recoveryCheck(limited,pass,reject),/recovery_closed_check_status/);
+  assert.equal(calls,5);
+  assert.equal(surprises,0);
 });

@@ -10,6 +10,16 @@ Only the standalone inference review needs the [OpenAI Node SDK](inference-archi
 
 Run from a clean environment without `OPENAI_*` overrides. The SDK receives the current plan grant only through the owner approval path. Model discovery, local status and receipt recovery work without the SDK. Switching clients cannot reopen a consumed decision or recover an error absent from an earlier receipt. Installation alone never authorizes a request.
 
+## Usage recovery qualification
+
+A closed SDK receipt can also report `usage_state: paused`. Keep the consumed intent and unresolved usage. A provider error may arrive after streaming starts. An HTTP success, changed subscription, reset time or model listing alone cannot release the pause.
+
+1. Use the reviewed build and original installation only. Run `node qualify-once.mjs recovery-status ABSOLUTE_PRIVATE_DIR` locally. Expect an unused **new** decision, usage paused for `usage_limit`, ten prior records, 7,353,072 retained planning units and zero authorized requests. Any missing or different history stops this path.
+2. Check the same personal account's usage settings independently. Require included capacity in every applicable plan window and the app, an app limit below 100%, connected-app credit use off and only this installation sending. No fixed reset interval is assumed. If uncertain, stay paused.
+3. Only after those checks, the owner can run `node qualify-once.mjs recovery-review ABSOLUTE_PRIVATE_DIR --check-model-and-renew-if-needed --confirm-included-only`. This attests to included-only capacity before possible authentication renewal and catalog traffic. The utility cannot inspect billing settings.
+4. Review the exact proposal, previous failure and cumulative bounds. Enter alone declines. Only a fresh `RECOVER` challenge within two minutes sends one fixed arithmetic request immediately. No provider output cap is available. It could consume remaining included usage.
+5. After loss of a reply use only `recovery-status`. A repeated limit stays paused, a missing receipt stays interrupted and neither allows another send. Report completion and independent request verification separately. Keep credentials, identifiers, challenges and receipts private.
+
 ## One-use SDK qualification
 
 This optional check requires the [exact sealed history](inference-architecture.md#sdk-qualification-policy) through the ninth attempt. Use only the original installation with a reviewed private build. Only the owner enters a passphrase or challenge in the local terminal. Never run the review in CI.

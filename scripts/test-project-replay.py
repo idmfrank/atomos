@@ -213,6 +213,71 @@ class Replay(unittest.TestCase):
         self.assertEqual(r["reported"]["input"], 35)
         self.assertFalse(self.call("page", query="5")["events"])
 
+    def queue(self, access="exhausted", selection=None):
+        return self.action("queue", **dict(self.packet(selection), access=access))
+
+    def test_checkpoint_resumes_once_after_fresh_capacity(self):
+        waiting = self.queue()
+        self.assertEqual(waiting["state"], "waiting_usage")
+        self.assertFalse(waiting["held"])
+        self.assertEqual(waiting["reason"], "limit")
+        self.assertEqual(self.call("page")["events"][-1]["kind"], "replay_waiting_usage")
+        for access in ("unknown", "unavailable", "exhausted"):
+            self.assertFalse(self.action("recheck", access=access)["resumed"])
+            self.assertEqual(self.finish()["state"], "waiting_usage")
+        self.assertEqual(self.begin(), waiting)
+        other = self.packet(self.second, self.other)
+        self.assertEqual(self.action("begin", self.other, **other)["state"], "blocked")
+        local = dict(self.sel, route="substitute", key=token(20))
+        self.begin(**self.packet(local))
+        self.assertEqual(self.finish(key=token(20))["state"], "completed")
+        self.assertFalse(self.action("recheck", self.other, access="eligible")["resumed"])
+        self.assertEqual(self.begin()["reason"], "recheck_required")
+        with ThreadPoolExecutor(max_workers=2) as clients:
+            checks = [clients.submit(self.action, "recheck", access="eligible") for _ in range(2)]
+        self.assertEqual(sum(c.result()["resumed"] for c in checks), 1)
+        self.assertTrue(self.begin()["held"])
+        self.assertEqual(self.finish()["state"], "completed")
+        self.assertFalse(self.action("recheck", access="eligible")["resumed"])
+        self.assertEqual(len(self.call("page", query="5")["events"]), 1)
+
+    def test_cancelled_or_changed_wait_never_dispatches(self):
+        self.queue()
+        self.assertEqual(self.action("cancel", key=token(8))["state"], "cancelled")
+        self.queue(selection=dict(self.sel, key=token(10)))
+        self.call("correct", target=self.cursor(3), revision=1, key=token(40), text="updated")
+        self.assertEqual(self.sql("SELECT proof FROM replay_checkpoint"), [("",)])
+        self.assertFalse(self.action("recheck", access="eligible")["resumed"])
+        self.assertEqual(self.action("status", key=token(10))["state"], "stale")
+        self.assertEqual(self.action("status", key=token(8))["state"], "cancelled")
+        self.assertEqual(self.sql("SELECT sum(held) FROM replay_turn"), [(0,)])
+
+    def test_recheck_cannot_revive_revoked_or_modified_checkpoint(self):
+        self.queue()
+        self.action("recheck", access="changed_account")
+        self.assertFalse(self.action("recheck", access="eligible")["resumed"])
+        self.assertEqual(self.begin()["state"], "authorization")
+        self.queue(selection=dict(self.sel, key=token(11)))
+        self.sql("UPDATE replay_checkpoint SET proof='changed'")
+        self.assertFalse(self.action("recheck", access="eligible")["resumed"])
+        self.assertEqual(self.action("status", key=token(11))["state"], "stale")
+
+    def test_failed_resume_commit_preserves_pause(self):
+        waiting = self.queue()
+        self.sql("CREATE TRIGGER stop BEFORE UPDATE ON replay_turn BEGIN SELECT RAISE(ABORT,'stop'); END")
+        self.action("recheck", access="eligible", ok=False)
+        self.assertEqual(self.begin(), waiting)
+        self.sql("DROP TRIGGER stop")
+        self.assertTrue(self.action("recheck", access="eligible")["resumed"])
+
+    def test_limit_after_send_keeps_hold_and_blocks_waiters(self):
+        self.begin()
+        self.assertEqual(self.finish("limit")["resume_blocked"], "unresolved_send")
+        self.assertEqual(self.queue("eligible", dict(self.sel, key=token(11)))["reason"], "limit")
+        self.assertFalse(self.action("recheck", access="eligible")["resumed"])
+        self.assertEqual(self.action("status", key=token(11))["reason"], "shared_limit_or_hold")
+        self.assertEqual(self.sql("SELECT sum(held) FROM replay_turn"), [(1,)])
+
     def test_exhausted(self):
         self.interrupted("limit", "limit")
 
