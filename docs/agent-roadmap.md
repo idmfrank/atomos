@@ -76,7 +76,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 24b · Provider connectivity.** The [standalone owner check](owner-auth.md#plan-completion-check) tests a single fixed completion after model discovery. Separate successful inference from request correlation, quota evidence and approval to send. A [terminal observation](owner-auth.md#terminal-observation) can report the fixed answer separately when an intermediate event is unfamiliar. Test the [official SDK adapter](inference-architecture.md#openai-sdk-adapter) offline with synthetic responses. A [single SDK qualification](owner-auth.md#one-use-sdk-qualification) requires a fresh owner decision after the exact prior rejection. A [usage recovery review](owner-auth.md#usage-recovery-qualification) requires independently checked capacity and a separate one-use decision. Test automatic resumption of unsent work with [synthetic signals](project-provider.md#pause-and-resume). Keep the project provider offline until independently qualified.
 
-**Next · Verify the owner result.** Resolve any remaining stream or accounting uncertainty without resending. Connect project history to authenticated sessions separately. The release stays on hold until the remaining integrated gates have evidence.
+**Step 24c · SDK response handling.** Exercise the [SDK plan adapter](inference-architecture.md#openai-sdk-adapter) against synthetic streams. Require one normalized answer, matching identity and valid reported usage. Check failures, inert metadata and interruptions without replaying live attempts.
+
+**Next · Review compatibility.** Review offline evidence before designing any separate owner qualification. Existing attempts stay consumed. Connect project history to authenticated sessions separately. The release stays on hold until the remaining integrated gates have evidence.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

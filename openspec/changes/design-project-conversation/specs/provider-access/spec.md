@@ -104,6 +104,16 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **WHEN** the SDK encounters an explicit failure followed by another event in the same response
 - **THEN** the check retains only bounded diagnostic labels for the first failure and cannot deliver an answer, retry or unlock another request
 
+#### Scenario: A harmless notice appears inside a text part
+
+- **WHEN** the SDK delivers a bounded inert notice among consistent text events
+- **THEN** the plan adapter can verify the normalized final answer and counts without replaying the stream through the legacy decoder
+
+#### Scenario: The final snapshot contradicts SDK events
+
+- **WHEN** the terminal output conflicts with text, identity, tool restrictions or reported usage
+- **THEN** no completion is confirmed and no alternate reader or request is attempted
+
 #### Scenario: The SDK stops at a completion marker
 
 - **WHEN** the SDK reports completion but independent verification finds invalid trailing bytes

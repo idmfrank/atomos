@@ -298,6 +298,7 @@ Use the reviewed development tree and cached dependencies. Set the decoder to th
 ```sh
 cargo build --release --locked --offline -p atomos-provider --bin qualification-decode
 export ATOMOS_QUALIFICATION_DECODER="$(realpath "${CARGO_TARGET_DIR:-target}/release/qualification-decode")"
+cargo test --locked --offline -p atomos-core --features responses-replay --lib --test responses
 python3 -I scripts/test-provider-access.py -v
 bash scripts/test-auth.sh
 timeout 240s node --test scripts/auth/plan-policy.test.mjs
@@ -307,7 +308,7 @@ cargo test --locked --offline -p atomos-provider
 cargo test --locked --offline -p atomos-tasks --test attempts
 ```
 
-The [SDK tests](../scripts/auth/openai-provider.test.mjs) exercise the installed client with an in-memory transport and disposable credentials. Block socket connections and global fetch. Check the first failure with trailing events, redirects, interrupted transport, malformed usage, a valid answer, request correlation, refusal to replay and encrypted recovery. Exercise the [SDK qualification](owner-auth.md#one-use-sdk-qualification) with separate disposable histories for successful and failed responses. Verify rejection of missing or different evidence, declined approval, changes during review, preserved prior records and a lost receipt. Run the reader and SDK tests against the same release binary.
+The [SDK tests](../scripts/auth/openai-provider.test.mjs) exercise the installed client with an in-memory transport and disposable credentials. Block socket connections and global fetch. Check the first failure with trailing events, redirects, interrupted transport, malformed usage, a valid answer, request correlation, refusal to replay and encrypted recovery. Exercise the [SDK qualification](owner-auth.md#one-use-sdk-qualification) with separate disposable histories for successful and failed responses. Verify rejection of missing or different evidence, declined approval, changes during review, preserved prior records and a lost receipt. Run the reader and SDK tests against the same release binary. Check that the plan path passes one record of at most 32 KiB to Rust. Verify inert metadata, identity and text conflicts, early failures, malformed totals, duplicate keys and trailing bytes. The 256 KiB response and 128 event limits still apply. No extra process or network call retries a rejected completion.
 
 The [plan policy tests](../scripts/auth/plan-policy.test.mjs) use disposable encrypted stores and stubbed catalog traffic. Run them separately from the shorter authentication suite. The [reader test](../scripts/test-plan-response.mjs) copies the selected decoder and matching source modules to temporary storage, injects synthetic fragments and removes its private directory. It makes no model calls. The [terminal observation](inference-architecture.md#terminal-observation) checks both failure positions, compact output, conflicting frames and malformed usage against the same synthetic reader.
 

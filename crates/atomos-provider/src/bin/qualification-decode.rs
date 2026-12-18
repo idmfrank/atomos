@@ -92,8 +92,28 @@ fn observe(reader: impl Read) -> Result<String, String> {
     ))
 }
 
+fn sdk_answer(reader: impl Read) -> Result<String, String> {
+    let mut record = Vec::new();
+    reader
+        .take(32769)
+        .read_to_end(&mut record)
+        .map_err(|_| "invalid sdk")?;
+    let (matched, u, id, notes) =
+        atomos_core::responses::answer::verify(&record).map_err(|_| "invalid sdk")?;
+    let outcome = if matched { "matched" } else { "mismatch" };
+    Ok(format!(
+        "{outcome} {} {} {} {} {notes} {:x}",
+        u.input,
+        u.output,
+        u.cached_input,
+        u.reasoning_output,
+        Sha256::digest(id.as_bytes())
+    ))
+}
+
 fn main() {
     let result = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [arg] if arg == "--sdk-answer" => sdk_answer(io::stdin().lock()),
         [] => decode_mode(io::stdin().lock(), false),
         [arg] if arg == "--plan-probe" => decode_mode(io::stdin().lock(), true),
         [arg] if arg == "--observe-answer" => observe(io::stdin().lock()),

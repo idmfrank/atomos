@@ -48,6 +48,13 @@ export function safeDecoderDiagnostic(d) {
   return {reason,body_hint,stage,event_class,item_class,validated_events};
 }
 
+function answerProof(stdout) {
+  const proof = /^(matched|mismatch) (\d+) (\d+) (\d+) (\d+) ([0-4]) ([a-f0-9]{64})\n$/.exec(stdout);
+  if (proof) return {outcome:proof[1],usage:{input:+proof[2],output:+proof[3],
+    cached:+proof[4],reasoning:+proof[5]},supplemental_events:+proof[6],response_id_sha256:proof[7]};
+  return null;
+}
+
 function decode(input, probe = false, observe = false) {
   const args = observe ? ['--observe-answer'] : probe ? ['--plan-probe'] : [];
   const run = spawnSync(decoder, args, {input, timeout:2000, maxBuffer:256, env:{},
@@ -60,9 +67,8 @@ function decode(input, probe = false, observe = false) {
       return {outcome:'invalid_stream'};
     }
     if (probe) {
-      const proof = /^(matched|mismatch) (\d+) (\d+) (\d+) (\d+) ([0-4]) ([a-f0-9]{64})\n$/.exec(run.stdout);
-      if (proof) return {outcome:proof[1],usage:{input:+proof[2],output:+proof[3],
-        cached:+proof[4],reasoning:+proof[5]},supplemental_events:+proof[6],response_id_sha256:proof[7]};
+      const answer=answerProof(run.stdout);
+      if (answer) return answer;
       if (/^(matched|mismatch) /.test(run.stdout)) return {outcome:'invalid_stream'};
     }
     if (run.stdout === 'failed\n') return {outcome:'failed'};
@@ -145,7 +151,7 @@ export async function readResponse(res, decodeBody = decode) {
   try {
     const {data,error} = await boundedBody(res);
     if (error) return invalid(error);
-    // The same Rust decoder must validate every frame, including the terminal.
+    // The caller selects SDK handling or a standalone replay reader.
     const decoded = decodeBody(data);
     return inspected({...decoded,reference_sha256},
       decoded.outcome === 'invalid_stream' ? 'invalid_stream' : 'decoded');
@@ -163,7 +169,18 @@ export async function boundedBody(res) {
   return count ? {data:data.subarray(0,count)} : {error:'empty'};
 }
 
-// The SDK handles Responses events. Only this independent verifier can settle usage.
+// The plan adapter supplies a reduced SDK record, never the SSE transcript.
+// Keep the legacy proof format but accept only an explicit answer and digest.
+export function verifyAnswer(record) {
+  const input=Buffer.from(JSON.stringify(record));
+  if (input.length>32768) return null;
+  const run=spawnSync(decoder,['--sdk-answer'],{input,timeout:2000,maxBuffer:256,env:{},
+    stdio:['pipe','pipe','ignore'],encoding:'utf8'});
+  if (run.status!==0 || run.error) return null;
+  return answerProof(run.stdout);
+}
+
+// Direct readers remain available for standalone reference tests.
 export const readPlanResponse = res => readResponse(res, data => decode(data,true));
 // Both readers use the same complete bounded buffer. No retry or second connection.
 // Keep invalid_stream intact, including the first failure of the strict reader.

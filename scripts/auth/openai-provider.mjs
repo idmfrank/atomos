@@ -5,7 +5,8 @@ import {request} from 'node:https';
 import {createHash} from 'node:crypto';
 import {preview} from './proposal.mjs';
 import {require} from './protocol.mjs';
-import {boundedBody,readResponse,verifyBody} from './qualification-http.mjs';
+import {sdkAnswer} from './sdk-answer.mjs';
+import {boundedBody,readResponse,verifyAnswer,verifyBody} from './qualification-http.mjs';
 import {safeFailure} from './provider-failure.mjs';
 
 const {proposal} = preview();
@@ -36,6 +37,7 @@ export function provider(profile, transport=post) {
     const deadline=performance.now()+proposal.deadline_ms;
     const signal=AbortSignal.timeout(proposal.deadline_ms);
     let sent=false, status, data, firstFailure, completed, result={outcome:'transport'};
+    const received=[];
     const client=new OpenAI({
       apiKey:token,baseURL:'https://api.openai.com/v1',maxRetries:0,
       timeout:proposal.deadline_ms,logLevel:'off',organization:null,project:null,
@@ -75,6 +77,7 @@ export function provider(profile, transport=post) {
             event.response?.incomplete_details ?? event);
           break;
         }
+        if (profile==='plan') received.push(event);
         if (event.type==='response.completed') completed=event.response;
       }
     } catch (e) {
@@ -84,22 +87,28 @@ export function provider(profile, transport=post) {
         firstFailure=failure('error',status,e.error);
       completed=undefined;
     }
-    // The SDK may stop at a failure or [DONE]. Check the entire original body
-    // independently before accepting any answer, identity or usage.
-    if (data) {
+    if (data && profile==='plan') {
+      // Only a clean SDK iteration can supply evidence. Never fall back to
+      // replay on an unsupported event, a provider error or a rejected record.
+      if (!firstFailure && completed) {
+        try {
+          const proof=verifyAnswer(sdkAnswer(data,received,proposal.body.model));
+          if (proof) result={...result,...proof};
+        } catch { /* Retain invalid_stream and the reservation. */ }
+      }
+    } else if (data) {
+      // Legacy basic and observation policies retain their exact replay rules.
       const proof=verifyBody(data,profile);
-      const answer=['matched','mismatch'].includes(proof.outcome);
       const responseId=proof.response_id_sha256 ?? proof.observation?.response_id_sha256;
       const consistent=!firstFailure && completed?.status==='completed' &&
         completed.model===proposal.body.model && typeof completed.id==='string' &&
         (profile==='basic' || createHash('sha256').update(completed.id).digest('hex')===responseId);
       if (!consistent && proof.observation?.usage) delete proof.observation;
-      if (!answer || consistent) {
+      if (!['matched','mismatch'].includes(proof.outcome) || consistent)
         result={...result,...proof};
-        if (result.media_diagnostic && proof.outcome!=='invalid_stream')
-          result.media_diagnostic.inspection='decoded';
-      }
     }
+    if (data && result.media_diagnostic && result.outcome!=='invalid_stream')
+      result.media_diagnostic.inspection='decoded';
     if (signal.aborted || performance.now()>=deadline)
       return {outcome:'timeout',reference_sha256:result.reference_sha256};
     if (firstFailure) result.provider_failure=firstFailure;
