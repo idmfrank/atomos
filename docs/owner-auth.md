@@ -8,7 +8,17 @@ The owner-run Node utility manages official authorization, account continuity an
 
 Only the standalone inference review needs the [OpenAI Node SDK](inference-architecture.md#openai-sdk-adapter). Use Node.js 22 or newer and provision the [locked dependency](../scripts/auth/package-lock.json) in the development checkout with `npm ci --prefix scripts/auth --ignore-scripts --no-audit --no-fund`. Package provisioning can contact npm. Run the [offline tests](resource-budget.md#provider-access-experiment) separately. Never install packages inside the account store. For a separately reviewed private release, include the manifest, lock and matching installed dependency beside the auth modules and decoder.
 
-Run from a clean environment without `OPENAI_*` overrides. The SDK receives the current plan grant only through the owner approval path. Model discovery, local status and receipt recovery work without the SDK. Switching clients cannot reopen a consumed decision or recover an error absent from an earlier receipt. There is no additional attempt in this change.
+Run from a clean environment without `OPENAI_*` overrides. The SDK receives the current plan grant only through the owner approval path. Model discovery, local status and receipt recovery work without the SDK. Switching clients cannot reopen a consumed decision or recover an error absent from an earlier receipt. Installation alone never authorizes a request.
+
+## One-use SDK qualification
+
+This optional check requires the [exact sealed history](inference-architecture.md#sdk-qualification-policy) through the ninth attempt. Use only the original installation with a reviewed private build. Only the owner enters a passphrase or challenge in the local terminal. Never run the review in CI.
+
+1. From the private release directory, run `node qualify-once.mjs sdk-status ABSOLUTE_PRIVATE_DIR` for a local inspection. Expect nine prior records, 6,303,072 retained planning units, zero authorized requests and an unused SDK decision. Stop on missing, conflicting, closed or interrupted state. A pending review must expire before any new review.
+2. Independently confirm the same personal account and only one sending installation. Check remaining included plan and application usage, an application limit below 100% and connected-app credit spending off. Review all unknown usage. Stop if anything is uncertain.
+3. Only when ready for authentication traffic, run `node qualify-once.mjs sdk-review ABSOLUTE_PRIVATE_DIR --check-model-and-renew-if-needed`. The command may renew the grant and list models. It cannot determine available allowance. Review the previous result, fixed arithmetic prompt, model, destination, expiry and proposed cumulative limits.
+4. Press Enter alone to decline. Typing the fresh `SDK` challenge within two minutes sends **one request immediately**. No provider output cap is available. This could consume the remaining included allowance. No retries, tools, project data, paid fallback or automatic follow-up.
+5. After a lost reply use `sdk-status` only. A consumed decision stays closed even if no receipt was written. Check `completion_confirmed` for the validated answer and usage, `verified` for additional request correlation, and `provider_failure` for a sanitized SDK error if available. Keep identifiers, digests, the challenge and the full receipt private. Never reset a hold or repeat a request to obtain missing evidence.
 
 ## Existing utility
 

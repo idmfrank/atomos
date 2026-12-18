@@ -30,6 +30,7 @@ These work items describe the proposed capability. Completing the design does no
 - [x] 3.1 [Test adapter replacement](../../../docs/project-provider.md) across fresh processes. Exercise scoped disclosure, cancellation, attribution, revocation and shared simulated holds. Refuse tool streams and prevent proposals from causing effects.
 - [x] 3.1b Check [terminal evidence](../../../docs/owner-auth.md#terminal-observation) on synthetic streams with an unfamiliar event, separate consent and no second dispatch.
 - [x] 3.1c Exercise the [official SDK adapter](../../../docs/inference-architecture.md#openai-sdk-adapter) offline with synthetic errors, conflicting events and one-use recovery.
+- [x] 3.1d Exercise [one SDK decision](../../../docs/owner-auth.md#one-use-sdk-qualification) offline with authenticated prior rejection, cancellation, preserved holds, successful response, failure and lost receipt.
 - [x] 3.1a Exercise the [owner completion check](../../../docs/owner-auth.md#plan-completion-check) with synthetic history, an expiring grant, stream metadata, missing request evidence and interruption.
 - [ ] 3.1.1 Before live access, verify independent identity, allowance and settlement evidence, actual provider compatibility and confinement. Obtain separate approval for any live qualification.
 - [x] 3.2 [Round-trip an add-only change](../../../docs/project-changes.md) in a disposable repository. Reject stale bases, private fields and unsupported changes. Verify the four files separately from execution.

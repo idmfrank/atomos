@@ -198,3 +198,108 @@ test('default HTTPS path writes only the approved body and binds the deadline',a
     syncBuiltinESMExports();
   }
 });
+
+test('SDK policy binds the closed ninth receipt and permits one separately reviewed send',async t=>{
+  const at=n=>import(pathToFileURL(path.join(tmp,n)));
+  const {installReturning,withStore}=await at('store.mjs');
+  const {SCOPES}=await at('protocol.mjs');
+  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck}=await at('qualification.mjs');
+  const pass=Buffer.from('disposable sdk policy passphrase');
+  const dir=path.join(tmp,'sdk-history');
+  installReturning(dir,pass,'oaiapp_fixture','fixture',{records:3,retained_planning_units:3072,
+    provider_usage:'unknown',chain_sha256:'a'.repeat(64)});
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const created=Math.floor(now/1000);
+  await withStore(dir,pass,s=>s.save({...s.profile,status:'active',access_token:token,
+    refresh_token:'private_detail',id_token:'fixture-id',nonce:'fixture',scopes:SCOPES,
+    saved_at:created,expires_at:created+3600}));
+  const copy=name=>{
+    const d=path.join(tmp,name);
+    fs.cpSync(dir,d,{recursive:true,force:false,errorOnExist:true});
+    return d;
+  };
+  const prepare=s=>s.profile;
+  const approve=r=>r.approval_sha256;
+  const prior=send=>({prepare,confirm:approve,send,limit:2});
+  const media={http_status:200,content_type:'absent',content_encoding:'absent',request_id:'absent'};
+  const invalid={outcome:'invalid_stream',media_diagnostic:{...media,inspection:'invalid_stream'}};
+  const detail={reason:'unsupported',body_hint:'sse_like',stage:'part',event_class:'other',
+    item_class:'none',validated_events:5};
+  await qualify(dir,pass,prior(()=>({outcome:'media'})));
+  await diagnoseMedia(dir,pass,prior(()=>({outcome:'media',media_diagnostic:media})));
+  await streamCheck(dir,pass,prior(()=>invalid));
+  await streamCheck(dir,pass,prior(()=>({...invalid,decoder_diagnostic:detail})));
+  const plan={...invalid,decoder_diagnostic:{...detail,stage:'in_progress',validated_events:2}};
+  await planCheck(dir,pass,prior(()=>plan));
+  let surprises=0;
+  const deny=()=>{surprises++;throw Error('unexpected operation');};
+  const blocked={prepare:deny,confirm:deny,send:deny};
+  await assert.rejects(sdkCheck(dir,pass,blocked),/closed_evidence_rejection_required/);
+  const other=copy('different-ninth');
+  await evidenceCheck(other,pass,prior(()=>plan));
+  await assert.rejects(sdkCheck(other,pass,blocked),/closed_evidence_rejection_required/);
+  const ninth={...plan,observation:{decoder_diagnostic:{reason:'protocol',body_hint:'sse_like',
+    stage:'terminal',event_class:'unparsed',item_class:'none',validated_events:4}}};
+  await evidenceCheck(dir,pass,prior(()=>ninth));
+  const failed=copy('sdk-failed');
+  const changed=copy('sdk-changed');
+  const names=fs.readdirSync(dir);
+  const history=()=>names.map(n=>fs.readFileSync(path.join(dir,n)));
+  const saved=history();
+  const status=await sdkCheck(dir,pass);
+  assert.equal(status.state,'unused');
+  assert.equal(status.authorized_requests,0);
+  assert.equal(status.prior_records,9);
+  assert.equal(status.prior_retained_units,6303072);
+  assert.deepEqual(status.previous.observation,ninth.observation);
+  const declined=await sdkCheck(dir,pass,{prepare,send:deny,confirm:r=>{
+    assert.equal(r.purpose,'sdk_qualification');
+    assert.equal(r.model_listed,true);
+    assert.equal(r.limits.new_calls,1);
+    assert.equal(r.limits.aggregate_calls,10);
+    assert.equal(r.limits.aggregate_planning_units,7353072);
+    assert.equal(r.limits.incremental_spend,0);
+    assert.equal(r.limits.app_credits,false);
+    assert.equal(r.proposal.retries,0);
+    assert.equal(r.proposal.tools,0);
+    assert.equal(r.body_sha256,'a49e66054add723e9539fa843274f3d2f58c6d8426989a004b282099f5f3ca79');
+    return 'EVIDENCE';
+  }});
+  assert.equal(declined.state,'not_approved');
+  await assert.rejects(sdkCheck(dir,pass,blocked),/review_in_progress/);
+  now+=121000;
+  await assert.rejects(sdkCheck(changed,pass,{prepare,send:deny,confirm:r=>{
+    fs.unlinkSync(path.join(changed,'qualification-evidence-receipt.json'));
+    return approve(r);
+  }}),/journal_conflict/);
+  let calls=0;
+  const operation=(d,wire)=>({prepare,confirm:approve,send:provider('plan',async()=>{
+    calls++;
+    assert.ok(fs.existsSync(path.join(d,'qualification-sdk-intent.json')));
+    return {headersDistinct:{},statusCode:200,rawTrailers:[],complete:true,destroy(){},
+      async *[Symbol.asyncIterator](){yield Buffer.from(wire);}};
+  })});
+  const done=await sdkCheck(dir,pass,operation(dir,good));
+  assert.equal(done.completion_confirmed,true);
+  assert.equal(done.verified,false);
+  assert.equal(done.usage_status,'reported');
+  assert.equal(done.retained_units,47);
+  assert.equal(done.authorized_requests,0);
+  assert.equal((await sdkCheck(dir,pass)).completion_confirmed,true);
+  await assert.rejects(sdkCheck(dir,pass,blocked),/sdk_closed_check_status/);
+  assert.equal((await evidenceCheck(dir,pass)).state,'closed');
+  assert.deepEqual(history(),saved);
+  const bad=await sdkCheck(failed,pass,operation(failed,render([...prefix,failure,frames.at(-1)])));
+  assert.equal(bad.completion_confirmed,false);
+  assert.equal(bad.provider_failure.code,error.code);
+  assert.equal(bad.retained_units,1050000);
+  assert.equal(bad.usage_status,'unknown');
+  assert.deepEqual((await sdkCheck(failed,pass)).provider_failure,bad.provider_failure);
+  assert.doesNotMatch(JSON.stringify(bad),/private_detail|disposable-access|resp_test/);
+  fs.unlinkSync(path.join(failed,'qualification-sdk-receipt.json'));
+  assert.equal((await sdkCheck(failed,pass)).state,'interrupted');
+  await assert.rejects(sdkCheck(failed,pass,blocked),/sdk_closed_check_status/);
+  assert.equal(surprises,0);
+  assert.equal(calls,2); // One each in two independent disposable histories.
+});

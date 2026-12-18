@@ -111,7 +111,9 @@ try {
     assert.equal(reason,changed.type ? 'extension_name' :
       changed.response_id || changed.output_index ? 'extension_identity' : 'extension_payload');
   }
-  for (const args of [['evidence-review','--check-model-and-renew-if-needed'],['evidence-status'],['plan-status'],['plan-review'],['plan-review','--check-model-and-renew-if-needed']]){
+  for (const args of [['sdk-review'],['sdk-status'],['sdk-status','extra'],
+    ['sdk-review','--check-model-and-renew-if-needed'],['sdk-review','--check-model-and-renew-if-needed','yes'],
+    ['evidence-review','--check-model-and-renew-if-needed'],['evidence-status'],['plan-status'],['plan-review'],['plan-review','--check-model-and-renew-if-needed']]){
     const result=spawnSync(process.execPath,[path.join(folder,'qualify-once.mjs'),args[0],folder,...args.slice(1)],
       {input:'yes\n',encoding:'utf8',timeout:4000});
     assert.equal(result.status,1);
