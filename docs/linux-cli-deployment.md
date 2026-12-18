@@ -12,7 +12,7 @@ Use [project schedules](project-schedules.md) only with a disposable upgraded ca
 
 ## Private browser entry
 
-The [entry library](../crates/atomos-entry/src/lib.rs) is available for isolated evaluation. There is no web executable or installation command. The existing CLI and sample worker keep their private interfaces. A merge or local preview never starts a listener. Require a separate installation decision. Keep the actual origin, LAN ranges, OS identity, certificate, key paths and recovery manifest in private operator configuration outside Git. An operator note records intent and must never be loaded as configuration.
+The [entry library](../crates/atomos-entry/src/lib.rs) is available for isolated evaluation. An optional foreground executable serves the [owner access trial](#owner-page-trial). No installation command runs on build. The existing CLI and sample worker keep their private interfaces. A merge or local preview never starts a listener. Require a separate installation decision. Keep the actual origin, LAN ranges, OS identity, certificate, key paths and recovery manifest in private operator configuration outside Git. An operator note records intent and must never be loaded as configuration.
 
 ### Isolated readiness
 
@@ -33,6 +33,19 @@ A trusted caller can opt in with `enable_owner_sessions(owner, project)` after p
 All three require the configured Host and an exact `X-AtomOS-Project` header. Only the login accepts a body. Use same-origin requests. Never put credentials or tokens in URLs, logs or persistent browser storage. A malformed request may close without a reply. Authentication and scope failures return an empty 403. A lost login response requires a fresh login if no cookie was received. Check a lost logout result with the current session. No browser operation manages worker lifetime.
 
 The helper source is separate from the Rust build. The fixed path is `/usr/libexec/atomos-entry-pam`. Run it without elevated privileges as the designated OS user. The dedicated `/etc/pam.d/atomos-entry` policy must be a regular root-owned file without group or other write access. Protect the executable and parent directories. Require both authentication and account checks, a single hidden password prompt and no user mapping. Never install the synthetic module. No policy or installation is supplied by the [isolated checks](resource-budget.md#https-entry-checks).
+
+### Owner page trial
+
+Build `cargo build --locked --offline --release -p atomos-entry --features owner-entry` on Linux. The [launcher](../crates/atomos-entry/src/main.rs) requires an explicit mode, canonical origin, assigned socket address with port 443, numeric LAN prefix length and local non-root username. No argument defaults to an address or user. Use the following invocation only inside a controlled trial with the [activation requirements](#activation-requirements) reviewed.
+
+```sh
+"$ENTRY_BIN" --owner-page "$ORIGIN" "$LISTEN_ADDRESS" "$PREFIX" "$OWNER"
+```
+
+- Run as that OS owner under an independent supervisor. Grant only the privileged bind capability for HTTPS. Restrict network access to the designated LAN. Keep the home directory, provider store, SSH material and worker data outside the service namespace. Verify the specific PAM helper and policy described above. Never grant the entry direct shadow access.
+- Supply a protected read-only working directory with three single-link, owner-only DER files, each at most 16 KiB. Use `leaf.der` for the server certificate, `key.der` for its matching private key and `anchor.der` for the independently verified trust anchor. The launcher provides no intermediate certificates. Verify the certificate from a separate client before entering credentials. Do not bypass browser warnings.
+- Only the explicit owner-page mode serves `/`, `/owner.js`, `/owner.css` and `/atomos.svg`. The page uses the session protocol above with a fixed `entry` scope. The scope confers no project authority. No form values appear in URLs. The server keeps one session, which a subsequent login replaces.
+- Check denied access before login, owner authentication, refresh, logout and denial with the revoked cookie. Check worker identity independently. Stop the trial process to revoke access, confirm port closure and verify worker continuity. Remove trial credentials and any trial trust independently. Replacing credentials requires stopping the entry and starting a newly verified process.
 
 ### Disposable service rehearsal
 

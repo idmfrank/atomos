@@ -515,3 +515,39 @@ async fn isolation_peer() {
     .await
     .ok();
 }
+
+#[tokio::test]
+async fn owner_page_is_opt_in_and_separate_from_project_scope() {
+    let (mut e, c) = sessions();
+    let root = "GET / HTTP/1.1\r\nHost: entry.example.invalid\r\n\r\n";
+    assert_eq!(exchange(&mut e, &c, root).await.0, Err(Error::Denied));
+    e.enable_owner_page("fixture").unwrap();
+    e.sessions.as_mut().unwrap().synthetic = true;
+    for path in ["/", "/owner.js", "/owner.css", "/atomos.svg"] {
+        let request = root.replace("GET / ", &format!("GET {path} "));
+        let reply = ok(&mut e, &c, &request).await;
+        let (headers, body) = reply.split_once("\r\n\r\n").unwrap();
+        assert!(headers.contains("frame-ancestors 'none'"));
+        assert!(headers.contains(&format!("Content-Length: {}", body.len())));
+        assert!(!headers.contains("Set-Cookie") && !body.contains("fixture"));
+    }
+    for path in [
+        "/?user=a",
+        "/owner.js?token=a",
+        "/../key.der",
+        "/projects",
+        "/provider",
+    ] {
+        assert_eq!(
+            exchange(&mut e, &c, &root.replace("GET / ", &format!("GET {path} ")))
+                .await
+                .0,
+            Err(Error::Denied)
+        );
+    }
+    forbidden(&mut e, &c, LOGIN).await;
+    let response = ok(&mut e, &c, &LOGIN.replace("alpha", "entry")).await;
+    assert!(response.contains("Set-Cookie: __Host-atomos="));
+    e.disable_owner_sessions();
+    assert_eq!(exchange(&mut e, &c, root).await.0, Err(Error::Denied));
+}

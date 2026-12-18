@@ -35,11 +35,12 @@ Run on Linux with the locked dependencies, Rust 1.95, OpenSSL CLI and both loopb
 
 ```sh
 cargo fmt -p atomos-entry -- --check
-cargo test --locked --offline -p atomos-entry
-cargo clippy --locked --offline -p atomos-entry --all-targets -- -D warnings
+cargo test --locked --offline -p atomos-entry --all-features
+cargo clippy --locked --offline -p atomos-entry --all-features --all-targets -- -D warnings
+node --check crates/atomos-entry/src/owner.js
 ```
 
-One listener requests a backlog of eight. One accepted connection has five seconds total for TLS, request and response. Headers use a 4 KiB buffer with at most 32 fields. Only login accepts a body, capped at 512 bytes. At most one helper runs per entry. A four-second helper alarm supplements the overall connection deadline. The entry admits five login attempts per rolling minute for its configured scope. One in-memory session expires after 30 minutes idle or eight hours total. Readiness still returns six bytes. No persistent connection, application queue or automatic retry is supported. TLS and kernel buffers are additional. Recheck the workspace commands below when changing shared dependencies.
+One listener requests a backlog of eight. One accepted connection has five seconds total for TLS, request and response. Headers use a 4 KiB buffer with at most 32 fields. Only login accepts a body, capped at 512 bytes. At most one helper runs per entry. A four-second helper alarm supplements the overall connection deadline. The entry admits five login attempts per rolling minute for its configured scope. One in-memory session expires after 30 minutes idle or eight hours total. Readiness still returns six bytes. The [owner page](linux-cli-deployment.md#owner-page-trial) serves only four compiled assets, one per connection. No directory or file name comes from a client. No persistent connection, application queue or automatic retry is supported. TLS and kernel buffers are additional. Recheck the workspace commands below when changing shared dependencies.
 
 The Rust tests use a synthetic password verifier. They cover fresh TLS connections, rotation, logout, expiry, throttling, malformed and foreign requests, project isolation and loss of session state. Separately run `python3 -I crates/atomos-entry/pam/test.py` as an unprivileged user with a C compiler, Linux-PAM development headers and library supporting `pam_start_confdir`, and a private executable temporary directory. It builds the helper and exercises the shared verification code with a test driver, temporary policy and synthetic module. It makes no system policy changes and never runs the production helper. These checks do not establish real login or worker recovery.
 

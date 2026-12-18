@@ -17,6 +17,7 @@ const HELPER: &str = "/usr/libexec/atomos-entry-pam";
 #[derive(Default)]
 pub(super) struct Request<'a> {
     pub ready: bool,
+    pub asset: Option<super::page::Asset>,
     pub length: usize,
     login: bool,
     logout: bool,
@@ -42,7 +43,8 @@ impl<'a> Request<'a> {
             Some(b"POST /login HTTP/1.1") => r.login = true,
             Some(b"GET /session HTTP/1.1") => (),
             Some(b"POST /logout HTTP/1.1") => r.logout = true,
-            _ => return Err(Error::Denied),
+            Some(line) => r.asset = Some(super::page::Asset::parse(line)?),
+            None => return Err(Error::Denied),
         }
         let mut authority = None;
         let mut origin = None;

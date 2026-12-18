@@ -28,6 +28,8 @@ The [browser prototype](../prototype/README.md) models this interaction in a sin
 
 ### Unattended work
 
+The optional [owner entry](linux-cli-deployment.md#owner-page-trial) serves static assets and a single OS-backed session. It has no connection to project data, the assignment queue or a provider. The [qualification checklist](workspace-qualification.md) tracks the missing connections.
+
 The [release contract](workspace-release.md) puts acceptance, scheduling, authorization and recovery in the supervised execution service. The proposed private browser submits a bounded request and observes the project history. Browser sessions own no task lease. Reopening a project retrieves current state. No client heartbeat or open chat is needed for accepted work. Keep the [HTTPS endpoint](linux-cli-deployment.md#private-browser-entry) independent of worker health and SSH recovery.
 
 ## Two ways to resume work

@@ -48,6 +48,8 @@ The [disposable project scheduler](project-schedules.md) covers a finite catalog
 
 ## Release checks
 
+Record each result or gap using the [integrated qualification checklist](workspace-qualification.md). A session check can establish local access only. Project continuity and provider admission need independent evidence.
+
 Use disposable projects and synthetic identities first. Each row supplements the [existing gates](mvp-contract.md#acceptance-gates). Keep exact evidence, including counts of prompts, accepted tasks, effects, duplicates and refusals, privately against the reviewed release. A design review, successful prototype or validated document cannot pass an operational gate.
 
 | Step | Required demonstration | Gates |

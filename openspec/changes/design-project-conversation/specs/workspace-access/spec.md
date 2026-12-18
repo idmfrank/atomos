@@ -81,3 +81,17 @@ Accepted work SHALL remain independent of browser sessions and entry process lif
 #### Scenario: Roll back browser intake after completion
 - **WHEN** the operator rolls the entry back to readiness only
 - **THEN** session access is unavailable and the original task and receipt remain inspectable through the independent workspace command
+
+### Requirement: Isolate the owner access trial
+
+The entry SHALL serve the fixed owner page only in explicitly selected page mode. A page session SHALL grant no repository, provider or task access.
+
+#### Scenario: Owner opens a session
+
+- **WHEN** the designated owner signs in through the trial page with valid OS credentials
+- **THEN** only the entry session is established and no provider request is sent
+
+#### Scenario: Page disabled
+
+- **WHEN** the operator disables sessions or changes the entry to ordinary project scope
+- **THEN** the previous page session loses access and the static page is unavailable

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Owner access · AtomOS</title>
+<link rel="icon" href="/atomos.svg">
+<link rel="stylesheet" href="/owner.css">
+<script defer src="/owner.js"></script>
+</head>
+<body>
+<main>
+  <img src="/atomos.svg" alt="AtomOS" width="168" height="40">
+  <section aria-labelledby="title">
+    <p class="label">Private workspace</p>
+    <h1 id="title">Owner access</h1>
+    <p id="message" role="status">Checking your session…</p>
+    <noscript>Enable JavaScript to use this sign-in page.</noscript>
+    <form hidden method="post" action="/login">
+      <label for="account">Linux username</label>
+      <input id="account" maxlength="64" required autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label for="secret">Password</label>
+      <input id="secret" type="password" required maxlength="512" autocomplete="current-password">
+      <button>Sign in</button>
+    </form>
+    <div id="signed" hidden>
+      <p>This session verifies owner access only. Project chat and AI requests are unavailable.</p>
+      <button type="button" id="logout">Sign out</button>
+    </div>
+    <button hidden id="refresh">Check session</button>
+  </section>
+  <footer>AtomOS &nbsp; / &nbsp; Local account</footer>
+</main>
+</body>
+</html>
