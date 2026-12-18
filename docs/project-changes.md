@@ -8,7 +8,7 @@ This optional local command supports **one new capability with one requirement a
 
 Use the [change test build](resource-budget.md#project-change-checks) and the [catalog instructions](git-projects.md). Use a fresh owner-only directory and a conventional checkout on the same supported local filesystem. Stop other writers. Create or bind the project, enable history and back up the stopped catalog and repositories under the [recovery rules](project-history.md#recovery). Run each JSON request separately in the catalog directory on stdin through EOF.
 
-Send `{"op":"enable_changes"}` to add private draft storage. This leaves existing project IDs and history intact. Repeating enable preserves decisions. The schema moves from 1 to 3, or from 2 to 4 if replay was enabled. Schema 3 needs the change feature. Schema 4 needs both features regardless of activation order. Only use compatible builds afterward.
+Send `{"op":"enable_changes"}` to add private draft storage. This leaves existing project IDs and history intact. Repeating enable preserves decisions. The schema moves from 1 to 3, or from 2 to 4 if replay was enabled. Schema 3 needs the change feature. Schema 4 needs both features regardless of activation order. Only use compatible builds afterward. The optional [execution upgrade](project-execution.md) lets the owner assign the reviewed publication to a separate worker instead of writing it directly.
 
 ## Save the owner's intent
 

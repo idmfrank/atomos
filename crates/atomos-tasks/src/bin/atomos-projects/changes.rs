@@ -46,7 +46,7 @@ pub(super) fn enable(db: &mut Connection, root: &Path) -> Result<Value> {
         tx.pragma_update(None, "user_version", v + 2)?;
         commit(tx)?;
     }
-    check(matches!(version(db)?, 3 | 4))?;
+    check(matches!(version(db)?, 3..=6))?;
     Ok(json!({"state":"changes_enabled"}))
 }
 
@@ -228,7 +228,7 @@ pub(super) fn apply(
     action: Action,
 ) -> Result<Value> {
     key(k)?;
-    check(matches!(version(db)?, 3 | 4))?;
+    check(matches!(version(db)?, 3..=6))?;
     if let Action::Save {
         expected,
         source,
@@ -346,4 +346,21 @@ pub(super) fn apply(
         }
         _ => Err("action".into()),
     }
+}
+
+#[cfg(feature = "project-execution")]
+pub(super) fn confirm_files(db: &Connection, id: &str, k: &str, proof: &str) -> Result<()> {
+    let r = load(db, id, k)?.ok_or("missing")?;
+    check(r.phase == "published")?;
+    source_active(db, id, r.source, r.source_revision)?;
+    let bundle = Bundle::new(r.draft.as_ref().ok_or("withdrawn")?);
+    let checkout = PathBuf::from(db.query_row(
+        "SELECT checkout FROM project WHERE id=?",
+        [id],
+        |r| r.get::<_, String>(0),
+    )?);
+    let hash = target(id, k, &r, &bundle, &repository::base(&checkout)?)?;
+    check(r.decision.as_ref() == Some(&hash) && proof == publication(&hash))?;
+    verify(id, k, &checkout, &bundle, &r)?;
+    Ok(())
 }

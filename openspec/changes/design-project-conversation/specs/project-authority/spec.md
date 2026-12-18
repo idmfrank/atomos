@@ -61,3 +61,23 @@ AtomOS SHALL check actual effects against the bound repository, instance and exi
 #### Scenario: Waiting work reaches capacity
 - **WHEN** the configured pending limit is reached
 - **THEN** new submissions are visibly refused without losing accepted work or preventing inspection and cancellation
+
+### Requirement: Run bounded assignments in a private catalog
+
+The project worker SHALL preserve the exact owner assignment, recheck authority before each operation and keep verified local evidence separate from simulated outside decisions.
+
+#### Scenario: The owner disconnects after submitting
+- **WHEN** a separate worker runs the assigned local publication and catalog check
+- **THEN** the same tasks complete with one recorded outcome each and no routine approval requests
+
+#### Scenario: One project waits
+- **WHEN** a simulated notification requires permission and the owner reconnects
+- **THEN** the original request remains inspectable, no notification is consumed and another authorized project can progress
+
+#### Scenario: A decision cannot be used
+- **WHEN** the owner denies or revokes a request, cancels work, or the preview expires or changes
+- **THEN** the simulated effect cannot occur and the recorded local evidence remains available
+
+#### Scenario: Confirmation is lost
+- **WHEN** the worker restarts after publication or another worker competes for an approved notification
+- **THEN** the original files are reconciled without replacement and a one-use decision cannot produce duplicate receipts

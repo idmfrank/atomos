@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Explicit, private workspace catalog. No legacy graph, browser or worker access.
+//! Explicit, private workspace catalog. No legacy graph, browser or sample worker access.
 use atomos_tools::digest;
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use rustix::fs::{flock, statvfs, FlockOperation};
@@ -19,6 +19,9 @@ mod artifacts;
 #[cfg(feature = "project-changes")]
 #[path = "atomos-projects/changes.rs"]
 mod changes;
+#[cfg(feature = "project-execution")]
+#[path = "atomos-projects/execution.rs"]
+mod execution;
 #[path = "atomos-projects/history.rs"]
 mod history;
 #[path = "shared/input.rs"]
@@ -71,6 +74,16 @@ enum Request {
     },
     List,
     EnableHistory,
+    #[cfg(feature = "project-execution")]
+    EnableExecution {},
+    #[cfg(feature = "project-execution")]
+    Assignment {
+        id: String,
+        task: String,
+        action: execution::Action,
+    },
+    #[cfg(feature = "project-execution")]
+    Work {},
     #[cfg(feature = "project-changes")]
     EnableChanges,
     #[cfg(feature = "project-changes")]
@@ -356,6 +369,26 @@ fn run() -> Result<(Value, usize)> {
     #[cfg(feature = "project-changes")]
     let conversation = conversation || matches!(request, Request::Change { .. });
     check(conversation || bytes.len() <= LIMIT)?;
+    #[cfg(feature = "project-execution")]
+    if matches!(request, Request::Work {}) {
+        // Each step takes a fresh lease, so other clients can inspect or
+        // cancel between steps. There is no schedule or resident listener.
+        let mut steps = 0;
+        while steps < 32 {
+            let (result, _) = locked(Request::Work {}, true)?;
+            if result == false {
+                break;
+            }
+            steps += 1;
+        }
+        return Ok((json!({"steps":steps,"limit_reached":steps==32}), 8192));
+    }
+    #[cfg(feature = "project-execution")]
+    let conversation = conversation || matches!(request, Request::Assignment { .. });
+    locked(request, conversation)
+}
+
+fn locked(request: Request, conversation: bool) -> Result<(Value, usize)> {
     let root = env::current_dir()?;
     let lock = File::open(&root)?;
     // Serialize short-lived conversation clients without changing fail-fast catalog operations.
@@ -397,6 +430,18 @@ fn run() -> Result<(Value, usize)> {
             open(&db, &id)?;
             changes::apply(&mut db, &root, &id, &change, action)
         }
+        #[cfg(feature = "project-execution")]
+        Request::EnableExecution {} => {
+            check(enabled)?;
+            execution::enable(&mut db, &root)
+        }
+        #[cfg(feature = "project-execution")]
+        Request::Assignment { id, task, action } => {
+            check(enabled)?;
+            execution::apply(&mut db, &root, &id, &task, action)
+        }
+        #[cfg(feature = "project-execution")]
+        Request::Work {} => Ok(json!(execution::step(&mut db, &root)?)),
         Request::Conversation { id, action } => {
             check(enabled)?;
             open(&db, &id)?;

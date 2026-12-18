@@ -4,6 +4,8 @@ The `atomos-tasks` Rust library implements the persistence foundation for [A05â€
 
 The [workspace plan](workspace-release.md#work-without-an-open-browser) separates the accepted task from the browser session. Future outside-access, usage and pressure waits must release execution capacity while retaining durable intent and limits. These reasons do not extend the current runtime API or store schema.
 
+The [catalog worker](project-execution.md) is a separate opt-in implementation for two project operations and a simulated outside decision. It uses the project catalog's recovery guard, change checkpoints and event order. It neither migrates the task runtime nor grants the sample service new capabilities.
+
 ## Interfaces and state
 
 `Runtime::initialize` explicitly creates a fresh private store with owner, policy version and a required main-database byte cap. `open` never initializes/replaces missing state. Goals, submission keys, task/action state, bounded failure categories and metadata events are durable. Goals are private application state needed for recovery, not diagnostic logs or an automatic chat archive. Task Debug and event/action-status views omit goal text and keys.
