@@ -1,0 +1,36 @@
+# Workspace qualification
+
+**Release on hold.** The [controlled project journey](integrated-qualification.md#reproduce-the-controlled-trial), the [owner page](linux-cli-deployment.md#owner-page-trial) and the [project worker](project-execution.md) have separate entry points. A successful login does not establish that a browser can submit a project task or obtain a model response.
+
+## First run
+
+1. Freeze reference builds from the reviewed baseline. Run the [project journey](resource-budget.md#draft-and-recovery-checks) in a disposable workspace. Compare the recovered decision, open items, evidence and signed reads to the fixture's independent expectations. Save the exact tree and measurements privately.
+2. Run the [entry and PAM checks](resource-budget.md#https-entry-checks) and [isolated restart rehearsal](resource-budget.md#service-isolation-checks). Verify that the owner page requires explicit configuration and rejects project routes. Record the worker identity independently of the entry.
+3. In an operator-controlled, temporary LAN trial, verify the hostname and certificate from a separate device, OS login, denial before login and after logout, and loss of access on shutdown. Keep the worker, SSH and existing policies intact. Separate browser logout from last OS logout and reboot.
+4. Check the [provider boundary](#provider-boundary) independently. Hold any unproven route. Complete the remaining [workspace release checks](workspace-release.md#release-checks) before promotion.
+
+## Evidence still required
+
+These checks supplement the full [acceptance criteria](mvp-contract.md#acceptance-gates). Keep unavailable evidence marked unknown. Never promote a release by counting passing fixtures alone.
+
+| Gate | Independent evidence needed on the release candidate |
+| --- | --- |
+| A01 | Recover the same verified task across authenticated clients, disconnect and reboot. |
+| A02 | Run the full useful-work corpus and record owner effort and incorrect outcomes. |
+| A03 | Confirm bound repository access and rejection of substituted paths under the deployed identity. |
+| A04 | Trace destinations and child processes. Show no unapproved external effect. |
+| A05 | Exercise conflicting keys, retries, capacity and reconnect through the actual interface. |
+| A06 | Inject interruption at each effect boundary. Reconcile uncertain work and verify rollback. |
+| A07 | Measure cancellation under load and verify that later events cannot revive work. |
+| A08 | Check evidence, corrections and scope independently of model output. |
+| A09 | Recheck deletion, retention and restore against indexes and backups. |
+| A10 | Recover a scheduled occurrence under system supervision beyond the last login. |
+| A11 | Verify OS identity, session expiry, revocation, LAN denial and project isolation on the deployed path. |
+| A12 | Complete the 24-hour resource and recovery run with measured limits and error counts. |
+| A13 | Distinguish local, simulated and provider results. Reconcile all attempts and prove zero paid fallback. |
+
+## Provider boundary
+
+The Linux account authenticates the local owner. The independent [account utility](owner-auth.md#existing-utility) can check a saved ChatGPT plan grant. The owner may inspect the existing registration and use the model catalog without a model call. Never supply vault credentials to the browser. TLS connectivity, an eligible model and an active subscription alone cannot demonstrate inference.
+
+The [plan route](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) requires an authorized Responses request. The [preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) exclude a request-level output cap. Preserve consumed attempts, prior usage uncertainty and spending controls. Require [separate qualification](provider-feasibility.md#before-a-live-integration) for any live send. The [project adapter](project-provider.md) still uses replay. Do not connect an account token to the page or silently substitute an API key.

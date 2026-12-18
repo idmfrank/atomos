@@ -1,6 +1,7 @@
-//! Private HTTPS readiness and opt-in owner sessions. No launcher, configuration discovery or worker access.
+//! Private HTTPS readiness and opt-in owner sessions. No worker access.
 #![forbid(unsafe_code)]
 
+mod page;
 mod session;
 use session::Sessions;
 use zeroize::Zeroizing;
@@ -185,6 +186,7 @@ pub struct Entry {
     lan: Lan,
     identity: Identity,
     sessions: Option<Sessions>,
+    page: bool,
 }
 
 fn listen(address: SocketAddr) -> io::Result<TcpListener> {
@@ -219,19 +221,28 @@ impl Entry {
             lan,
             identity,
             sessions: None,
+            page: false,
         }))
     }
 
     /// Set a single trusted scope and invalidate all previous browser sessions.
     /// The helper must run as this non-root OS user. Never take these settings from a request.
     pub fn enable_owner_sessions(&mut self, owner: &str, project: &str) -> Result<(), Error> {
-        self.sessions = None;
+        self.disable_owner_sessions();
         self.sessions = Some(Sessions::new(owner, project)?);
+        Ok(())
+    }
+
+    /// Enable only the fixed browser access scope. No project authority is implied.
+    pub fn enable_owner_page(&mut self, owner: &str) -> Result<(), Error> {
+        self.enable_owner_sessions(owner, "entry")?;
+        self.page = true;
         Ok(())
     }
 
     /// Stop accepting credentials and revoke the current session without touching the worker.
     pub fn disable_owner_sessions(&mut self) {
+        self.page = false;
         self.sessions = None;
     }
 
@@ -279,7 +290,12 @@ impl Entry {
             {
                 let end = used.saturating_sub(n + 3) + offset + 4;
                 let req = session::Request::parse(&buf[..end], host)?;
-                let reply = if req.ready {
+                let reply = if let Some(asset) = req.asset {
+                    if !self.page || end != used {
+                        return Err(Error::Denied);
+                    }
+                    asset.reply()
+                } else if req.ready {
                     if end != used {
                         return Err(Error::Denied);
                     }

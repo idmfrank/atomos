@@ -1,5 +1,7 @@
 # Can another session pick up the project?
 
+See the [workspace qualification checklist](workspace-qualification.md) for the separate HTTPS, provider and deployment checks.
+
 **Hold the release.** A fresh client can exercise the project commands in a disposable workspace. Broader usability evaluation, the independent transport check and the full [acceptance gates](mvp-contract.md#acceptance-gates) still need evidence. Keep the existing installation and authority unchanged.
 
 An owner might ask, “What needs my decision, what's still open, and did the export meet its target?” The answer requires three kinds of evidence.

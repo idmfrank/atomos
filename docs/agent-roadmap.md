@@ -56,7 +56,7 @@ These are planned outcomes. The design adds no operational privileges.
 
 Keep the [simple prototype layout](../prototype/README.md) and implement private access in small increments. Use the [release checks](workspace-release.md#release-checks) before promoting any behavior.
 
-1. **17a · Private entry.** The [readiness library](linux-cli-deployment.md#private-browser-entry) and [isolated checks](resource-budget.md#https-entry-checks) are in source. No launcher or installation is included.
+1. **17a · Private entry.** The [readiness library](linux-cli-deployment.md#private-browser-entry) and [isolated checks](resource-budget.md#https-entry-checks) are in source. A separate [owner page](linux-cli-deployment.md#owner-page-trial) can be built for qualification. Installation is separate.
 2. **17b · Owner sessions.** [Scoped login and logout](linux-cli-deployment.md#owner-sessions) are available in source. Test authentication with disposable identities. No project data is served.
 3. **17c · Service isolation.** The [disposable rehearsal](linux-cli-deployment.md#disposable-service-rehearsal) checks unattended completion, logout, independent crash recovery and intake rollback. Installation, real account checks, continued operation after the user manager exits and reboot remain [activation gates](linux-cli-deployment.md#activation-requirements).
 
@@ -72,7 +72,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 23 · Unattended scheduling and recovery.** The [project scheduler](project-schedules.md) can run finite catalog checks after the submitting process exits. Disposable tests cover duplicate triggers, interruptions, two due times, clock boundaries, cancellation and progress during a wait. A transient supervisor exercises process restart.
 
-**Next · Step 24, integrated qualification.** Map the [release checks](workspace-release.md#release-checks) to A01–A13. Run one disposable project journey and record independent evidence and remaining gaps. Keep installation, last logout, reboot, live access and rollback separate. Do not infer release readiness from isolated fixtures.
+**Step 24a · Integrated qualification.** The [qualification checklist](workspace-qualification.md) ties the synthetic project journey and owner page to A01–A13. Validate HTTPS, the actual OS account, logout and rollback independently in a bounded trial. Keep the installed worker independent.
+
+**Next · Step 24b, provider connectivity.** Verify the owner's existing plan registration and model catalog outside the browser. Resolve stream compatibility and demonstrate usage limits, accounting and cancellation before any live test. Connect project history to authenticated sessions separately. Keep the release on hold until the remaining integrated gates have evidence.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

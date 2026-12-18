@@ -13,6 +13,8 @@ These work items describe the proposed capability. Completing the design does no
 ## 2. Private project workspace
 
 - [x] 2.1 Implement a disabled-by-default [readiness entry](../../../crates/atomos-entry/src/lib.rs). Verify certificate and address failure, port conflicts and off-network rejection with [synthetic settings](../../../docs/resource-budget.md#https-entry-checks).
+- [x] 2.1a Add an opt-in [owner page](../../../docs/linux-cli-deployment.md#owner-page-trial) and verify its isolated session scope and fixed assets. Keep provider and project access separate.
+- [ ] 2.1b Record independent LAN, OS account, last logout, boot and rollback evidence for the candidate before activation.
 - [x] 2.1.1 Implement [single-owner sessions](../../../docs/linux-cli-deployment.md#owner-sessions) and test synthetic authentication, rotation, expiry, logout, origin checks, cross-project denial and reconnect.
 - [x] 2.1.2 [Rehearse independent service lifetime](../../../docs/linux-cli-deployment.md#disposable-service-rehearsal), completion after browser disconnect, supervised restarts and rollback to readiness only with disposable services.
 - [ ] 2.1.3 Test revocation on active event streams and reads against provisioned projects before exposing project data.

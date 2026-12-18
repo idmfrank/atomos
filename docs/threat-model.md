@@ -36,6 +36,10 @@ Run the [catalog](git-projects.md#supported-boundary) only from a protected owne
 
 A [catalog schedule](project-schedules.md) authorizes only the built-in health check. Bind the owner, project, repository, policy and finite plan. Reject caller-supplied occurrence keys. Never infer approval for publication or an outside effect from the timer. The supervisor can run other assignments under their own grants, so protect the whole catalog. Checkpoint comparisons can detect some backward clock changes but cannot establish trustworthy time after a restore. Keep cloned stores offline.
 
+## Owner access trial
+
+Keep the [owner entry](linux-cli-deployment.md#owner-page-trial) outside the worker and account stores. The fixed entry scope authenticates an owner without granting any project read. Serve only embedded assets under a same-origin content policy. The login page must not receive a provider token or vault password. A separate operator must verify the OS identity, PAM configuration, certificate trust and listener restrictions before drawing conclusions from a trial.
+
 ## Proposed workspace boundary
 
 The [authority proposal](../openspec/changes/design-project-conversation/specs/project-authority/spec.md) adds a future browser and provider boundary. Require authenticated private access, origin and session checks, per-project streams and output escaping. Treat chat text, Markdown, tool output, repository configuration and model suggestions as untrusted data. Prevent cross-project reads, credential disclosure and direct provider access to privileged tools. Verify actual destinations even for local commands and scheduled jobs. Keep the browser and provider processes separate from the executor. No new service or standing grants are enabled.
