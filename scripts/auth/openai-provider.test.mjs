@@ -228,6 +228,83 @@ test('only the normalized record reaches the Rust plan verifier',async t=>{
   }
 });
 
+test('a final snapshot cannot replace missing or duplicate item evidence',async()=>{
+  for (const mutate of [
+    a=>a.splice(7,1), a=>a.splice(7,0,frames[7]), a=>a.splice(2,0,frames[2]),
+    a=>a.splice(4,0,...a.splice(1,1)), a=>a[4].item={type:'function_call',name:'private_detail'}
+  ]) {
+    const a=structuredClone(frames);
+    mutate(a);
+    const r=await run(render(a));
+    assert.equal(r.outcome,'invalid_stream');
+    assert.ok(['completion','policy'].includes(r.sdk_diagnostic));
+    assert.equal(r.usage,undefined);
+  }
+  const named=frames.map(e=>'event: '+e.type+'\ndata: '+JSON.stringify(e)+'\n\n').join('');
+  assert.equal((await run(named)).outcome,'matched');
+});
+
+test('SDK final response is required and exceptions stay private',async t=>{
+  const {ResponseStream}=await import('openai/lib/responses/ResponseStream');
+  const original=ResponseStream.prototype.finalResponse;
+  let calls=0;
+  t.mock.method(ResponseStream.prototype,'finalResponse',async function() {
+    const final=await original.call(this);
+    calls++;
+    if (calls===1) throw Error('private_detail');
+    if (calls===2) return {...final,output_text:'private_detail'};
+    return final;
+  });
+  assert.equal((await run(good)).sdk_diagnostic,'sdk_stream');
+  assert.equal((await run(good)).sdk_diagnostic,'text_conflict');
+  assert.equal((await run(good)).outcome,'matched');
+  assert.equal(calls,3);
+});
+
+test('offline stage codes distinguish wire, policy, completion, text, usage and verification',async()=>{
+  const mutate=fn=>{const a=structuredClone(frames);fn(a);return render(a);};
+  for (const [code,body] of [
+    ['body',''],['framing',good.trimEnd()],['event_json','data: private_detail\n\n'],
+    ['trailing_data',good+'data: [DONE]\n\ndata: private_detail\n\n'],
+    ['stream_limit','data: '+'x'.repeat(32769)+'\n\n'],
+    ['sequence',good.replace('"sequence_number":5','"sequence_number":6')],
+    ['identity',good.replace('gpt-6.3-astra','private_detail')],
+    ['completion',render(frames.slice(0,-1))],
+    ['metadata',mutate(a=>a.splice(5,0,{type:'response.fixture.notice',text:'private_detail'}))],
+    ['text_conflict',good.replace('"delta":"5"','"delta":"4"')],
+    ['policy',mutate(a=>a.at(-1).response.tools=[{}])],
+    ['output',mutate(a=>a.at(-1).response.output[0].type='function_call')],
+    ['usage',mutate(a=>delete a.at(-1).response.usage)],
+    ['verifier_rejected',good.replace('"total_tokens":47','"total_tokens":48')],
+  ]) {
+    const r=await run(body);
+    assert.equal(r.sdk_diagnostic,code,code);
+    assert.equal(r.outcome,'invalid_stream');
+    assert.equal(r.usage,undefined);
+    assert.equal(r.response_id_sha256,undefined);
+  }
+  const {safeDiagnostic}=await import('./provider-failure.mjs');
+  for (const code of ['private_detail','constructor',{},['sequence'],null])
+    assert.equal(safeDiagnostic(code),null);
+  const first=await run(render([...prefix,failure,...frames.slice(2)]));
+  assert.equal(first.provider_failure.code,error.code);
+  assert.equal(first.sdk_diagnostic,undefined);
+});
+
+test('verifier process and output errors remain distinct without releasing text',async t=>{
+  const {default:child}=await import('node:child_process');
+  const stub=t.mock.method(child,'spawnSync',()=>({status:null,error:Error('private_detail')}));
+  syncBuiltinESMExports();
+  try {
+    assert.equal((await run(good)).sdk_diagnostic,'verifier_unavailable');
+    stub.mock.mockImplementation(()=>({status:0,stdout:'private_detail'}));
+    assert.equal((await run(good)).sdk_diagnostic,'verifier_output');
+  } finally {
+    stub.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
+
 test('bad ID and network loss cannot trigger another attempt',async()=>{
   let calls=0;
   const send=provider('plan',async()=>{calls++;throw Error('private_detail');});
@@ -488,6 +565,18 @@ test('SDK policy binds the closed ninth receipt and permits one separately revie
   const originals=fs.readdirSync(native);
   const signature=()=>originals.map(n=>hash(fs.readFileSync(path.join(native,n))));
   const priorSignature=signature();
+  const rejectedNative=path.join(tmp,'closed-native');
+  fs.cpSync(native,rejectedNative,{recursive:true});
+  const badNative=await nativeCheck(rejectedNative,pass,{...recovery,confirm:approve,
+    send:async()=>({...await run(good.trimEnd()),exception:'private_detail'})});
+  assert.equal(badNative.sdk_diagnostic,'framing');
+  assert.equal(badNative.state,'closed');
+  assert.equal(badNative.retained_units,1050000);
+  assert.equal(badNative.completion_confirmed,false);
+  assert.equal(badNative.usage_status,'unknown');
+  assert.doesNotMatch(JSON.stringify(badNative),/private_detail/);
+  assert.equal((await nativeCheck(rejectedNative,pass)).sdk_diagnostic,'framing');
+  await assert.rejects(nativeCheck(rejectedNative,pass,reject),/native_closed_check_status/);
   const status24c=await nativeCheck(native,pass);
   assert.equal(status24c.state,'unused');
   assert.equal(status24c.purpose,'native_answer');

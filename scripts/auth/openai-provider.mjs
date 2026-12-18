@@ -5,9 +5,9 @@ import {request} from 'node:https';
 import {createHash} from 'node:crypto';
 import {preview} from './proposal.mjs';
 import {require} from './protocol.mjs';
-import {sdkAnswer} from './sdk-answer.mjs';
+import {auditPlan,sdkAnswer} from './sdk-answer.mjs';
 import {boundedBody,readResponse,verifyAnswer,verifyBody} from './qualification-http.mjs';
-import {safeFailure} from './provider-failure.mjs';
+import {AnswerError,safeFailure} from './provider-failure.mjs';
 
 const {proposal} = preview();
 const wire = JSON.stringify(proposal.body);
@@ -29,6 +29,11 @@ function failure(kind,status,error) {
   return safeFailure({kind,status,code:error?.code ?? error?.reason,param:error?.param});
 }
 
+function eventFailure(event,status) {
+  return failure(event.type,status,event.error ?? event.response?.error ??
+    event.response?.incomplete_details ?? event);
+}
+
 export function provider(profile, transport=post) {
   require(['basic','plan','evidence'].includes(profile),'unknown_profile');
   return async (token,id)=>{
@@ -37,7 +42,8 @@ export function provider(profile, transport=post) {
     const deadline=performance.now()+proposal.deadline_ms;
     const signal=AbortSignal.timeout(proposal.deadline_ms);
     let sent=false, status, data, firstFailure, completed, result={outcome:'transport'};
-    const received=[];
+    const plan=profile==='plan';
+    let evidence, diagnostic;
     const client=new OpenAI({
       apiKey:token,baseURL:'https://api.openai.com/v1',maxRetries:0,
       timeout:proposal.deadline_ms,logLevel:'off',organization:null,project:null,
@@ -56,7 +62,20 @@ export function provider(profile, transport=post) {
           // Buffer once within the wire limit. Only a complete, admitted stream
           // reaches the SDK. A rejected body can never become a completion.
           result=await readResponse(res,bytes=>{data=bytes;return {outcome:'invalid_stream'};});
-          if (status===200 && data) return new Response(data,{headers:{'content-type':'text/event-stream'}});
+          if (status===200 && data) {
+            if (plan) {
+              try { evidence=auditPlan(data,proposal.body.model); }
+              catch (e) {
+                diagnostic=e instanceof AnswerError ? e.code : 'adapter';
+                throw e;
+              }
+              if (evidence.failure) {
+                firstFailure=eventFailure(evidence.failure,status);
+                throw Error('provider_failure');
+              }
+            }
+            return new Response(plan ? evidence.body : data,{headers:{'content-type':'text/event-stream'}});
+          }
           if (status>=400 && status<=599) {
             const error=await boundedBody(res);
             return new Response(error.data ?? null,{status,headers:{'content-type':'application/json'}});
@@ -66,37 +85,33 @@ export function provider(profile, transport=post) {
       }
     });
     try {
-      const events=await client.responses.create(structuredClone(proposal.body),{
-        signal,headers:{'X-Client-Request-Id':id}
-      });
-      let count=0;
-      for await (const event of events) {
-        if (++count>128 || signal.aborted) throw Error('stream_limit');
-        if (event.type==='error' || event.type==='response.failed' || event.type==='response.incomplete') {
-          firstFailure=failure(event.type,status,event.error ?? event.response?.error ??
-            event.response?.incomplete_details ?? event);
-          break;
+      const body=structuredClone(proposal.body);
+      const options={signal,headers:{'X-Client-Request-Id':id}};
+      if (plan) {
+        const final=await client.responses.stream(body,options).finalResponse();
+        const proof=verifyAnswer(sdkAnswer(final,evidence));
+        result={...result,...proof};
+      } else {
+        let count=0;
+        for await (const event of await client.responses.create(body,options)) {
+          if (++count>128 || signal.aborted) throw Error('stream_limit');
+          if (['error','response.failed','response.incomplete'].includes(event.type)) {
+            firstFailure=eventFailure(event,status);
+            break;
+          }
+          if (event.type==='response.completed') completed=event.response;
         }
-        if (profile==='plan') received.push(event);
-        if (event.type==='response.completed') completed=event.response;
       }
     } catch (e) {
       if (e instanceof OpenAI.APIError && status>=400)
         firstFailure=failure('http',status,e.error ?? e);
       else if (e instanceof OpenAI.APIError && status===200 && e.error)
-        firstFailure=failure('error',status,e.error);
+        firstFailure??=failure('error',status,e.error);
+      if (plan && !firstFailure && result.outcome==='invalid_stream')
+        result.sdk_diagnostic=diagnostic ?? (e instanceof AnswerError ? e.code : data ? 'sdk_stream' : 'body');
       completed=undefined;
     }
-    if (data && profile==='plan') {
-      // Only a clean SDK iteration can supply evidence. Never fall back to
-      // replay on an unsupported event, a provider error or a rejected record.
-      if (!firstFailure && completed) {
-        try {
-          const proof=verifyAnswer(sdkAnswer(data,received,proposal.body.model));
-          if (proof) result={...result,...proof};
-        } catch { /* Retain invalid_stream and the reservation. */ }
-      }
-    } else if (data) {
+    if (data && !plan) {
       // Legacy basic and observation policies retain their exact replay rules.
       const proof=verifyBody(data,profile);
       const responseId=proof.response_id_sha256 ?? proof.observation?.response_id_sha256;

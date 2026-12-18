@@ -5,7 +5,7 @@ import {createHash, randomBytes, randomUUID} from 'node:crypto';
 import {openRead, withStore} from './store.mjs';
 import {seal, unseal} from './vault.mjs';
 import {catalogAllowed, require} from './protocol.mjs';
-import {safeFailure} from './provider-failure.mjs';
+import {safeFailure,safeDiagnostic} from './provider-failure.mjs';
 import {safeDecoderDiagnostic} from './qualification-http.mjs';
 import {preview} from './proposal.mjs';
 
@@ -340,6 +340,9 @@ function planResult(reply) {
     typeof response === 'string' && /^[0-9a-f]{64}$/.test(response) &&
     Number.isSafeInteger(notes) && notes>=0 && notes<=4;
   const settled = result(reply);
+  const code = safeDiagnostic(reply?.sdk_diagnostic);
+  if (code && settled.outcome==='invalid_stream' && !settled.provider_failure)
+    settled.sdk_diagnostic=code;
   const confirmed = hasResponse && settled.outcome==='matched' && settled.usage_status==='reported';
   // Response identity is distinct from a transport request ID. Preserve both facts.
   return {...settled,verified:confirmed && settled.verified,

@@ -13,6 +13,18 @@ const codes = new Set([
 const params = new Set(['model','input','reasoning','reasoning.effort','stream','store',
   'service_tier','tools','max_output_tokens']);
 
+// Never project an exception's message, name, stack or provider-supplied code.
+const diagnostics=new Set(['framing','event_json','trailing_data','stream_limit','sequence',
+  'identity','metadata','completion','policy','output','text_conflict','usage','sdk_stream',
+  'verifier_rejected','verifier_unavailable','verifier_output','adapter','body']);
+export const safeDiagnostic = code => diagnostics.has(code) ? code : null;
+export class AnswerError extends Error {
+  constructor(code) { super('invalid_sdk_answer'); this.code=safeDiagnostic(code) ?? 'adapter'; }
+}
+export function answerCheck(ok,code) {
+  if (!ok) throw new AnswerError(code);
+}
+
 export function safeFailure(failure) {
   if (!['http','error','response.failed','response.incomplete'].includes(failure?.kind) ||
       !Number.isInteger(failure.status) || failure.status<100 || failure.status>599) return null;
