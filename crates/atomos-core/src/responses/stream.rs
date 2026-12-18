@@ -21,6 +21,23 @@ impl Stream {
         }
     }
 
+    /// Fixed synthetic probe only. Existing replay and transport profiles stay strict.
+    pub fn plan_probe() -> Self {
+        let mut stream = Self::new("gpt-6.3-astra");
+        stream.state.probe_notes = Some(0);
+        stream
+    }
+
+    /// Only the caller's digest and count may leave the decoder on completion.
+    pub fn finish_probe(self, digest: impl FnOnce(&str) -> [u8; 32])
+        -> Result<(ExtendedDecoded, [u8; 32], u8), DecodeError>
+    {
+        let count = self.state.probe_notes.ok_or(DecodeError::Protocol)?;
+        let response = self.state.response.clone();
+        let result = self.finish()?;
+        Ok((result, digest(&response), count))
+    }
+
     /// Last validated stage and bounded labels for the most recent event.
     /// Includes no response content, identifiers or usage.
     pub fn diagnostics(&self) -> DecodeDiagnostics {

@@ -49,10 +49,16 @@ export function safeDecoderDiagnostic(d) {
   return {reason,body_hint,stage,event_class,item_class,validated_events};
 }
 
-function decode(input) {
-  const run = spawnSync(decoder, [], {input, timeout:2000, maxBuffer:256, env:{},
+function decode(input, probe = false) {
+  const run = spawnSync(decoder, probe ? ['--plan-probe'] : [], {input, timeout:2000, maxBuffer:256, env:{},
     stdio:['pipe','pipe','ignore'], encoding:'ascii'});
   if (run.status === 0 && !run.error) {
+    if (probe) {
+      const proof = /^(matched|mismatch) (\d+) (\d+) (\d+) (\d+) ([0-4]) ([a-f0-9]{64})\n$/.exec(run.stdout);
+      if (proof) return {outcome:proof[1],usage:{input:+proof[2],output:+proof[3],
+        cached:+proof[4],reasoning:+proof[5]},supplemental_events:+proof[6],response_id_sha256:proof[7]};
+      if (/^(matched|mismatch) /.test(run.stdout)) return {outcome:'invalid_stream'};
+    }
     if (run.stdout === 'failed\n') return {outcome:'failed'};
     const m = /^(matched|mismatch|failed|refused) (\d+) (\d+) (\d+) (\d+)\n$/.exec(run.stdout);
     if (m) return {outcome:m[1], usage:{input:+m[2],output:+m[3],cached:+m[4],reasoning:+m[5]}};
@@ -147,7 +153,10 @@ export async function readResponse(res, decodeBody = decode) {
 }
 
 // One fresh TLS connection with no redirects, client retries, proxy or alternate route.
-export function send(token, clientRequestId) {
+export const readPlanResponse = res => readResponse(res, data => decode(data,true));
+export const send = (token, id) => exchange(token, id, readResponse);
+export const sendPlan = (token, id) => exchange(token, id, readPlanResponse);
+function exchange(token, clientRequestId, reader) {
   require(typeof clientRequestId === 'string' &&
     /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(clientRequestId),
     'invalid_client_request_id');
@@ -172,7 +181,7 @@ export function send(token, clientRequestId) {
     req.once('response', res => {
       reference_sha256 = reference(res);
       res.on('error', () => {});
-      readResponse(res).then(finish, () => finish({outcome:'invalid_stream'}));
+      reader(res).then(finish, () => finish({outcome:'invalid_stream'}));
     });
     req.end(body);
   });

@@ -74,7 +74,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 24a · Integrated qualification.** The [qualification checklist](workspace-qualification.md) ties the synthetic project journey and owner page to A01–A13. Validate HTTPS, the actual OS account, logout and rollback independently in a bounded trial. Keep the installed worker independent.
 
-**Next · Step 24b, provider connectivity.** Verify the owner's existing plan registration and model catalog outside the browser. Resolve stream compatibility and demonstrate usage limits, accounting and cancellation before any live test. Connect project history to authenticated sessions separately. Keep the release on hold until the remaining integrated gates have evidence.
+**Step 24b · Provider connectivity.** The [standalone owner check](owner-auth.md#plan-completion-check) tests a single fixed completion after model discovery. Separate successful inference from request correlation, quota evidence and approval to send. Keep the project provider offline until independently qualified.
+
+**Next · Verify the owner result.** Resolve any remaining stream or accounting uncertainty without resending. Connect project history to authenticated sessions separately. The release stays on hold until the remaining integrated gates have evidence.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

@@ -299,9 +299,14 @@ Use the reviewed development tree and cached dependencies. Set the decoder to th
 cargo build --release --locked --offline -p atomos-provider --bin qualification-decode
 export ATOMOS_QUALIFICATION_DECODER="$(realpath "${CARGO_TARGET_DIR:-target}/release/qualification-decode")"
 python3 -I scripts/test-provider-access.py -v
+bash scripts/test-auth.sh
+timeout 240s node --test scripts/auth/plan-policy.test.mjs
+node scripts/test-plan-response.mjs
 cargo test --locked --offline -p atomos-provider
 cargo test --locked --offline -p atomos-tasks --test attempts
 ```
+
+The [plan policy tests](../scripts/auth/plan-policy.test.mjs) use disposable encrypted stores and stubbed catalog traffic. Run them separately from the shorter authentication suite. The [reader test](../scripts/test-plan-response.mjs) copies the selected decoder and matching source modules to temporary storage, injects synthetic fragments and removes its private directory. It makes no model calls.
 
 The [offline experiment](provider-feasibility.md) uses disposable SQLite files, synthetic events and a bounded single-message context. Its one-use permits and test clock are simulated. Preserve the distinction between reported counts, accepted local reservations and account headroom. The test launches only the fixed decoder with an empty child environment. There is no resident process. Keep measurements private.
 

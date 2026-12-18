@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Explicit owner-run authentication and model discovery; no inference transport.
 import http from 'node:http';
+import {pathToFileURL} from 'node:url';
 import {unlock} from './prompt.mjs';
 import {readJsonBody} from './response-json.mjs';
 import {randomBytes} from 'node:crypto';
@@ -85,6 +86,21 @@ async function signOut(store){
   store.save(signedOut(p));
   console.log(confirmed?'Signed out; remote revocation confirmed.':'Signed out locally; remote revocation unconfirmed. Disconnect app in ChatGPT Settings.');
 }
+// Called only after local history checks and explicit owner consent to auth traffic.
+export async function checkPlanModel(store, slug) {
+  let p=store.profile;
+  require(planGranted(p),'no_active_grant');
+  const now=Math.floor(Date.now()/1000);
+  require(p.saved_at<=now,'account_clock_conflict');
+  if(p.expires_at<=now+165){
+    await refresh(store);
+    p=store.profile;
+  }
+  catalogAllowed(p);
+  const list=catalog(await request(MODEL_CATALOG,null,false,p.access_token));
+  require(list.some(m=>m.slug===slug),'model_not_listed');
+  return p;
+}
 async function models(store){
   const p=store.profile;catalogAllowed(p);
   const list=catalog(await request(MODEL_CATALOG,null,false,p.access_token));
@@ -121,4 +137,4 @@ async function main(){
   },{existing:cmd==='sign-in-existing'});
   }finally{pass.fill(0);}
 }
-main().catch(e=>{console.error(e instanceof AuthError?e.message:'Authentication operation failed; inspect local permissions and documented recovery without sharing credentials.');process.exitCode=1;});
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) main().catch(e=>{console.error(e instanceof AuthError?e.message:'Authentication operation failed; inspect local permissions and documented recovery without sharing credentials.');process.exitCode=1;});
