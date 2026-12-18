@@ -17,7 +17,7 @@ try {
       fs.copyFileSync(path.join(here,'auth',file),path.join(folder,file));
   }
   fs.copyFileSync(bin,path.join(folder,'qualification-decode'));
-  const {readPlanResponse,readResponse}=await import(pathToFileURL(path.join(folder,'qualification-http.mjs')));
+  const {readPlanResponse,readResponse,readEvidence}=await import(pathToFileURL(path.join(folder,'qualification-http.mjs')));
   const body=fs.readFileSync(path.join(here,'../crates/atomos-provider/fixtures/qualification.sse'),'utf8').trimEnd()+'\n\n';
   const http=(s=body,headersDistinct={},complete=true)=>({
     headersDistinct,statusCode:200,complete,rawTrailers:[],
@@ -55,7 +55,63 @@ try {
     assert.equal(rejected.usage,undefined);
     assert.equal(rejected.response_id_sha256,undefined);
   }
-  for (const args of [['plan-status'],['plan-review'],['plan-review','--check-model-and-renew-if-needed']]){
+  // Two different unknown event positions, one response, no second HTTP read.
+  const series=body.trimEnd().split('\n\n').map(line=>JSON.parse(line.slice(6)));
+  const render=list=>list.map((v,i)=>'data: '+JSON.stringify({...v,sequence_number:i})+'\n\n').join('');
+  const extra={type:'response.fixture.notice',opaque:'private_fixture'};
+  const check=async list=>readEvidence(http(render(list)));
+  series.splice(5,0,extra);
+  const late=await check(series);
+  assert.equal(late.decoder_diagnostic.validated_events,5);
+  assert.equal(late.observation.opaque_events,1);
+  series.splice(2,0,extra);
+  const combined=await check(series);
+  assert.equal(combined.outcome,'invalid_stream');
+  assert.equal(combined.decoder_diagnostic.stage,'in_progress');
+  assert.equal(combined.decoder_diagnostic.validated_events,2);
+  assert.equal(combined.observation.opaque_events,2);
+  assert.equal(combined.observation.response_id_sha256,expected);
+  assert.deepEqual(combined.observation.usage,plain.usage);
+  assert.equal(combined.usage,undefined);
+  assert.doesNotMatch(JSON.stringify(combined),/fixture|resp_test|msg_test/);
+  assert.equal((await readEvidence(http())).outcome,'matched');
+  const compact=structuredClone(series);
+  delete compact.at(-1).response.output;
+  assert.equal((await check(compact)).observation.opaque_events,2);
+  const bad=async s=>{
+    const r=await readEvidence(http(s));
+    assert.equal(r.outcome,'invalid_stream');
+    assert.equal(r.observation?.usage,undefined);
+    assert.equal(r.observation?.response_id_sha256,undefined);
+  };
+  const observed=render(series);
+  for (const s of [
+    observed.replace('"sequence_number":2','"sequence_number":4'),
+    observed.replace('"delta":"5"','"delta":"4"'),
+    observed.replaceAll('"5"','"4"'),
+    observed.replace('"total_tokens":47','"total_tokens":0'),
+    observed.replace('"status":"completed","store":false','"status":"incomplete","store":false'),
+    observed.replace('"store":false','"store":true'),
+    observed.replace('"resp_test"','"wrong"'),
+    observed.replace('"msg_test"','"wrong"'),
+    observed.replace('gpt-6.3-astra','wrong'),
+    observed.replace('"opaque":','"opaque":null,"opaque":'),
+    observed.slice(0,-5), observed+body,render(series.slice(0,-1)),
+    render(compact.filter(v=>v.type!=='response.output_item.done')),
+    render([...series.slice(0,2),...Array(33).fill(extra),...series.slice(3)])
+  ]) await bad(s);
+  for(const changed of [{type:'response.function_call_arguments.delta'},{type:'response.failed'},
+    {type:'response.web_search_call.in_progress'},{type:'error'},{response_id:'wrong'},
+    {usage:{}},{item:{}},{output_index:3},{delta:'5'},{error:'secret'},{text:'5'}]){
+    const copy=structuredClone(series);
+    copy[2]={...extra,...changed};
+    await bad(render(copy));
+    if (changed.type==='error' || changed.type==='response.failed') continue;
+    const reason=(await check(copy)).observation.decoder_diagnostic.event_class;
+    assert.equal(reason,changed.type ? 'extension_name' :
+      changed.response_id || changed.output_index ? 'extension_identity' : 'extension_payload');
+  }
+  for (const args of [['evidence-review','--check-model-and-renew-if-needed'],['evidence-status'],['plan-status'],['plan-review'],['plan-review','--check-model-and-renew-if-needed']]){
     const result=spawnSync(process.execPath,[path.join(folder,'qualify-once.mjs'),args[0],folder,...args.slice(1)],
       {input:'yes\n',encoding:'utf8',timeout:4000});
     assert.equal(result.status,1);

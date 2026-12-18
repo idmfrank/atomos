@@ -73,13 +73,33 @@ fn decode_mode(reader: impl Read, probe: bool) -> Result<String, String> {
     ))
 }
 
+fn observe(reader: impl Read) -> Result<String, String> {
+    let mut bytes = Vec::new();
+    reader
+        .take(262145)
+        .read_to_end(&mut bytes)
+        .map_err(|_| rejection(DecodeError::Io, Stream::plan_probe().diagnostics()))?;
+    let (u, id, count) = Stream::observe_answer(&bytes, |s| Sha256::digest(s.as_bytes()).into())
+        .map_err(|(e, d)| rejection(e, d))?;
+    let mut proof = String::new();
+    for b in id {
+        use std::fmt::Write;
+        write!(proof, "{b:02x}").unwrap();
+    }
+    Ok(format!(
+        "observed {} {} {} {} {count} {proof}",
+        u.input, u.output, u.cached_input, u.reasoning_output
+    ))
+}
+
 fn main() {
-    let probe = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
-        [] => false,
-        [arg] if arg == "--plan-probe" => true,
+    let result = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => decode_mode(io::stdin().lock(), false),
+        [arg] if arg == "--plan-probe" => decode_mode(io::stdin().lock(), true),
+        [arg] if arg == "--observe-answer" => observe(io::stdin().lock()),
         _ => std::process::exit(2),
     };
-    match decode_mode(io::stdin().lock(), probe) {
+    match result {
         Ok(record) => println!("{record}"),
         Err(record) => {
             println!("{record}");

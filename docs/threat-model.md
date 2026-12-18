@@ -38,7 +38,7 @@ A [catalog schedule](project-schedules.md) authorizes only the built-in health c
 
 ## Plan connectivity
 
-Treat the [owner check](owner-auth.md#plan-completion-check) as a separate external action. Authentication-only permission can renew an expiring grant and list models. Only the bound terminal challenge permits generation. No metadata frame, missing header, client-generated reference or prior approval can stand in for a new decision. Distinguish validated response identity from request correlation. Keep unknown usage and unanswered attempts closed.
+Treat the [owner check](owner-auth.md#plan-completion-check) as a separate external action. Authentication-only permission can renew an expiring grant and list models. Only the bound terminal challenge permits generation. No metadata frame, missing header, client-generated reference or prior approval can stand in for a new decision. Distinguish validated response identity from request correlation. Keep unknown usage and unanswered attempts closed. An [observer](inference-architecture.md#terminal-observation) may count opaque events without interpreting them. Never promote partial evidence to a valid stream, billing settlement, message or execution grant.
 
 ## Owner access trial
 

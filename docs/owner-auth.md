@@ -52,6 +52,16 @@ Use only after reviewing both installations. Follow the [registration rules](htt
 
    Open the emitted local link and select the original account. This command requires the imported profile and never falls back to new registration. Verify active status and plan scope separately. The usage hold survives sign-in, refresh and sign-out. Preserve the source for reconciliation. Do not infer a zero balance, send inference or enroll another account.
 
+## Terminal observation
+
+Use this only after the [plan completion check](#plan-completion-check) is closed with the specific unsupported event described in the [policy](inference-architecture.md#terminal-observation). A closed request cannot be reprocessed from its receipt. This optional procedure would spend **another** request. It leaves all earlier decisions closed.
+
+1. Use the same reviewed private installation procedure and the original encrypted account. Inspect locally with `node qualify-once.mjs evidence-status ABSOLUTE_PRIVATE_DIR`. Stop on conflict, missing evidence or an interrupted or closed decision.
+2. Independently confirm the original personal account, only one sending installation, remaining included app and plan usage, app cap below 100% and connected-app credit use off. Review all prior unresolved reservations. If uncertain, stop.
+3. For model discovery and renewal if needed, run `node qualify-once.mjs evidence-review ABSOLUTE_PRIVATE_DIR --check-model-and-renew-if-needed`. Review the displayed model, destination, fixed prompt, prior result and new cumulative limits. There is no provider output cap. The request could consume the remaining included allowance.
+4. Press Enter alone to decline. Only typing the new `EVIDENCE` challenge within two minutes sends the single request immediately. Keep the challenge, IDs and account details private. No retry, tools, project data, paid fallback or automatic follow-up.
+5. Read `terminal_confirmed` for evidence of the fixed digit with consistent identity and usage. Read `completion_confirmed` for full plan decoder acceptance and `verified` for additional HTTP correlation. A terminal observation alone leaves the command exit status unsuccessful, the original diagnostic intact and the entire hold unresolved. Check `evidence-status` locally after a lost reply. Never repeat a send to recover evidence.
+
 ## Plan completion check
 
 This is a separate, single-use test of one streamed arithmetic answer on the existing personal ChatGPT plan. It cannot accept custom text, call tools, initiate a project conversation or run unattended. Both earlier stream decisions stay closed. Missing records, other outcomes or conflicting identities block the check. Never erase evidence, register another client or increase a previous limit to run it.

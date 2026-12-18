@@ -89,7 +89,7 @@ Use current verified evidence first. Retrieve only relevant project facts, inclu
 
 ## Boundaries
 
-The [plan check](owner-auth.md#plan-completion-check) runs in a separate terminal process. It reads the existing account under the writer lock and invokes the local decoder with a bounded stream. The web entry receives no token, password or model reply from it.
+The [plan check](owner-auth.md#plan-completion-check) runs in a separate terminal process. It reads the existing account under the writer lock and invokes the local decoder with a bounded stream. The optional [observer](inference-architecture.md#terminal-observation) reuses those bytes in memory and cannot deliver text. The web entry receives no token, password or model reply from it.
 
 No local model is required. [Offline accounting and transport](inference-architecture.md) stay separate from interactive assistance. Sending context outside the host requires a defined disclosure scope, including results returned to chat. Never expose credentials, unrelated files or private deployment data. [Security](threat-model.md) covers control and recovery.
 

@@ -152,6 +152,7 @@ struct State{
     created_queued:bool,
     null_annotations:u64,
     probe_notes:Option<u8>,
+    observation:Option<u8>,
     seq:u64,
     response:String,
     item:String,
@@ -162,7 +163,7 @@ struct State{
     validated_events:u64,
 }
 impl State{
-    fn new(compat:bool,extended:bool)->Self{Self{stage:Stage::Initial,compat,extended,expected_model:None,reasoning_id:None,reasoning_encrypted:None,refusal:false,created_queued:false,null_annotations:0,probe_notes:None,seq:0,response:String::new(),item:String::new(),text:String::new(),terminal:None,event_class:"none",item_class:"none",validated_events:0}}
+    fn new(compat:bool,extended:bool)->Self{Self{stage:Stage::Initial,compat,extended,expected_model:None,reasoning_id:None,reasoning_encrypted:None,refusal:false,created_queued:false,null_annotations:0,probe_notes:None,observation:None,seq:0,response:String::new(),item:String::new(),text:String::new(),terminal:None,event_class:"none",item_class:"none",validated_events:0}}
     fn diagnostics(&self)->DecodeDiagnostics{
         let stage=match self.stage{Stage::Initial=>"initial",Stage::Created=>"created",Stage::Queued=>"queued",Stage::InProgress=>"in_progress",Stage::Reasoning=>"reasoning",Stage::ReasoningDone=>"reasoning_done",Stage::Item=>"item",Stage::Part=>"part",Stage::TextDone=>"text_done",Stage::PartDone=>"part_done",Stage::ItemDone=>"item_done",Stage::Terminal=>"terminal"};
         DecodeDiagnostics{stage,event_class:self.event_class,item_class:self.item_class,validated_events:self.validated_events}
@@ -366,13 +367,16 @@ impl State{
                 require(self.stage==Stage::ItemDone)?;
                 let r=self.response(&v,"completed")?;
                 require(no_value(r,"error")&&no_value(r,"incomplete_details"))?;
-                let out=array(r,"output")?;
-                if let Some(name)=self.reasoning_id.as_deref(){
-                    require(out.len()==2)?;
-                    let (final_id,encrypted)=self.reasoning(&out[0],true)?;
-                    require(name==final_id&&self.reasoning_encrypted.as_deref()==encrypted)?;
-                    self.item(&out[1],true)?;
-                }else{require(out.len()==1)?;self.item(&out[0],true)?;}
+                // A compact terminal may omit output only for observation after ItemDone.
+                if self.observation.is_none() || !no_value(r,"output") {
+                    let out=array(r,"output")?;
+                    if let Some(name)=self.reasoning_id.as_deref(){
+                        require(out.len()==2)?;
+                        let (final_id,encrypted)=self.reasoning(&out[0],true)?;
+                        require(name==final_id&&self.reasoning_encrypted.as_deref()==encrypted)?;
+                        self.item(&out[1],true)?;
+                    }else{require(out.len()==1)?;self.item(&out[0],true)?;}
+                }
                 let u=usage(r.get("usage").ok_or(DecodeError::Usage)?)?;
                 require(u.output>0)?;
                 self.terminal=Some(Terminal::Completed(u));self.stage=Stage::Terminal;
@@ -389,6 +393,7 @@ impl State{
                 let code=v.get("code").and_then(Value::as_str);
                 self.terminal=Some(Terminal::Failed(failure(code),None));self.stage=Stage::Terminal;
             }
+            _ if self.event_class=="other" && self.observation.is_some()=>self.observe_extension(kind,&v)?,
             _ if self.event_class=="other" && self.probe_notes.is_some()=>self.probe_note(kind,&v)?,
             _=>return Err(DecodeError::Unsupported),
         }

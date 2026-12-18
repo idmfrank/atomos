@@ -132,7 +132,7 @@ function attempt(dir, pass, operation, diagnostic) {
         for (const key of ['review','intent','receipt'])
           expected.add('qualification-diagnostic-' + key + '.json');
       }
-      if (!operation) for (const file of [...streamFiles,...planFiles]) expected.add(file);
+      if (!operation) for (const file of [...streamFiles,...planFiles,...evidenceFiles]) expected.add(file);
       const entries = fs.opendirSync(dir);
       try {
         for (let entry; (entry = entries.readSync()); )
@@ -344,32 +344,64 @@ function planResult(reply) {
     completion_confirmed:confirmed};
 }
 
-export async function planCheck(dir,pass,operation=null) {
+// The observer cannot settle an invalid stream, even with a matching answer.
+// Validate the projected record identically during dispatch and status reads.
+function evidenceResult(reply) {
+  const strict = planResult(reply);
+  const observed = strict.outcome==='invalid_stream' ? reply?.observation : null;
+  const detail = safeDecoderDiagnostic(observed?.decoder_diagnostic);
+  const count = observed?.opaque_events;
+  const digest = observed?.response_id_sha256;
+  const usage = settlement({outcome:'matched',usage:observed?.usage});
+  const match = usage.usage_status==='reported' && Number.isSafeInteger(count) &&
+    count>=0 && count<=32 && typeof digest==='string' && /^[a-f0-9]{64}$/.test(digest) && !detail;
+  const observation = match ? {usage:usage.usage,opaque_events:count,response_id_sha256:digest} :
+    detail ? {decoder_diagnostic:detail} : null;
+  return {...strict,observation,terminal_confirmed:strict.completion_confirmed || match};
+}
+
+const evidenceFiles = keys.map(k => 'qualification-evidence-' + k + '.json');
+const evidenceLimits = Object.freeze({...initialLimits,policy:'personal-plan-evidence-once-v1',
+  task:'terminal_evidence',aggregate_calls:9,aggregate_planning_units:6303072});
+const rejectedPlan = planResult({...invalidReply,decoder_diagnostic:{
+  ...lastDiagnostic,stage:'in_progress',validated_events:2}});
+
+export const planCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,false);
+export const evidenceCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,true);
+
+async function checkCompletion(dir,pass,operation,evidence) {
+  const limits=evidence ? evidenceLimits : planLimits;
+  const settle=evidence ? evidenceResult : planResult;
   return withStore(dir,pass,async store=>{
     const p=store.profile, prior=p.continuity;
     require(prior && prior.records===3 && prior.retained_planning_units===3072 &&
       prior.provider_usage==='unknown' && !store.pendingRegistration,'returning_account_required');
     const open = prefix => journal(dir,pass,p.host,prefix);
-    const log=open('plan-');
-    const snapshotNow=(omitProfile=false)=>snapshot(dir,planFiles[0],planFiles,omitProfile);
+    const log=open(evidence?'evidence-':'plan-');
+    const allowed=evidence || !operation ? [...planFiles,...evidenceFiles] : planFiles;
+    const skip=evidence ? evidenceFiles[0] : planFiles[0];
+    const snapshotNow=(omitProfile=false)=>snapshot(dir,skip,allowed,omitProfile);
     const original=snapshotNow(),history=snapshotNow(true);
-    const binding=planBinding(open,p);
-    const summary={purpose:'plan_completion',prior_records:prior.records+4,
-      prior_provider_usage:prior.provider_usage,prior_retained_units:prior.retained_planning_units+4*reservation,
-      authorized_requests:0,previous:result({...invalidReply,decoder_diagnostic:lastDiagnostic})};
+    const base=planBinding(open,p);
+    const binding=evidence ? closedHistory(open('plan-'),base,planLimits,rejectedPlan,
+      'closed_plan_rejection_required') : base;
+    const extra=evidence ? 5 : 4;
+    const summary={purpose:limits.task,prior_records:prior.records+extra,
+      prior_provider_usage:prior.provider_usage,prior_retained_units:prior.retained_planning_units+extra*reservation,
+      authorized_requests:0,previous:evidence ? structuredClone(rejectedPlan) : result({...invalidReply,decoder_diagnostic:lastDiagnostic})};
     const review=log.read('review'),intent=log.read('intent'),receipt=log.read('receipt');
     if (review) require(review.state==='waiting_approval' && review.binding===binding &&
       review.proposal_sha256===proposal_sha256 && review.body_sha256===body_sha256 &&
-      hash(review.limits)===hash(planLimits) && Number.isSafeInteger(review.created_ms) &&
+      hash(review.limits)===hash(limits) && Number.isSafeInteger(review.created_ms) &&
       review.created_ms>0 && review.created_ms<=Date.now() &&
       review.expires_ms===review.created_ms+ttl,'journal_conflict');
     if (intent || receipt) {
       require(review && intent && hash(intent)===hash({review:hash(review),state:'consumed',
         reserved:reservation,usage:'unknown'}),'journal_conflict');
       if (receipt) require(receipt.intent===hash(intent) &&
-        hash(receipt.result)===hash(planResult(receipt.result)),'journal_conflict');
-      require(!operation,'plan_closed_check_status');
-      return {...summary,state:receipt?'closed':'interrupted',...(receipt?.result??planResult(null))};
+        hash(receipt.result)===hash(settle(receipt.result)),'journal_conflict');
+      require(!operation,evidence?'evidence_closed_check_status':'plan_closed_check_status');
+      return {...summary,state:receipt?'closed':'interrupted',...(receipt?.result??settle(null))};
     }
     const pending=review && Date.now()<review.expires_ms;
     if (!operation) return {...summary,state:pending?'waiting_expiry':'unused'};
@@ -386,6 +418,6 @@ export async function planCheck(dir,pass,operation=null) {
     const saved=snapshotNow();
     require(active!==p || saved===original,'journal_conflict');
     return runOnce({p:active,log,binding,summary:{...summary,model_listed:true},
-      limits:planLimits,operation,recheck:()=>snapshotNow()===saved,settle:planResult});
+      limits,operation,recheck:()=>snapshotNow()===saved,settle});
   },{existing:true});
 }

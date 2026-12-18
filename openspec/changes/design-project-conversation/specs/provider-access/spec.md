@@ -76,3 +76,13 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 
 - **WHEN** the same account has a consumed decision without a receipt after restart
 - **THEN** the reservation remains unresolved and the check cannot dispatch again
+
+#### Scenario: A completed answer includes an unfamiliar intermediate event
+
+- **WHEN** an independently approved check finds a matching fixed answer, identity and usage despite a rejected intermediate event
+- **THEN** it may report terminal evidence from the same bytes while preserving stream rejection, full usage hold and zero delivery authority
+
+#### Scenario: A supplemental frame attempts to change the answer
+
+- **WHEN** an opaque frame conflicts with required identity, output, tool restrictions or usage
+- **THEN** no terminal match is reported and no additional request is sent
