@@ -230,6 +230,22 @@ The service test reports 30 synthetic process cancellation samples, verifies ter
 
 Use [the preview instructions](../prototype/README.md) and run `node --test prototype/model.test.js` locally. No dependencies or hosted jobs are needed. The page uses local static files only. Messages are bounded individually to 1,000 characters in the composer. Project count and conversation length are uncapped in this disposable demo. It redraws the selected history on interaction. Keep trials short and reset the tab between runs. Production paging, storage budgets and long-history performance still need qualification.
 
+## Project schedule checks
+
+Use the [private catalog prerequisites](#git-project-checks) and disposable data. Run the timing cases on a host with a stable clock. The fixtures never set the system clock.
+
+```sh
+cargo build --locked --offline -p atomos-tasks --features project-execution,provider-replay --bin atomos-projects
+cargo test --locked --offline -p atomos-tasks --features project-execution,provider-replay --bin atomos-projects
+export ATOMOS_PROJECTS_BIN="$(realpath "${CARGO_TARGET_DIR:-target}/debug/atomos-projects")"
+python3 -I scripts/test-project-schedules.py -v
+```
+
+The [fixture](../scripts/test-project-schedules.py) shares the execution limits below. Allow for a real missed window. A maximum of 128 retained series shares catalog space with the history, guard and assignments. The optional foreground worker sleeps between bounded batches. Measure idle load separately before deployment.
+
+- Add a real recurrence check with `python3 -I scripts/test-project-schedules.py --two-windows`. It waits for two distinct due times and stops its worker.
+- With a disposable user service manager available, run `python3 -I scripts/test-project-schedules.py --supervised`. This creates a transient unit, forces process exits before and after the scheduled check, inspects saved evidence before reconnect and stops the unit. It installs nothing. This does not exercise last logout, interface restart or boot.
+
 ## Project execution checks
 
 Use the [private catalog test prerequisites](#git-project-checks) and disposable Linux directories. The execution feature includes project changes. Include replay for the combined change and provider regressions.
@@ -244,7 +260,7 @@ python3 -I scripts/test-project-replay.py
 
 The [worker fixture](../scripts/test-project-execution.py) uses a detached process, separate clients, temporary repositories and SQLite failures. It tests one simulated outside destination with no transport. Keep the existing [release gates](workspace-release.md#release-checks) for deployment, hardware and recovery.
 
-- One catalog lease per step, 32 steps per run, 16 active or waiting assignments and 128 retained assignments across projects. Completed and interrupted records remain for review. New work stops at capacity. No automatic eviction or polling.
+- One catalog lease per step, 32 steps per run, 16 active or waiting assignments and 128 retained assignments across projects. Completed and interrupted records remain for review. New work stops at capacity. No automatic eviction. Only the optional supervisor polls.
 - Assignment input is limited to 4 KiB. Status uses the conversation response bound. Tasks share the catalog, journal, free-space and change staging limits. Allow separate room for completion and recovery. Each synthetic outside request has one use, zero retries and a 15-minute decision window.
 - A successful host check establishes the SQLite and storage checks at that instant only. Test sustained headroom, power loss, trusted time and independent supervision before deployment.
 

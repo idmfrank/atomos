@@ -46,7 +46,7 @@ pub(super) fn enable(db: &mut Connection, root: &Path) -> Result<Value> {
         tx.pragma_update(None, "user_version", v + 2)?;
         commit(tx)?;
     }
-    check(matches!(version(db)?, 3..=6))?;
+    check(matches!(version(db)?, 3..=8))?;
     Ok(json!({"state":"changes_enabled"}))
 }
 
@@ -228,7 +228,7 @@ pub(super) fn apply(
     action: Action,
 ) -> Result<Value> {
     key(k)?;
-    check(matches!(version(db)?, 3..=6))?;
+    check(matches!(version(db)?, 3..=8))?;
     if let Action::Save {
         expected,
         source,

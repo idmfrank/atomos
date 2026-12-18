@@ -16,6 +16,8 @@ The [conversation command](project-history.md) extends the same private store. A
 
 The [change command](project-changes.md) uses the shared draft type in the catalog without opening the graph. An owner message revision anchors the private draft. A review digest covers the project, source, draft, Git reference, commit and all proposed files. A separate publication request writes only a new change directory. Conversation events retain the change ID and revisions. A fresh comparison verifies local bytes independently of any task or Git operation.
 
+The [project scheduler](project-schedules.md) uses the project catalog's assignment queue. Plan storage, supervision and deployment are separate decisions. The same foreground loop can advance interactive work and due catalog checks. No browser or provider session owns the timer.
+
 The [assignment worker](project-execution.md) shares the catalog lock and recovery guard. This keeps approval, publication identity and conversation events under one owner without copying drafts into the sample task store. Each invocation selects ready work across projects and releases the lock between steps. Local publication uses the existing journal and checks the result against the reviewed files. The simulated outside receipt and permission consumption commit together. This transaction cannot provide exactly-once delivery for a real network operation.
 
 ## Proposed project workspace

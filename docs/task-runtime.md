@@ -26,6 +26,12 @@ After every open, mutating calls are blocked until explicit `recover`. Recovery 
 
 Caller-supplied nonnegative timestamps must not precede the last durable accepted timestamp. They make tests deterministic but are not an authenticated clock. Production adapters must supply reviewed time/policy inputs, independently of request timestamps. Task execution limit: 32 dispatches and 600,000 ms; ordinary fixture effect deadline: 60,000 ms from intent. Approval waiting is excluded. Task-time, dispatch-limit, action-deadline and fixture-mismatch failures retain their category across restart. Budget exhaustion fails durably before further effect; already committed effects are not refunded.
 
+## Scheduled project checks
+
+The [project catalog](project-schedules.md) reserves the `schedule-` task prefix. Each project, generation and one-based position identifies one task. Admission writes the assignment, occurrence link, history and cursor in one transaction. The terminal transition saves the receipt and advances or stops the series together. Status reads never drive work. The shared lease serializes competing workers.
+
+After a crash a queued occurrence still needs valid timing and authority. A running occurrence with no receipt is interrupted even though the check is read-only. This prevents a second dispatch after an uncertain completion. The separate sample worker below has its own recovery policy.
+
 ## Scheduled sample recovery
 
 The [local actor](../crates/atomos-tasks/src/local/schedule.rs) creates the optional `report_schedule` table on the first explicit authorization. Opening a store alone does not install it. Each generation records the schedule, binding, number admitted, latest task reference and state. The latest generation is the only candidate for admission. The worker checks a deadline in its existing loop. No process or model is started to decide what is due.

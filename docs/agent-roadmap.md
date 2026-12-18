@@ -70,7 +70,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 22 · Assigned repository and host work.** The [opt-in worker](project-execution.md) can finish one reviewed change and check catalog health without routine prompts. An outside notification is simulated. Real remote and privileged operations require their own controlled executors and qualification.
 
-**Next · Step 23, unattended scheduling and recovery.** Start with a bounded occurrence of the catalog check in a disposable workspace. Verify duplicate delivery, cancellation, restart, clock changes, missed windows and independent progress while waiting. Keep supervisor installation and reboot checks separate.
+**Step 23 · Unattended scheduling and recovery.** The [project scheduler](project-schedules.md) can run finite catalog checks after the submitting process exits. Disposable tests cover duplicate triggers, interruptions, two due times, clock boundaries, cancellation and progress during a wait. A transient supervisor exercises process restart.
+
+**Next · Step 24, integrated qualification.** Map the [release checks](workspace-release.md#release-checks) to A01–A13. Run one disposable project journey and record independent evidence and remaining gaps. Keep installation, last logout, reboot, live access and rollback separate. Do not infer release readiness from isolated fixtures.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 
