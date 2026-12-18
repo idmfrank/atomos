@@ -96,3 +96,13 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 
 - **WHEN** the SDK reports completion but independent verification finds invalid trailing bytes
 - **THEN** the check withholds the answer and preserves unresolved usage
+
+#### Scenario: The required previous observation is absent or inconsistent
+
+- **WHEN** an owner requests the SDK qualification without the complete matching chain of closed receipts
+- **THEN** the utility stops before account discovery or inference and leaves prior decisions intact
+
+#### Scenario: A separate SDK review follows a matching rejection
+
+- **WHEN** the original owner approves one fixed SDK request against unchanged sealed history and cumulative limits
+- **THEN** the utility records a new consumed intent before dispatch, preserves previous reservations and prevents any follow-up request even after a lost acknowledgement

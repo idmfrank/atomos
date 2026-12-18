@@ -136,7 +136,7 @@ function attempt(dir, pass, operation, diagnostic) {
         for (const key of ['review','intent','receipt'])
           expected.add('qualification-diagnostic-' + key + '.json');
       }
-      if (!operation) for (const file of [...streamFiles,...planFiles,...evidenceFiles]) expected.add(file);
+      if (!operation) for (const file of [...streamFiles,...completionFiles]) expected.add(file);
       const entries = fs.opendirSync(dir);
       try {
         for (let entry; (entry = entries.readSync()); )
@@ -314,7 +314,6 @@ export async function streamCheck(dir, pass, operation = null) {
 }
 
 // A separate owner decision, never an increase to the locked stream ceiling.
-const planFiles = keys.map(k => 'qualification-plan-' + k + '.json');
 const planLimits = Object.freeze({...initialLimits,policy:'personal-plan-completion-once-v1',
   task:'plan_completion',aggregate_calls:8,aggregate_planning_units:5253072});
 const invalidMedia = {...missingHeaders.media_diagnostic,inspection:'invalid_stream'};
@@ -364,35 +363,59 @@ function evidenceResult(reply) {
   return {...strict,observation,terminal_confirmed:strict.completion_confirmed || match};
 }
 
-const evidenceFiles = keys.map(k => 'qualification-evidence-' + k + '.json');
 const evidenceLimits = Object.freeze({...initialLimits,policy:'personal-plan-evidence-once-v1',
   task:'terminal_evidence',aggregate_calls:9,aggregate_planning_units:6303072});
 const rejectedPlan = planResult({...invalidReply,decoder_diagnostic:{
   ...lastDiagnostic,stage:'in_progress',validated_events:2}});
 
-export const planCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,false);
-export const evidenceCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,true);
+// A new decision can follow only the exact sealed pre-SDK rejection.
+// Nothing here raises the limit or changes the receipt of a previous policy.
+const sdkLimits = Object.freeze({...initialLimits,policy:'personal-plan-sdk-once-v1',
+  task:'sdk_qualification',aggregate_calls:10,aggregate_planning_units:7353072});
+const rejectedEvidence = evidenceResult({...invalidReply,
+  decoder_diagnostic:rejectedPlan.decoder_diagnostic,
+  observation:{decoder_diagnostic:{reason:'protocol',body_hint:'sse_like',stage:'terminal',
+    event_class:'unparsed',item_class:'none',validated_events:4}}});
 
-async function checkCompletion(dir,pass,operation,evidence) {
-  const limits=evidence ? evidenceLimits : planLimits;
-  const settle=evidence ? evidenceResult : planResult;
+// Preserve the exact policy objects used in the sealed review hashes.
+const completionPolicies = [
+  {prefix:'plan-',limits:planLimits,settle:planResult,
+    previous:result({...invalidReply,decoder_diagnostic:lastDiagnostic})},
+  {prefix:'evidence-',limits:evidenceLimits,settle:evidenceResult,
+    previous:rejectedPlan,missing:'closed_plan_rejection_required'},
+  {prefix:'sdk-',limits:sdkLimits,settle:planResult,
+    previous:rejectedEvidence,missing:'closed_evidence_rejection_required'}
+];
+const filesFor = policy => keys.map(key=>'qualification-'+policy.prefix+key+'.json');
+const completionFiles = completionPolicies.flatMap(filesFor);
+
+export const planCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,0);
+export const evidenceCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,1);
+export const sdkCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,2);
+
+async function checkCompletion(dir,pass,operation,index) {
+  const policy=completionPolicies[index];
+  const {limits,settle,prefix,previous}=policy;
   return withStore(dir,pass,async store=>{
     const p=store.profile, prior=p.continuity;
     require(prior && prior.records===3 && prior.retained_planning_units===3072 &&
       prior.provider_usage==='unknown' && !store.pendingRegistration,'returning_account_required');
     const open = prefix => journal(dir,pass,p.host,prefix);
-    const log=open(evidence?'evidence-':'plan-');
-    const allowed=evidence || !operation ? [...planFiles,...evidenceFiles] : planFiles;
-    const skip=evidence ? evidenceFiles[0] : planFiles[0];
+    const log=open(prefix);
+    // Older status commands remain readable. Never admit later journals for dispatch.
+    const allowed=operation ? completionPolicies.slice(0,index+1).flatMap(filesFor) : completionFiles;
+    const skip=filesFor(policy)[0];
     const snapshotNow=(omitProfile=false)=>snapshot(dir,skip,allowed,omitProfile);
     const original=snapshotNow(),history=snapshotNow(true);
-    const base=planBinding(open,p);
-    const binding=evidence ? closedHistory(open('plan-'),base,planLimits,rejectedPlan,
-      'closed_plan_rejection_required') : base;
-    const extra=evidence ? 5 : 4;
+    let binding=planBinding(open,p);
+    for (let i=0;i<index;i++) {
+      const priorPolicy=completionPolicies[i], next=completionPolicies[i+1];
+      binding=closedHistory(open(priorPolicy.prefix),binding,priorPolicy.limits,next.previous,next.missing);
+    }
+    const extra=4+index;
     const summary={purpose:limits.task,prior_records:prior.records+extra,
       prior_provider_usage:prior.provider_usage,prior_retained_units:prior.retained_planning_units+extra*reservation,
-      authorized_requests:0,previous:evidence ? structuredClone(rejectedPlan) : result({...invalidReply,decoder_diagnostic:lastDiagnostic})};
+      authorized_requests:0,previous:structuredClone(previous)};
     const review=log.read('review'),intent=log.read('intent'),receipt=log.read('receipt');
     if (review) require(review.state==='waiting_approval' && review.binding===binding &&
       review.proposal_sha256===proposal_sha256 && review.body_sha256===body_sha256 &&
@@ -404,7 +427,7 @@ async function checkCompletion(dir,pass,operation,evidence) {
         reserved:reservation,usage:'unknown'}),'journal_conflict');
       if (receipt) require(receipt.intent===hash(intent) &&
         hash(receipt.result)===hash(settle(receipt.result)),'journal_conflict');
-      require(!operation,evidence?'evidence_closed_check_status':'plan_closed_check_status');
+      require(!operation,prefix.slice(0,-1)+'_closed_check_status');
       return {...summary,state:receipt?'closed':'interrupted',...(receipt?.result??settle(null))};
     }
     const pending=review && Date.now()<review.expires_ms;

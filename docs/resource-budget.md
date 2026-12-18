@@ -302,12 +302,12 @@ python3 -I scripts/test-provider-access.py -v
 bash scripts/test-auth.sh
 timeout 240s node --test scripts/auth/plan-policy.test.mjs
 node scripts/test-plan-response.mjs
-node --test scripts/auth/openai-provider.test.mjs
+timeout 300s node --test scripts/auth/openai-provider.test.mjs
 cargo test --locked --offline -p atomos-provider
 cargo test --locked --offline -p atomos-tasks --test attempts
 ```
 
-The [SDK tests](../scripts/auth/openai-provider.test.mjs) exercise the installed client with an in-memory transport and disposable credentials. Block socket connections and global fetch. Check the first failure with trailing events, redirects, interrupted transport, malformed usage, a valid answer, request correlation, refusal to replay and encrypted recovery. Run the reader and SDK tests against the same release binary.
+The [SDK tests](../scripts/auth/openai-provider.test.mjs) exercise the installed client with an in-memory transport and disposable credentials. Block socket connections and global fetch. Check the first failure with trailing events, redirects, interrupted transport, malformed usage, a valid answer, request correlation, refusal to replay and encrypted recovery. Exercise the [SDK qualification](owner-auth.md#one-use-sdk-qualification) with separate disposable histories for successful and failed responses. Verify rejection of missing or different evidence, declined approval, changes during review, preserved prior records and a lost receipt. Run the reader and SDK tests against the same release binary.
 
 The [plan policy tests](../scripts/auth/plan-policy.test.mjs) use disposable encrypted stores and stubbed catalog traffic. Run them separately from the shorter authentication suite. The [reader test](../scripts/test-plan-response.mjs) copies the selected decoder and matching source modules to temporary storage, injects synthetic fragments and removes its private directory. It makes no model calls. The [terminal observation](inference-architecture.md#terminal-observation) checks both failure positions, compact output, conflicting frames and malformed usage against the same synthetic reader.
 
