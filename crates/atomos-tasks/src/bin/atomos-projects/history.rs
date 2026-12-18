@@ -362,8 +362,12 @@ fn page(db: &Connection, id: &str, head: i64, action: Action) -> Result<Value> {
                 event["revision"] = json!(row.get::<_, i64>(3)?);
             }
             #[cfg(feature = "provider-replay")]
-            "replay_started" | "replay_cancelled" | "replay_interrupted" | "replay_suggestion"
-            | "replay_settled" => {
+            "replay_started"
+            | "replay_cancelled"
+            | "replay_interrupted"
+            | "replay_suggestion"
+            | "replay_settled"
+            | "replay_waiting_usage" => {
                 super::replay::annotate(db, id, pos, &mut event)?;
                 if kind == "replay_suggestion" {
                     event["revision"] = json!(row.get::<_, i64>(4)?);

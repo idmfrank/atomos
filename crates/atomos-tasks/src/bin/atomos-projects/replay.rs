@@ -98,6 +98,11 @@ pub(super) enum Action {
     Review {
         selection: Selection,
     },
+    Queue {
+        selection: Selection,
+        review: String,
+        access: Access,
+    },
     Begin {
         selection: Selection,
         review: String,
@@ -270,10 +275,21 @@ fn status(db: &Connection, id: &str, k: &str) -> Result<Value> {
         .usage
         .map(|u| serde_json::from_str::<Value>(&u))
         .transpose()?;
-    Ok(
-        json!({"project":id,"route":t.route,"state":t.phase,"held":t.held,"reported":usage,
-        "source":cursor(id,t.source),"revision":t.revision,"simulated":true,"live":false}),
-    )
+    let mut response = json!({"project":id,"route":t.route,"state":t.phase,"held":t.held,"reported":usage,
+        "source":cursor(id,t.source),"revision":t.revision,"simulated":true,"live":false});
+    if t.phase == "waiting_usage" {
+        let pause: Option<String> =
+            db.query_row("SELECT pause FROM replay_gate WHERE id=1", [], |r| r.get(0))?;
+        response["reason"] = json!(pause.as_deref().unwrap_or(if room(db)? {
+            "recheck_required"
+        } else {
+            "shared_limit_or_hold"
+        }));
+    }
+    if t.phase == "limit" {
+        response["resume_blocked"] = json!("unresolved_send");
+    }
+    Ok(response)
 }
 
 fn event(tx: &Transaction, id: &str, k: &str, kind: &str, text: Option<&str>) -> Result<()> {
@@ -333,30 +349,113 @@ pub(super) fn annotate(db: &Connection, id: &str, n: i64, e: &mut Value) -> Resu
     Ok(())
 }
 
-// This catalog represents one synthetic OpenAI account. Only an explicit
-// independent recheck can lift a pre-send pause, never a new submission.
-fn signal(db: &mut Connection, access: Access, shared: bool) -> Result<Value> {
-    let reason = match access {
+// A checkpoint is unsent. Only a fresh account-wide signal can move one
+// reviewed turn in the selected, verified project to a possible send.
+fn reason(access: Access) -> Option<&'static str> {
+    match access {
         Access::ChangedAccount | Access::Revoked => Some("authorization"),
         Access::Unknown => Some("unknown"),
         Access::Exhausted => Some("limit"),
         Access::Unavailable => Some("unavailable"),
         Access::Eligible => None,
-    };
-    if shared {
-        let tx = db.transaction()?;
-        if reason == Some("authorization") {
-            tx.execute(
-                "UPDATE replay_turn SET revoked=1 WHERE route='openai' AND phase='pending'",
-                [],
-            )?;
-        }
-        check(tx.execute("UPDATE replay_gate SET pause=? WHERE id=1", [reason])? == 1)?;
-        commit(tx)?;
     }
+}
+
+fn gate(tx: &Transaction, pause: Option<&str>) -> Result<()> {
+    if pause == Some("authorization") {
+        tx.execute(
+            "UPDATE replay_turn SET revoked=1 WHERE route='openai' AND phase IN ('pending','waiting_usage')",
+            [],
+        )?;
+    }
+    check(tx.execute("UPDATE replay_gate SET pause=? WHERE id=1", [pause])? == 1)
+}
+
+fn room(db: &Connection) -> Result<bool> {
+    // Only a started turn spends one of the two admissions. Waiting and
+    // cancelling before dispatch must never refund an earlier admission.
+    Ok(db.query_row(
+        "SELECT NOT EXISTS(SELECT 1 FROM replay_turn WHERE route='openai' AND (held OR phase='limit'))
+         AND (SELECT count(*) FROM replay_event e JOIN history h USING(project,position)
+              JOIN replay_turn t USING(project,token) WHERE h.kind='replay_started' AND t.route='openai')<2",
+        [],
+        |r| r.get(0),
+    )?)
+}
+
+fn resume(tx: &Transaction, id: &str) -> Result<bool> {
+    let mut stmt = tx.prepare(
+        "SELECT token,source,revision,revoked FROM replay_turn WHERE project=?
+         AND phase='waiting_usage' AND route='openai' AND held=0 AND usage IS NULL ORDER BY rowid LIMIT 32",
+    )?;
+    let waits = stmt
+        .query_map([id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, bool>(3)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for (k, source, revision, revoked) in waits {
+        let s = Selection {
+            key: k.clone(),
+            source: cursor(id, source),
+            revision,
+            route: Route::Openai,
+        };
+        let proof: String = tx.query_row(
+            "SELECT proof FROM replay_checkpoint WHERE token=?",
+            [&k],
+            |r| r.get(0),
+        )?;
+        let phase = if revoked {
+            "authorization"
+        } else if current(tx, id, source, revision)?.is_none()
+            || review(tx, id, &s)?["review"] != proof
+        {
+            "stale"
+        } else if !room(tx)? {
+            return Ok(false);
+        } else {
+            "pending"
+        };
+        let start = phase == "pending";
+        check(
+            tx.execute(
+                "UPDATE replay_turn SET phase=?,held=? WHERE token=? AND phase='waiting_usage'",
+                params![phase, start, k],
+            )? == 1,
+        )?;
+        tx.execute("DELETE FROM replay_checkpoint WHERE token=?", [&k])?;
+        event(
+            tx,
+            id,
+            &k,
+            if start {
+                "replay_started"
+            } else {
+                "replay_interrupted"
+            },
+            None,
+        )?;
+        if start {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn recheck(db: &mut Connection, id: &str, access: Access) -> Result<Value> {
+    let pause = reason(access);
+    let tx = db.transaction()?;
+    gate(&tx, pause)?;
+    let resumed = pause.is_none() && resume(&tx, id)?;
+    commit(tx)?;
     Ok(
-        json!({"state":if reason.is_some(){"blocked"}else{"rechecked"},
-        "reason":reason,"simulated":true,"live":false}),
+        json!({"state":if pause.is_some(){"blocked"}else{"rechecked"},
+        "reason":pause,"resumed":resumed,"simulated":true,"live":false}),
     )
 }
 
@@ -366,51 +465,90 @@ fn begin(
     s: Selection,
     proof: String,
     access: Access,
+    queue: bool,
 ) -> Result<Value> {
     let k = &s.key;
     let source = position(id, &s.source, i64::MAX)?;
+    let shared = s.route == Route::Openai;
+    check(!queue || shared)?;
     if let Some(t) = lookup(db, id, k)? {
         check((t.source, t.revision, t.route) == (source, s.revision, s.route))?;
         return status(db, id, k);
     }
     check(review(db, id, &s)?["review"] == proof)?;
-    if access != Access::Eligible {
-        return signal(db, access, s.route == Route::Openai);
-    }
     let tx = db.transaction()?;
+    let mut pause = reason(access).map(str::to_owned);
+    if shared {
+        if pause.is_some() {
+            gate(&tx, pause.as_deref())?;
+        } else {
+            pause = tx.query_row("SELECT pause FROM replay_gate WHERE id=1", [], |r| r.get(0))?;
+        }
+    }
+    let wait = queue && matches!(pause.as_deref(), Some("limit" | "unknown" | "unavailable"));
+    if pause.is_some() && !wait {
+        commit(tx)?;
+        return Ok(json!({"state":"blocked","reason":pause,"simulated":true,"live":false}));
+    }
     let attempts: i64 = tx.query_row("SELECT count(*) FROM replay_turn", [], |r| r.get(0))?;
     if attempts >= 32 {
+        commit(tx)?;
         return Ok(json!({"state":"capacity"}));
     }
-    let held = s.route == Route::Openai;
-    if held {
-        let pause: Option<String> =
-            tx.query_row("SELECT pause FROM replay_gate WHERE id=1", [], |r| r.get(0))?;
-        if let Some(reason) = pause {
-            return Ok(json!({"state":"blocked","reason":reason}));
-        }
-        // One possible send at a time. Two synthetic slots total, never
-        // replenished by a reply, an account switch, cancellation or restart.
-        let (used, blocked): (i64, bool) = tx.query_row(
-            "SELECT count(*),
-            coalesce(max(held OR phase='limit'),0) FROM replay_turn WHERE route='openai'",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )?;
-        if blocked || used >= 2 {
-            return Ok(json!({"state":"blocked","reason":"shared_limit_or_hold"}));
-        }
+    if shared && !wait && !room(&tx)? {
+        return Ok(json!({"state":"blocked","reason":"shared_limit_or_hold"}));
     }
+    let phase = if wait { "waiting_usage" } else { "pending" };
     tx.execute(
-        "INSERT INTO replay_turn VALUES(?,?,?,?,?,'pending',?,NULL,0)",
-        params![k, id, source, s.revision, s.route.adapter().name(), held],
+        "INSERT INTO replay_turn VALUES(?,?,?,?,?,?,?,NULL,0)",
+        params![
+            k,
+            id,
+            source,
+            s.revision,
+            s.route.adapter().name(),
+            phase,
+            shared && !wait
+        ],
     )?;
-    event(&tx, id, k, "replay_started", None)?;
+    if wait {
+        // Additive and lazy so previously enabled catalogs remain readable.
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS replay_checkpoint(
+            token TEXT PRIMARY KEY REFERENCES replay_turn(token), proof TEXT NOT NULL) STRICT;
+            CREATE TRIGGER IF NOT EXISTS redact_checkpoint AFTER UPDATE OF body ON message_event
+            WHEN old.body IS NOT NULL AND new.body IS NULL
+            BEGIN
+              UPDATE replay_checkpoint SET proof='' WHERE token IN (
+                SELECT token FROM replay_turn WHERE project=old.project AND source=old.target
+                AND revision=old.revision AND phase='waiting_usage'
+              );
+            END;",
+        )?;
+        tx.execute(
+            "INSERT INTO replay_checkpoint VALUES(?,?)",
+            params![k, proof],
+        )?;
+    }
+    event(
+        &tx,
+        id,
+        k,
+        if wait {
+            "replay_waiting_usage"
+        } else {
+            "replay_started"
+        },
+        None,
+    )?;
     commit(tx)?;
     status(db, id, k)
 }
 
 fn finish(tx: &Transaction, id: &str, k: &str, t: &Turn, outcome: Outcome) -> Result<()> {
+    if t.held && outcome == Outcome::Limit {
+        gate(tx, Some("limit"))?;
+    }
     let result = t.route.adapter().receive(outcome);
     if let Some(s) = &result {
         if t.held {
@@ -464,7 +602,7 @@ pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) 
     match action {
         Action::Recheck { access } => {
             space(root)?;
-            return signal(db, access, true);
+            return recheck(db, id, access);
         }
         Action::Review { selection } => return review(db, id, &selection),
         Action::Status { key } => return status(db, id, &key),
@@ -474,7 +612,15 @@ pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) 
             access,
         } => {
             space(root)?;
-            return begin(db, id, selection, review, access);
+            return begin(db, id, selection, review, access, false);
+        }
+        Action::Queue {
+            selection,
+            review,
+            access,
+        } => {
+            space(root)?;
+            return begin(db, id, selection, review, access, true);
         }
         _ => space(root)?,
     }
@@ -485,7 +631,10 @@ pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) 
     let t = lookup(db, id, k)?.ok_or("missing")?;
     let tx = db.transaction()?;
     match action {
-        Action::Cancel { .. } if t.phase == "pending" => {
+        Action::Cancel { .. } if matches!(t.phase.as_str(), "pending" | "waiting_usage") => {
+            if t.phase == "waiting_usage" {
+                tx.execute("DELETE FROM replay_checkpoint WHERE token=?", [k])?;
+            }
             tx.execute(
                 "UPDATE replay_turn SET phase='cancelled' WHERE token=?",
                 [k],

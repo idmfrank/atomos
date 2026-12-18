@@ -42,6 +42,14 @@ AtomOS SHALL enforce applicable provider and owner limits across projects sharin
 
 The offline adapter SHALL restrict a turn to a reviewed owner revision, label simulated suggestions and keep their delivery separate from accounting and execution.
 
+#### Scenario: Capacity returns after an unsent checkpoint
+- **WHEN** an eligible synthetic recheck arrives for a project with queued unsent work
+- **THEN** at most one current reviewed turn resumes with a durable hold and cancelled, revoked or stale turns cannot start
+
+#### Scenario: Capacity returns after a possible send
+- **WHEN** usage was limited during delivery and a later check reports available capacity
+- **THEN** the earlier reservation remains unresolved and the possible send is never repeated
+
 #### Scenario: An input is withdrawn
 - **WHEN** an owner corrects or forgets a source before or after the simulated reply
 - **THEN** the old reply is unavailable in history and search while its accounting survives
@@ -61,6 +69,10 @@ The offline adapter SHALL restrict a turn to a reviewed owner revision, label si
 ### Requirement: Separate an owner completion check from project inference
 
 The standalone owner check SHALL bind a new decision to the original account, closed history, one fixed synthetic request and a cumulative budget. It SHALL preserve prior attempts and confer no project authority.
+
+#### Scenario: Standalone recovery after a streamed usage limit
+- **WHEN** a matching sealed SDK rejection reports an exhausted allowance
+- **THEN** the original attempt stays closed and only a new bounded owner decision after independent capacity checks can authorize a separate qualification
 
 #### Scenario: Catalog succeeds without a send decision
 

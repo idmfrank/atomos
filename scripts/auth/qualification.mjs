@@ -377,6 +377,22 @@ const rejectedEvidence = evidenceResult({...invalidReply,
   observation:{decoder_diagnostic:{reason:'protocol',body_hint:'sse_like',stage:'terminal',
     event_class:'unparsed',item_class:'none',validated_events:4}}});
 
+// A limit can arrive inside a successful HTTP envelope. Keep the sealed
+// transport outcome intact. Derive the pause on read, including older receipts.
+const exhausted = 'subscription_sharing_usage_limit_exceeded';
+function usageState(receipt) {
+  const code=receipt?.provider_failure?.code;
+  if (code===exhausted) return {usage_state:'paused',pause_reason:'usage_limit'};
+  if (code==='subscription_sharing_usage_unavailable')
+    return {usage_state:'paused',pause_reason:'usage_unknown'};
+  return {};
+}
+
+const recoveryLimits = Object.freeze({...initialLimits,policy:'personal-plan-recovery-once-v1',
+  task:'usage_recovery',aggregate_calls:11,aggregate_planning_units:8403072});
+const limitedSdk = planResult({...invalidReply,decoder_diagnostic:rejectedPlan.decoder_diagnostic,
+  provider_failure:{kind:'error',status:200,code:exhausted,param:null}});
+
 // Preserve the exact policy objects used in the sealed review hashes.
 const completionPolicies = [
   {prefix:'plan-',limits:planLimits,settle:planResult,
@@ -384,7 +400,9 @@ const completionPolicies = [
   {prefix:'evidence-',limits:evidenceLimits,settle:evidenceResult,
     previous:rejectedPlan,missing:'closed_plan_rejection_required'},
   {prefix:'sdk-',limits:sdkLimits,settle:planResult,
-    previous:rejectedEvidence,missing:'closed_evidence_rejection_required'}
+    previous:rejectedEvidence,missing:'closed_evidence_rejection_required'},
+  {prefix:'recovery-',limits:recoveryLimits,settle:planResult,
+    previous:limitedSdk,missing:'closed_sdk_limit_required'}
 ];
 const filesFor = policy => keys.map(key=>'qualification-'+policy.prefix+key+'.json');
 const completionFiles = completionPolicies.flatMap(filesFor);
@@ -392,6 +410,8 @@ const completionFiles = completionPolicies.flatMap(filesFor);
 export const planCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,0);
 export const evidenceCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,1);
 export const sdkCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,2);
+
+export const recoveryCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,3);
 
 async function checkCompletion(dir,pass,operation,index) {
   const policy=completionPolicies[index];
@@ -428,10 +448,14 @@ async function checkCompletion(dir,pass,operation,index) {
       if (receipt) require(receipt.intent===hash(intent) &&
         hash(receipt.result)===hash(settle(receipt.result)),'journal_conflict');
       require(!operation,prefix.slice(0,-1)+'_closed_check_status');
-      return {...summary,state:receipt?'closed':'interrupted',...(receipt?.result??settle(null))};
+      return {...summary,state:receipt?'closed':'interrupted',...(receipt?.result??settle(null)),
+        ...usageState(receipt?.result)};
     }
     const pending=review && Date.now()<review.expires_ms;
-    if (!operation) return {...summary,state:pending?'waiting_expiry':'unused'};
+    if (!operation) return {...summary,state:pending?'waiting_expiry':'unused',...usageState(previous)};
+    // No model discovery or token renewal until the owner has independently
+    // checked all applicable allowances and disabled paid use.
+    if (limits===recoveryLimits) require(operation.includedOnly===true,'included_usage_check_required');
     require(!pending,'review_in_progress');
     if (review) log.expireReview();
     // Catalog lookup uses the same active account as the reviewed POST.
@@ -444,7 +468,8 @@ async function checkCompletion(dir,pass,operation,index) {
     require(snapshotNow(true)===history,'journal_conflict');
     const saved=snapshotNow();
     require(active!==p || saved===original,'journal_conflict');
-    return runOnce({p:active,log,binding,summary:{...summary,model_listed:true},
+    const completed=await runOnce({p:active,log,binding,summary:{...summary,model_listed:true},
       limits,operation,recheck:()=>snapshotNow()===saved,settle});
+    return {...completed,...usageState(completed.state==='closed' ? completed : previous)};
   },{existing:true});
 }

@@ -35,7 +35,7 @@ Use the structured status and code together on the [direct plan route](https://d
 
 | Observation | Message and behavior |
 | --- | --- |
-| Confirmed plan or app limit (429 with `subscription_sharing_usage_limit_exceeded`) or a Codex usage-limit failure | **Paused for usage.** Save the pending step. Release execution capacity and pause affected calls across projects. If scope is ambiguous, cover the shared account. Show the usage settings and a recheck action. |
+| Confirmed plan or app limit (HTTP 429 or a streamed error with `subscription_sharing_usage_limit_exceeded`) or a Codex usage-limit failure | **Paused for usage.** Save the pending step. Release execution capacity and pause affected calls across projects. If scope is ambiguous, cover the shared account. Show the usage settings and a recheck action. |
 | No trustworthy reset or a timer fires | **Waiting for confirmation.** Keep local search and independent approved work available. Only a supported non-inference check can establish renewed capacity. An owner can request a recheck without overriding the limit. |
 | Usage check unavailable (503 with `subscription_sharing_usage_unavailable`) | **Usage unavailable.** Keep credentials. Back off before a bounded status recheck. Never classify a generic 429 as proof of plan exhaustion. |
 | Invalid identity, revoked access or policy denial | **Access needs attention.** Block inference for that binding. Distinguish terminal refresh failure from transient failure. Require reauthorization after confirmed revocation. Do not loop or change billing. |
