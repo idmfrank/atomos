@@ -20,7 +20,13 @@ On a closed `invalid_stream` receipt, inspect the saved status only. A recognize
 |---|---|
 | `body`, `framing`, `trailing_data`, `event_json`, `stream_limit` | HTTP completeness, event boundaries, duplicate keys, stop marker or local limits |
 | `sequence`, `completion`, `identity` | Ordering, missing or repeated evidence, mismatched response, item or model |
-| `metadata`, `policy`, `output`, `text_conflict` | Unsupported notices, tool signals, output shape or conflicting text |
+| `metadata_position` | An extension arrived outside the open text part. A validated keepalive can also occur elsewhere between creation and completion. |
+| `metadata_count` | More than four supplemental events, including keepalives |
+| `metadata_type` | Unrecognized notice name format |
+| `metadata_restricted` | A name indicates a restricted event, such as a tool call, steering or a failure signal |
+| `metadata_fields` | Unexpected field or disallowed field value |
+| `metadata` | Earlier receipt with no finer distinction. Preserve it unchanged. |
+| `policy`, `output`, `text_conflict` | Tool signals, output shape or conflicting text |
 | `sdk_stream`, `adapter` | SDK processing or an unexpected local audit error |
 | `usage`, `verifier_rejected` | Usage fields or the reduced record rejected by Rust, including inconsistent totals |
 | `verifier_unavailable`, `verifier_output` | Verifier execution or unreadable proof |
@@ -141,7 +147,7 @@ Use the [reviewed private build](#one-use-qualification), including the matching
 | `response_id_sha256` | Digest of the response object ID validated across the stream. It does not identify the HTTP request. |
 | `verified` | The completion also has the separately required server request reference. This can remain false even with a confirmed answer. |
 | `reference_sha256` | Digest from a single valid server request header. A local support ID can never fill it. |
-| `supplemental_events` | Number of constrained metadata frames observed on a decoded completion. |
+| `supplemental_events` | Combined count of validated keepalives and filtered inert extensions on a decoded plan completion. |
 | `usage_status` | Reported counts, an overrun or unknown usage. Missing evidence never refunds a hold. |
 
 Keep any unverified transport or accounting result open for investigation. The browser and worker remain disconnected from this standalone command.

@@ -82,7 +82,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 24e · Final response qualification.** Inspect the [offline preview](owner-auth.md#final-response-qualification) against the exact closed native rejection. A separate owner decision can authorize one fixed SDK request after independent capacity checks. All previous decisions remain consumed.
 
-**Next · Review the evidence.** Check answer and usage independently of request correlation. If the result is uncertain, preserve the hold and investigate the saved diagnostics offline. No automatic follow-up. Project integration and release remain gated on independent evidence.
+**Step 24f · Metadata compatibility.** Pass validated keepalives to the SDK. Test the shared notice budget, consistency checks, [rejection codes](owner-auth.md#plan-response-diagnostics) and recovery of older receipts using synthetic data.
+
+**Next · Review compatibility.** Confirm the offline results before considering any separate live qualification. Older metadata rejections do not identify an event. Keep consumed decisions closed and unresolved usage held. Project integration and release remain gated on independent evidence.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 
