@@ -39,11 +39,14 @@ PRAGMA main.user_version=1;";
 pub(super) fn attach(db: &mut Connection, root: &Path, enable: bool) -> Result<bool> {
     let version: i64 = db.query_row("PRAGMA main.user_version", [], |r| r.get(0))?;
     // Schema 3 adds change review to history, 4 includes replay too.
-    check((0..=4).contains(&version))?;
-    if matches!(version, 2 | 4) {
+    check((0..=6).contains(&version))?;
+    if version >= 5 {
+        check(cfg!(feature = "project-execution"))?;
+    }
+    if matches!(version, 2 | 4 | 6) {
         check(cfg!(feature = "provider-replay"))?;
     }
-    if matches!(version, 3 | 4) {
+    if version >= 3 {
         check(cfg!(feature = "project-changes"))?;
     }
     if version == 0 {
@@ -373,6 +376,8 @@ fn page(db: &Connection, id: &str, head: i64, action: Action) -> Result<Value> {
             | "change_published" => {
                 super::changes::annotate(db, id, pos, &mut event)?;
             }
+            #[cfg(feature = "project-execution")]
+            "assignment" => super::execution::annotate(db, id, pos, &mut event)?,
             _ => return Err("invalid event".into()),
         }
         let bytes = serde_json::to_vec(&event)?.len() + 1;

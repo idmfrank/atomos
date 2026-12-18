@@ -44,14 +44,14 @@ fn version(db: &Connection) -> Result<i64> {
 
 pub(super) fn enable(db: &mut Connection, root: &Path) -> Result<Value> {
     let v = version(db)?;
-    if matches!(v, 1 | 3) {
+    if matches!(v, 1 | 3 | 5) {
         space(root)?;
         let tx = db.transaction()?;
         tx.execute_batch(SCHEMA)?;
         tx.pragma_update(None, "user_version", v + 1)?;
         commit(tx)?;
     }
-    check(matches!(version(db)?, 2 | 4))?;
+    check(matches!(version(db)?, 2 | 4 | 6))?;
     Ok(json!({"state":"simulation_only","live":false}))
 }
 
@@ -460,7 +460,7 @@ fn finish(tx: &Transaction, id: &str, k: &str, t: &Turn, outcome: Outcome) -> Re
 }
 
 pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) -> Result<Value> {
-    check(matches!(version(db)?, 2 | 4))?;
+    check(matches!(version(db)?, 2 | 4 | 6))?;
     match action {
         Action::Recheck { access } => {
             space(root)?;

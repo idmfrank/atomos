@@ -62,7 +62,7 @@ cargo build --locked --offline -p atomos-tasks --features git-projects --bin ato
 ATOMOS_PROJECTS_BIN="${CARGO_TARGET_DIR:-target}/debug/atomos-projects" python3 -I scripts/test-git-projects.py
 ```
 
-The [catalog](git-projects.md) limits catalog requests other than conversation, replay and change operations to 4 KiB and replies to 8 KiB. All requests have a five-second stdin deadline. Labels use 1–64 UTF-8 bytes. Each Git child has a two-second wait budget. The catalog has 32 slots including pending intents and a 4 MiB SQLite page limit. Require at least 16 MiB free before initialization and admission of new writes. Allow additional space for journals, repositories and backups. Enforce independent quotas and verify stopped recovery before storing real work. Run existing project tests separately to protect the unbound path.
+The [catalog](git-projects.md) limits ordinary Git requests to 4 KiB and replies to 8 KiB. Conversation, change, assignment and replay bounds are specified below. All requests have a five-second stdin deadline. Labels use 1–64 UTF-8 bytes. Each Git child has a two-second wait budget. The catalog has 32 slots including pending intents and a 4 MiB SQLite page limit. Require at least 16 MiB free before initialization and admission of new writes. Allow additional space for journals, repositories and backups. Enforce independent quotas and verify stopped recovery before storing real work. Run existing project tests separately to protect the unbound path.
 
 ## Conversation checks
 
@@ -229,6 +229,24 @@ The service test reports 30 synthetic process cancellation samples, verifies ter
 ## Browser prototype
 
 Use [the preview instructions](../prototype/README.md) and run `node --test prototype/model.test.js` locally. No dependencies or hosted jobs are needed. The page uses local static files only. Messages are bounded individually to 1,000 characters in the composer. Project count and conversation length are uncapped in this disposable demo. It redraws the selected history on interaction. Keep trials short and reset the tab between runs. Production paging, storage budgets and long-history performance still need qualification.
+
+## Project execution checks
+
+Use the [private catalog test prerequisites](#git-project-checks) and disposable Linux directories. The execution feature includes project changes. Include replay for the combined change and provider regressions.
+
+```sh
+cargo build --locked --offline -p atomos-tasks --features project-execution,provider-replay --bin atomos-projects
+export ATOMOS_PROJECTS_BIN="$(realpath "${CARGO_TARGET_DIR:-target}/debug/atomos-projects")"
+python3 -I scripts/test-project-execution.py -v
+python3 -I scripts/test-project-changes.py
+python3 -I scripts/test-project-replay.py
+```
+
+The [worker fixture](../scripts/test-project-execution.py) uses a detached process, separate clients, temporary repositories and SQLite failures. It tests one simulated outside destination with no transport. Keep the existing [release gates](workspace-release.md#release-checks) for deployment, hardware and recovery.
+
+- One catalog lease per step, 32 steps per run, 16 active or waiting assignments and 128 retained assignments across projects. Completed and interrupted records remain for review. New work stops at capacity. No automatic eviction or polling.
+- Assignment input is limited to 4 KiB. Status uses the conversation response bound. Tasks share the catalog, journal, free-space and change staging limits. Allow separate room for completion and recovery. Each synthetic outside request has one use, zero retries and a 15-minute decision window.
+- A successful host check establishes the SQLite and storage checks at that instant only. Test sustained headroom, power loss, trusted time and independent supervision before deployment.
 
 ## Project change checks
 

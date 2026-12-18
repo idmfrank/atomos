@@ -35,6 +35,8 @@ Check outbound requests, package downloads, pushes, remote mounts and subprocess
 
 For an unapproved external operation, persist a `waiting_approval` state before any external dispatch. Present destination, operation/effect, data fields or bounded payload preview, reason, cost exposure, expiry and requested use count. Never include credentials in the preview. Approval binds the action and payload digest, policy version and limits; changing them invalidates the approval. Denial/expiry does not dispatch. Consume one-use approval durably with action intent so restart cannot reuse it. A reviewed standing policy can permit a bounded class of repeated requests without repeated prompts; no general network or inference standing grant exists by default. In the proposed workspace, the verified repository binding covers assigned Git operations on that exact destination. Recheck effective scope, never prompt again for an already covered step and deduplicate pending outside requests across sessions.
 
+The [project worker](project-execution.md) tests these decisions for an offline simulated notice. It does not qualify a network transport or authorize a real disclosure.
+
 No model or tool output can approve its own action. Separate execution privilege from network/disclosure authority. An unrestricted root shell capable of bypassing the boundary is a failed acceptance result. Protect SSH, the service control plane, credential storage and recovery from accidental self-disable; report a blocked local plan rather than creating routine local approval prompts. Credentials and private memory are not exportable merely because the agent has local access.
 
 ## Task lifecycle and persistence

@@ -29,6 +29,8 @@ These work items describe the proposed capability. Completing the design does no
 - [ ] 3.1.1 Before live access, verify independent identity, allowance and settlement evidence, actual provider compatibility and confinement. Obtain separate approval for any live qualification.
 - [x] 3.2 [Round-trip an add-only change](../../../docs/project-changes.md) in a disposable repository. Reject stale bases, private fields and unsupported changes. Verify the four files separately from execution.
 - [ ] 3.2.1 Before hosted publication, qualify remote identity, outbound content, branch rules, recovery after an ambiguous write and independent task evidence.
-- [ ] 3.3 Verify unattended repository and host operations, zero routine prompts, one pending decision per uncovered effect, revocation, cancellation, restart and independent progress.
+- [x] 3.3 [Exercise assigned local work](../../../docs/project-execution.md) without a submitting client. Check zero routine prompts, a single simulated outside request, revocation, expiry, cancellation, restart, changed inputs and independent progress.
+- [ ] 3.3.1 Verify the supervisor and bounded scheduled occurrences with duplicate delivery, missed windows, restarts and clock changes before any installation.
+- [ ] 3.3.2 Qualify real outside effects and privileged operations independently before enabling them.
 - [ ] 3.4 Exhaust a simulated shared allowance with concurrent projects. Check paused, unknown, cancelled and recovered cases with zero duplicate dispatches and no paid fallback.
 - [ ] 3.5 Check decision comprehension without technical panels. Run applicable security, usability, recovery, resource and release gates before proposing promotion of verified behavior into baseline specs.

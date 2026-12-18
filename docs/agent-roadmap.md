@@ -68,7 +68,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 21 · Conversational OpenSpec changes.** The [local command](project-changes.md) saves one structured draft against a selected owner message. It checks the reviewed revision and Git base before writing four authorized artifacts. File verification and task evidence remain separate.
 
-**Next · Step 22, repository and host execution.** Start with a bounded operation in a disposable project. Test unattended progress inside the assigned scope, one pending decision for each uncovered effect, cancellation and recovery. Keep external publication and installation behind their own authority checks.
+**Step 22 · Assigned repository and host work.** The [opt-in worker](project-execution.md) can finish one reviewed change and check catalog health without routine prompts. An outside notification is simulated. Real remote and privileged operations require their own controlled executors and qualification.
+
+**Next · Step 23, unattended scheduling and recovery.** Start with a bounded occurrence of the catalog check in a disposable workspace. Verify duplicate delivery, cancellation, restart, clock changes, missed windows and independent progress while waiting. Keep supervisor installation and reboot checks separate.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

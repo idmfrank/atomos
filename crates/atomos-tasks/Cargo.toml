@@ -20,6 +20,7 @@ atomos-spec = { path = "../atomos-spec", optional = true }
 sha2 = { version = "=0.10.9", optional = true }
 
 [features]
+project-execution = ["project-changes"]
 project-changes = ["git-projects", "dep:atomos-spec"]
 provider-replay = ["git-projects", "dep:atomos-core"]
 git-projects = ["dep:atomos-tools", "dep:serde", "dep:serde_json", "dep:rustix"]
