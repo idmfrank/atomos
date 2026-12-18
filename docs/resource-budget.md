@@ -303,7 +303,7 @@ python3 -I scripts/test-provider-access.py -v
 bash scripts/test-auth.sh
 timeout 240s node --test scripts/auth/plan-policy.test.mjs
 node scripts/test-plan-response.mjs
-timeout 300s node --test scripts/auth/openai-provider.test.mjs
+timeout 420s node --test scripts/auth/openai-provider.test.mjs
 cargo test --locked --offline -p atomos-provider
 cargo test --locked --offline -p atomos-tasks --test attempts
 ```
@@ -316,7 +316,7 @@ The [offline experiment](provider-feasibility.md) uses disposable SQLite files, 
 
 ## Owner qualification bounds
 
-The [native answer check](owner-auth.md#native-answer-qualification) adds at most one encrypted review, intent and receipt. Test the offline preview, mismatched or incomplete history, refusal before account traffic, decline, tampering, successful synthetic SDK completion, duplicate submission and lost receipt. Use the same release verifier for the SDK and replay checks.
+The [native answer check](owner-auth.md#native-answer-qualification) adds at most one encrypted review, intent and receipt. Test the offline preview, mismatched or incomplete history, refusal before account traffic, decline, tampering, successful synthetic SDK completion, duplicate submission and lost receipt. Use the same release verifier for the SDK and replay checks. The [final response check](owner-auth.md#final-response-qualification) adds a separate review, intent and receipt. Test the exact prior rejection and reject a diagnosed or missing receipt before discovery. Check the offline preview, included-only confirmation, tamper detection, one synthetic completion and interruption. The longer offline test deadline covers the extra encrypted history checks. The provider deadline stays at 30 seconds.
 
 The [usage recovery check](owner-auth.md#usage-recovery-qualification) adds at most one encrypted review, intent and receipt. Test the paused tenth receipt, missing capacity confirmation, declined approval, repeated limit, successful synthetic recovery, lost receipt and replay prevention with disposable stores. No polling or reset job runs.
 

@@ -80,7 +80,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 24d · Final response and diagnostics.** Use the pinned SDK to assemble the answer. Check contradictory or missing evidence, first failures and [private rejection codes](owner-auth.md#plan-response-diagnostics) with offline fixtures. Confirm that an older closed receipt remains readable and cannot be replayed.
 
-**Next · Review compatibility.** Review the offline evidence before considering any new one-use policy. A closed native decision stays closed. No additional request is authorized. Keep live compatibility, HTTP correlation and project history integration separate. The release stays on hold until the remaining integrated gates have evidence.
+**Step 24e · Final response qualification.** Inspect the [offline preview](owner-auth.md#final-response-qualification) against the exact closed native rejection. A separate owner decision can authorize one fixed SDK request after independent capacity checks. All previous decisions remain consumed.
+
+**Next · Review the evidence.** Check answer and usage independently of request correlation. If the result is uncertain, preserve the hold and investigate the saved diagnostics offline. No automatic follow-up. Project integration and release remain gated on independent evidence.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

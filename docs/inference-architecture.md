@@ -158,7 +158,13 @@ Only the exact tenth SDK rejection qualifies for this separate journal. Require 
 
 The [native answer check](owner-auth.md#native-answer-qualification) authenticates the original account and all prior decisions through the exact eleventh receipt. Require the prior reader's untyped invalid stream, absent encoding and request ID, unsupported event at the content part after five validated events, other event class and no item class. No answer, usage, request reference or provider failure was established for this attempt. This signature does not identify an event name. A different, missing or interrupted result blocks discovery and dispatch.
 
-The offline preview grants no authority. The new journal binds a fresh owner decision to the same fixed proposal, SDK plan path and cumulative ceiling. Preserve eleven attempts and 8,403,072 local units. One new reservation of 1,050,000 units allows at most twelve attempts and 9,453,072 units in total. These bounds cannot establish actual consumption. Under the existing exclusive lock recheck the history after approval, synchronize a new intent before sending and retain uncertainty after loss. No retry, fallback or further qualification follows.
+The offline preview grants no authority. The new journal binds a fresh owner decision to the same fixed proposal, SDK plan path and cumulative ceiling. Preserve eleven attempts and 8,403,072 local units. One new reservation of 1,050,000 units allows at most twelve attempts and 9,453,072 units in total. These bounds cannot establish actual consumption. Under the existing exclusive lock recheck the history after approval, synchronize a new intent before sending and retain uncertainty after loss. No retry, fallback or automatic follow-up.
+
+## Final response policy
+
+The [final response check](owner-auth.md#final-response-qualification) requires the entire sealed chain through the original native decision. Only a closed untyped HTTP 200 invalid stream with absent encoding and request ID, no recorded decoder or SDK diagnosis, no provider failure, no answer and unknown usage qualifies. A diagnosed failure, successful answer, missing receipt or altered record blocks this path before discovery. The absence of a diagnosis says nothing about the original cause.
+
+The `final-` journal has its own two-minute challenge and consumed intent. It binds the unchanged proposal and twelve closed attempts retaining 9,453,072 planning units. One further reservation of 1,050,000 brings the ceiling to thirteen attempts and 10,503,072 local units. Neither figure measures provider consumption. Apply the same included-only checks, exclusive lock, history recheck and durable intent rules. The SDK final response path never sends a second request for a lost or rejected result.
 
 ## Proposed qualification sequence
 

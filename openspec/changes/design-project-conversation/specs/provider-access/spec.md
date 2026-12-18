@@ -145,6 +145,18 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **WHEN** the owner confirms included capacity and separately approves the unchanged native answer proposal
 - **THEN** the utility consumes one new intent before the SDK request and never reopens it after rejection, interruption or a lost reply
 
+#### Scenario: Inspect a final response decision offline
+
+- **WHEN** the sealed history ends in the exact closed native rejection without a diagnosis
+- **THEN** the local preview shows the unchanged proposal and cumulative limits without granting authority or contacting the provider
+- **AND** a missing, diagnosed, interrupted or different native result blocks discovery and dispatch
+
+#### Scenario: A separate final response review follows the preview
+
+- **WHEN** the owner confirms included capacity and approves a fresh challenge against unchanged sealed history
+- **THEN** the utility consumes a distinct intent before a single SDK request
+- **AND** a rejection, lost reply or missing receipt never reopens any decision
+
 #### Scenario: A separate SDK review follows a matching rejection
 
 - **WHEN** the original owner approves one fixed SDK request against unchanged sealed history and cumulative limits

@@ -25,6 +25,16 @@ On a closed `invalid_stream` receipt, inspect the saved status only. A recognize
 | `usage`, `verifier_rejected` | Usage fields or the reduced record rejected by Rust, including inconsistent totals |
 | `verifier_unavailable`, `verifier_output` | Verifier execution or unreadable proof |
 
+## Final response qualification
+
+Use only the reviewed private installation and its existing account. Preserve all previous journals. The [final response policy](inference-architecture.md#final-response-policy) requires the exact closed native rejection without a recorded diagnosis. Keep the vault passphrase, challenge and full receipt private.
+
+1. Run `node qualify-once.mjs final-status ABSOLUTE_PRIVATE_DIR` locally. Expect `unused`, twelve prior records, 9,453,072 prior retained units and zero authorized requests. Verify one unchanged arithmetic prompt, a 1,050,000-unit reservation and a ceiling of 10,503,072 units across thirteen attempts. This preview issues no challenge, reserves nothing and makes no account requests. Stop on missing, conflicting, closed or interrupted evidence. A pending review must expire.
+2. Independently confirm the same personal account, only one sending installation, included plan and app capacity in every applicable window, the app limit below 100% and app credit use off. Accept the previous unresolved holds only if the cumulative bounds are appropriate.
+3. Only after a separate decision to allow account traffic, run `node qualify-once.mjs final-review ABSOLUTE_PRIVATE_DIR --check-model-and-renew-if-needed --confirm-included-only`. This may renew the grant and list models. Discovery cannot establish remaining capacity.
+4. Compare the displayed proposal with the preview. Press Enter alone to decline. Entering the displayed `FINAL` challenge within two minutes sends one request immediately. There is no provider output cap. The request could consume remaining included usage.
+5. After a lost reply, use only `final-status`. Check `completion_confirmed` for answer and usage, `verified` for additional HTTP correlation and [diagnostic codes](#plan-response-diagnostics) for rejection evidence. A consumed intent cannot be replayed. A usage limit pauses work. No project or background inference is enabled.
+
 ## Native answer qualification
 
 Use only the reviewed private build on the original installation. The [native answer policy](inference-architecture.md#native-answer-policy) checks the entire sealed history. The owner enters the vault passphrase and any challenge only in the local terminal. Keep the full output private.
