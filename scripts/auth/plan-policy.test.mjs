@@ -6,7 +6,7 @@ import test from 'node:test';
 import {checkPlanModel} from './atomos-auth.mjs';
 import {DISCOVERY,ENDPOINTS,MODEL_CATALOG,SCOPES} from './protocol.mjs';
 import {installReturning, withStore} from './store.mjs';
-import {qualify, diagnoseMedia, streamCheck, planCheck} from './qualification.mjs';
+import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck} from './qualification.mjs';
 
 const pass = Buffer.from('disposable test passphrase only');
 const approve = r => r.approval_sha256;
@@ -155,4 +155,58 @@ test('renew once if needed, then check the exact slug with the new grant before 
     assert.equal(store.profile.continuity.records,3);
   });
   assert.deepEqual(urls,[DISCOVERY,ENDPOINTS.token_endpoint,MODEL_CATALOG,MODEL_CATALOG]);
+});
+
+const thirdRejection={outcome:'invalid_stream',media_diagnostic:{...rejected.media_diagnostic,
+  inspection:'invalid_stream'},decoder_diagnostic:{reason:'unsupported',body_hint:'sse_like',
+  stage:'in_progress',event_class:'other',item_class:'none',validated_events:2}};
+
+test('independent observation has its own approval, hold and single encrypted receipt',async t=>{
+  const d=await closedStreams('observed');
+  const run=op=>evidenceCheck(d,pass,op);
+  let calls=0;
+  const op={prepare,confirm:approve,send:()=>{
+    calls++;
+    assert.ok(fs.existsSync(path.join(d,'qualification-evidence-intent.json')));
+    return {...thirdRejection,observation:{usage:success.usage,opaque_events:2,
+      response_id_sha256:reply.response_id_sha256,secret:'hidden'}};
+  }};
+  await assert.rejects(run(op),/closed_plan_rejection_required/);
+  await planCheck(d,pass,{prepare,confirm:approve,send:()=>thirdRejection});
+  const names=fs.readdirSync(d);
+  const before=()=>names.map(name=>fs.readFileSync(path.join(d,name)));
+  const saved=before();
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const initial=await run();
+  assert.equal(initial.state,'unused');
+  assert.equal(initial.previous.completion_confirmed,false);
+  assert.equal(initial.prior_records,8);
+  assert.equal(initial.prior_retained_units,5253072);
+  assert.equal((await run({...op,confirm:r=>{
+    assert.equal(r.limits.aggregate_calls,9);
+    assert.equal(r.limits.aggregate_planning_units,6303072);
+    assert.equal(r.authorized_requests,0);
+    assert.equal(r.purpose,'terminal_evidence');
+    return 'PLAN';
+  }})).state,'not_approved');
+  assert.equal(calls,0);
+  now+=121000;
+  const done=await run(op);
+  assert.equal(done.terminal_confirmed,true);
+  assert.equal(done.completion_confirmed,false);
+  assert.equal(done.verified,false);
+  assert.equal(done.outcome,'invalid_stream');
+  assert.equal(done.retained_units,1050000);
+  assert.equal(done.usage_status,'unknown');
+  assert.equal(done.observation.opaque_events,2);
+  assert.doesNotMatch(JSON.stringify(done),/hidden/);
+  assert.deepEqual(before(),saved);
+  assert.equal((await run()).terminal_confirmed,true);
+  await assert.rejects(run({...op,prepare:assert.fail}),/evidence_closed_check_status/);
+  assert.equal((await planCheck(d,pass)).state,'closed');
+  fs.unlinkSync(path.join(d,'qualification-evidence-receipt.json'));
+  assert.equal((await run()).state,'interrupted');
+  await assert.rejects(run(op),/evidence_closed_check_status/);
+  assert.equal(calls,1);
 });

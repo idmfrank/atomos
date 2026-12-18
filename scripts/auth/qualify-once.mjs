@@ -2,18 +2,23 @@
 import {unlock} from './prompt.mjs';
 import {require, AuthError} from './protocol.mjs';
 import {checkPlanModel} from './atomos-auth.mjs';
-import {qualify, diagnoseMedia, streamCheck, planCheck} from './qualification.mjs';
-import {preflight, send, sendPlan} from './qualification-http.mjs';
+import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck} from './qualification.mjs';
+import {preflight, send, sendPlan, sendEvidence} from './qualification-http.mjs';
 
 async function confirm(review) {
   const diagnostic = review.purpose === 'diagnose_media';
   const stream = review.purpose === 'stream_check';
   const plan = review.purpose === 'plan_completion';
+  const evidence = review.purpose === 'terminal_evidence';
+  if (evidence) process.stderr.write(
+    'Catalog confirmed. No prompt sent. All eight prior attempts remain closed.\n' +
+    'This separate test checks the same response locally for terminal evidence.\n' +
+    'Partial evidence cannot enable chat or release unknown usage. No retry.\n');
   if (plan) process.stderr.write(
     'The account catalog lists the requested model. No prompt has been sent yet.\n' +
     'This is a NEW one-use decision. Both previous stream checks stay closed.\n' +
     'It cannot enable project chat. No follow-up request will run.\n');
-  const challenge = (plan ? 'PLAN ' : stream ? 'CHECK ' : diagnostic ? 'DIAGNOSE ' : 'APPROVE ') + review.approval_sha256.slice(0,16);
+  const challenge = (evidence ? 'EVIDENCE ' : plan ? 'PLAN ' : stream ? 'CHECK ' : diagnostic ? 'DIAGNOSE ' : 'APPROVE ') + review.approval_sha256.slice(0,16);
   if (stream) process.stderr.write(
     'Review the previous result and all retained usage below. Only one test can run now.\n' +
     'Approval accepts the unresolved holds and locks the displayed limit. No automatic follow-up.\n');
@@ -48,23 +53,24 @@ async function confirm(review) {
 
 async function main() {
   const [cmd, dir, ...extra] = process.argv.slice(2);
+  const evidence = cmd === 'evidence-review' || cmd === 'evidence-status';
   const plan = cmd === 'plan-status' || cmd === 'plan-review';
   const diagnostic = cmd === 'diagnostic-status' || cmd === 'diagnostic-review';
   const stream = cmd === 'stream-status' || cmd === 'stream-review';
-  const review = cmd === 'plan-review' || cmd === 'review' || cmd === 'diagnostic-review' || cmd === 'stream-review';
-  require((plan || stream || diagnostic || cmd === 'status' || cmd === 'review') && dir &&
-    (cmd === 'plan-review' ? extra.length === 1 && extra[0] === '--check-model-and-renew-if-needed' :
+  const review = cmd === 'evidence-review' || cmd === 'plan-review' || cmd === 'review' || cmd === 'diagnostic-review' || cmd === 'stream-review';
+  require((evidence || plan || stream || diagnostic || cmd === 'status' || cmd === 'review') && dir &&
+    (cmd === 'plan-review' || cmd === 'evidence-review' ? extra.length === 1 && extra[0] === '--check-model-and-renew-if-needed' :
       cmd === 'stream-review' ? extra.length === 1 && ['1','2'].includes(extra[0]) : !extra.length),
     'expected_status_or_review');
   require(process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY,'interactive_tty_required');
   preflight(review);
   const pass = unlock('AtomOS vault passphrase (at least 20 characters):');
   try {
-    const run = plan ? planCheck : stream ? streamCheck : diagnostic ? diagnoseMedia : qualify;
-    const operation = plan ? {confirm,send:sendPlan,prepare:checkPlanModel} : {confirm,send,limit:Number(extra[0])};
+    const run = evidence ? evidenceCheck : plan ? planCheck : stream ? streamCheck : diagnostic ? diagnoseMedia : qualify;
+    const operation = plan || evidence ? {confirm,send:evidence ? sendEvidence : sendPlan,prepare:checkPlanModel} : {confirm,send,limit:Number(extra[0])};
     const result = await run(dir, pass, review ? operation : null);
     console.log(JSON.stringify(result,null,2));
-    if (review && !(plan ? result.completion_confirmed : result.verified)) process.exitCode = 1;
+    if (review && !(plan || evidence ? result.completion_confirmed : result.verified)) process.exitCode = 1;
   } finally { pass.fill(0); }
 }
 main().catch(e => {

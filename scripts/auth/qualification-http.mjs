@@ -39,7 +39,7 @@ export function safeDecoderDiagnostic(d) {
   if (!['io','limit','framing','json','protocol','unsupported','missing_terminal','usage','cancelled'].includes(reason) ||
       !['initial','created','queued','in_progress','reasoning','reasoning_done','item','part',
         'text_done','part_done','item_done','terminal'].includes(stage) ||
-      !['none','unparsed','other','error','reasoning_event','refusal_event','response.created',
+      !['extension_name','extension_payload','extension_identity','none','unparsed','other','error','reasoning_event','refusal_event','response.created',
         'response.in_progress','response.queued','response.output_text.annotation.added',
         'response.output_item.added','response.output_item.done','response.content_part.added',
         'response.content_part.done','response.output_text.delta','response.output_text.done',
@@ -49,10 +49,17 @@ export function safeDecoderDiagnostic(d) {
   return {reason,body_hint,stage,event_class,item_class,validated_events};
 }
 
-function decode(input, probe = false) {
-  const run = spawnSync(decoder, probe ? ['--plan-probe'] : [], {input, timeout:2000, maxBuffer:256, env:{},
+function decode(input, probe = false, observe = false) {
+  const args = observe ? ['--observe-answer'] : probe ? ['--plan-probe'] : [];
+  const run = spawnSync(decoder, args, {input, timeout:2000, maxBuffer:256, env:{},
     stdio:['pipe','pipe','ignore'], encoding:'ascii'});
   if (run.status === 0 && !run.error) {
+    if (observe) {
+      const proof = /^observed (\d+) (\d+) (\d+) (\d+) (\d{1,2}) ([a-f0-9]{64})\n$/.exec(run.stdout);
+      if (proof) return {usage:{input:+proof[1],output:+proof[2],cached:+proof[3],reasoning:+proof[4]},
+        opaque_events:+proof[5],response_id_sha256:proof[6]};
+      return {outcome:'invalid_stream'};
+    }
     if (probe) {
       const proof = /^(matched|mismatch) (\d+) (\d+) (\d+) (\d+) ([0-4]) ([a-f0-9]{64})\n$/.exec(run.stdout);
       if (proof) return {outcome:proof[1],usage:{input:+proof[2],output:+proof[3],
@@ -154,6 +161,15 @@ export async function readResponse(res, decodeBody = decode) {
 
 // One fresh TLS connection with no redirects, client retries, proxy or alternate route.
 export const readPlanResponse = res => readResponse(res, data => decode(data,true));
+// Both readers use the same complete bounded buffer. No retry or second connection.
+// Keep invalid_stream intact, including the first failure of the strict reader.
+export const readEvidence = res => readResponse(res, data => {
+  const strict = decode(data,true);
+  if (strict.outcome !== 'invalid_stream' ||
+      !['unsupported','protocol'].includes(strict.decoder_diagnostic?.reason)) return strict;
+  return {...strict,observation:decode(data,false,true)};
+});
+export const sendEvidence = (token, id) => exchange(token, id, readEvidence);
 export const send = (token, id) => exchange(token, id, readResponse);
 export const sendPlan = (token, id) => exchange(token, id, readPlanResponse);
 function exchange(token, clientRequestId, reader) {

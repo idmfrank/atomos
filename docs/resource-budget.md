@@ -306,7 +306,7 @@ cargo test --locked --offline -p atomos-provider
 cargo test --locked --offline -p atomos-tasks --test attempts
 ```
 
-The [plan policy tests](../scripts/auth/plan-policy.test.mjs) use disposable encrypted stores and stubbed catalog traffic. Run them separately from the shorter authentication suite. The [reader test](../scripts/test-plan-response.mjs) copies the selected decoder and matching source modules to temporary storage, injects synthetic fragments and removes its private directory. It makes no model calls.
+The [plan policy tests](../scripts/auth/plan-policy.test.mjs) use disposable encrypted stores and stubbed catalog traffic. Run them separately from the shorter authentication suite. The [reader test](../scripts/test-plan-response.mjs) copies the selected decoder and matching source modules to temporary storage, injects synthetic fragments and removes its private directory. It makes no model calls. The [terminal observation](inference-architecture.md#terminal-observation) checks both failure positions, compact output, conflicting frames and malformed usage against the same synthetic reader.
 
 The [offline experiment](provider-feasibility.md) uses disposable SQLite files, synthetic events and a bounded single-message context. Its one-use permits and test clock are simulated. Preserve the distinction between reported counts, accepted local reservations and account headroom. The test launches only the fixed decoder with an empty child environment. There is no resident process. Keep measurements private.
 
