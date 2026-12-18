@@ -10,6 +10,8 @@ Only the standalone inference review needs the [OpenAI Node SDK](inference-archi
 
 Run from a clean environment without `OPENAI_*` overrides. The SDK receives the current plan grant only through the owner approval path. Model discovery, local status and receipt recovery work without the SDK. Switching clients cannot reopen a consumed decision or recover an error absent from an earlier receipt. Installation alone never authorizes a request.
 
+The [SDK plan reader](inference-architecture.md#openai-sdk-adapter) needs the matching `sdk-answer.mjs` and release verifier with `--sdk-answer` support. The release does not add a new review command. A closed recovery decision stays closed. Inspect its saved result using `recovery-status` only. Existing decoder diagnostics describe the original attempt and cannot identify an unrecorded event.
+
 ## Usage recovery qualification
 
 A closed SDK receipt can also report `usage_state: paused`. Keep the consumed intent and unresolved usage. A provider error may arrive after streaming starts. An HTTP success, changed subscription, reset time or model listing alone cannot release the pause.

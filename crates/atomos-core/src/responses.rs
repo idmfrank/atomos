@@ -1,6 +1,7 @@
 //! Offline, deliberately narrow Responses text-only SSE profile.
 //! No HTTP, credentials, logging, tools, reasoning items or live dispatch.
 //! One response, one assistant message, one output_text part, explicit terminal.
+pub mod answer;
 pub mod stream;
 use crate::broker::{Failure,Usage};
 use serde::{Deserialize,Deserializer,de::{self,Visitor,SeqAccess,MapAccess}};

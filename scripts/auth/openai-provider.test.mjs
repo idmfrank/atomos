@@ -127,6 +127,107 @@ test('SDK success alone cannot release an invalid or truncated response',async()
     assert.ok(['media','invalid_stream'].includes((await run(good,options)).outcome));
 });
 
+test('SDK plan accepts inert text-part metadata rejected by the replay grammar',async()=>{
+  // Same rejection signature as an unsupported sixth event, not a live capture.
+  const note={type:'response.fixture.notice',response_id:'resp_test',item_id:'msg_test',
+    output_index:0,content_index:0,metadata:null};
+  const data=render([...frames.slice(0,5),note,...frames.slice(5)]);
+  const {verifyBody}=await import(pathToFileURL(path.join(tmp,'qualification-http.mjs')));
+  const old=verifyBody(Buffer.from(data),'plan');
+  assert.equal(old.outcome,'invalid_stream');
+  assert.equal(old.decoder_diagnostic.stage,'part');
+  assert.equal(old.decoder_diagnostic.validated_events,5);
+  const r=await run(data);
+  assert.equal(r.outcome,'matched');
+  assert.equal(r.supplemental_events,1);
+  assert.equal(r.response_id_sha256,hash('resp_test'));
+  assert.equal(r.reference_sha256,null);
+  assert.deepEqual(r.usage,{input:35,output:12,cached:10,reasoning:4});
+  assert.equal((await run(data.replaceAll('\n','\r\n')+'data: [DONE]\r\n\r\n')).outcome,'matched');
+  assert.equal((await run(data.replace('response.fixture.notice','keepalive'))).outcome,'matched');
+  assert.equal((await run(data.replaceAll('"5"','"4"'))).outcome,'mismatch');
+  for (const patch of [{usage:{}},{delta:'5'},{item_id:'other'},{response_id:'other'},
+    {output_index:1},{content_index:1},{metadata:{text:'5'}},{type:'response.unexpected_tool'},
+    {type:'response.function_call_arguments.delta'},{type:'response.cancelled'}]) {
+    const bad=await run(render([...frames.slice(0,5),{...note,...patch},...frames.slice(5)]));
+    assert.equal(bad.outcome,'invalid_stream');
+    assert.equal(bad.usage,undefined);
+  }
+  assert.equal((await run(render([...frames.slice(0,5),...Array(5).fill(note),
+    ...frames.slice(5)]))).outcome,'invalid_stream');
+});
+
+test('SDK plan needs one complete text answer and trustworthy usage',async()=>{
+  const change=fn=>{const a=structuredClone(frames);fn(a);return render(a);};
+  const last=fn=>change(a=>fn(a.at(-1).response));
+  for (const data of [
+    change(a=>a.splice(4,4)), change(a=>a.splice(1,0,frames[0])),
+    change(a=>a[5].text='4'), change(a=>a[6].part.text='4'),
+    change(a=>a[7].item.content[0].text='4'), change(a=>a[7].item.id='different'),
+    last(r=>r.output.push({type:'function_call'})), last(r=>r.output=[]),
+    last(r=>r.output[0].content[0].type='refusal'), last(r=>r.output[0].role='user'),
+    last(r=>r.output[0].content.push({type:'output_text',text:'5'})),
+    last(r=>r.output_text='4'), last(r=>r.id='changed'), last(r=>r.store=true),
+    last(r=>r.model='other'), last(r=>r.status='incomplete'), last(r=>r.error={}),
+    last(r=>r.tools=[{type:'function'}]), last(r=>delete r.usage),
+    last(r=>r.usage.input_tokens_details.cache_write_tokens=1),
+    last(r=>r.usage.output_tokens_details.reasoning_tokens=13),
+    last(r=>r.usage.input_tokens_details.cached_tokens=36),
+    last(r=>r.usage.output_tokens=1.25), last(r=>r.usage.input_tokens=Number.MAX_SAFE_INTEGER+1),
+    good.replace('"sequence_number":5','"sequence_number":6'),
+    good.replace('"delta":"5"','"de\\u006cta":"4","delta":"5"'),
+    good.replace('data: ','event: error\ndata: '),good.trimEnd(),good+'data: [DONE]\n\ndata: [DONE]\n\n'
+  ]) {
+    const r=await run(data);
+    assert.equal(r.outcome,'invalid_stream');
+    assert.equal(r.usage,undefined);
+    assert.equal(r.response_id_sha256,undefined);
+  }
+});
+
+test('SDK plan preserves the first usage failure despite later apparent success',async()=>{
+  const code='subscription_sharing_usage_limit_exceeded';
+  for (const event of [{type:'error',code},{type:'response.failed',response:{error:{code}}}]) {
+    const r=await run(render([...frames.slice(0,5),event,...frames.slice(5)]));
+    assert.equal(r.provider_failure.code,code);
+    assert.equal(r.usage,undefined);
+    assert.equal(r.outcome,'invalid_stream');
+  }
+  const http=await run(JSON.stringify({error:{code}}),{status:429});
+  assert.equal(http.outcome,'rate_limited');
+  assert.equal(http.provider_failure.code,code);
+});
+
+test('only the normalized record reaches the Rust plan verifier',async t=>{
+  const {default:child}=await import('node:child_process');
+  const original=child.spawnSync;
+  const seen=[];
+  const stub=t.mock.method(child,'spawnSync',(file,args,options)=>{
+    seen.push({args,record:JSON.parse(options.input.toString())});
+    return original(file,args,options);
+  });
+  syncBuiltinESMExports();
+  try {
+    const a=structuredClone(frames);
+    for (const event of a) if ('output_index' in event) event.output_index=1;
+    const item={type:'reasoning',id:'opaque',summary:[],encrypted_content:'private_detail'};
+    a.at(-1).response.output.unshift(item);
+    a.splice(2,0,{type:'response.output_item.added',output_index:0,item},
+      {type:'response.output_item.done',output_index:0,item});
+    assert.equal((await run(render(a))).outcome,'matched');
+    assert.equal(seen.length,1);
+    assert.deepEqual(seen[0].args,['--sdk-answer']);
+    assert.doesNotMatch(JSON.stringify(seen),/data:|response\.created|private_detail|disposable-access/);
+    assert.equal(seen[0].record.text,'5');
+    a[3].item={...item,summary:[{text:'private_detail'}]};
+    assert.equal((await run(render(a))).outcome,'invalid_stream');
+    assert.equal(seen.length,1);
+  } finally {
+    stub.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
+
 test('bad ID and network loss cannot trigger another attempt',async()=>{
   let calls=0;
   const send=provider('plan',async()=>{calls++;throw Error('private_detail');});
@@ -308,7 +409,17 @@ test('SDK policy binds the closed ninth receipt and permits one separately revie
   await assert.rejects(recoveryCheck(failed,pass,reject),/closed_sdk_limit_required/);
   const code='subscription_sharing_usage_limit_exceeded';
   const wire=render([...prefix,{type:'error',code,message:'private_detail'}]);
-  const limit=await sdkCheck(limited,pass,operation(limited,wire));
+  // Reconstruct the old sealed rejection, including its independent decoder
+  // diagnostic. The current SDK path must never synthesize a past parser stage.
+  const historical=operation(limited,wire);
+  const {verifyBody}=await at('qualification-http.mjs');
+  const limit=await sdkCheck(limited,pass,{...historical,send:async (...args)=>{
+    const reply=await historical.send(...args);
+    assert.equal(reply.provider_failure.code,code);
+    assert.equal(reply.usage,undefined);
+    assert.equal(reply.decoder_diagnostic,undefined);
+    return {...reply,...verifyBody(Buffer.from(wire),'plan')};
+  }});
   assert.equal(limit.state,'closed');
   assert.equal(limit.usage_state,'paused');
   assert.equal(limit.pause_reason,'usage_limit');
