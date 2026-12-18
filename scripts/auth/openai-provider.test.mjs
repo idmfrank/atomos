@@ -157,6 +157,62 @@ test('SDK plan accepts inert text-part metadata rejected by the replay grammar',
     ...frames.slice(5)]))).outcome,'invalid_stream');
 });
 
+test('SDK receives validated keepalives across the response but no opaque extensions',async t=>{
+  const {ResponseStream}=await import('openai/lib/responses/ResponseStream');
+  const original=ResponseStream.prototype.finalResponse;
+  const seen=[];
+  t.mock.method(ResponseStream.prototype,'finalResponse',function() {
+    this.on('event',e=>seen.push(e.type));
+    return original.call(this);
+  });
+  const beat={type:'keepalive',response_id:'resp_test'};
+  const notice={type:'response.fixture.notice',metadata:null};
+  const data=render([frames[0],beat,...frames.slice(1,4),beat,frames[4],notice,...frames.slice(5,8),beat,frames[8]]);
+  const ok=await run(data);
+  assert.equal(ok.outcome,'matched');
+  assert.equal(ok.supplemental_events,4);
+  assert.equal(seen.filter(k=>k==='keepalive').length,3);
+  assert.equal(seen.includes(notice.type),false);
+  assert.deepEqual(ok.usage,{input:35,output:12,cached:10,reasoning:4});
+  assert.equal(ok.response_id_sha256,hash('resp_test'));
+  assert.equal((await run(data.replace('"delta":"5"','"delta":"4"'))).sdk_diagnostic,'text_conflict');
+  assert.equal((await run(data.replace('"total_tokens":47','"total_tokens":48'))).outcome,'invalid_stream');
+});
+
+test('metadata rejections distinguish five causes and never release provider details',async()=>{
+  const note={type:'response.fixture.notice'};
+  const beat={type:'keepalive'};
+  const {safeDiagnostic}=await import('./provider-failure.mjs');
+  assert.equal(safeDiagnostic('metadata'),'metadata');
+  assert.equal(safeDiagnostic('metadata_private_detail'),null);
+  for (const [code,pos,events] of [
+    ['metadata_position',2,[note]],['metadata_position',8,[note]],
+    ['metadata_count',5,[beat,note,beat,note,beat]],
+    ['metadata_type',5,[{type:'private_detail'}]],
+    ['metadata_restricted',5,[{type:'response.function_call_arguments.delta'}]],
+    ['metadata_restricted',2,[{type:'response.steer.accepted'}]],
+    ['metadata_fields',5,[{...note,metadata:{text:'private_detail'}}]],
+    ['metadata_fields',2,[{...beat,extra:'private_detail'}]],
+    ['metadata_fields',5,[{...beat,obfuscation:'x'.repeat(257)}]],
+    ['metadata_fields',5,[{...beat,delta:'5'}]],
+    ['identity',2,[{...beat,response_id:'private_detail'}]],
+    ['identity',5,[{...beat,item_id:'private_detail'}]],
+    ['policy',2,[{...beat,tools:[]}]],['policy',5,[{...beat,usage:{}}]],
+    ['completion',0,[beat]],['completion',frames.length,[beat]]
+  ]) {
+    const r=await run(render([...frames.slice(0,pos),...events,...frames.slice(pos)]));
+    assert.equal(r.sdk_diagnostic,code);
+    assert.equal(safeDiagnostic(code),code);
+    assert.equal(r.outcome,'invalid_stream');
+    assert.equal(r.usage,undefined);
+    assert.equal(r.response_id_sha256,undefined);
+    assert.equal(r.supplemental_events,undefined);
+  }
+  const rejected=await run(render([...frames.slice(0,5),note,failure,...frames.slice(5)]));
+  assert.equal(rejected.provider_failure.code,error.code);
+  assert.equal(rejected.sdk_diagnostic,undefined);
+});
+
 test('SDK plan needs one complete text answer and trustworthy usage',async()=>{
   const change=fn=>{const a=structuredClone(frames);fn(a);return render(a);};
   const last=fn=>change(a=>fn(a.at(-1).response));
@@ -270,7 +326,7 @@ test('offline stage codes distinguish wire, policy, completion, text, usage and 
     ['sequence',good.replace('"sequence_number":5','"sequence_number":6')],
     ['identity',good.replace('gpt-6.3-astra','private_detail')],
     ['completion',render(frames.slice(0,-1))],
-    ['metadata',mutate(a=>a.splice(5,0,{type:'response.fixture.notice',text:'private_detail'}))],
+    ['metadata_fields',mutate(a=>a.splice(5,0,{type:'response.fixture.notice',text:'private_detail'}))],
     ['text_conflict',good.replace('"delta":"5"','"delta":"4"')],
     ['policy',mutate(a=>a.at(-1).response.tools=[{}])],
     ['output',mutate(a=>a.at(-1).response.output[0].type='function_call')],
@@ -670,6 +726,22 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
     fs.unlinkSync(path.join(finalChanged,'qualification-native-receipt.json'));
     return approve(r);
   }}),/journal_conflict/);
+  // Exercise the exact legacy shape and the refined code in separate stores.
+  for (const code of ['metadata','metadata_fields']) {
+    const copyDir=path.join(tmp,'receipt-'+code);
+    fs.cpSync(finalDir,copyDir,{recursive:true});
+    const failed=await finalCheck(copyDir,pass,{...recovery,send:async()=>code==='metadata' ?
+      {...invalid,sdk_diagnostic:code} :
+      run(render([...frames.slice(0,5),{type:'keepalive',extra:'private_detail'},...frames.slice(5)]))});
+    assert.equal(failed.sdk_diagnostic,code);
+    assert.equal(failed.state,'closed');
+    assert.equal(failed.usage_status,'unknown');
+    assert.equal(failed.retained_units,1050000);
+    assert.equal(failed.completion_confirmed,false);
+    assert.equal(failed.authorized_requests,0);
+    assert.equal((await finalCheck(copyDir,pass)).sdk_diagnostic,code);
+    await assert.rejects(finalCheck(copyDir,pass,reject),/final_closed_check_status/);
+  }
   const finalReceipt=await finalCheck(finalDir,pass,{...recovery,confirm:r=>{
     assert.deepEqual(r.proposal,offline.preview.proposal);
     assert.deepEqual(r.limits,offline.preview.limits);

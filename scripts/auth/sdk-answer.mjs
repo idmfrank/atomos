@@ -42,16 +42,22 @@ function frames(bytes) {
   return entries;
 }
 
-// Only inert, correlated metadata inside the text part is optional. A new
-// event cannot carry output, tools, usage, failure or a second identity.
-function metadata(e) {
-  check(e.type==='keepalive' || /^response\.[a-z0-9_.-]{1,96}$/.test(e.type),'metadata');
-  check(!/(error|fail|cancel|incomplete|refus|tool|call|function|mcp|shell|search|computer|interpreter|argument|complet|usage|delta|done|reasoning)/.test(e.type),'metadata');
+// The pinned SDK understands keepalives anywhere between creation and
+// completion. Unknown extensions may only be inert notices inside text.
+const noticeKeys=new Set(['type','sequence_number','item_id','response_id','content_index','output_index']);
+const restricted=/(error|fail|cancel|incomplete|refus|tool|call|function|mcp|shell|search|computer|interpreter|argument|complet|usage|delta|done|reasoning|steer|compaction|audio|image_generation)/;
+function checkNotice(e,inside,count) {
+  check(count<=4,'metadata_count');
+  if (e.type!=='keepalive') {
+    check(/^response\.[a-z0-9_.-]{1,96}$/.test(e.type),'metadata_type');
+    check(!restricted.test(e.type),'metadata_restricted');
+    check(inside,'metadata_position');
+  }
   for (const [key,v] of Object.entries(e)) {
-    if (['type','sequence_number','item_id','response_id','content_index','output_index'].includes(key)) continue;
+    if (noticeKeys.has(key)) continue;
     if (key==='obfuscation' && typeof v==='string' && v.length<=256) continue;
     if (key==='annotation_index' && Number.isSafeInteger(v) && v>=0) continue;
-    check(['annotation','metadata'].includes(key) && v===null,'metadata');
+    check((key==='annotation' || key==='metadata') && v===null,'metadata_fields');
   }
 }
 
@@ -146,18 +152,17 @@ export function auditPlan(bytes,model) {
       check(e.response===undefined && (e.item_id===undefined || e.item_id===msg.id) &&
         (e.output_index===undefined || e.output_index===index) &&
         (e.content_index===undefined || e.content_index===0),'identity');
-      if (e!==begin && e!==end && e!==part) {
-        const inside=e.sequence_number>begin.sequence_number && e.sequence_number<end.sequence_number;
-        if (kind!=='response.output_text.delta') {
-          // The SDK rejects unknown events. Exclude only bounded inert notices.
-          check(inside && ++notes<=4,'metadata');
-          metadata(e);
-          continue;
+      const inside=e.sequence_number>begin.sequence_number && e.sequence_number<end.sequence_number;
+      if (e===begin || e===end || e===part || kind==='response.output_text.delta') {
+        check(e.item_id===msg.id && e.output_index===index && e.content_index===0,'identity');
+        if (kind==='response.output_text.delta') {
+          check(inside && typeof e.delta==='string' && e.delta.length,'text_conflict');
+          deltas.push(e.delta);
         }
-        check(inside && typeof e.delta==='string' && e.delta.length,'text_conflict');
-        deltas.push(e.delta);
+      } else {
+        checkNotice(e,inside,++notes);
+        if (kind!=='keepalive') continue;
       }
-      check(e.item_id===msg.id && e.output_index===index && e.content_index===0,'identity');
     }
     blocks.push(block);
   }

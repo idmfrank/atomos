@@ -106,8 +106,20 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 
 #### Scenario: A harmless notice appears inside a text part
 
-- **WHEN** the SDK delivers a bounded inert notice among consistent text events
+- **WHEN** the adapter filters a bounded inert extension among consistent text events
 - **THEN** the plan adapter can verify the normalized final answer and counts without replaying the stream through the legacy decoder
+
+#### Scenario: A validated keepalive arrives outside the text part
+
+- **WHEN** a sequenced keepalive with allowed fields arrives between creation and completion
+- **THEN** the SDK receives the keepalive and the adapter counts it against the same four-notice bound as filtered extensions
+- **AND** it cannot supply answer text, usage, a new identity or tool authority
+
+#### Scenario: A metadata check rejects a notice
+
+- **WHEN** an inadmissible notice fails the position, count, name format, restricted category or field check
+- **THEN** the receipt can distinguish the failed check using a fixed code without copying the event name, payload or provider identifiers
+- **AND** an older generic metadata receipt stays closed with its original code and reservation
 
 #### Scenario: A final snapshot masks missing evidence
 

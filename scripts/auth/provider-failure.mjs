@@ -15,7 +15,9 @@ const params = new Set(['model','input','reasoning','reasoning.effort','stream',
 
 // Never project an exception's message, name, stack or provider-supplied code.
 const diagnostics=new Set(['framing','event_json','trailing_data','stream_limit','sequence',
-  'identity','metadata','completion','policy','output','text_conflict','usage','sdk_stream',
+  // Preserve 'metadata' verbatim on previously sealed receipts.
+  'metadata','metadata_position','metadata_count','metadata_type','metadata_restricted','metadata_fields',
+  'identity','completion','policy','output','text_conflict','usage','sdk_stream',
   'verifier_rejected','verifier_unavailable','verifier_output','adapter','body']);
 export const safeDiagnostic = code => diagnostics.has(code) ? code : null;
 export class AnswerError extends Error {
