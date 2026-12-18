@@ -39,7 +39,7 @@ pub(super) fn enable(db: &mut Connection, root: &Path) -> Result<Value> {
         tx.pragma_update(None, "user_version", v + 2)?;
         commit(tx)?;
     }
-    check(matches!(version(db)?, 5 | 6))?;
+    check(matches!(version(db)?, 5..=8))?;
     Ok(json!({"state":"execution_enabled","network":false}))
 }
 
@@ -74,7 +74,7 @@ struct Task {
     consumed: bool,
 }
 
-fn now() -> Result<i64> {
+pub(super) fn now() -> Result<i64> {
     Ok(SystemTime::now()
         .duration_since(UNIX_EPOCH)?
         .as_secs()
@@ -105,7 +105,7 @@ fn load(db: &Connection, id: &str, k: &str) -> Result<Option<Task>> {
 
 // Include the current local policy, owner, root and verified repository pin.
 // The digest detects drift. Only the trusted OS owner submits assignments.
-fn authority(db: &Connection, id: &str, k: &str, job: &Job) -> Result<String> {
+pub(super) fn authority(db: &Connection, id: &str, k: &str, job: &Job) -> Result<String> {
     let scope: (String, i64, i64, String) = db.query_row(
         "SELECT root,owner,policy,binding FROM catalog,project WHERE project.id=?",
         [id],
@@ -161,7 +161,7 @@ fn status(db: &Connection, id: &str, k: &str) -> Result<Value> {
     Ok(result)
 }
 
-fn record(tx: Transaction, id: &str, k: &str, state: &str) -> Result<()> {
+pub(super) fn record(tx: Transaction, id: &str, k: &str, state: &str) -> Result<()> {
     check(
         tx.execute(
             "UPDATE assignment SET state=? WHERE project=? AND token=?",
@@ -177,6 +177,9 @@ fn record(tx: Transaction, id: &str, k: &str, state: &str) -> Result<()> {
         "INSERT INTO assignment_event SELECT ?,max(position),?,? FROM history WHERE project=?",
         params![id, k, state, id],
     )?;
+    if k.starts_with("schedule-") {
+        super::schedule::transition(&tx, id, k, state)?;
+    }
     commit(tx)
 }
 
@@ -196,8 +199,31 @@ pub(super) fn annotate(db: &Connection, id: &str, n: i64, e: &mut Value) -> Resu
     } else {
         "instance"
     });
+    if let Some(token) = task.strip_prefix("schedule-") {
+        key(token)?;
+        if state == "queued" {
+            e["actor"] = json!("instance");
+        }
+        let (generation, position): (i64, i64) = db.query_row(
+            "SELECT generation,position FROM occurrence WHERE project=? AND task=?",
+            params![id, task],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        e["generation"] = json!(generation);
+        e["occurrence"] = json!(position);
+    }
     e["state"] = json!(state);
     Ok(())
+}
+
+pub(super) fn room(db: &Connection) -> Result<bool> {
+    let (total, active): (i64, i64) = db.query_row(
+        "SELECT count(*),count(*) FILTER
+        (WHERE state IN ('queued','running','waiting_approval','approved')) FROM assignment",
+        [],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    Ok(total < 128 && active < 16)
 }
 
 fn submit(db: &mut Connection, root: &Path, id: &str, k: &str, job: Job) -> Result<Value> {
@@ -205,13 +231,7 @@ fn submit(db: &mut Connection, root: &Path, id: &str, k: &str, job: Job) -> Resu
         check(t.job == job)?;
         return status(db, id, k);
     }
-    let (total, active): (i64, i64) = db.query_row(
-        "SELECT count(*),count(*) FILTER
-        (WHERE state IN ('queued','running','waiting_approval','approved')) FROM assignment",
-        [],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
-    if total >= 128 || active >= 16 {
+    if !room(db)? {
         return Ok(json!({"state":"capacity"}));
     }
     let proof = match &job {
@@ -268,8 +288,13 @@ pub(super) fn apply(
     k: &str,
     action: Action,
 ) -> Result<Value> {
-    check(matches!(version(db)?, 5 | 6))?;
-    key(k)?;
+    check(matches!(version(db)?, 5..=8))?;
+    if let Some(token) = k.strip_prefix("schedule-") {
+        check(!matches!(action, Action::Submit { .. }))?;
+        key(token)?;
+    } else {
+        key(k)?;
+    }
     key(id)?;
     // The same owner can stop queued work even if a checkout goes missing.
     if !matches!(action, Action::Cancel {} | Action::Revoke {}) {
@@ -355,7 +380,11 @@ fn local(db: &mut Connection, root: &Path, id: &str, t: &Task) -> Result<(&'stat
 }
 
 pub(super) fn step(db: &mut Connection, root: &Path) -> Result<bool> {
-    check(matches!(version(db)?, 5 | 6))?;
+    check(matches!(version(db)?, 5..=8))?;
+    let scheduling = super::schedule::enabled(db)?;
+    if scheduling && super::schedule::tick(db, root)? {
+        return Ok(true);
+    }
     let ready = db
         .query_row(
             "SELECT project,token FROM assignment
@@ -392,6 +421,14 @@ pub(super) fn step(db: &mut Connection, root: &Path) -> Result<bool> {
             )?;
             record(tx, &id, &k, "completed")?;
         }
+        return Ok(true);
+    }
+    if k.starts_with("schedule-")
+        && (!scheduling
+            || t.job != (Job::CheckCatalog {})
+            || !super::schedule::dispatchable(db, &id, &k, &t.state)?)
+    {
+        record(db.transaction()?, &id, &k, "interrupted")?;
         return Ok(true);
     }
     if covered(db, &id, &k, &t).is_err() {

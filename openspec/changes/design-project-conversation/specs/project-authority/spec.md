@@ -81,3 +81,27 @@ The project worker SHALL preserve the exact owner assignment, recheck authority 
 #### Scenario: Confirmation is lost
 - **WHEN** the worker restarts after publication or another worker competes for an approved notification
 - **THEN** the original files are reconciled without replacement and a one-use decision cannot produce duplicate receipts
+
+### Requirement: Finite project catalog checks
+
+The project worker SHALL admit a finite catalog check only under its saved project authority and original start window. It SHALL share assignment capacity, retain one task per occurrence and stop uncertain work for review.
+
+#### Scenario: Duplicate wake after admission
+
+- **WHEN** another worker observes the same project, generation and position after admission
+- **THEN** it uses the existing task without creating a second occurrence
+
+#### Scenario: Missed or invalid start
+
+- **WHEN** a window has elapsed or the worker detects a backward clock change or stale authority before dispatch
+- **THEN** it stops the affected series for review without dispatching a backlog
+
+#### Scenario: Cancellation before dispatch
+
+- **WHEN** the owner cancels an active generation with a queued check
+- **THEN** it cancels the pending check and future starts together and retains completed evidence
+
+#### Scenario: Interrupted receipt
+
+- **WHEN** a worker restarts with a running check and no saved terminal receipt
+- **THEN** it preserves the interruption without repeating the check and can continue independent assignments

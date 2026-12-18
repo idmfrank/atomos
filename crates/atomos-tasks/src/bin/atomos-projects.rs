@@ -31,6 +31,9 @@ mod input;
 mod replay;
 #[path = "atomos-projects/repository.rs"]
 mod repository;
+#[cfg(feature = "project-execution")]
+#[path = "atomos-projects/schedule.rs"]
+mod schedule;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const DB: &str = "projects.db";
@@ -76,6 +79,16 @@ enum Request {
     EnableHistory,
     #[cfg(feature = "project-execution")]
     EnableExecution {},
+    #[cfg(feature = "project-execution")]
+    EnableSchedules {},
+    #[cfg(feature = "project-execution")]
+    Schedule {
+        id: String,
+        action: schedule::Action,
+    },
+    #[cfg(feature = "project-execution")]
+    #[serde(skip)]
+    Supervised,
     #[cfg(feature = "project-execution")]
     Assignment {
         id: String,
@@ -360,6 +373,12 @@ fn create(db: &mut Connection, root: &Path, request: &Request) -> Result<Value> 
 }
 
 fn run() -> Result<(Value, usize)> {
+    #[cfg(feature = "project-execution")]
+    if env::args_os().len() == 2
+        && env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--supervise"))
+    {
+        return supervise();
+    }
     check(env::args_os().len() == 1)?;
     let bytes = input::read_frame(history::FRAME)?;
     let request: Request = serde_json::from_slice(&bytes)?;
@@ -384,7 +403,11 @@ fn run() -> Result<(Value, usize)> {
         return Ok((json!({"steps":steps,"limit_reached":steps==32}), 8192));
     }
     #[cfg(feature = "project-execution")]
-    let conversation = conversation || matches!(request, Request::Assignment { .. });
+    let conversation = conversation
+        || matches!(
+            request,
+            Request::Assignment { .. } | Request::Schedule { .. }
+        );
     locked(request, conversation)
 }
 
@@ -429,6 +452,18 @@ fn locked(request: Request, conversation: bool) -> Result<(Value, usize)> {
             check(enabled)?;
             open(&db, &id)?;
             changes::apply(&mut db, &root, &id, &change, action)
+        }
+        #[cfg(feature = "project-execution")]
+        Request::EnableSchedules {} => {
+            check(enabled)?;
+            schedule::enable(&mut db, &root)
+        }
+        #[cfg(feature = "project-execution")]
+        Request::Schedule { id, action } => schedule::apply(&mut db, &root, &id, action),
+        #[cfg(feature = "project-execution")]
+        Request::Supervised => {
+            check(schedule::enabled(&db)?)?;
+            Ok(json!(execution::step(&mut db, &root)?))
         }
         #[cfg(feature = "project-execution")]
         Request::EnableExecution {} => {
@@ -497,6 +532,31 @@ fn locked(request: Request, conversation: bool) -> Result<(Value, usize)> {
             8192
         },
     ))
+}
+
+// Started and restarted by an independent supervisor. No listening socket
+// or lock across sleeps. Only the explicitly upgraded catalog is eligible.
+#[cfg(feature = "project-execution")]
+fn supervise() -> Result<(Value, usize)> {
+    use std::sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    };
+    let stop = Arc::new(AtomicBool::new(false));
+    for signal in [signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT] {
+        signal_hook::flag::register(signal, Arc::clone(&stop))?;
+    }
+    while !stop.load(Ordering::Relaxed) {
+        for _ in 0..32 {
+            if stop.load(Ordering::Relaxed) || locked(Request::Supervised, true)?.0 == false {
+                break;
+            }
+        }
+        if !stop.load(Ordering::Relaxed) {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+    }
+    Ok((json!({"state":"stopped"}), 8192))
 }
 
 fn main() {

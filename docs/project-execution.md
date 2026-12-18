@@ -29,7 +29,7 @@ Use the [execution build](resource-budget.md#project-execution-checks) and the [
 
 A `queued` reply means the assignment is durable. The submitting process can exit. For an independent host job submit another assignment with a fresh key and `"job":{"operation":"check_catalog"}`. This job checks the free-space reserve, both SQLite databases and foreign key integrity. It returns only a bounded outcome.
 
-Run `{"op":"work"}` from the same catalog in a separate trusted process. It takes ready work across projects, releases the catalog lock between steps and exits when idle or after 32 steps. A wait does not occupy the worker. Inspect `limit_reached` before another invocation. The command does not start itself on submission, schedule work, register a daemon or change the installed service.
+Run `{"op":"work"}` from the same catalog in a separate trusted process. It takes ready work across projects, releases the catalog lock between steps and exits when idle or after 32 steps. A wait does not occupy the worker. Inspect `limit_reached` before another invocation. Submission starts no worker. In a catalog upgraded for [project schedules](project-schedules.md), this command also admits due checks. The optional foreground supervisor repeats the same worker steps without registering a daemon or changing the installed service.
 
 ## Inspect or stop work
 
@@ -46,7 +46,7 @@ Set `simulate_notice` to true on a new publication **only for a synthetic test**
 
 Use `{"kind":"decide","request":"REQUEST_FROM_STATUS","allow":false}` to deny. For an expressly authorized simulation use true. The next worker invocation rechecks current authority, expiry, the source revision, Git base and files. One transaction consumes the permission, inserts a simulated receipt and records completion. A lost acknowledgement cannot duplicate it. No network adapter exists. Real remote effects would require separate pre-dispatch journaling and reconciliation.
 
-Denial, expiry, cancellation, changed authority and revocation stop the outside step. Local evidence remains visible. The test uses the trusted host clock and a 15-minute deadline. It does not qualify clock rollback, live approval delivery, scheduling or reboot recovery.
+Denial, expiry, cancellation, changed authority and revocation stop the outside step. Local evidence remains visible. The test uses the trusted host clock and a 15-minute deadline. The notification fixture does not qualify clock rollback, live approval delivery or reboot recovery. Only the catalog check supports scheduling.
 
 ## Recovery
 

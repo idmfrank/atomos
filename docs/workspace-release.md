@@ -44,6 +44,8 @@ A reconnect, refresh, repeated proposal or duplicate occurrence reuses the pendi
 
 These are proposed reasons for a wait or interruption. They do not add states to the current task database. Preserve the existing finite schedule's missed-window behavior. A new scheduler must specify catch-up policy explicitly and default to no catch-up.
 
+The [disposable project scheduler](project-schedules.md) covers a finite catalog check, two due windows, worker restart and a blocked independent assignment. A transient user service demonstrates independence from the submitting process. It provides no evidence of last-session persistence, a connected browser, boot or a production rollback. Verify those boundaries independently.
+
 ## Release checks
 
 Use disposable projects and synthetic identities first. Each row supplements the [existing gates](mvp-contract.md#acceptance-gates). Keep exact evidence, including counts of prompts, accepted tasks, effects, duplicates and refusals, privately against the reviewed release. A design review, successful prototype or validated document cannot pass an operational gate.

@@ -39,11 +39,11 @@ PRAGMA main.user_version=1;";
 pub(super) fn attach(db: &mut Connection, root: &Path, enable: bool) -> Result<bool> {
     let version: i64 = db.query_row("PRAGMA main.user_version", [], |r| r.get(0))?;
     // Schema 3 adds change review to history, 4 includes replay too.
-    check((0..=6).contains(&version))?;
+    check((0..=8).contains(&version))?;
     if version >= 5 {
         check(cfg!(feature = "project-execution"))?;
     }
-    if matches!(version, 2 | 4 | 6) {
+    if matches!(version, 2 | 4 | 6 | 8) {
         check(cfg!(feature = "provider-replay"))?;
     }
     if version >= 3 {
@@ -376,6 +376,8 @@ fn page(db: &Connection, id: &str, head: i64, action: Action) -> Result<Value> {
             | "change_published" => {
                 super::changes::annotate(db, id, pos, &mut event)?;
             }
+            #[cfg(feature = "project-execution")]
+            "schedule" => super::schedule::annotate(db, id, pos, &mut event)?,
             #[cfg(feature = "project-execution")]
             "assignment" => super::execution::annotate(db, id, pos, &mut event)?,
             _ => return Err("invalid event".into()),
