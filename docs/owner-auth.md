@@ -10,7 +10,17 @@ Only the standalone inference review needs the [OpenAI Node SDK](inference-archi
 
 Run from a clean environment without `OPENAI_*` overrides. The SDK receives the current plan grant only through the owner approval path. Model discovery, local status and receipt recovery work without the SDK. Switching clients cannot reopen a consumed decision or recover an error absent from an earlier receipt. Installation alone never authorizes a request.
 
-The [SDK plan reader](inference-architecture.md#openai-sdk-adapter) needs the matching `sdk-answer.mjs` and release verifier with `--sdk-answer` support. The release does not add a new review command. A closed recovery decision stays closed. Inspect its saved result using `recovery-status` only. Existing decoder diagnostics describe the original attempt and cannot identify an unrecorded event.
+The [SDK plan reader](inference-architecture.md#openai-sdk-adapter) needs the matching `sdk-answer.mjs` and release verifier with `--sdk-answer` support. A closed recovery decision stays closed. Inspect its saved result using `recovery-status` only. Existing decoder diagnostics describe the original attempt and cannot identify an unrecorded event.
+
+## Native answer qualification
+
+Use only the reviewed private build on the original installation. The [native answer policy](inference-architecture.md#native-answer-policy) checks the entire sealed history. The owner enters the vault passphrase and any challenge only in the local terminal. Keep the full output private.
+
+1. **Offline preview.** Run `node qualify-once.mjs native-status ABSOLUTE_PRIVATE_DIR`. Expect `unused`, eleven prior records, 8,403,072 retained planning units and zero authorized requests. Inspect the exact prompt and limits under `preview`. This does not renew authentication, list models, issue a challenge or reserve another attempt. Stop on missing, conflicting, interrupted or closed history. A pending review must expire.
+2. **Check capacity independently.** Confirm the same personal account, a single sending installation, included usage remaining for every applicable plan window and the app, an app limit below 100% and connected-app credit use off. Accept the unresolved holds only if the displayed cumulative limits are appropriate. If uncertain, stay offline.
+3. **Separate owner review.** Only when ready for account traffic, run `node qualify-once.mjs native-review ABSOLUTE_PRIVATE_DIR --check-model-and-renew-if-needed --confirm-included-only`. This may renew the grant and list models. The flags attest to the checks above. They cannot establish capacity or approve inference.
+4. Compare the displayed proposal with the preview. Press Enter alone to decline. Entering the fresh `NATIVE` challenge within two minutes sends one fixed request immediately. There is no per-request output cap. It could consume remaining included usage.
+5. After a lost reply use only `native-status`. A consumed intent permanently closes the decision. Read `completion_confirmed` for the answer and usage, `verified` for additional HTTP correlation and `provider_failure` for a sanitized failure when available. A new limit pauses usage. No result permits another request, project disclosure or background inference.
 
 ## Usage recovery qualification
 

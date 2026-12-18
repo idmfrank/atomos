@@ -124,6 +124,16 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **WHEN** an owner requests the SDK qualification without the complete matching chain of closed receipts
 - **THEN** the utility stops before account discovery or inference and leaves prior decisions intact
 
+#### Scenario: Preview a native answer check after a closed recovery rejection
+
+- **WHEN** the owner inspects the unused native answer decision after the exact authenticated recovery rejection
+- **THEN** the utility displays the fixed proposal and cumulative limits locally without a challenge, grant renewal, model discovery or send authority
+
+#### Scenario: Check one answer using SDK events
+
+- **WHEN** the owner confirms included capacity and separately approves the unchanged native answer proposal
+- **THEN** the utility consumes one new intent before the SDK request and never reopens it after rejection, interruption or a lost reply
+
 #### Scenario: A separate SDK review follows a matching rejection
 
 - **WHEN** the original owner approves one fixed SDK request against unchanged sealed history and cumulative limits
