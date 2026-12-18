@@ -402,6 +402,12 @@ const nativeLimits = Object.freeze({...initialLimits,policy:'personal-plan-nativ
   task:'native_answer',aggregate_calls:12,aggregate_planning_units:9453072});
 const rejectedRecovery = planResult({...invalidReply,decoder_diagnostic:lastDiagnostic});
 
+// One new decision after the earlier native reader's exact undiagnosed
+// rejection. A diagnosed stream, provider failure or missing receipt cannot qualify.
+const finalLimits = Object.freeze({...initialLimits,policy:'personal-plan-final-once-v1',
+  task:'final_response',aggregate_calls:13,aggregate_planning_units:10503072});
+const rejectedNative = planResult(invalidReply);
+
 // Preserve the exact policy objects used in the sealed review hashes.
 const completionPolicies = [
   {prefix:'plan-',limits:planLimits,settle:planResult,
@@ -413,7 +419,9 @@ const completionPolicies = [
   {prefix:'recovery-',limits:recoveryLimits,settle:planResult,
     previous:limitedSdk,missing:'closed_sdk_limit_required'},
   {prefix:'native-',limits:nativeLimits,settle:planResult,
-    previous:rejectedRecovery,missing:'closed_recovery_rejection_required'}
+    previous:rejectedRecovery,missing:'closed_recovery_rejection_required'},
+  {prefix:'final-',limits:finalLimits,settle:planResult,
+    previous:rejectedNative,missing:'closed_native_rejection_required'}
 ];
 const filesFor = policy => keys.map(key=>'qualification-'+policy.prefix+key+'.json');
 const completionFiles = completionPolicies.flatMap(filesFor);
@@ -422,8 +430,8 @@ export const planCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,o
 export const evidenceCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,1);
 export const sdkCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,2);
 export const recoveryCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,3);
-
 export const nativeCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,4);
+export const finalCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,5);
 
 async function checkCompletion(dir,pass,operation,index) {
   const policy=completionPolicies[index];
@@ -464,16 +472,17 @@ async function checkCompletion(dir,pass,operation,index) {
         ...usageState(receipt?.result)};
     }
     const pending=review && Date.now()<review.expires_ms;
+    const previewable=limits===nativeLimits || limits===finalLimits;
     if (!operation) {
       const status={...summary,state:pending?'waiting_expiry':'unused',...usageState(previous)};
       // No grant, challenge, reference or provider traffic for an offline preview.
-      if (limits===nativeLimits && !pending)
+      if (previewable && !pending)
         status.preview={proposal:structuredClone(proposal),limits,reserved_units:reservation};
       return status;
     }
     // No model discovery or token renewal until the owner has independently
     // checked all applicable allowances and disabled paid use.
-    if (limits===recoveryLimits || limits===nativeLimits)
+    if (limits===recoveryLimits || previewable)
       require(operation.includedOnly===true,'included_usage_check_required');
     require(!pending,'review_in_progress');
     if (review) log.expireReview();
