@@ -12,6 +12,19 @@ Run from a clean environment without `OPENAI_*` overrides. The SDK receives the 
 
 The [SDK plan reader](inference-architecture.md#openai-sdk-adapter) needs the matching `sdk-answer.mjs` and release verifier with `--sdk-answer` support. A closed recovery decision stays closed. Inspect its saved result using `recovery-status` only. Existing decoder diagnostics describe the original attempt and cannot identify an unrecorded event.
 
+## Plan response diagnostics
+
+On a closed `invalid_stream` receipt, inspect the saved status only. A recognized `provider_failure` takes precedence. Otherwise the optional `sdk_diagnostic` identifies the check that stopped processing. Keep the receipt private. A code cannot restore an answer, prove provider usage or reopen a decision. A missing code on an older result stays missing.
+
+| Code | What to investigate offline |
+|---|---|
+| `body`, `framing`, `trailing_data`, `event_json`, `stream_limit` | HTTP completeness, event boundaries, duplicate keys, stop marker or local limits |
+| `sequence`, `completion`, `identity` | Ordering, missing or repeated evidence, mismatched response, item or model |
+| `metadata`, `policy`, `output`, `text_conflict` | Unsupported notices, tool signals, output shape or conflicting text |
+| `sdk_stream`, `adapter` | SDK processing or an unexpected local audit error |
+| `usage`, `verifier_rejected` | Usage fields or the reduced record rejected by Rust, including inconsistent totals |
+| `verifier_unavailable`, `verifier_output` | Verifier execution or unreadable proof |
+
 ## Native answer qualification
 
 Use only the reviewed private build on the original installation. The [native answer policy](inference-architecture.md#native-answer-policy) checks the entire sealed history. The owner enters the vault passphrase and any challenge only in the local terminal. Keep the full output private.

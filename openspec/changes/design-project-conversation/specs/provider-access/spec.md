@@ -109,6 +109,17 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **WHEN** the SDK delivers a bounded inert notice among consistent text events
 - **THEN** the plan adapter can verify the normalized final answer and counts without replaying the stream through the legacy decoder
 
+#### Scenario: A final snapshot masks missing evidence
+
+- **WHEN** the SDK can assemble a response despite a missing or repeated output item boundary
+- **THEN** the plan check withholds completion and reported usage without trying another reader
+
+#### Scenario: A stream fails during plan verification
+
+- **WHEN** framing, SDK processing, answer policy or the local verifier rejects a plan stream
+- **THEN** the receipt preserves the first recognized provider failure or a fixed rejection code without exposing payloads, exception details or provider identifiers
+- **AND** recovering an earlier receipt does not invent a code or release the reservation
+
 #### Scenario: The final snapshot contradicts SDK events
 
 - **WHEN** the terminal output conflicts with text, identity, tool restrictions or reported usage

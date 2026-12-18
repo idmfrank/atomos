@@ -78,7 +78,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 24c · SDK response handling.** Exercise the [SDK plan adapter](inference-architecture.md#openai-sdk-adapter) against synthetic streams. Require one normalized answer, matching identity and valid reported usage. Check failures, inert metadata and interruptions without replaying live attempts.
 
-**Next · Review compatibility.** Use the [offline native answer preview](owner-auth.md#native-answer-qualification) before any separate owner decision. Check one fixed answer and reported usage independently of HTTP request correlation. Existing attempts stay consumed. Connect project history to authenticated sessions separately. The release stays on hold until the remaining integrated gates have evidence.
+**Step 24d · Final response and diagnostics.** Use the pinned SDK to assemble the answer. Check contradictory or missing evidence, first failures and [private rejection codes](owner-auth.md#plan-response-diagnostics) with offline fixtures. Confirm that an older closed receipt remains readable and cannot be replayed.
+
+**Next · Review compatibility.** Review the offline evidence before considering any new one-use policy. A closed native decision stays closed. No additional request is authorized. Keep live compatibility, HTTP correlation and project history integration separate. The release stays on hold until the remaining integrated gates have evidence.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

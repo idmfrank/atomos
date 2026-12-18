@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import fs from 'node:fs';
+import {answerCheck} from './provider-failure.mjs';
 import {preview} from './proposal.mjs';
 import {require} from './protocol.mjs';
 
@@ -173,11 +174,14 @@ export async function boundedBody(res) {
 // Keep the legacy proof format but accept only an explicit answer and digest.
 export function verifyAnswer(record) {
   const input=Buffer.from(JSON.stringify(record));
-  if (input.length>32768) return null;
+  answerCheck(input.length<=32768,'stream_limit');
   const run=spawnSync(decoder,['--sdk-answer'],{input,timeout:2000,maxBuffer:256,env:{},
     stdio:['pipe','pipe','ignore'],encoding:'utf8'});
-  if (run.status!==0 || run.error) return null;
-  return answerProof(run.stdout);
+  answerCheck(!run.error && [0,1].includes(run.status),'verifier_unavailable');
+  answerCheck(run.status===0,'verifier_rejected');
+  const proof=answerProof(run.stdout);
+  answerCheck(proof,'verifier_output');
+  return proof;
 }
 
 // Direct readers remain available for standalone reference tests.
