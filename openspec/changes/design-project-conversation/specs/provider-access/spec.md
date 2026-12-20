@@ -115,6 +115,18 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **THEN** the SDK receives the keepalive and the adapter counts it against the same four-notice bound as filtered extensions
 - **AND** it cannot supply answer text, usage, a new identity or tool authority
 
+#### Scenario: Streamed text is assembled by the SDK
+
+- **WHEN** a plan response contains one or more text deltas
+- **THEN** the SDK delta count must agree with the wire count and the last SDK text snapshot must match both the explicit terminal message and SDK final text
+- **AND** a mismatch withholds completion and usage even when the final response alone looks valid
+
+#### Scenario: A keepalive includes extra attributes
+
+- **WHEN** a validated keepalive carries bounded scalar attributes with nonreserved names
+- **THEN** the SDK can consume it without exposing those attributes in the verifier input or receipt
+- **AND** structured attributes, conflicting identities and reserved content fields are rejected with fixed diagnostics
+
 #### Scenario: A metadata check rejects a notice
 
 - **WHEN** an inadmissible notice fails the position, count, name format, restricted category or field check
