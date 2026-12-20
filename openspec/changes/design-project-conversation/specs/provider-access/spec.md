@@ -106,19 +106,19 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 
 #### Scenario: A harmless notice appears inside a text part
 
-- **WHEN** the adapter filters a bounded inert extension among consistent text events
+- **WHEN** the SDK receives a bounded inert extension among consistent text events
 - **THEN** the plan adapter can verify the normalized final answer and counts without replaying the stream through the legacy decoder
 
 #### Scenario: A validated keepalive arrives outside the text part
 
 - **WHEN** a sequenced keepalive with allowed fields arrives between creation and completion
-- **THEN** the SDK receives the keepalive and the adapter counts it against the same four-notice bound as filtered extensions
+- **THEN** the SDK receives the keepalive and the adapter counts it against the same four-notice bound as inert extensions
 - **AND** it cannot supply answer text, usage, a new identity or tool authority
 
-#### Scenario: Streamed text is assembled by the SDK
+#### Scenario: SDK events are consumed from the original stream
 
 - **WHEN** a plan response contains one or more text deltas
-- **THEN** the SDK delta count must agree with the wire count and the last SDK text snapshot must match both the explicit terminal message and SDK final text
+- **THEN** the SDK receives the original stream and its events must agree with the wire, with all text deltas matching the explicit terminal message
 - **AND** a mismatch withholds completion and usage even when the final response alone looks valid
 
 #### Scenario: A keepalive includes extra attributes
@@ -133,7 +133,14 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **THEN** the receipt can distinguish the failed check using a fixed code without copying the event name, payload or provider identifiers
 - **AND** an older generic metadata receipt stays closed with its original code and reservation
 
-#### Scenario: A final snapshot masks missing evidence
+#### Scenario: Optional SDK observation differs from local acceptance
+
+- **WHEN** diagnostic mode observes the expected text in a completed event but local verification rejects the response
+- **THEN** the same request yields a fixed SDK observation and a separate rejection with unconfirmed completion and retained usage
+- **AND** no extra transport call, raw response storage or additional approval is created
+- **AND** a prior receipt without the observation remains readable and unchanged
+
+#### Scenario: A terminal message masks missing evidence
 
 - **WHEN** the SDK can assemble a response despite a missing or repeated output item boundary
 - **THEN** the plan check withholds completion and reported usage without trying another reader
@@ -144,7 +151,7 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **THEN** the receipt preserves the first recognized provider failure or a fixed rejection code without exposing payloads, exception details or provider identifiers
 - **AND** recovering an earlier receipt does not invent a code or release the reservation
 
-#### Scenario: The final snapshot contradicts SDK events
+#### Scenario: The terminal response contradicts SDK events
 
 - **WHEN** the terminal output conflicts with text, identity, tool restrictions or reported usage
 - **THEN** no completion is confirmed and no alternate reader or request is attempted

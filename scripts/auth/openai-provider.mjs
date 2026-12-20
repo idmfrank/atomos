@@ -5,7 +5,7 @@ import {request} from 'node:https';
 import {createHash} from 'node:crypto';
 import {preview} from './proposal.mjs';
 import {require} from './protocol.mjs';
-import {auditPlan,sdkAnswer} from './sdk-answer.mjs';
+import {checkWire,sdkAnswer,observeSDK} from './sdk-answer.mjs';
 import {boundedBody,readResponse,verifyAnswer,verifyBody} from './qualification-http.mjs';
 import {AnswerError,safeFailure} from './provider-failure.mjs';
 
@@ -34,7 +34,7 @@ function eventFailure(event,status) {
     event.response?.incomplete_details ?? event);
 }
 
-export function provider(profile, transport=post) {
+export function provider(profile, transport=post, {diagnostics=false}={}) {
   require(['basic','plan','evidence'].includes(profile),'unknown_profile');
   return async (token,id)=>{
     require(typeof token==='string' && token.length>0 && typeof id==='string' &&
@@ -43,7 +43,8 @@ export function provider(profile, transport=post) {
     const signal=AbortSignal.timeout(proposal.deadline_ms);
     let sent=false, status, data, firstFailure, completed, result={outcome:'transport'};
     const plan=profile==='plan';
-    let evidence, diagnostic;
+    const events=[];
+    let sdkError=false;
     const client=new OpenAI({
       apiKey:token,baseURL:'https://api.openai.com/v1',maxRetries:0,
       timeout:proposal.deadline_ms,logLevel:'off',organization:null,project:null,
@@ -62,20 +63,8 @@ export function provider(profile, transport=post) {
           // Buffer once within the wire limit. Only a complete, admitted stream
           // reaches the SDK. A rejected body can never become a completion.
           result=await readResponse(res,bytes=>{data=bytes;return {outcome:'invalid_stream'};});
-          if (status===200 && data) {
-            if (plan) {
-              try { evidence=auditPlan(data,proposal.body.model); }
-              catch (e) {
-                diagnostic=e instanceof AnswerError ? e.code : 'adapter';
-                throw e;
-              }
-              if (evidence.failure) {
-                firstFailure=eventFailure(evidence.failure,status);
-                throw Error('provider_failure');
-              }
-            }
-            return new Response(plan ? evidence.body : data,{headers:{'content-type':'text/event-stream'}});
-          }
+          if (status===200 && data)
+            return new Response(data,{headers:{'content-type':'text/event-stream'}});
           if (status>=400 && status<=599) {
             const error=await boundedBody(res);
             return new Response(error.data ?? null,{status,headers:{'content-type':'application/json'}});
@@ -87,29 +76,39 @@ export function provider(profile, transport=post) {
     try {
       const body=structuredClone(proposal.body);
       const options={signal,headers:{'X-Client-Request-Id':id}};
-      if (plan) {
-        const stream=client.responses.stream(body,options);
-        const proof=verifyAnswer(await sdkAnswer(stream,()=>evidence));
-        result={...result,...proof};
-      } else {
-        let count=0;
-        for await (const event of await client.responses.create(body,options)) {
-          if (++count>128 || signal.aborted) throw Error('stream_limit');
-          if (['error','response.failed','response.incomplete'].includes(event.type)) {
-            firstFailure=eventFailure(event,status);
-            break;
-          }
-          if (event.type==='response.completed') completed=event.response;
+      // One call for every profile. Let the SDK decode the unmodified SSE.
+      for await (const event of await client.responses.create(body,options)) {
+        if (events.length>=128 || signal.aborted) throw Error('stream_limit');
+        events.push(event);
+        if (['error','response.failed','response.incomplete'].includes(event?.type)) {
+          firstFailure=eventFailure(event,status);
+          break;
         }
+        if (event?.type==='response.completed') completed=event.response;
       }
     } catch (e) {
+      sdkError=true;
       if (e instanceof OpenAI.APIError && status>=400)
         firstFailure=failure('http',status,e.error ?? e);
       else if (e instanceof OpenAI.APIError && status===200 && e.error)
         firstFailure??=failure('error',status,e.error);
-      if (plan && !firstFailure && result.outcome==='invalid_stream')
-        result.sdk_diagnostic=diagnostic ?? (e instanceof AnswerError ? e.code : data ? 'sdk_stream' : 'body');
       completed=undefined;
+    }
+    if (plan && result.outcome==='invalid_stream') {
+      if (diagnostics && data) result.sdk_observation=firstFailure ? 'provider_failure' :
+        sdkError ? 'sdk_error' : observeSDK(events,proposal.expected_text);
+      try {
+        if (!data) throw new AnswerError('body');
+        const failed=checkWire(data,events);
+        if (failed) firstFailure=eventFailure(failed,status);
+        if (!firstFailure) {
+          if (sdkError) throw new AnswerError('sdk_stream');
+          result={...result,...verifyAnswer(sdkAnswer(events,proposal.body.model))};
+        }
+      } catch (e) {
+        if (!firstFailure) result.sdk_diagnostic=sdkError && e.code==='sdk_disagreement'
+          ? 'sdk_stream' : e instanceof AnswerError ? e.code : 'adapter';
+      }
     }
     if (data && !plan) {
       // Legacy basic and observation policies retain their exact replay rules.

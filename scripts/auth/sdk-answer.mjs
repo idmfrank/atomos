@@ -1,17 +1,17 @@
-// The SDK assembles both streamed text and the final response. Audit through EOF:
-// the SDK may stop at [DONE], normalize fields or discard duplicate JSON keys.
+// The SDK reads the original stream. Check evidence it may normalize or skip
+// (duplicate keys, named event mismatches and data after [DONE]) before settlement.
+import {isDeepStrictEqual} from 'node:util';
 import {strictJson} from './strict-json.mjs';
 import {answerCheck as check} from './provider-failure.mjs';
 
 const empty = a => Array.isArray(a) && !a.length;
 
-function frames(bytes) {
+export function checkWire(bytes,events) {
   let wire;
   try {wire=new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/\r\n?/g,'\n');}
   catch {check(false,'framing');}
   check(wire.endsWith('\n\n'),'framing');
-  const entries=[];
-  let ended=false;
+  let count=0, agrees=true, ended=false;
   for (const block of wire.split('\n\n')) {
     if (!block) continue;
     check(Buffer.byteLength(block)<=32768,'stream_limit');
@@ -29,21 +29,20 @@ function frames(bytes) {
       }
     }
     if (!data.length) {check(name===undefined,'framing'); continue;}
-    check(entries.length<128,'stream_limit');
+    check(count<128,'stream_limit');
     const raw=data.join('\n');
     if (raw==='[DONE]') {check(name===undefined,'framing'); ended=true; continue;}
     let event;
     try {event=strictJson(raw);} catch {check(false,'event_json');}
     check(typeof event?.type==='string' && (name===undefined || name===event.type),'framing');
-    entries.push({event,block});
-    // Reject immediately. Later events cannot turn this into a success.
-    if (['error','response.failed','response.incomplete'].includes(event.type)) break;
+    // An explicit failure takes precedence even if the SDK threw on that event.
+    if (['error','response.failed','response.incomplete'].includes(event.type)) return event;
+    if (!isDeepStrictEqual(events[count++],event)) agrees=false;
   }
-  return entries;
+  check(agrees && count===events.length,'sdk_disagreement');
 }
 
-// The pinned SDK understands keepalives anywhere between creation and
-// completion. Unknown extensions may only be inert notices inside text.
+// Supplemental events are never a source of text, usage or tool authority.
 const noticeKeys=new Set(['type','sequence_number','item_id','response_id','content_index','output_index']);
 const restricted=/(error|fail|cancel|incomplete|refus|tool|call|function|mcp|shell|search|computer|interpreter|argument|complet|usage|delta|done|reasoning|steer|compaction|audio|image_generation)/;
 // Keep opaque keepalive attributes out of the answer and receipt. Unknown
@@ -58,12 +57,14 @@ function checkNotice(e,inside,count) {
   for (const [key,v] of Object.entries(e)) {
     if (noticeKeys.has(key)) continue;
     if (key==='annotation_index') check(Number.isSafeInteger(v) && v>=0,'metadata_value');
-    else if (key==='annotation' || key==='metadata') check(v===null,'metadata_payload');
+    else if (key==='annotation' || key==='metadata')
+      check(v===null || (v && typeof v==='object' && !Array.isArray(v) &&
+        Object.keys(v).length===0),'metadata_payload');
     else if (key==='obfuscation') check(typeof v==='string' && v.length<=256,'metadata_value');
     else {
       check(e.type==='keepalive','metadata_extension');
       check(/^[a-z][a-z0-9_]{0,63}$/.test(key) && !restricted.test(key) &&
-        !/(id$|index$|status|model|output|input|token|content|text|role|message|store|response|annotation|constructor|prototype)/.test(key),
+        !/((^|_)(id|index)$|status|model|output|input|token|content|text|role|message|store|response|annotation|constructor|prototype)/.test(key),
         'metadata_payload');
       check(v===null || typeof v==='boolean' || Number.isSafeInteger(v) ||
         (typeof v==='string' && v.length<=256),'metadata_value');
@@ -90,8 +91,7 @@ function opaque(item) {
       (typeof item.encrypted_content==='string' && /^[!-~]{1,16384}$/.test(item.encrypted_content))),'output');
 }
 
-// Check the fixed task's independent evidence. The SDK assembles the response.
-// It can synthesize missing items and overwrite earlier text in its final snapshot.
+// Match the explicit item lifecycle to the SDK terminal response.
 function auditOutput(events,final) {
   check(Array.isArray(final.output) && [1,2].includes(final.output.length),'output');
   const msg=final.output.at(-1), text=message(msg), index=final.output.length-1;
@@ -115,19 +115,33 @@ function auditOutput(events,final) {
   return {msg,index,text,items};
 }
 
-export function auditPlan(bytes,model) {
-  const entries=frames(bytes);
-  const events=entries.map(({event})=>event);
+// Diagnostic only. Never store event fields, exception strings or answer text.
+// This classifies what the SDK emitted, independently of the verification verdict.
+export function observeSDK(events,expected) {
+  const terminals=events.filter(e=>e?.type==='response.completed');
+  if (!terminals.length) return 'no_completion';
+  if (terminals.length!==1) return 'multiple_completions';
+  const r=terminals[0].response;
+  const msg=Array.isArray(r?.output) ? r.output.at(-1) : null;
+  const part=msg?.content;
+  if (r?.status!=='completed' || msg?.type!=='message' || msg.role!=='assistant' ||
+      !Array.isArray(part) || part.length!==1 ||
+      part[0]?.type!=='output_text' || typeof part[0].text!=='string') return 'no_text';
+  return part[0].text===expected ? 'completed_expected' : 'completed_other';
+}
+
+export function sdkAnswer(events,model) {
   const first=events[0], last=events.at(-1);
-  if (['error','response.failed','response.incomplete'].includes(last?.type)) return {failure:last};
   check(first?.type==='response.created' && last?.type==='response.completed' &&
     last.response?.status==='completed','completion');
   check([0,1].includes(first.sequence_number) &&
     events.every((e,i)=>e.sequence_number===first.sequence_number+i),'sequence');
   const created=first.response?.id;
   const {msg,index,text,items}=auditOutput(events,last.response);
-  const omit=new Set();
-  let notes=0, deltaCount=0, deltaBytes=0;
+  const final=last.response;
+  check(Buffer.byteLength(text)<=4096,'stream_limit');
+  const deltas=[];
+  let notes=0, deltaBytes=0;
   const unique=type=>{
     const hits=events.filter(e=>e.type===type);
     check(hits.length===1,'completion');
@@ -168,36 +182,19 @@ export function auditPlan(bytes,model) {
           check(inside && typeof e.delta==='string' && e.delta.length,'text_conflict');
           deltaBytes+=Buffer.byteLength(e.delta);
           check(deltaBytes<=4096,'stream_limit');
-          deltaCount++;
+          deltas.push(e.delta);
         }
-      } else {
-        checkNotice(e,inside,++notes);
-        if (kind!=='keepalive') omit.add(e);
-      }
+      } else checkNotice(e,inside,++notes);
     }
   }
-  check(deltaCount && text,'text_conflict');
-  check(Buffer.byteLength(text)<=4096,'stream_limit');
-  // Preserve the original wire unless the pinned SDK cannot consume a notice.
-  const body=omit.size ? entries.filter(x=>!omit.has(x.event)).map(x=>x.block).join('\n\n')+'\n\n' : bytes;
-  return {body,created,itemId:msg.id,text,deltaCount,notes};
-}
-
-// Capture the SDK's delta snapshot before a terminal event can overwrite it.
-export async function sdkAnswer(stream,getEvidence) {
-  let streamed, count=0;
-  stream.on('response.output_text.delta',event=>{ streamed=event.snapshot; count++; });
-  const final=await stream.finalResponse();
-  const evidence=getEvidence();
-  const msg=final.output?.at(-1), text=message(msg);
-  check(final.status==='completed' && final.output_text===text && text===evidence.text &&
-    streamed===text && count===evidence.deltaCount,'text_conflict');
+  const streamed=deltas.join('');
+  check(streamed && streamed===text,'text_conflict');
   const u=final.usage, input=u?.input_tokens_details, output=u?.output_tokens_details;
   check([u?.input_tokens,u?.output_tokens,u?.total_tokens,input?.cached_tokens,output?.reasoning_tokens]
     .every(Number.isSafeInteger) && (input.cache_write_tokens===undefined || input.cache_write_tokens===0),'usage');
-  return {created_id:evidence.created,response_id:final.id,model:final.model,status:final.status,
-    item_id:evidence.itemId,message_id:msg.id,role:msg.role,kind:msg.content[0].type,text,
-    streamed_text:streamed,supplemental_events:evidence.notes,usage:{
+  return {created_id:created,response_id:final.id,model:final.model,status:final.status,
+    item_id:items.at(-2).item.id,message_id:msg.id,role:msg.role,kind:msg.content[0].type,text,
+    streamed_text:streamed,supplemental_events:notes,usage:{
       input_tokens:u.input_tokens,output_tokens:u.output_tokens,total_tokens:u.total_tokens,
       input_tokens_details:{cached_tokens:input.cached_tokens},
       output_tokens_details:{reasoning_tokens:output.reasoning_tokens}}};

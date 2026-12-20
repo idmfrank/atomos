@@ -39,7 +39,7 @@ const error={code:'subscription_sharing_unsupported_capability',param:'reasoning
 const failure={type:'response.failed',response:{...frames[0].response,status:'failed',error}};
 const hash=v=>createHash('sha256').update(v).digest('hex');
 
-async function run(body,{status=200,headers={},complete=true,trailers=[],profile='plan'}={}) {
+async function run(body,{status=200,headers={},complete=true,trailers=[],profile='plan',diagnostics=false}={}) {
   let calls=0,request;
   const send=provider(profile,async (url,options)=>{
     calls++;
@@ -49,7 +49,7 @@ async function run(body,{status=200,headers={},complete=true,trailers=[],profile
         const bytes=Buffer.from(body);
         for(let i=0;i<bytes.length;i+=41)yield bytes.subarray(i,i+41);
       }};
-  });
+  },{diagnostics});
   const result=await send(token,id);
   assert.equal(calls,1);
   assert.equal(request.url,preview().proposal.destination);
@@ -157,13 +157,15 @@ test('SDK plan accepts inert text-part metadata rejected by the replay grammar',
     ...frames.slice(5)]))).outcome,'invalid_stream');
 });
 
-test('SDK receives validated keepalives across the response but no opaque extensions',async t=>{
-  const {ResponseStream}=await import('openai/lib/responses/ResponseStream');
-  const original=ResponseStream.prototype.finalResponse;
+test('SDK reads every original event including keepalives and opaque notices',async t=>{
+  const {Responses}=await import('openai/resources/responses/responses');
+  const original=Responses.prototype.create;
   const seen=[];
-  t.mock.method(ResponseStream.prototype,'finalResponse',function() {
-    this.on('event',e=>seen.push(e.type));
-    return original.call(this);
+  t.mock.method(Responses.prototype,'create',async function(...args) {
+    const source=await original.apply(this,args);
+    return (async function*(){
+      for await (const event of source) {seen.push(event.type);yield event;}
+    })();
   });
   const beat={type:'keepalive',response_id:'resp_test'};
   const notice={type:'response.fixture.notice',metadata:null};
@@ -172,7 +174,7 @@ test('SDK receives validated keepalives across the response but no opaque extens
   assert.equal(ok.outcome,'matched');
   assert.equal(ok.supplemental_events,4);
   assert.equal(seen.filter(k=>k==='keepalive').length,3);
-  assert.equal(seen.includes(notice.type),false);
+  assert.equal(seen.includes(notice.type),true);
   assert.deepEqual(ok.usage,{input:35,output:12,cached:10,reasoning:4});
   assert.equal(ok.response_id_sha256,hash('resp_test'));
   assert.equal((await run(data.replace('"delta":"5"','"delta":"4"'))).sdk_diagnostic,'text_conflict');
@@ -189,7 +191,7 @@ test('SDK handles scalar keepalive attributes without disclosing them',async()=>
   }
 });
 
-test('SDK delta snapshot must agree with terminal text even across multiple deltas',async t=>{
+test('SDK deltas must agree with terminal text even across multiple deltas',async()=>{
   const events=structuredClone(frames);
   events[5].text=events[6].part.text=events[7].item.content[0].text=
     events[8].response.output[0].content[0].text='55';
@@ -197,15 +199,44 @@ test('SDK delta snapshot must agree with terminal text even across multiple delt
   assert.equal((await run(render(events))).outcome,'mismatch');
   events[4].delta='4';
   assert.equal((await run(render(events))).sdk_diagnostic,'text_conflict');
-  const {ResponseStream}=await import('openai/lib/responses/ResponseStream');
-  const original=ResponseStream.prototype.on;
-  t.mock.method(ResponseStream.prototype,'on',function(name,fn) {
-    return original.call(this,name,name==='response.output_text.delta' ?
-      event=>fn({...event,snapshot:'private_detail'}) : fn);
-  });
-  const rejected=await run(good);
-  assert.equal(rejected.sdk_diagnostic,'text_conflict');
-  assert.doesNotMatch(JSON.stringify(rejected),/private_detail/);
+});
+
+test('optional SDK observation survives a local rejection without granting verification',async()=>{
+  const sample=e=>render([...frames.slice(0,5),e,...frames.slice(5)]);
+  const active={diagnostics:true};
+  for (const attrs of [{valid:true},{annotation:{}},{metadata:{}}]) {
+    const stream=sample({type:'keepalive',...attrs});
+    assert.equal((await run(stream)).sdk_observation,undefined);
+    const r=await run(stream,active);
+    assert.equal(r.sdk_observation,'completed_expected');
+    assert.equal(r.outcome,'matched');
+  }
+  for (const [data,code] of [
+    [sample({type:'keepalive',metadata:{text:'private_detail'}}),'metadata_payload'],
+    [sample({type:'response.fixture.notice',extra:'private_detail'}),'metadata_extension'],
+    [sample({type:'keepalive',tool:'private_detail'}),'metadata_payload'],
+    [good.replace('"delta":"5"','"delta":"4"'),'text_conflict'],
+    [good+'data: [DONE]\n\ndata: private_detail\n\n','trailing_data'],
+    [good.replace('"total_tokens":47','"total_tokens":48'),'verifier_rejected']
+  ]) {
+    const r=await run(data,active);
+    assert.equal(r.sdk_observation,'completed_expected');
+    assert.equal(r.sdk_diagnostic,code);
+    assert.equal(r.outcome,'invalid_stream');
+    assert.equal(r.usage,undefined);
+    assert.equal(r.response_id_sha256,undefined);
+  }
+  assert.equal((await run(good.replaceAll('"5"','"4"'),active)).sdk_observation,'completed_other');
+  assert.equal((await run(good+good,active)).sdk_observation,'multiple_completions');
+  assert.equal((await run(render(frames.slice(0,-1)),active)).sdk_observation,'no_completion');
+  assert.equal((await run(render([...prefix,failure,...frames.slice(2)]),active)).sdk_observation,'provider_failure');
+  const missing=structuredClone(frames);
+  missing.at(-1).response.output=[];
+  assert.equal((await run(render(missing),active)).sdk_observation,'no_text');
+  assert.equal((await run(good,{...active,complete:false})).sdk_observation,undefined);
+  const {safeObservation}=await import('./provider-failure.mjs');
+  for (const unsafe of ['private_detail','constructor',{},['completed_expected'],null])
+    assert.equal(safeObservation(unsafe),null);
 });
 
 test('metadata rejections distinguish fixed categories and never release provider details',async()=>{
@@ -225,6 +256,8 @@ test('metadata rejections distinguish fixed categories and never release provide
     ['metadata_extension',5,[{...note,extra:'private_detail'}]],
     ['metadata_value',5,[{...beat,obfuscation:'x'.repeat(257)}]],
     ['metadata_value',2,[{...beat,annotation_index:-1}]],
+    ['metadata_payload',2,[{...beat,annotation:{text:'private_detail'}}]],
+    ['metadata_payload',2,[{...beat,metadata:[]}]],
     ['metadata_value',2,[{...beat,extra:{info:'private_detail'}}]],
     ['metadata_value',2,[{...beat,extra:['private_detail']}]],
     ['metadata_value',2,[{...beat,extra:'x'.repeat(257)}]],
@@ -335,21 +368,29 @@ test('a final snapshot cannot replace missing or duplicate item evidence',async(
   assert.equal((await run(named)).outcome,'matched');
 });
 
-test('SDK final response is required and exceptions stay private',async t=>{
-  const {ResponseStream}=await import('openai/lib/responses/ResponseStream');
-  const original=ResponseStream.prototype.finalResponse;
+test('SDK errors and disagreement with the original events cannot release an answer',async t=>{
+  const {Responses}=await import('openai/resources/responses/responses');
+  const original=Responses.prototype.create;
   let calls=0;
-  t.mock.method(ResponseStream.prototype,'finalResponse',async function() {
-    const final=await original.call(this);
+  t.mock.method(Responses.prototype,'create',async function(...args) {
+    const source=await original.apply(this,args);
     calls++;
-    if (calls===1) throw Error('private_detail');
-    if (calls===2) return {...final,output_text:'private_detail'};
-    return final;
+    return (async function*(){
+      for await (const e of source) {
+        if (calls===1) throw Error('private_detail');
+        if (calls===2 && e.type==='response.completed') e.response.output_text='private_detail';
+        if (calls===3 && e.type==='response.output_text.delta') continue;
+        yield e;
+      }
+    })();
   });
-  assert.equal((await run(good)).sdk_diagnostic,'sdk_stream');
-  assert.equal((await run(good)).sdk_diagnostic,'text_conflict');
+  const first=await run(good,{diagnostics:true});
+  assert.equal(first.sdk_observation,'sdk_error');
+  assert.equal(first.sdk_diagnostic,'sdk_stream');
+  assert.equal((await run(good)).sdk_diagnostic,'sdk_disagreement');
+  assert.equal((await run(good)).sdk_diagnostic,'sdk_disagreement');
   assert.equal((await run(good)).outcome,'matched');
-  assert.equal(calls,3);
+  assert.equal(calls,4);
 });
 
 test('offline stage codes distinguish wire, policy, completion, text, usage and verification',async()=>{
@@ -923,6 +964,23 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   }}),/journal_conflict/);
 
   // This synthetic attribute tests compatibility, without inferring the old field.
+  const diagnosticDir=path.join(tmp,'diagnostic-decline');
+  fs.cpSync(closedDir,diagnosticDir,{recursive:true});
+  const badNotice=render([...frames.slice(0,2),{type:'keepalive',metadata:{text:'private_detail'}},...frames.slice(2)]);
+  const rejectedSDK=await snapshotCheck(diagnosticDir,pass,{...recovery,send:()=>
+    run(badNotice,{diagnostics:true})});
+  assert.equal(rejectedSDK.outcome,'invalid_stream');
+  assert.equal(rejectedSDK.sdk_observation,'completed_expected');
+  assert.equal(rejectedSDK.sdk_diagnostic,'metadata_payload');
+  assert.equal(rejectedSDK.usage_status,'unknown');
+  assert.equal(rejectedSDK.retained_units,1050000);
+  assert.equal(rejectedSDK.completion_confirmed,false);
+  assert.equal(rejectedSDK.verified,false);
+  const persisted=await snapshotCheck(diagnosticDir,pass);
+  assert.deepEqual({...persisted,model_listed:true},rejectedSDK);
+  assert.doesNotMatch(JSON.stringify(persisted),/private_detail|disposable-access/);
+  await assert.rejects(snapshotCheck(diagnosticDir,pass,reject),/snapshot_closed_check_status/);
+
   const scalar=render([...frames.slice(0,2),{type:'keepalive',extra:'fixture'},...frames.slice(2)]);
   const accepted=await snapshotCheck(closedDir,pass,{...recovery,confirm:r=>{
     assert.deepEqual(r.proposal,snapshotStatus.preview.proposal);
@@ -933,7 +991,9 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
     assert.ok(fs.existsSync(path.join(closedDir,'qualification-snapshot-intent.json')));
     return {headersDistinct:{},statusCode:200,rawTrailers:[],complete:true,destroy(){},
       async *[Symbol.asyncIterator](){yield Buffer.from(scalar);}};
-  })});
+  },{diagnostics:true})});
+  assert.equal(accepted.sdk_observation,'completed_expected');
+  assert.equal((await snapshotCheck(closedDir,pass)).sdk_observation,'completed_expected');
   assert.equal(accepted.state,'closed');
   assert.equal(accepted.completion_confirmed,true);
   assert.equal(accepted.verified,false);
