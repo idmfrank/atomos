@@ -88,8 +88,8 @@ export function provider(profile, transport=post) {
       const body=structuredClone(proposal.body);
       const options={signal,headers:{'X-Client-Request-Id':id}};
       if (plan) {
-        const final=await client.responses.stream(body,options).finalResponse();
-        const proof=verifyAnswer(sdkAnswer(final,evidence));
+        const stream=client.responses.stream(body,options);
+        const proof=verifyAnswer(await sdkAnswer(stream,()=>evidence));
         result={...result,...proof};
       } else {
         let count=0;

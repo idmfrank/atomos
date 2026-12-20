@@ -179,11 +179,41 @@ test('SDK receives validated keepalives across the response but no opaque extens
   assert.equal((await run(data.replace('"total_tokens":47','"total_tokens":48'))).outcome,'invalid_stream');
 });
 
-test('metadata rejections distinguish five causes and never release provider details',async()=>{
+test('SDK handles scalar keepalive attributes without disclosing them',async()=>{
+  const beat={type:'keepalive',extra:'private_detail',stamp:42,idle:true,tag:null};
+  for (const pos of [1,2,5,8]) {
+    const r=await run(render([...frames.slice(0,pos),beat,...frames.slice(pos)]));
+    assert.equal(r.outcome,'matched');
+    assert.equal(r.supplemental_events,1);
+    assert.doesNotMatch(JSON.stringify(r),/private_detail|extra|stamp/);
+  }
+});
+
+test('SDK delta snapshot must agree with terminal text even across multiple deltas',async t=>{
+  const events=structuredClone(frames);
+  events[5].text=events[6].part.text=events[7].item.content[0].text=
+    events[8].response.output[0].content[0].text='55';
+  events.splice(5,0,frames[4]);
+  assert.equal((await run(render(events))).outcome,'mismatch');
+  events[4].delta='4';
+  assert.equal((await run(render(events))).sdk_diagnostic,'text_conflict');
+  const {ResponseStream}=await import('openai/lib/responses/ResponseStream');
+  const original=ResponseStream.prototype.on;
+  t.mock.method(ResponseStream.prototype,'on',function(name,fn) {
+    return original.call(this,name,name==='response.output_text.delta' ?
+      event=>fn({...event,snapshot:'private_detail'}) : fn);
+  });
+  const rejected=await run(good);
+  assert.equal(rejected.sdk_diagnostic,'text_conflict');
+  assert.doesNotMatch(JSON.stringify(rejected),/private_detail/);
+});
+
+test('metadata rejections distinguish fixed categories and never release provider details',async()=>{
   const note={type:'response.fixture.notice'};
   const beat={type:'keepalive'};
   const {safeDiagnostic}=await import('./provider-failure.mjs');
   assert.equal(safeDiagnostic('metadata'),'metadata');
+  assert.equal(safeDiagnostic('metadata_fields'),'metadata_fields');
   assert.equal(safeDiagnostic('metadata_private_detail'),null);
   for (const [code,pos,events] of [
     ['metadata_position',2,[note]],['metadata_position',8,[note]],
@@ -191,10 +221,15 @@ test('metadata rejections distinguish five causes and never release provider det
     ['metadata_type',5,[{type:'private_detail'}]],
     ['metadata_restricted',5,[{type:'response.function_call_arguments.delta'}]],
     ['metadata_restricted',2,[{type:'response.steer.accepted'}]],
-    ['metadata_fields',5,[{...note,metadata:{text:'private_detail'}}]],
-    ['metadata_fields',2,[{...beat,extra:'private_detail'}]],
-    ['metadata_fields',5,[{...beat,obfuscation:'x'.repeat(257)}]],
-    ['metadata_fields',5,[{...beat,delta:'5'}]],
+    ['metadata_payload',5,[{...note,metadata:{text:'private_detail'}}]],
+    ['metadata_extension',5,[{...note,extra:'private_detail'}]],
+    ['metadata_value',5,[{...beat,obfuscation:'x'.repeat(257)}]],
+    ['metadata_value',2,[{...beat,annotation_index:-1}]],
+    ['metadata_value',2,[{...beat,extra:{info:'private_detail'}}]],
+    ['metadata_value',2,[{...beat,extra:['private_detail']}]],
+    ['metadata_value',2,[{...beat,extra:'x'.repeat(257)}]],
+    ...['delta','output_text','tool','command_index','model','status','constructor','role','token_count']
+      .map(key=>['metadata_payload',5,[{...beat,[key]:'private_detail'}]]),
     ['identity',2,[{...beat,response_id:'private_detail'}]],
     ['identity',5,[{...beat,item_id:'private_detail'}]],
     ['policy',2,[{...beat,tools:[]}]],['policy',5,[{...beat,usage:{}}]],
@@ -323,10 +358,14 @@ test('offline stage codes distinguish wire, policy, completion, text, usage and 
     ['body',''],['framing',good.trimEnd()],['event_json','data: private_detail\n\n'],
     ['trailing_data',good+'data: [DONE]\n\ndata: private_detail\n\n'],
     ['stream_limit','data: '+'x'.repeat(32769)+'\n\n'],
+    ['stream_limit',mutate(a=>{
+      a[4].delta='é'.repeat(2048);
+      a.splice(5,0,frames[4]);
+    })],
     ['sequence',good.replace('"sequence_number":5','"sequence_number":6')],
     ['identity',good.replace('gpt-6.3-astra','private_detail')],
     ['completion',render(frames.slice(0,-1))],
-    ['metadata_fields',mutate(a=>a.splice(5,0,{type:'response.fixture.notice',text:'private_detail'}))],
+    ['metadata_extension',mutate(a=>a.splice(5,0,{type:'response.fixture.notice',text:'private_detail'}))],
     ['text_conflict',good.replace('"delta":"5"','"delta":"4"')],
     ['policy',mutate(a=>a.at(-1).response.tools=[{}])],
     ['output',mutate(a=>a.at(-1).response.output[0].type='function_call')],
@@ -730,9 +769,9 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   for (const code of ['metadata','metadata_fields']) {
     const copyDir=path.join(tmp,'receipt-'+code);
     fs.cpSync(finalDir,copyDir,{recursive:true});
-    const failed=await finalCheck(copyDir,pass,{...recovery,send:async()=>code==='metadata' ?
-      {...invalid,sdk_diagnostic:code} :
-      run(render([...frames.slice(0,5),{type:'keepalive',extra:'private_detail'},...frames.slice(5)]))});
+    // These sealed codes predate the SDK snapshot path.
+    const failed=await finalCheck(copyDir,pass,{...recovery,send:async()=>
+      ({...invalid,sdk_diagnostic:code})});
     assert.equal(failed.sdk_diagnostic,code);
     assert.equal(failed.state,'closed');
     assert.equal(failed.usage_status,'unknown');
@@ -801,6 +840,19 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
     fs.unlinkSync(path.join(tampered,'qualification-final-receipt.json'));
     return approve(r);
   }}),/journal_conflict/);
+
+  // Reopen an original fourteen-attempt rejection without reclassifying it.
+  const closedDir=path.join(tmp,'closed-metadata');
+  fs.cpSync(metadataDir,closedDir,{recursive:true});
+  const originalFailure=await metadataCheck(closedDir,pass,{...recovery,send:async()=>
+    ({...invalid,sdk_diagnostic:'metadata_fields'})});
+  const closedStatus=await metadataCheck(closedDir,pass);
+  assert.deepEqual({...closedStatus,model_listed:true},originalFailure);
+  assert.equal(closedStatus.sdk_diagnostic,'metadata_fields');
+  assert.equal(closedStatus.prior_records+1,14);
+  assert.equal(closedStatus.prior_retained_units+closedStatus.retained_units,11553072);
+  assert.equal(closedStatus.authorized_requests,0);
+  await assert.rejects(metadataCheck(closedDir,pass,reject),/metadata_closed_check_status/);
 
   // Rehearse a keepalive outside text. The legacy code does not identify the actual event.
   const heartbeat=render([...frames.slice(0,2),{type:'keepalive'},...frames.slice(2)]);

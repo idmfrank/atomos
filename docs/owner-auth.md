@@ -24,9 +24,12 @@ On a closed `invalid_stream` receipt, inspect the saved status only. A recognize
 | `metadata_count` | More than four supplemental events, including keepalives |
 | `metadata_type` | Unrecognized notice name format |
 | `metadata_restricted` | A name indicates a restricted event, such as a tool call, steering or a failure signal |
-| `metadata_fields` | Unexpected field or disallowed field value |
+| `metadata_extension` | An unfamiliar text-part notice carried an extra field |
+| `metadata_payload` | A keepalive carried a reserved or invalid field name, or a notice supplied annotation or metadata content |
+| `metadata_value` | A field had an invalid type, index or size, including a structured keepalive attribute |
+| `metadata_fields` | Earlier field rejection. The event, key and value cannot be recovered from this code. |
 | `metadata` | Earlier receipt with no finer distinction. Preserve it unchanged. |
-| `policy`, `output`, `text_conflict` | Tool signals, output shape or conflicting text |
+| `policy`, `output`, `text_conflict` | Tool signals, output shape, missing SDK deltas or conflicting streamed and final text |
 | `sdk_stream`, `adapter` | SDK processing or an unexpected local audit error |
 | `usage`, `verifier_rejected` | Usage fields or the reduced record rejected by Rust, including inconsistent totals |
 | `verifier_unavailable`, `verifier_output` | Verifier execution or unreadable proof |

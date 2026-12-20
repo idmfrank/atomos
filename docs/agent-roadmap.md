@@ -86,7 +86,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 24g · Metadata qualification.** Review the [offline preview](owner-auth.md#metadata-compatibility-qualification) after the exact closed generic metadata rejection. Verify the prior holds, single request and included usage controls before any separate owner decision.
 
-**Next · Review the result.** Keep answer and usage verification separate from HTTP request correlation. Inspect any saved rejection offline. No retry or automatic follow-up. Project integration and release remain gated on independent evidence.
+**Step 24h · SDK stream verification.** Use the SDK delta snapshot and final response. Keep the wire checks for missing evidence, ordering, policy and contradictions. Rehearse bounded keepalive attributes and [fixed diagnostics](owner-auth.md#plan-response-diagnostics) with synthetic data. Preserve all consumed decisions.
+
+**Next · Review offline evidence before any new qualification.** Keep answer and usage verification separate from HTTP request correlation. Inspect any saved rejection offline. No retry or automatic follow-up. Project integration and release remain gated on independent evidence.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 
