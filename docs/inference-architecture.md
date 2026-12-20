@@ -172,6 +172,12 @@ The [metadata check](owner-auth.md#metadata-compatibility-qualification) authent
 
 The `metadata-` journal retains thirteen previous attempts and 10,503,072 local planning units. The same fixed proposal allows one new reservation of 1,050,000 for a cumulative ceiling of fourteen attempts and 11,553,072 units. Reservations do not establish provider consumption. Recheck the account and history under the writer lock, consume a distinct intent before sending and never reopen it after loss. A new usage limit pauses work. No retries, tool access, paid fallback or background inference.
 
+## SDK diagnostic policy
+
+The [diagnostic qualification](owner-auth.md#sdk-diagnostic-qualification) authenticates all fifteen previous decisions. The snapshot must have closed with an invalid HTTP 200 stream, absent media headers and request ID, `metadata_payload`, unknown usage and no SDK observation, answer, reference, decoder diagnosis or provider failure. An observation from a newer reader cannot substitute for that receipt.
+
+The separate `probe-` journal binds the unchanged proposal, mandatory diagnostics and 12,603,072 prior planning units to a new approval. One consumed intent reserves 1,050,000 more, for at most sixteen calls and 13,653,072 units. Recheck the same account and sealed records before sending. The observation comes from the same SDK events. It cannot settle usage, establish HTTP correlation, or enable another request. A missing receipt keeps the full reservation.
+
 ## Snapshot qualification policy
 
 The [snapshot check](owner-auth.md#snapshot-qualification) authenticates the chain through the closed metadata check. Require an invalid HTTP 200 stream with absent media headers and request ID, the original `metadata_fields` code, unknown usage and no answer, reference, decoder diagnosis or provider failure. Neither a newer diagnosis nor the earlier generic code qualifies. This evidence does not identify the actual field.

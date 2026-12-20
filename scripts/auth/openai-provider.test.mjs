@@ -517,7 +517,7 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   const at=n=>import(pathToFileURL(path.join(tmp,n)));
   const {installReturning,withStore}=await at('store.mjs');
   const {SCOPES}=await at('protocol.mjs');
-  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck,recoveryCheck,nativeCheck,finalCheck,metadataCheck,snapshotCheck}=await at('qualification.mjs');
+  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck,recoveryCheck,nativeCheck,finalCheck,metadataCheck,snapshotCheck,probeCheck}=await at('qualification.mjs');
   const pass=Buffer.from('disposable sdk policy passphrase');
   const dir=path.join(tmp,'sdk-history');
   installReturning(dir,pass,'oaiapp_fixture','fixture',{records:3,retained_planning_units:3072,
@@ -964,6 +964,8 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   }}),/journal_conflict/);
 
   // This synthetic attribute tests compatibility, without inferring the old field.
+  const probeDir=path.join(tmp,'probe-history');
+  fs.cpSync(closedDir,probeDir,{recursive:true});
   const diagnosticDir=path.join(tmp,'diagnostic-decline');
   fs.cpSync(closedDir,diagnosticDir,{recursive:true});
   const badNotice=render([...frames.slice(0,2),{type:'keepalive',metadata:{text:'private_detail'}},...frames.slice(2)]);
@@ -980,6 +982,66 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   assert.deepEqual({...persisted,model_listed:true},rejectedSDK);
   assert.doesNotMatch(JSON.stringify(persisted),/private_detail|disposable-access/);
   await assert.rejects(snapshotCheck(diagnosticDir,pass,reject),/snapshot_closed_check_status/);
+
+  const probeReject={...reject,diagnostics:true};
+  await assert.rejects(probeCheck(diagnosticDir,pass,probeReject),/closed_snapshot_payload_required/);
+  const previous=await snapshotCheck(probeDir,pass,{...recovery,send:()=>
+    ({...invalid,sdk_diagnostic:'metadata_payload'})});
+  const beforeProbe=fs.readdirSync(probeDir).sort();
+  const probeHistory=()=>beforeProbe.map(n=>hash(fs.readFileSync(path.join(probeDir,n))));
+  const savedProbe=probeHistory();
+  const probeStatus=await probeCheck(probeDir,pass);
+  assert.equal(probeStatus.state,'unused');
+  assert.equal(probeStatus.purpose,'sdk_probe');
+  assert.equal(probeStatus.authorized_requests,0);
+  assert.equal(probeStatus.prior_records,15);
+  assert.equal(probeStatus.prior_retained_units,12603072);
+  assert.equal(probeStatus.previous.sdk_diagnostic,'metadata_payload');
+  assert.deepEqual(probeStatus.preview,{...snapshotStatus.preview,limits:{...snapshotStatus.preview.limits,
+    policy:'personal-plan-sdk-probe-once-v1',task:'sdk_probe',aggregate_calls:16,
+    aggregate_planning_units:13653072,sdk_diagnostics:true}});
+  assert.doesNotMatch(JSON.stringify(probeStatus),/approval_sha256|request_headers|disposable-access/);
+  assert.deepEqual(fs.readdirSync(probeDir).sort(),beforeProbe);
+  await assert.rejects(probeCheck(probeDir,pass,blocked),/included_usage_check_required/);
+  await assert.rejects(probeCheck(probeDir,pass,reject),/sdk_diagnostics_required/);
+  const probe={...recovery,diagnostics:true};
+  const declinedProbe=await probeCheck(probeDir,pass,{...probe,confirm:()=>null});
+  assert.equal(declinedProbe.state,'not_approved');
+  assert.equal(fs.existsSync(path.join(probeDir,'qualification-probe-intent.json')),false);
+  await assert.rejects(probeCheck(probeDir,pass,probeReject),/review_in_progress/);
+  now+=121000;
+  const probeConflict=path.join(tmp,'probe-conflict');
+  fs.cpSync(probeDir,probeConflict,{recursive:true});
+  await assert.rejects(probeCheck(probeConflict,pass,{...probe,confirm:r=>{
+    fs.unlinkSync(path.join(probeConflict,'qualification-snapshot-receipt.json'));
+    return approve(r);
+  }}),/journal_conflict/);
+  let probes=0;
+  const outcome=await probeCheck(probeDir,pass,{...probe,confirm:r=>{
+    assert.deepEqual(r.limits,probeStatus.preview.limits);
+    assert.deepEqual(r.proposal,probeStatus.preview.proposal);
+    return approve(r);
+  },send:()=>{
+    probes++;
+    assert.ok(fs.existsSync(path.join(probeDir,'qualification-probe-intent.json')));
+    return run(badNotice,{diagnostics:true});
+  }});
+  assert.equal(probes,1);
+  assert.equal(outcome.sdk_observation,'completed_expected');
+  assert.equal(outcome.sdk_diagnostic,'metadata_payload');
+  assert.equal(outcome.completion_confirmed,false);
+  assert.equal(outcome.verified,false);
+  assert.equal(outcome.retained_units,1050000);
+  assert.equal(outcome.usage_status,'unknown');
+  assert.deepEqual({...await probeCheck(probeDir,pass),model_listed:true},outcome);
+  assert.deepEqual({...await snapshotCheck(probeDir,pass),model_listed:true},previous);
+  await assert.rejects(probeCheck(probeDir,pass,probeReject),/probe_closed_check_status/);
+  fs.unlinkSync(path.join(probeDir,'qualification-probe-receipt.json'));
+  const lostProbe=await probeCheck(probeDir,pass);
+  assert.equal(lostProbe.state,'interrupted');
+  assert.equal(lostProbe.retained_units,1050000);
+  await assert.rejects(probeCheck(probeDir,pass,probeReject),/probe_closed_check_status/);
+  assert.deepEqual(probeHistory(),savedProbe);
 
   const scalar=render([...frames.slice(0,2),{type:'keepalive',extra:'fixture'},...frames.slice(2)]);
   const accepted=await snapshotCheck(closedDir,pass,{...recovery,confirm:r=>{
@@ -1004,6 +1066,7 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   assert.deepEqual(await metadataCheck(closedDir,pass),closedStatus);
   await assert.rejects(snapshotCheck(closedDir,pass,reject),/snapshot_closed_check_status/);
   fs.unlinkSync(path.join(closedDir,'qualification-snapshot-receipt.json'));
+  await assert.rejects(probeCheck(closedDir,pass,probeReject),/closed_snapshot_payload_required/);
   const snapshotLost=await snapshotCheck(closedDir,pass);
   assert.equal(snapshotLost.state,'interrupted');
   assert.equal(snapshotLost.retained_units,1050000);

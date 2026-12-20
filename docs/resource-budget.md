@@ -303,7 +303,7 @@ python3 -I scripts/test-provider-access.py -v
 bash scripts/test-auth.sh
 timeout 240s node --test scripts/auth/plan-policy.test.mjs
 node scripts/test-plan-response.mjs
-timeout 660s node --test scripts/auth/openai-provider.test.mjs
+timeout 900s node --test scripts/auth/openai-provider.test.mjs
 cargo test --locked --offline -p atomos-provider
 cargo test --locked --offline -p atomos-tasks --test attempts
 ```
@@ -315,6 +315,8 @@ The [plan policy tests](../scripts/auth/plan-policy.test.mjs) use disposable enc
 The [offline experiment](provider-feasibility.md) uses disposable SQLite files, synthetic events and a bounded single-message context. Its one-use permits and test clock are simulated. Preserve the distinction between reported counts, accepted local reservations and account headroom. The test launches only the fixed decoder with an empty child environment. There is no resident process. Keep measurements private.
 
 ## Owner qualification bounds
+
+The [diagnostic qualification](owner-auth.md#sdk-diagnostic-qualification) adds at most one review, intent and receipt. Test the exact prior payload rejection, refusal of a receipt with an observation, required flags, read-only preview, decline, changed history, one dispatch, independent SDK observation, retained usage, missing receipt and replay denial. Diagnostic mode shares the same bounded response and deadline.
 
 The [native answer check](owner-auth.md#native-answer-qualification) adds at most one encrypted review, intent and receipt. Test the offline preview, mismatched or incomplete history, refusal before account traffic, decline, tampering, successful synthetic SDK completion, duplicate submission and lost receipt. Use the same release verifier for the SDK and replay checks. The [final response check](owner-auth.md#final-response-qualification) adds a separate review, intent and receipt. Test the exact prior rejection and reject a diagnosed or missing receipt before discovery. Check the offline preview, included-only confirmation, tamper detection, one synthetic completion and interruption. The [metadata check](owner-auth.md#metadata-compatibility-qualification) adds one independent review, intent and receipt. Check the original generic diagnosis against missing and more specific receipts. Exercise a validated keepalive, decline, review conflict, single dispatch, interruption and replay refusal. The [snapshot qualification](owner-auth.md#snapshot-qualification) adds a distinct review, intent and receipt. Test the offline preview, changed and missing evidence, decline, interruption and replay refusal. Use a synthetic scalar keepalive to check SDK text assembly without assuming the cause of a past failure. The longer offline test deadline covers the extra encrypted history checks. The provider deadline stays at 30 seconds.
 

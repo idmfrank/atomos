@@ -14,7 +14,7 @@ The [SDK plan reader](inference-architecture.md#openai-sdk-adapter) needs the ma
 
 ## SDK observation
 
-For an eligible, unused included-only review, append `--diagnose-sdk` after `--confirm-included-only` to enable a fixed local observation on that one request. This option applies to the recovery, native, final, metadata and snapshot reviews. It changes neither the prompt nor the approval process. A review can renew credentials and check the catalog. Use status alone for offline inspection. Never run review again for a consumed attempt.
+For an eligible, unused included-only review, append `--diagnose-sdk` after `--confirm-included-only` to enable a fixed local observation on that one request. This option is available on recovery, native, final, metadata and snapshot reviews. The [diagnostic qualification](#sdk-diagnostic-qualification) requires it. It changes neither the prompt nor the approval process. A review can renew credentials and check the catalog. Use status alone for offline inspection. Never run review again for a consumed attempt.
 
 The encrypted receipt may contain `sdk_observation` alongside the normal verdict. An old receipt without this field remains unchanged.
 
@@ -48,6 +48,16 @@ On a closed `invalid_stream` receipt, inspect the saved status only. A recognize
 | `sdk_stream`, `adapter` | SDK processing or an unexpected local audit error |
 | `usage`, `verifier_rejected` | Usage fields or the reduced record rejected by Rust, including inconsistent totals |
 | `verifier_unavailable`, `verifier_output` | Verifier execution or unreadable proof |
+
+## SDK diagnostic qualification
+
+Use the reviewed private build on the original installation. Keep the vault passphrase, challenge and full receipt private. The [policy](inference-architecture.md#sdk-diagnostic-policy) requires the original closed snapshot payload rejection without an SDK observation.
+
+1. Run `node qualify-once.mjs probe-status ABSOLUTE_PRIVATE_DIR` offline. Expect `unused`, 15 prior records, 12,603,072 retained planning units, unknown prior usage, zero authorized requests and `previous.sdk_diagnostic` equal to `metadata_payload`. Verify the same arithmetic prompt, `sdk_diagnostics: true`, 1,050,000 reserved units and 13,653,072 aggregate units. Status cannot refresh, discover models, generate a challenge or send.
+2. Stop on missing, conflicting, interrupted or consumed evidence. Let a pending review expire. Confirm the same personal account, one sending installation, remaining included capacity in every applicable window and the app, an app limit below 100% and connected-app credit use off.
+3. Only when ready for account traffic, run `node qualify-once.mjs probe-review ABSOLUTE_PRIVATE_DIR --check-model-and-renew-if-needed --confirm-included-only --diagnose-sdk`. Renewal and model discovery can occur before approval. Neither verifies capacity.
+4. Compare the proposal and limits with the preview. Press Enter alone to decline. The fresh `PROBE` challenge expires after two minutes. Entering it sends one request immediately. No provider output cap applies. It could consume remaining included usage. No retry, fallback or follow-up runs.
+5. If interrupted, use only `probe-status`. Never repeat a consumed request. Compare the [SDK observation](#sdk-observation) with `sdk_diagnostic`, `completion_confirmed`, `usage_status` and `verified`. Even `completed_expected` alone cannot confirm usage or HTTP correlation. A missing observation leaves the SDK result unknown.
 
 ## Snapshot qualification
 
