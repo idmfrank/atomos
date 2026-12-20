@@ -414,6 +414,11 @@ const metadataLimits = Object.freeze({...initialLimits,policy:'personal-plan-met
   task:'metadata_check',aggregate_calls:14,aggregate_planning_units:11553072});
 const rejectedFinal = planResult({...invalidReply,sdk_diagnostic:'metadata'});
 
+// Match the sealed field rejection exactly. New diagnostics cannot unlock a retry.
+const snapshotLimits = Object.freeze({...initialLimits,policy:'personal-plan-snapshot-once-v1',
+  task:'snapshot_check',aggregate_calls:15,aggregate_planning_units:12603072});
+const rejectedMetadata = planResult({...invalidReply,sdk_diagnostic:'metadata_fields'});
+
 // Preserve the exact policy objects used in the sealed review hashes.
 const completionPolicies = [
   {prefix:'plan-',limits:planLimits,settle:planResult,
@@ -429,7 +434,9 @@ const completionPolicies = [
   {prefix:'final-',limits:finalLimits,settle:planResult,
     previous:rejectedNative,missing:'closed_native_rejection_required'},
   {prefix:'metadata-',limits:metadataLimits,settle:planResult,
-    previous:rejectedFinal,missing:'closed_final_metadata_required'}
+    previous:rejectedFinal,missing:'closed_final_metadata_required'},
+  {prefix:'snapshot-',limits:snapshotLimits,settle:planResult,
+    previous:rejectedMetadata,missing:'closed_metadata_fields_required'}
 ];
 const filesFor = policy => keys.map(key=>'qualification-'+policy.prefix+key+'.json');
 const completionFiles = completionPolicies.flatMap(filesFor);
@@ -441,6 +448,7 @@ export const recoveryCheck = (dir,pass,operation=null) => checkCompletion(dir,pa
 export const nativeCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,4);
 export const finalCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,5);
 export const metadataCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,6);
+export const snapshotCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,7);
 
 async function checkCompletion(dir,pass,operation,index) {
   const policy=completionPolicies[index];
@@ -481,7 +489,7 @@ async function checkCompletion(dir,pass,operation,index) {
         ...usageState(receipt?.result)};
     }
     const pending=review && Date.now()<review.expires_ms;
-    const previewable=[nativeLimits,finalLimits,metadataLimits].includes(limits);
+    const previewable=[nativeLimits,finalLimits,metadataLimits,snapshotLimits].includes(limits);
     if (!operation) {
       const status={...summary,state:pending?'waiting_expiry':'unused',...usageState(previous)};
       // No grant, challenge, reference or provider traffic for an offline preview.

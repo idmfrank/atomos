@@ -2,7 +2,7 @@
 import {unlock} from './prompt.mjs';
 import {require, AuthError} from './protocol.mjs';
 import {checkPlanModel} from './atomos-auth.mjs';
-import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck, sdkCheck, recoveryCheck, nativeCheck, finalCheck, metadataCheck} from './qualification.mjs';
+import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck, sdkCheck, recoveryCheck, nativeCheck, finalCheck, metadataCheck, snapshotCheck} from './qualification.mjs';
 import {preflight} from './qualification-http.mjs';
 
 async function confirm(review) {
@@ -13,7 +13,8 @@ async function confirm(review) {
   const checks = {
     native_answer:['NATIVE','eleven','answer'],
     final_response:['FINAL','twelve','final response'],
-    metadata_check:['METADATA','thirteen','metadata compatibility']
+    metadata_check:['METADATA','thirteen','metadata compatibility'],
+    snapshot_check:['SNAPSHOT','fourteen','text snapshot']
   };
   const check=checks[review.purpose];
   if (check) process.stderr.write(
@@ -78,14 +79,14 @@ async function main() {
   const routes = new Map([
     ['',qualify],['diagnostic-',diagnoseMedia],['stream-',streamCheck],
     ['plan-',planCheck],['evidence-',evidenceCheck],['sdk-',sdkCheck],['recovery-',recoveryCheck],
-    ['native-',nativeCheck],['final-',finalCheck],['metadata-',metadataCheck]
+    ['native-',nativeCheck],['final-',finalCheck],['metadata-',metadataCheck],['snapshot-',snapshotCheck]
   ]);
   const match = /^([a-z]+-)?(review|status)$/.exec(cmd);
   require(match && dir && routes.has(match[1] ?? ''),'expected_status_or_review');
   const [,prefix='',action]=match;
   const run=routes.get(prefix);
   const review=action==='review';
-  const includedOnly=['recovery-','native-','final-','metadata-'].includes(prefix);
+  const includedOnly=['recovery-','native-','final-','metadata-','snapshot-'].includes(prefix);
   const catalog=includedOnly || ['plan-','evidence-','sdk-'].includes(prefix);
   if (review && includedOnly)
     require(extra.pop()==='--confirm-included-only','included_usage_check_required');

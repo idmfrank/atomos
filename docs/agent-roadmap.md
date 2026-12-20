@@ -88,7 +88,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 24h · SDK stream verification.** Use the SDK delta snapshot and final response. Keep the wire checks for missing evidence, ordering, policy and contradictions. Rehearse bounded keepalive attributes and [fixed diagnostics](owner-auth.md#plan-response-diagnostics) with synthetic data. Preserve all consumed decisions.
 
-**Next · Review offline evidence before any new qualification.** Keep answer and usage verification separate from HTTP request correlation. Inspect any saved rejection offline. No retry or automatic follow-up. Project integration and release remain gated on independent evidence.
+**Step 24i · Snapshot qualification.** Inspect the [offline preview](owner-auth.md#snapshot-qualification) after the original field rejection. Recheck the prior reservations and included capacity before a separate owner decision on one SDK snapshot request.
+
+**Next · Review the result.** Keep answer and usage verification separate from HTTP request correlation. Inspect any saved rejection offline. No retry or automatic follow-up. Project integration and release remain gated on independent evidence.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

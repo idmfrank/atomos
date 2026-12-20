@@ -476,7 +476,7 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   const at=n=>import(pathToFileURL(path.join(tmp,n)));
   const {installReturning,withStore}=await at('store.mjs');
   const {SCOPES}=await at('protocol.mjs');
-  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck,recoveryCheck,nativeCheck,finalCheck,metadataCheck}=await at('qualification.mjs');
+  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck,recoveryCheck,nativeCheck,finalCheck,metadataCheck,snapshotCheck}=await at('qualification.mjs');
   const pass=Buffer.from('disposable sdk policy passphrase');
   const dir=path.join(tmp,'sdk-history');
   installReturning(dir,pass,'oaiapp_fixture','fixture',{records:3,retained_planning_units:3072,
@@ -844,6 +844,8 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   // Reopen an original fourteen-attempt rejection without reclassifying it.
   const closedDir=path.join(tmp,'closed-metadata');
   fs.cpSync(metadataDir,closedDir,{recursive:true});
+  const different=path.join(tmp,'different-fields');
+  fs.cpSync(closedDir,different,{recursive:true});
   const originalFailure=await metadataCheck(closedDir,pass,{...recovery,send:async()=>
     ({...invalid,sdk_diagnostic:'metadata_fields'})});
   const closedStatus=await metadataCheck(closedDir,pass);
@@ -881,5 +883,72 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   await assert.rejects(metadataCheck(metadataDir,pass,reject),/metadata_closed_check_status/);
   assert.deepEqual(fingerprint(),unchanged);
   assert.equal(calls,8);
+  assert.equal(surprises,0);
+
+  // A missing metadata receipt and a different sealed diagnosis both stop
+  // before discovery. No later policy can reopen a consumed decision.
+  await assert.rejects(snapshotCheck(metadataDir,pass,reject),/closed_metadata_fields_required/);
+  await metadataCheck(different,pass,{...recovery,send:async()=>
+    ({...invalid,sdk_diagnostic:'metadata_value'})});
+  await assert.rejects(snapshotCheck(different,pass,reject),/closed_metadata_fields_required/);
+
+  const earlier=fs.readdirSync(closedDir).sort();
+  const hashes=()=>earlier.map(n=>hash(fs.readFileSync(path.join(closedDir,n))));
+  const original=hashes();
+  const snapshotStatus=await snapshotCheck(closedDir,pass);
+  assert.equal(snapshotStatus.state,'unused');
+  assert.equal(snapshotStatus.purpose,'snapshot_check');
+  assert.equal(snapshotStatus.authorized_requests,0);
+  assert.equal(snapshotStatus.prior_records,14);
+  assert.equal(snapshotStatus.prior_provider_usage,'unknown');
+  assert.equal(snapshotStatus.prior_retained_units,11553072);
+  assert.equal(snapshotStatus.previous.sdk_diagnostic,'metadata_fields');
+  assert.deepEqual(snapshotStatus.preview,{...metaStatus.preview,limits:{...metaStatus.preview.limits,
+    policy:'personal-plan-snapshot-once-v1',task:'snapshot_check',aggregate_calls:15,
+    aggregate_planning_units:12603072}});
+  assert.doesNotMatch(JSON.stringify(snapshotStatus),/approval_sha256|request_headers|disposable-access/);
+  assert.deepEqual(fs.readdirSync(closedDir).sort(),earlier);
+  assert.deepEqual(hashes(),original);
+  await assert.rejects(snapshotCheck(closedDir,pass,blocked),/included_usage_check_required/);
+  const snapshotRefused=await snapshotCheck(closedDir,pass,{...recovery,confirm:()=>null});
+  assert.equal(snapshotRefused.state,'not_approved');
+  assert.equal(fs.existsSync(path.join(closedDir,'qualification-snapshot-intent.json')),false);
+  await assert.rejects(snapshotCheck(closedDir,pass,reject),/review_in_progress/);
+  now+=121000;
+  const snapshotConflict=path.join(tmp,'changed-metadata');
+  fs.cpSync(closedDir,snapshotConflict,{recursive:true});
+  await assert.rejects(snapshotCheck(snapshotConflict,pass,{...recovery,confirm:r=>{
+    fs.unlinkSync(path.join(snapshotConflict,'qualification-metadata-receipt.json'));
+    return approve(r);
+  }}),/journal_conflict/);
+
+  // This synthetic attribute tests compatibility, without inferring the old field.
+  const scalar=render([...frames.slice(0,2),{type:'keepalive',extra:'fixture'},...frames.slice(2)]);
+  const accepted=await snapshotCheck(closedDir,pass,{...recovery,confirm:r=>{
+    assert.deepEqual(r.proposal,snapshotStatus.preview.proposal);
+    assert.deepEqual(r.limits,snapshotStatus.preview.limits);
+    return approve(r);
+  },send:provider('plan',async()=>{
+    calls++;
+    assert.ok(fs.existsSync(path.join(closedDir,'qualification-snapshot-intent.json')));
+    return {headersDistinct:{},statusCode:200,rawTrailers:[],complete:true,destroy(){},
+      async *[Symbol.asyncIterator](){yield Buffer.from(scalar);}};
+  })});
+  assert.equal(accepted.state,'closed');
+  assert.equal(accepted.completion_confirmed,true);
+  assert.equal(accepted.verified,false);
+  assert.equal(accepted.usage_status,'reported');
+  assert.equal(accepted.retained_units,47);
+  assert.equal(accepted.supplemental_events,1);
+  assert.equal((await snapshotCheck(closedDir,pass)).completion_confirmed,true);
+  assert.deepEqual(await metadataCheck(closedDir,pass),closedStatus);
+  await assert.rejects(snapshotCheck(closedDir,pass,reject),/snapshot_closed_check_status/);
+  fs.unlinkSync(path.join(closedDir,'qualification-snapshot-receipt.json'));
+  const snapshotLost=await snapshotCheck(closedDir,pass);
+  assert.equal(snapshotLost.state,'interrupted');
+  assert.equal(snapshotLost.retained_units,1050000);
+  await assert.rejects(snapshotCheck(closedDir,pass,reject),/snapshot_closed_check_status/);
+  assert.deepEqual(hashes(),original);
+  assert.equal(calls,9);
   assert.equal(surprises,0);
 });

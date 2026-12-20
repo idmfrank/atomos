@@ -193,6 +193,18 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **THEN** the utility consumes a separate intent before one fixed SDK request
 - **AND** a lost receipt, rejection or interruption never reopens that intent or any previous decision
 
+#### Scenario: Inspect an SDK snapshot decision offline
+
+- **WHEN** the sealed history ends in the exact closed metadata field rejection
+- **THEN** the owner can preview the unchanged proposal and cumulative limits without discovery, renewal, a challenge or send authority
+- **AND** missing evidence or a different diagnosis prevents discovery and dispatch
+
+#### Scenario: Approve a single SDK snapshot request
+
+- **WHEN** the owner confirms included capacity and supplies a fresh snapshot approval against unchanged history
+- **THEN** the utility consumes a separate intent before one request and preserves all earlier reservations
+- **AND** rejection, interruption and a lost acknowledgement cannot reopen any decision
+
 #### Scenario: A separate SDK review follows a matching rejection
 
 - **WHEN** the original owner approves one fixed SDK request against unchanged sealed history and cumulative limits
