@@ -34,6 +34,16 @@ On a closed `invalid_stream` receipt, inspect the saved status only. A recognize
 | `usage`, `verifier_rejected` | Usage fields or the reduced record rejected by Rust, including inconsistent totals |
 | `verifier_unavailable`, `verifier_output` | Verifier execution or unreadable proof |
 
+## Snapshot qualification
+
+Use the reviewed private build on the original installation. The [snapshot policy](inference-architecture.md#snapshot-qualification-policy) requires the original field rejection from the closed metadata check. Keep credentials, challenges and full receipts private.
+
+1. Run `node qualify-once.mjs snapshot-status ABSOLUTE_PRIVATE_DIR` offline. Check for `unused`, fourteen prior records, 11,553,072 prior retained units, zero authorized requests and `previous.sdk_diagnostic` equal to `metadata_fields`. Check the unchanged arithmetic proposal, 1,050,000-unit reservation and 12,603,072-unit ceiling. These are planning units. Previous usage remains unknown. Status cannot renew, discover models or issue a challenge.
+2. Stop on missing, conflicting, interrupted or consumed evidence. Let a pending review expire. Independently verify the same personal account, one sending installation, included capacity in every applicable plan window and the app, an app limit below 100% and connected-app credit use off.
+3. Only when ready for account traffic, run `node qualify-once.mjs snapshot-review ABSOLUTE_PRIVATE_DIR --check-model-and-renew-if-needed --confirm-included-only`. This may renew the grant and check the catalog. Neither confirms capacity.
+4. Compare the proposal and cumulative limits with the offline preview. Press Enter alone to decline. Entering the fresh `SNAPSHOT` challenge within two minutes sends one request immediately. There is no provider output cap. It could consume remaining included usage.
+5. If the reply is lost, use only `snapshot-status`. Never repeat a consumed request. Check `completion_confirmed` for the answer and reported usage, `verified` for additional HTTP correlation and [fixed diagnostic codes](#plan-response-diagnostics) for rejection evidence.
+
 ## Metadata compatibility qualification
 
 Use the reviewed private build and the existing account on the original installation. Keep the passphrase, challenge and full receipt private. The [metadata compatibility policy](inference-architecture.md#metadata-compatibility-policy) requires the original generic metadata rejection. A more specific diagnostic does not qualify.

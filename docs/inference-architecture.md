@@ -172,6 +172,12 @@ The [metadata check](owner-auth.md#metadata-compatibility-qualification) authent
 
 The `metadata-` journal retains thirteen previous attempts and 10,503,072 local planning units. The same fixed proposal allows one new reservation of 1,050,000 for a cumulative ceiling of fourteen attempts and 11,553,072 units. Reservations do not establish provider consumption. Recheck the account and history under the writer lock, consume a distinct intent before sending and never reopen it after loss. A new usage limit pauses work. No retries, tool access, paid fallback or background inference.
 
+## Snapshot qualification policy
+
+The [snapshot check](owner-auth.md#snapshot-qualification) authenticates the chain through the closed metadata check. Require an invalid HTTP 200 stream with absent media headers and request ID, the original `metadata_fields` code, unknown usage and no answer, reference, decoder diagnosis or provider failure. Neither a newer diagnosis nor the earlier generic code qualifies. This evidence does not identify the actual field.
+
+The `snapshot-` journal binds fourteen previous attempts retaining 11,553,072 planning units to one unchanged proposal. Only a fresh approval can reserve 1,050,000 more, for a maximum of fifteen attempts and 12,603,072 local units. Recheck the account and unchanged sealed history before dispatch. Consume intent before transport. Preserve unresolved usage after interruption. No automatic follow-up or paid fallback.
+
 ## Proposed qualification sequence
 
 The [offline preview](owner-auth.md#offline-qualification-review) fixes one arithmetic prompt, expected digit, model and low reasoning effort. The proposal requests streaming without storage, a 30-second deadline and a 256 KiB response ceiling. It allows no redirects, retries, tools, private context or incremental spend. The [plan inference contract](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) requires a model available to the signed-in account. The [plan route limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) exclude `max_output_tokens`. The preview omits that field and reports a null provider output cap. Local response and time limits cannot bound generation or charges. Block live use until conservative input and worst-case output bounds fit reviewed policy and headroom. Never substitute a paid endpoint.
