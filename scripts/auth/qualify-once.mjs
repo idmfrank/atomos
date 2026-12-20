@@ -88,6 +88,8 @@ async function main() {
   const review=action==='review';
   const includedOnly=['recovery-','native-','final-','metadata-','snapshot-'].includes(prefix);
   const catalog=includedOnly || ['plan-','evidence-','sdk-'].includes(prefix);
+  const diagnostics=review && includedOnly && extra.at(-1)==='--diagnose-sdk';
+  if (diagnostics) extra.pop();
   if (review && includedOnly)
     require(extra.pop()==='--confirm-included-only','included_usage_check_required');
   require(review && catalog ? extra.length===1 && extra[0]==='--check-model-and-renew-if-needed' :
@@ -97,7 +99,8 @@ async function main() {
   preflight(review);
   // Status and account recovery work without the optional SDK installation.
   const profile=prefix==='evidence-' ? 'evidence' : catalog ? 'plan' : 'basic';
-  const send=review ? (await import('./openai-provider.mjs')).provider(profile) : null;
+  const send=review ? (await import('./openai-provider.mjs')).provider(profile,undefined,{diagnostics}) : null;
+  if (diagnostics) process.stderr.write('SDK diagnostics enabled. One fixed observation may be saved with the receipt. No extra request.\n');
   const pass = unlock('AtomOS vault passphrase (at least 20 characters):');
   try {
     const operation = catalog ? {confirm,send,prepare:checkPlanModel,includedOnly} : {confirm,send,limit:Number(extra[0])};

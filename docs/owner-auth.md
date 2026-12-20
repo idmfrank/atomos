@@ -12,6 +12,20 @@ Run from a clean environment without `OPENAI_*` overrides. The SDK receives the 
 
 The [SDK plan reader](inference-architecture.md#openai-sdk-adapter) needs the matching `sdk-answer.mjs` and release verifier with `--sdk-answer` support. A closed recovery decision stays closed. Inspect its saved result using `recovery-status` only. Existing decoder diagnostics describe the original attempt and cannot identify an unrecorded event.
 
+## SDK observation
+
+For an eligible, unused included-only review, append `--diagnose-sdk` after `--confirm-included-only` to enable a fixed local observation on that one request. This option applies to the recovery, native, final, metadata and snapshot reviews. It changes neither the prompt nor the approval process. A review can renew credentials and check the catalog. Use status alone for offline inspection. Never run review again for a consumed attempt.
+
+The encrypted receipt may contain `sdk_observation` alongside the normal verdict. An old receipt without this field remains unchanged.
+
+| Observation | What the SDK event stream showed |
+|---|---|
+| `completed_expected`, `completed_other` | A single completion ended in an assistant message with the expected text or different text |
+| `no_text`, `no_completion`, `multiple_completions` | No suitable text, no completed event or conflicting completions |
+| `provider_failure`, `sdk_error` | A failure event or an SDK exception interrupted processing |
+
+A diagnostic match can coexist with an invalid stream. For example, the SDK can receive the expected text while the usage totals disagree. Check `completion_confirmed`, `usage_status` and `verified` separately. Observation cannot release an answer, settle usage, authorize a retry or recover the content of an earlier response. No raw provider data is stored.
+
 ## Plan response diagnostics
 
 On a closed `invalid_stream` receipt, inspect the saved status only. A recognized `provider_failure` takes precedence. Otherwise the optional `sdk_diagnostic` identifies the check that stopped processing. Keep the receipt private. A code cannot restore an answer, prove provider usage or reopen a decision. A missing code on an older result stays missing.
@@ -30,6 +44,7 @@ On a closed `invalid_stream` receipt, inspect the saved status only. A recognize
 | `metadata_fields` | Earlier field rejection. The event, key and value cannot be recovered from this code. |
 | `metadata` | Earlier receipt with no finer distinction. Preserve it unchanged. |
 | `policy`, `output`, `text_conflict` | Tool signals, output shape, missing SDK deltas or conflicting streamed and final text |
+| `sdk_disagreement` | The decoded SDK events differ from the original frames |
 | `sdk_stream`, `adapter` | SDK processing or an unexpected local audit error |
 | `usage`, `verifier_rejected` | Usage fields or the reduced record rejected by Rust, including inconsistent totals |
 | `verifier_unavailable`, `verifier_output` | Verifier execution or unreadable proof |
@@ -170,7 +185,7 @@ Use the [reviewed private build](#one-use-qualification), including the matching
 | `response_id_sha256` | Digest of the response object ID validated across the stream. It does not identify the HTTP request. |
 | `verified` | The completion also has the separately required server request reference. This can remain false even with a confirmed answer. |
 | `reference_sha256` | Digest from a single valid server request header. A local support ID can never fill it. |
-| `supplemental_events` | Combined count of validated keepalives and filtered inert extensions on a decoded plan completion. |
+| `supplemental_events` | Combined count of validated keepalives and inert extensions on a decoded plan completion. |
 | `usage_status` | Reported counts, an overrun or unknown usage. Missing evidence never refunds a hold. |
 
 Keep any unverified transport or accounting result open for investigation. The browser and worker remain disconnected from this standalone command.

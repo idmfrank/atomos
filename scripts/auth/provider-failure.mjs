@@ -18,8 +18,11 @@ const diagnostics=new Set(['framing','event_json','trailing_data','stream_limit'
   // Preserve 'metadata' verbatim on previously sealed receipts.
   'metadata','metadata_position','metadata_count','metadata_type','metadata_restricted','metadata_fields',
   'metadata_extension','metadata_payload','metadata_value',
-  'identity','completion','policy','output','text_conflict','usage','sdk_stream',
+  'identity','completion','policy','output','text_conflict','usage','sdk_stream','sdk_disagreement',
   'verifier_rejected','verifier_unavailable','verifier_output','adapter','body']);
+const observations=new Set(['completed_expected','completed_other','no_text','multiple_completions',
+  'no_completion','provider_failure','sdk_error']);
+export const safeObservation = value => observations.has(value) ? value : null;
 export const safeDiagnostic = code => diagnostics.has(code) ? code : null;
 export class AnswerError extends Error {
   constructor(code) { super('invalid_sdk_answer'); this.code=safeDiagnostic(code) ?? 'adapter'; }

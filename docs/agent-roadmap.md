@@ -86,11 +86,13 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 24g · Metadata qualification.** Review the [offline preview](owner-auth.md#metadata-compatibility-qualification) after the exact closed generic metadata rejection. Verify the prior holds, single request and included usage controls before any separate owner decision.
 
-**Step 24h · SDK stream verification.** Use the SDK delta snapshot and final response. Keep the wire checks for missing evidence, ordering, policy and contradictions. Rehearse bounded keepalive attributes and [fixed diagnostics](owner-auth.md#plan-response-diagnostics) with synthetic data. Preserve all consumed decisions.
+**Step 24h · SDK stream verification.** Compare SDK text deltas with the terminal response. Keep the wire checks for missing evidence, ordering, policy and contradictions. Rehearse bounded keepalive attributes and [fixed diagnostics](owner-auth.md#plan-response-diagnostics) with synthetic data. Preserve all consumed decisions.
 
 **Step 24i · Snapshot qualification.** Inspect the [offline preview](owner-auth.md#snapshot-qualification) after the original field rejection. Recheck the prior reservations and included capacity before a separate owner decision on one SDK snapshot request.
 
-**Next · Review the result.** Keep answer and usage verification separate from HTTP request correlation. Inspect any saved rejection offline. No retry or automatic follow-up. Project integration and release remain gated on independent evidence.
+**Step 24j · SDK event handling and diagnostics.** Give the [SDK](inference-architecture.md#openai-sdk-adapter) the unmodified stream. Compare its terminal event with independent evidence and test [diagnostic mode](owner-auth.md#sdk-observation) on that same request. Preserve closed receipts.
+
+**Next · Review offline evidence before any new one-use decision.** Keep answer and usage verification separate from HTTP request correlation. Inspect any saved rejection offline. No retry or automatic follow-up. Project integration and release remain gated on independent evidence.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 
