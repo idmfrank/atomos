@@ -421,6 +421,11 @@ const snapshotLimits = Object.freeze({...initialLimits,policy:'personal-plan-sna
   task:'snapshot_check',aggregate_calls:15,aggregate_planning_units:12603072});
 const rejectedMetadata = planResult({...invalidReply,sdk_diagnostic:'metadata_fields'});
 
+// Only the historical payload rejection without an SDK observation qualifies.
+const probeLimits = Object.freeze({...initialLimits,policy:'personal-plan-sdk-probe-once-v1',
+  task:'sdk_probe',aggregate_calls:16,aggregate_planning_units:13653072,sdk_diagnostics:true});
+const rejectedSnapshot = planResult({...invalidReply,sdk_diagnostic:'metadata_payload'});
+
 // Preserve the exact policy objects used in the sealed review hashes.
 const completionPolicies = [
   {prefix:'plan-',limits:planLimits,settle:planResult,
@@ -438,7 +443,9 @@ const completionPolicies = [
   {prefix:'metadata-',limits:metadataLimits,settle:planResult,
     previous:rejectedFinal,missing:'closed_final_metadata_required'},
   {prefix:'snapshot-',limits:snapshotLimits,settle:planResult,
-    previous:rejectedMetadata,missing:'closed_metadata_fields_required'}
+    previous:rejectedMetadata,missing:'closed_metadata_fields_required'},
+  {prefix:'probe-',limits:probeLimits,settle:planResult,
+    previous:rejectedSnapshot,missing:'closed_snapshot_payload_required'}
 ];
 const filesFor = policy => keys.map(key=>'qualification-'+policy.prefix+key+'.json');
 const completionFiles = completionPolicies.flatMap(filesFor);
@@ -451,6 +458,7 @@ export const nativeCheck = (dir,pass,operation=null) => checkCompletion(dir,pass
 export const finalCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,5);
 export const metadataCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,6);
 export const snapshotCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,7);
+export const probeCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,8);
 
 async function checkCompletion(dir,pass,operation,index) {
   const policy=completionPolicies[index];
@@ -491,7 +499,7 @@ async function checkCompletion(dir,pass,operation,index) {
         ...usageState(receipt?.result)};
     }
     const pending=review && Date.now()<review.expires_ms;
-    const previewable=[nativeLimits,finalLimits,metadataLimits,snapshotLimits].includes(limits);
+    const previewable=[nativeLimits,finalLimits,metadataLimits,snapshotLimits,probeLimits].includes(limits);
     if (!operation) {
       const status={...summary,state:pending?'waiting_expiry':'unused',...usageState(previous)};
       // No grant, challenge, reference or provider traffic for an offline preview.
@@ -503,6 +511,7 @@ async function checkCompletion(dir,pass,operation,index) {
     // checked all applicable allowances and disabled paid use.
     if (limits===recoveryLimits || previewable)
       require(operation.includedOnly===true,'included_usage_check_required');
+    if (limits.sdk_diagnostics) require(operation.diagnostics===true,'sdk_diagnostics_required');
     require(!pending,'review_in_progress');
     if (review) log.expireReview();
     // Catalog lookup uses the same active account as the reviewed POST.

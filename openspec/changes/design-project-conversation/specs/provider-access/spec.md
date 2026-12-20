@@ -212,6 +212,19 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **THEN** the utility consumes a separate intent before one request and preserves all earlier reservations
 - **AND** rejection, interruption and a lost acknowledgement cannot reopen any decision
 
+#### Scenario: Preview one SDK diagnostic qualification offline
+
+- **WHEN** the sealed history ends with the original closed snapshot payload rejection without an SDK observation
+- **THEN** the owner can inspect the fixed prompt, prior holds and cumulative limits without account traffic, challenge or send authority
+- **AND** a missing or different receipt, existing observation or missing required review flag blocks discovery and dispatch
+
+#### Scenario: Diagnose one SDK response without retry
+
+- **WHEN** the owner confirms included capacity and approves the unchanged request with diagnostics required
+- **THEN** a separate intent is consumed before one dispatch and the observation and verification use the same stream
+- **AND** a completed SDK answer with rejected evidence preserves unknown usage and the reservation
+- **AND** a lost receipt, interruption or rejection cannot authorize another request
+
 #### Scenario: A separate SDK review follows a matching rejection
 
 - **WHEN** the original owner approves one fixed SDK request against unchanged sealed history and cumulative limits

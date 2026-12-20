@@ -2,7 +2,7 @@
 import {unlock} from './prompt.mjs';
 import {require, AuthError} from './protocol.mjs';
 import {checkPlanModel} from './atomos-auth.mjs';
-import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck, sdkCheck, recoveryCheck, nativeCheck, finalCheck, metadataCheck, snapshotCheck} from './qualification.mjs';
+import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck, sdkCheck, recoveryCheck, nativeCheck, finalCheck, metadataCheck, snapshotCheck, probeCheck} from './qualification.mjs';
 import {preflight} from './qualification-http.mjs';
 
 async function confirm(review) {
@@ -14,7 +14,8 @@ async function confirm(review) {
     native_answer:['NATIVE','eleven','answer'],
     final_response:['FINAL','twelve','final response'],
     metadata_check:['METADATA','thirteen','metadata compatibility'],
-    snapshot_check:['SNAPSHOT','fourteen','text snapshot']
+    snapshot_check:['SNAPSHOT','fourteen','text snapshot'],
+    sdk_probe:['PROBE','fifteen','diagnostic']
   };
   const check=checks[review.purpose];
   if (check) process.stderr.write(
@@ -79,16 +80,17 @@ async function main() {
   const routes = new Map([
     ['',qualify],['diagnostic-',diagnoseMedia],['stream-',streamCheck],
     ['plan-',planCheck],['evidence-',evidenceCheck],['sdk-',sdkCheck],['recovery-',recoveryCheck],
-    ['native-',nativeCheck],['final-',finalCheck],['metadata-',metadataCheck],['snapshot-',snapshotCheck]
+    ['native-',nativeCheck],['final-',finalCheck],['metadata-',metadataCheck],['snapshot-',snapshotCheck],['probe-',probeCheck]
   ]);
   const match = /^([a-z]+-)?(review|status)$/.exec(cmd);
   require(match && dir && routes.has(match[1] ?? ''),'expected_status_or_review');
   const [,prefix='',action]=match;
   const run=routes.get(prefix);
   const review=action==='review';
-  const includedOnly=['recovery-','native-','final-','metadata-','snapshot-'].includes(prefix);
+  const includedOnly=['recovery-','native-','final-','metadata-','snapshot-','probe-'].includes(prefix);
   const catalog=includedOnly || ['plan-','evidence-','sdk-'].includes(prefix);
   const diagnostics=review && includedOnly && extra.at(-1)==='--diagnose-sdk';
+  if (review && prefix==='probe-') require(diagnostics,'sdk_diagnostics_required');
   if (diagnostics) extra.pop();
   if (review && includedOnly)
     require(extra.pop()==='--confirm-included-only','included_usage_check_required');
@@ -103,7 +105,7 @@ async function main() {
   if (diagnostics) process.stderr.write('SDK diagnostics enabled. One fixed observation may be saved with the receipt. No extra request.\n');
   const pass = unlock('AtomOS vault passphrase (at least 20 characters):');
   try {
-    const operation = catalog ? {confirm,send,prepare:checkPlanModel,includedOnly} : {confirm,send,limit:Number(extra[0])};
+    const operation = catalog ? {confirm,send,prepare:checkPlanModel,includedOnly,diagnostics} : {confirm,send,limit:Number(extra[0])};
     const result = await run(dir, pass, review ? operation : null);
     console.log(JSON.stringify(result,null,2));
     if (review && !(catalog ? result.completion_confirmed : result.verified)) process.exitCode = 1;
