@@ -72,3 +72,15 @@ Use the `chat-session` catalog build with the matching HTTPS entry and the origi
 4. Choose **Stop live chat** or press Ctrl+C in the owner terminal. A queued message stays local if stopped before claim. A claimed request can still finish. A usage pause requires checking capacity and a fresh session. Never repeat an uncertain send.
 
 The project grant applies to all authenticated owner tabs for that project. End it before leaving the device. If the process exits abruptly, a stale ready or queued indicator cannot send anything by itself. Stop that session in the browser. Preserve both stores and check private status if delivery is uncertain.
+
+## Browser session controls
+
+This option replaces the terminal step for a project that already has a confirmed first browser reply. It requires an explicitly configured [owner process](owner-auth.md#browser-session-service). Use only a private, trusted browser and the verified HTTPS origin.
+
+1. Sign in with your Linux account. Choose **Start live chat**. Enter your AtomOS vault passphrase in the dedicated password field. Never type it into the message box or save it in the browser.
+2. Choose 1–32 messages. The form starts at two. **Review session** checks local history without sending a prompt. Cancel to discard the review.
+3. Check the model, retained usage and limits. Only if every condition applies, check the confirmation box and choose **Start session** within two minutes. Starting does not send a message.
+4. Use **Send to ChatGPT** for each live message. Only the last two completed live pairs in this session can accompany it. Local messages and SDK tests remain separate.
+5. Choose **Stop live chat** before leaving. Closing the tab or signing out leaves an approved session available to the signed-in owner until it stops or expires. Check **Latest** after reconnecting. Never repeat a send with an uncertain result.
+
+An abandoned review expires locally. If activation is uncertain, check **Latest** before starting another session. If the sender exits unexpectedly, stop a stale ready or queued session. Preserve ambiguous deliveries for reconciliation.

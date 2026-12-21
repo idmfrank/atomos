@@ -24,3 +24,13 @@ main:has(#chat) #logout { margin-top: 1.25rem }
 #chat #ask { color: white; background: #006b60; border-color: transparent }
 #chat #ask:not(:disabled):hover { background: #00534a }
 #chat:has(#session-panel:not([hidden])) #send { background: transparent; color: inherit; border: 1px solid #8fa3b280 }
+
+#live-controls { margin: 0 0 1rem }
+#chat :is(#begin-live,#unlock-live,#approve-live) { background: #006b60; color: white; border-color: transparent }
+#unlock-form:not([hidden]) { border: 1px solid #00726755; border-radius: .8rem; padding: 1rem; background: #0072670b }
+#unlock-form p { margin: .6rem 0; font-size: .9rem }
+#unlock-form label { margin-top: .6rem }
+#unlock-form #session-limit { width: 6rem; margin-right: .6rem }
+#unlock-form #included { width: auto; margin-right: .2rem; accent-color: #006b60 }
+#chat #approve-live { margin-top: .6rem }
+#chat:has(#unlock-form:not([hidden])) :is(#compose,#timeline) { display: none }

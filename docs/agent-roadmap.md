@@ -112,7 +112,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 25g · Browser conversation.** After the first confirmed browser exchange, authorize a [bounded session](offline-chat.md#live-chat-session) once. Allow explicit sends in that project with recent context, visible remaining turns and immediate revocation of queued work.
 
-**Next · Check the installed session.** Confirm the closed initial state, preserved history and disabled sends. With separate consent, use a synthetic two-turn question and follow-up, reconnect, compare receipt counts and stop. Verify that no further sends are accepted. Keep unattended access and broader disclosure separate.
+**Step 25h · Browser session controls.** Offer [unlock and review](offline-chat.md#browser-session-controls) for a configured project without a foreground terminal. Start only after an explicit decision and keep the same session, context, accounting and stop limits.
+
+**Next · Verify the deployed controls.** Confirm no active session after installation. Cancel one review and verify zero sends. With separate approval, test a short exchange, reload, ask a follow-up and stop with capacity remaining. Check that no new send is possible. Preserve prior state on rollback.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

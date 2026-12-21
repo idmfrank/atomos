@@ -506,6 +506,10 @@ async fn isolation_peer() {
         let id = std::env::var("ATOMOS_TEST_ID").unwrap();
         let catalog = std::env::current_dir().unwrap().join("catalog");
         entry.enable_offline_chat("fixture", &catalog, &id).unwrap();
+        #[cfg(feature = "browser-session")]
+        if std::env::var("ATOMOS_TEST_CONTROL").as_deref() == Ok("enabled") {
+            entry.enable_browser_chat("fixture", &catalog, &id).unwrap();
+        }
         entry.sessions.as_mut().unwrap().synthetic = true;
     }
     let port = entry.socket.local_addr().unwrap().port();

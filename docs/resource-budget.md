@@ -382,3 +382,15 @@ node --test scripts/auth/chat-grant.test.mjs
 ```
 
 Exercise one approval, bounded context, duplicate denial, expiry, stop, restart, redaction, usage pause and ambiguous transport. Keep the SDK transport synthetic. Check explicit reconnect reads without generation. Limit grants to four hours and 32 turns, with one outstanding send, 2,048 UTF-8 bytes per owner message, 4,096 bytes per answer and two context pairs. The foreground utility watches catalog changes with a 30-second fallback. The browser bounds progress reads and offers manual refresh.
+
+## Browser session controls
+
+Use the [session setup](#chat-session-checks) with an entry test executable built using `--features browser-session`, the pinned SDK in the auth directory and the qualification decoder. The HTTPS test needs Linux, libseccomp, a short private temporary path and local sockets. Use disposable identities only.
+
+```sh
+node scripts/test-chat-ui.mjs
+node --test scripts/auth/browser-session.test.mjs scripts/auth/chat-grant.test.mjs
+python3 -I scripts/test-browser-session.py -v
+```
+
+Verify the disabled route, replay and wrong-login denial, review cancellation, one approval, reconnect, two synthetic SDK replies, stop and rejection of a later send. The broker inherits one local listener, allows eight concurrent control connections, one session worker and five unlock attempts per minute per process. The browser polls only while checking or starting. The owner session retains the same time, turn, context and receipt limits.

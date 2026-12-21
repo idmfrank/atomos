@@ -20,6 +20,7 @@ pub(super) struct Request<'a> {
     pub asset: Option<super::page::Asset>,
     pub length: usize,
     chat: bool,
+    control: bool,
     login: bool,
     logout: bool,
     project: Option<&'a str>,
@@ -43,6 +44,8 @@ impl<'a> Request<'a> {
             Some(b"GET /ready HTTP/1.1") => r.ready = true,
             #[cfg(feature = "offline-chat")]
             Some(b"POST /chat HTTP/1.1") => r.chat = true,
+            #[cfg(feature = "browser-session")]
+            Some(b"POST /chat-session HTTP/1.1") => r.control = true,
             Some(b"POST /login HTTP/1.1") => r.login = true,
             Some(b"GET /session HTTP/1.1") => (),
             Some(b"POST /logout HTTP/1.1") => r.logout = true,
@@ -78,13 +81,15 @@ impl<'a> Request<'a> {
             return Err(Error::Denied);
         }
         if origin.is_some_and(|v| hostname(v) != Ok(host))
-            || ((r.login || r.logout || r.chat) && origin.is_none())
+            || ((r.login || r.logout || r.chat || r.control) && origin.is_none())
         {
             return Err(Error::Denied);
         }
-        if r.login || r.chat {
+        if r.login || r.chat || r.control {
             let (limit, mime) = if r.chat {
                 (4096, "application/json")
+            } else if r.control {
+                (1100, "application/octet-stream")
             } else {
                 (512, "application/octet-stream")
             };
@@ -115,6 +120,8 @@ impl<'a> Request<'a> {
 struct Session {
     id: Zeroizing<String>,
     csrf: Zeroizing<String>,
+    #[cfg(feature = "browser-session")]
+    binding: Zeroizing<String>,
     created: Instant,
     last: Instant,
 }
@@ -159,6 +166,8 @@ pub(super) struct Sessions {
     attempts: VecDeque<Instant>,
     #[cfg(test)]
     pub synthetic: bool,
+    #[cfg(feature = "browser-session")]
+    pub controls: bool,
 }
 
 impl Sessions {
@@ -192,6 +201,8 @@ impl Sessions {
             attempts: VecDeque::new(),
             #[cfg(test)]
             synthetic: false,
+            #[cfg(feature = "browser-session")]
+            controls: false,
         })
     }
 
@@ -238,6 +249,8 @@ impl Sessions {
             self.current = Some(Session {
                 id,
                 csrf,
+                #[cfg(feature = "browser-session")]
+                binding: token()?,
                 created: now,
                 last: now,
             });
@@ -255,6 +268,22 @@ impl Sessions {
         }
         if !matches(&session.id, req.cookie) {
             return Ok(denied());
+        }
+        #[cfg(feature = "browser-session")]
+        if req.control {
+            let Some(bridge) = &self.bridge else {
+                return Ok(denied());
+            };
+            if !self.controls || !matches(&session.csrf, req.csrf) || req.user.is_some() {
+                return Ok(denied());
+            }
+            return Ok(match bridge.control(&session.binding, body).await {
+                Ok(reply) => {
+                    session.last = now;
+                    response("200 OK", &reply, None)
+                }
+                Err(_) => response("409 Conflict", "", None),
+            });
         }
         #[cfg(feature = "offline-chat")]
         if req.chat {
@@ -330,6 +359,8 @@ mod tests {
             s.current = Some(Session {
                 id: Zeroizing::new("current".into()),
                 csrf: token().unwrap(),
+                #[cfg(feature = "browser-session")]
+                binding: token().unwrap(),
                 created: now - age,
                 last: now - idle,
             });

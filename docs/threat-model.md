@@ -152,6 +152,12 @@ Reject a changed selection at review or claim. Commit intent before dispatch. A 
 
 ## Session disclosure
 
-During a [project session](owner-auth.md#project-chat-session), control of any authenticated owner tab for the configured project can consume remaining turns and disclose typed text with recent context. Confirm the browser and host are trusted before starting. Protect the foreground process and the catalog writer as trusted components. Keep credentials and the vault passphrase out of the web service. Do not use this on a shared host with untrusted writers.
+During a [project session](owner-auth.md#project-chat-session), control of any authenticated owner tab for the configured project can consume remaining turns and disclose typed text with recent context. Confirm the browser and host are trusted before starting. Protect the owner process and catalog writer as trusted components. Keep provider tokens out of the web service. Do not use this on a shared host with untrusted writers.
 
 Tie each selection to the current grant and original revision. Reject expired, stopped, mismatched or exhausted access. Stop prevents future claims. Already claimed work can settle. Deleting local text cannot retract a prior disclosure. Retain uncertain usage and block ambiguous redelivery. Included capacity and credit settings require owner confirmation and can change while the session is open. End access before changing them.
+
+## Browser vault unlock
+
+Enabling [browser controls](owner-auth.md#browser-session-service) extends trust to the browser and HTTPS relay. Both can see the vault passphrase transiently. A compromised browser, extension, host or modified entry could steal it. Keep the terminal workflow when that trust is inappropriate. Protect the verified TLS origin and runtime directory. No passphrase in the conversation, catalog, logs, URL, command line or persistent browser storage. Clearing buffers cannot guarantee removal of all browser or runtime copies.
+
+Require the Linux owner login, exact origin, project scope, cookie and CSRF check before forwarding any control. A separate random binding identifies the login without exposing its credentials. A new login cannot approve an old review. The service limits attempts, holds one pending or active worker and rejects conflicting approvals. Untrusted local processes with the service identity are outside the isolation boundary. Any owner tab can use a granted session until stopped. A lost approval response requires reading current state.

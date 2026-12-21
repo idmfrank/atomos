@@ -10,12 +10,13 @@ function element() {
         set innerHTML(_) { throw Error("unsafe markup"); }, focus() {}};
 }
 const file = name => readFileSync(new URL("../crates/atomos-entry/src/"+name,import.meta.url),"utf8");
-const elements = Object.fromEntries([...file("owner.html").concat(file("chat.html")).matchAll(/id="([^"]+)"/g)]
+const elements = Object.fromEntries([...file("owner.html").concat(file("chat.html"),file("unlock.html")).matchAll(/id="([^"]+)"/g)]
     .map(m => [m[1],element()]));
 const form = element(), window = element(), e = elements;
 const document = {getElementById:id=>e[id],createElement:element,querySelector:()=>form,querySelectorAll:()=>[]};
 const calls = [];
-let refresh,follow;
+let refresh,follow,poll,controlState;
+const controls=[];
 let fail = false, expire = false, release;
 const token = "a".repeat(64);
 const page = {live:false, name:"Sample", more:true, events:[
@@ -26,6 +27,25 @@ async function fetch(path, options) {
     assert.equal(options.headers["X-AtomOS-Project"],"offline");
     if (path === "/session") return new Response(token);
     if (path === "/logout") return new Response("");
+    if(path==="/chat-session") {
+        assert.equal(options.headers["Content-Type"],"application/octet-stream");
+        assert.equal(options.headers["X-AtomOS-CSRF"],token);
+        const frame = new TextDecoder().decode(options.body);
+        assert.match(frame,/^[a-f0-9]{32}/);
+        const action = frame.slice(32);
+        controls.push(options.body);
+        if (action.startsWith("unlock")) {
+            assert.equal(action,"unlock2\ndisposable session password");
+            controlState="checking";
+        } else if (action === "status" && controlState === "checking") {
+            controlState="review "+"c".repeat(64)+" 2 18 100 200 "+(Math.floor(Date.now()/1000)+120);
+        } else if (action==="cancel") controlState="cancelled";
+        else if (action==="approve"+"c".repeat(64)) {
+            controlState="active";
+            page.chat_session={phase:"ready",remaining:2,expires:2000000000,grant:"d".repeat(64)};
+        } else throw Error("unexpected control");
+        return new Response(controlState);
+    }
     assert.equal(path, "/chat");
     assert.equal(options.headers["X-AtomOS-CSRF"],token);
     const action = JSON.parse(options.body);
@@ -47,8 +67,8 @@ async function fetch(path, options) {
     if (action.before) await new Promise(resolve => { release = resolve; });
     return Response.json(page);
 }
-runInNewContext(file("owner.js")+"\n"+file("chat.js"), {document,window,fetch,crypto:webcrypto,
-    TextEncoder, setTimeout:(fn,ms)=>{ if(ms===1200) refresh=fn; if(ms===1500) follow=fn; return fn; },
+runInNewContext(file("owner.js")+"\n"+file("unlock.js")+"\n"+file("chat.js"), {document,window,fetch,crypto:webcrypto,
+    TextEncoder, TextDecoder, setTimeout:(fn,ms)=>{ if(ms===1000) poll=fn; if(ms===1200) refresh=fn; if(ms===1500) follow=fn; return fn; },
     clearTimeout:fn=>{ if(refresh===fn) refresh=undefined; }});
 const tick = () => new Promise(resolve=>setImmediate(resolve));
 const submit = () => e.compose.onsubmit({preventDefault() {}});
@@ -116,6 +136,39 @@ assert.equal(e.timeline.children.at(-1).children[0].textContent,"ChatGPT · live
 assert.equal(e.timeline.children.at(-1).children[1].textContent,"<b>Azure</b>");
 assert(e.prepare.disabled);
 assert(e["session-panel"].hidden);
+page.chat_session={phase:"closed",serial:0};
+await e.latest.onclick();
+assert.equal(e["live-controls"].hidden,false);
+const reviewSession = async () => {
+    e["begin-live"].onclick();
+    e["session-limit"].value="2";
+    e["session-pass"].value="disposable session password";
+    const submitForm=()=>e["unlock-form"].onsubmit({preventDefault(){}});
+    const starting=submitForm();
+    submitForm();
+    await starting;
+    assert.equal(e["session-pass"].value,"");
+    await poll();
+    assert.equal(e.approval.hidden,false);
+    assert(e["approve-live"].disabled);
+    e["approve-live"].onclick();
+    assert.match(e["unlock-note"].textContent,/18 prior/);
+};
+await reviewSession();
+assert.equal(controls.length,2);
+await e["cancel-live"].onclick();
+await tick();
+assert.equal(controlState,"cancelled");
+await reviewSession();
+e.included.checked=true;
+e.included.onchange();
+await e["approve-live"].onclick();
+await tick();
+assert.equal(controls.length,6);
+assert(controls.every(bytes=>bytes.every(b=>b===0)));
+assert(!JSON.stringify(calls).includes("disposable session password"));
+assert(!e.ask.disabled);
+assert.equal(e["live-controls"].hidden,true);
 page.chat_session={phase:"ready",remaining:8,expires:2000000000,grant:"d".repeat(64)};
 await e.latest.onclick();
 assert(!e.ask.disabled && !e["stop-session"].hidden);

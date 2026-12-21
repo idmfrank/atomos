@@ -15,7 +15,7 @@ impl Asset {
         })
     }
 
-    pub fn reply(self, chat: bool) -> Zeroizing<Vec<u8>> {
+    pub fn reply(self, chat: bool, controls: bool) -> Zeroizing<Vec<u8>> {
         let (mime, data) = (self.0, self.1);
         let html;
         let data = match (chat, mime) {
@@ -27,12 +27,23 @@ impl Asset {
                 } else {
                     signed
                 };
-                html = data.replace("<!--signed-->", signed);
+                let page = data.replace("<!--signed-->", signed);
+                #[cfg(feature = "browser-session")]
+                let unlock = include_str!("unlock.html");
+                #[cfg(not(feature = "browser-session"))]
+                let unlock = "";
+                html = page.replace("<!--unlock-->", if controls { unlock } else { "" });
                 &html
             }
             #[cfg(feature = "offline-chat")]
             (true, "text/javascript") => {
-                concat!(include_str!("owner.js"), "\n", include_str!("chat.js"))
+                concat!(
+                    include_str!("owner.js"),
+                    "\n",
+                    include_str!("unlock.js"),
+                    "\n",
+                    include_str!("chat.js")
+                )
             }
             #[cfg(feature = "offline-chat")]
             (true, "text/css") => {

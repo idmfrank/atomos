@@ -42,6 +42,7 @@ class Browser(unittest.TestCase):
         self.proc = subprocess.Popen(
             [self.entry, "--ignored", "--exact", "tests::isolation_peer"], cwd=self.base,
             env={"PATH": os.environ["PATH"], "ATOMOS_TEST_ENTRY": "chat",
+                 "ATOMOS_TEST_CONTROL": getattr(self, "control_mode", "off"),
                  "ATOMOS_TEST_ID": self.project}, stdout=subprocess.DEVNULL)
         self.addCleanup(self.stop, self.proc)
         end = time.monotonic() + 8

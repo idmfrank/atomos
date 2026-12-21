@@ -262,6 +262,19 @@ impl Entry {
         Ok(())
     }
 
+    /// Opt in to a protected session control socket in the configured IPC directory.
+    #[cfg(feature = "browser-session")]
+    pub fn enable_browser_chat(
+        &mut self,
+        owner: &str,
+        catalog: &std::path::Path,
+        id: &str,
+    ) -> Result<(), Error> {
+        self.enable_offline_chat(owner, catalog, id)?;
+        self.sessions.as_mut().ok_or(Error::Denied)?.controls = true;
+        Ok(())
+    }
+
     /// Stop accepting credentials and revoke the current session without touching the worker.
     pub fn disable_owner_sessions(&mut self) {
         self.page = false;
@@ -316,7 +329,14 @@ impl Entry {
                     if !self.page || end != used {
                         return Err(Error::Denied);
                     }
-                    asset.reply(self.sessions.as_ref().is_some_and(Sessions::chat_enabled))
+                    #[cfg(feature = "browser-session")]
+                    let controls = self.sessions.as_ref().is_some_and(|s| s.controls);
+                    #[cfg(not(feature = "browser-session"))]
+                    let controls = false;
+                    asset.reply(
+                        self.sessions.as_ref().is_some_and(Sessions::chat_enabled),
+                        controls,
+                    )
                 } else if req.ready {
                     if end != used {
                         return Err(Error::Denied);
