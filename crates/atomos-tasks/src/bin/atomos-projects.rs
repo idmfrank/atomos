@@ -382,6 +382,13 @@ fn create(db: &mut Connection, root: &Path, request: &Request) -> Result<Value> 
 }
 
 fn run() -> Result<(Value, usize)> {
+    #[cfg(feature = "sdk-chat")]
+    if env::args_os().len() == 3 {
+        if let Some(mode @ ("--sdk-once" | "--sdk-worker")) = env::args().nth(1).as_deref() {
+            let id = env::args().nth(2).ok_or("project")?;
+            return replay::worker(&id, mode == "--sdk-worker").map(|v| (v, 8192));
+        }
+    }
     #[cfg(feature = "project-execution")]
     if env::args_os().len() == 2
         && env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--supervise"))
@@ -426,7 +433,11 @@ fn run() -> Result<(Value, usize)> {
     locked(request, conversation)
 }
 
-fn locked(request: Request, conversation: bool) -> Result<(Value, usize)> {
+fn acquire(
+    init: bool,
+    enable: bool,
+    conversation: bool,
+) -> Result<(File, PathBuf, Connection, bool)> {
     let root = env::current_dir()?;
     let lock = File::open(&root)?;
     // Serialize short-lived conversation clients without changing fail-fast catalog operations.
@@ -442,8 +453,17 @@ fn locked(request: Request, conversation: bool) -> Result<(Value, usize)> {
             Err(e) => return Err(e.into()),
         }
     }
-    let mut db = catalog(&root, matches!(request, Request::Init))?;
-    let enabled = history::attach(&mut db, &root, matches!(request, Request::EnableHistory))?;
+    let mut db = catalog(&root, init)?;
+    let enabled = history::attach(&mut db, &root, enable)?;
+    Ok((lock, root, db, enabled))
+}
+
+fn locked(request: Request, conversation: bool) -> Result<(Value, usize)> {
+    let (_lock, root, mut db, enabled) = acquire(
+        matches!(request, Request::Init),
+        matches!(request, Request::EnableHistory),
+        conversation,
+    )?;
     let reply = match request {
         Request::EnableHistory => Ok(json!({"state":"enabled"})),
         #[cfg(feature = "provider-replay")]

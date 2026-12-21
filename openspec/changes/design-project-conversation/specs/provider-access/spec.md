@@ -265,3 +265,25 @@ The optional SDK evaluation SHALL process only the selected owner message throug
 #### Scenario: Idle worker
 - **WHEN** the SDK worker exits after an idle period
 - **THEN** reading a project requires no running provider and only a new eligible SDK submission can activate the worker
+
+### Requirement: Deliver queued offline SDK tests independently
+
+The catalog SHALL commit an accepted test with its owner message and permit only one worker to claim the selected project’s unsent test. A read, reconnect or duplicate submission SHALL NOT authorize another delivery.
+
+#### Scenario: Close the browser after acceptance
+- **WHEN** the page closes after admission and the queue worker starts later
+- **THEN** the worker rechecks the project, selected revision, reviewed request and shared allowance before claiming
+- **AND** the catalog remains available during the SDK exchange and exposes the saved result on reconnect
+
+#### Scenario: Admission is interrupted
+- **WHEN** recording the queue event fails
+- **THEN** neither the owner post nor the new turn commits
+
+#### Scenario: Unsent work becomes ineligible
+- **WHEN** usage pauses before claim
+- **THEN** the unsent test waits without dispatch or usage until an eligible recheck
+- **AND** cancellation, revocation or a changed source prevents that delivery
+
+#### Scenario: Claim survives worker loss
+- **WHEN** a worker exits after claiming a test but before recording its result
+- **THEN** the next worker records an interruption, preserves the hold and never sends the test again

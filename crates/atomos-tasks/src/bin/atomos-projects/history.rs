@@ -211,7 +211,16 @@ fn lookup(db: &Connection, id: &str, token: &str) -> Result<Option<Receipt>> {
     Ok(row)
 }
 
-fn write(db: &mut Connection, root: &Path, id: &str, head: i64, action: Action) -> Result<Value> {
+// The caller can persist work for a newly inserted message in this same
+// transaction. Duplicate submissions never invoke the callback.
+pub(super) fn write(
+    db: &mut Connection,
+    root: &Path,
+    id: &str,
+    head: i64,
+    action: Action,
+    on_insert: impl FnOnce(&Transaction<'_>, i64) -> Result<()>,
+) -> Result<Value> {
     let (kind, token, base, body) = match action {
         Action::Post { key, text } => ("message", key, None, Some(text)),
         Action::Correct {
@@ -284,6 +293,7 @@ fn write(db: &mut Connection, root: &Path, id: &str, head: i64, action: Action) 
         VALUES(?,?,?,?,?,?,?)",
         params![id, next, token, target, revision, body, content_digest],
     )?;
+    on_insert(&tx, next)?;
     let reply = lookup(&tx, id, &token)?.ok_or("receipt")?.reply(id);
     commit(tx)?;
     Ok(reply)
@@ -362,7 +372,8 @@ fn page(db: &Connection, id: &str, head: i64, action: Action) -> Result<Value> {
                 event["revision"] = json!(row.get::<_, i64>(3)?);
             }
             #[cfg(feature = "provider-replay")]
-            "replay_started"
+            "replay_queued"
+            | "replay_started"
             | "replay_cancelled"
             | "replay_interrupted"
             | "replay_suggestion"
@@ -453,6 +464,6 @@ pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) 
         Action::Page { .. } | Action::Entry { .. } | Action::Resume { .. } => {
             page(db, id, head, action)
         }
-        _ => write(db, root, id, head, action),
+        _ => write(db, root, id, head, action, |_, _| Ok(())),
     }
 }

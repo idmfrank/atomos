@@ -10,14 +10,14 @@
 | --- | --- |
 | [Project memory](docs/project-memory.md) and [sample worker](docs/ssh-workspace.md) | An authorized SSH session can save selected decisions and open work. Submit the sample check, disconnect and retrieve the result later. No resident model or browser is required. |
 | [Private browser chat](docs/offline-chat.md) | An isolated HTTPS build supports Linux account sign-in and one configured Git project. Send sample messages and reopen the saved conversation after restart. The separate [owner page](docs/linux-cli-deployment.md#owner-page-trial) checks sign-in only. |
-| [OpenAI SDK simulation](docs/offline-chat.md#sdk-worker) | An optional worker starts on demand and processes an in-memory response through the official SDK. AtomOS saves the simulated reply and usage. The worker exits after two idle minutes. |
+| [OpenAI SDK simulation](docs/offline-chat.md#sdk-worker) | The browser saves a queued test in the project. A separate worker delivers it to the official SDK using an in-memory response. The SDK process exits after two idle minutes. |
 | [Interface prototype](prototype/README.md) | Open [the prototype](prototype/index.html) from a checkout to explore project switching and usage pauses with fictional data. Reloading resets the prototype. |
 
 **Browser replies are simulated.** Project chat has no live AI access, tool execution or automatic resumption. The [workspace plan](docs/workspace-release.md) describes how accepted tasks should run independently, pause at an access or usage limit and resume safely. See the [design](openspec/changes/design-project-conversation/design.md) and [qualification checklist](docs/workspace-qualification.md) for the remaining work.
 
 ## Try the offline browser conversation
 
-In the SDK-enabled test build, sign in and check the project name. Choose **Fill math example** and then **Test SDK offline**. The simulated reply should be **5**. Refresh the page to confirm the same reply appears once. A pending usage hold pauses further SDK tests. You can still read the conversation. Use synthetic data only.
+In the SDK-enabled test build, sign in and check the project name. Choose **Fill math example** and then **Test SDK offline**. You can close the tab once the test is queued. With the [queue worker](docs/offline-chat.md#durable-queue) running, return to **Latest** to see the simulated reply **5** once. A pending usage hold pauses further SDK tests. You can still read the conversation. Use synthetic data only.
 
 The browser talks to AtomOS. Only the new message enters the local SDK request. The worker receives no account credentials or prior conversation. [Setup and limits](docs/offline-chat.md#sdk-worker) explain how the test stays offline.
 

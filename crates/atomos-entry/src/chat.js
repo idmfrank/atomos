@@ -4,10 +4,11 @@ conversation = (() => {
     const list = field("timeline"), draft = field("draft"), notice = field("notice");
     const older = field("older"), latest = field("latest"), example = field("example");
     const sdk = field("sdk"), sdkNote = field("sdk-note");
-    let generation = 0, pending = false, before, timer;
+    let generation = 0, pending = false, before, timer, refresh;
 
     function clear() {
         generation++;
+        clearTimeout(refresh);
         clearTimeout(timer);
         pending = false;
         before = undefined;
@@ -35,6 +36,7 @@ conversation = (() => {
         }
         const labels = {project_created: "Project created", corrected: "Message corrected",
             forgotten: "Message removed", replay_started: "Offline simulation started",
+            replay_queued: "Offline SDK test queued",
             replay_interrupted: "Simulation interrupted", replay_settled: "Simulation settled",
             replay_cancelled: "Simulation cancelled", replay_waiting_usage: "Simulation paused"};
         text.dir = "auto";
@@ -59,8 +61,9 @@ conversation = (() => {
         return result;
     }
 
-    async function show(action) {
+    async function show(action, reads = 5) {
         if (!csrf || pending || busy) return;
+        clearTimeout(refresh);
         const epoch = generation, token = csrf;
         const sending = action.kind === "send";
         pending = true;
@@ -74,7 +77,7 @@ conversation = (() => {
                 const receipt = await request(action, token);
                 if (epoch !== generation) return;
                 draft.value = "";
-                message = receipt.state === "completed" ? "Saved locally." :
+                message = receipt.state === "completed" || receipt.state === "queued" ? "Saved locally." :
                     receipt.state === "duplicate" ? "Already saved. No repeat simulation." :
                     receipt.state === "interrupted" ? "Message saved. SDK reply interrupted. No retry." :
                     "Message saved. Simulation unavailable. Check the project limits.";
@@ -90,6 +93,13 @@ conversation = (() => {
             sdkNote.textContent = !enabled ? "" : page.sdk_ready
                 ? "Test SDK offline runs this message through the OpenAI SDK using a simulated reply. The SDK test and local math example share one hold."
                 : "SDK test and math example paused by the simulation limit. Other local messages still work.";
+            if (!action.before && (page.sdk_state === "queued" || page.sdk_state === "running")) {
+                sdkNote.textContent = page.sdk_state === "queued" ? "Offline SDK test queued." : "Offline SDK test running.";
+                sdkNote.textContent += " You can close this tab. Latest reads the saved result.";
+                if (reads > 0) refresh = setTimeout(() => {
+                    if (epoch === generation && !draft.value) show({kind:"page"}, reads - 1);
+                }, 1200);
+            }
             before = page.events[0]?.cursor;
             older.hidden = !page.more;
             list.scrollTop = list.scrollHeight;

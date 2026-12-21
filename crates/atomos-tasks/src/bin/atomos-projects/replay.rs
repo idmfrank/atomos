@@ -1,5 +1,7 @@
-//! Explicit offline provider simulation. No transport, credentials, external
-//! streams, worker handles or dispatch. Each step can run in a fresh process.
+//! Offline simulation only. The optional SDK queue uses one local fixture peer.
+#[cfg(feature = "sdk-chat")]
+#[path = "sdk_queue.rs"]
+mod sdk_queue;
 use super::{
     check, digest,
     history::{commit, cursor, position},
@@ -7,6 +9,8 @@ use super::{
 };
 use atomos_core::responses::{stream::Stream, ExtendedTerminal};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
+#[cfg(feature = "sdk-chat")]
+pub(super) use sdk_queue::worker;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -379,7 +383,7 @@ fn reason(access: Access) -> Option<&'static str> {
 fn gate(tx: &Transaction, pause: Option<&str>) -> Result<()> {
     if pause == Some("authorization") {
         tx.execute(
-            "UPDATE replay_turn SET revoked=1 WHERE route='openai' AND phase IN ('pending','sdk_pending','waiting_usage')",
+            "UPDATE replay_turn SET revoked=1 WHERE route='openai' AND phase IN ('pending','sdk_pending','sdk_queued','sdk_claimed','waiting_usage')",
             [],
         )?;
     }
@@ -387,6 +391,15 @@ fn gate(tx: &Transaction, pause: Option<&str>) -> Result<()> {
 }
 
 fn room(db: &Connection) -> Result<bool> {
+    Ok(capacity(db)?
+        && db.query_row(
+            "SELECT NOT EXISTS(SELECT 1 FROM replay_turn WHERE phase='sdk_queued')",
+            [],
+            |row| row.get::<_, bool>(0),
+        )?)
+}
+
+fn capacity(db: &Connection) -> Result<bool> {
     // Only a started turn spends one of the two admissions. Waiting and
     // cancelling before dispatch must never refund an earlier admission.
     Ok(db.query_row(
@@ -477,8 +490,6 @@ fn recheck(db: &mut Connection, id: &str, access: Access) -> Result<Value> {
 enum Mode {
     Begin,
     Queue,
-    #[cfg(feature = "sdk-chat")]
-    Sdk,
 }
 
 fn begin(
@@ -521,10 +532,7 @@ fn begin(
     if shared && !wait && !room(&tx)? {
         return Ok(json!({"state":"blocked","reason":"shared_limit_or_hold"}));
     }
-    // Never let legacy replay completion synthesize a reply for a lost SDK call.
     let phase = match mode {
-        #[cfg(feature = "sdk-chat")]
-        Mode::Sdk => "sdk_pending",
         Mode::Queue if wait => "waiting_usage",
         _ => "pending",
     };
@@ -670,7 +678,12 @@ pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) 
     let t = lookup(db, id, k)?.ok_or("missing")?;
     let tx = db.transaction()?;
     match action {
-        Action::Cancel { .. } if matches!(t.phase.as_str(), "pending" | "waiting_usage") => {
+        Action::Cancel { .. }
+            if matches!(t.phase.as_str(), "pending" | "waiting_usage" | "sdk_queued") =>
+        {
+            if t.phase == "sdk_queued" {
+                tx.execute("DELETE FROM sdk_review WHERE token=?", [k])?;
+            }
             if t.phase == "waiting_usage" {
                 tx.execute("DELETE FROM replay_checkpoint WHERE token=?", [k])?;
             }
@@ -746,8 +759,7 @@ pub(super) fn chat(
             page["live"] = json!(false);
             #[cfg(feature = "sdk-chat")]
             {
-                let admitted:bool=db.query_row("SELECT pause IS NULL AND (SELECT count(*) FROM replay_turn)<32 FROM replay_gate WHERE id=1",[],|r|r.get(0))?;
-                page["sdk_ready"] = json!(admitted && room(db)?);
+                sdk_queue::describe(db, id, &mut page)?;
             }
             Ok(page)
         }
@@ -769,6 +781,10 @@ pub(super) fn chat(
             // any duplicate against the original post. Never resume on redelivery,
             // even after interruption between the independent durable commits.
             let seen = history::apply(db, root, id, History::Lookup { key: token.clone() })?;
+            #[cfg(feature = "sdk-chat")]
+            if sdk && seen["state"] == "missing" {
+                return sdk_queue::enqueue(db, root, id, token, text);
+            }
             let post = history::apply(
                 db,
                 root,
@@ -792,24 +808,6 @@ pub(super) fn chat(
             };
             let preview = review(db, id, &selection)?;
             let proof = preview["review"].as_str().ok_or("review")?.to_owned();
-            #[cfg(feature = "sdk-chat")]
-            if sdk {
-                space(root)?;
-                let mut turn = begin(db, id, selection, proof, Access::Eligible, Mode::Sdk)?;
-                if turn["state"] == "sdk_pending" {
-                    let t = lookup(db, id, &k)?.ok_or("missing turn")?;
-                    check(t.phase == "sdk_pending" && t.held && t.route == Route::Openai)?;
-                    // Only the reviewed body crosses this pipe, after durable admission.
-                    let result = super::sdk_chat::run(&preview["preview"]["request"]["body"])
-                        .ok()
-                        .map(|(text, usage)| Suggestion { text, usage });
-                    let tx = db.transaction()?;
-                    record_result(&tx, id, &k, &t, Outcome::Complete, result)?;
-                    commit(tx)?;
-                    turn = status(db, id, &k)?;
-                }
-                return Ok(json!({"state":turn["state"],"live":false}));
-            }
             let mut result = apply(
                 db,
                 root,

@@ -58,7 +58,7 @@ python3 -I scripts/test-sdk-chat.py -v
 node scripts/test-chat-ui.mjs
 ```
 
-Verify both existing routes, exact message selection, reuse across turns, the simulated hold, malformed usage, loss of the SDK and interrupted catalog writes. Separately exercise [socket activation](offline-chat.md#sdk-worker) with an isolated supervisor. Check that page reads do not start the runtime, the idle process exits and the next eligible turn starts a fresh instance. Measure startup and warm response times separately. Record process RSS and whole-service peak memory separately and keep deployment results private.
+Verify both existing routes, exact message selection, reuse across turns, the simulated hold, malformed usage, loss of the SDK and interrupted catalog writes. Check atomic admission, single-worker exclusion, catalog reads during socket I/O, disconnect and recovery after a claim. Measure the idle Rust worker separately from the on-demand SDK. One unsent position shares the replay catalog limit. The worker sleeps between database notifications and the browser allows five follow-up reads per refresh. Separately exercise [socket activation](offline-chat.md#sdk-worker) with an isolated supervisor. Check that page reads do not start the runtime, the idle process exits and the next eligible turn starts a fresh instance. Measure startup and warm response times separately. Record process RSS and whole-service peak memory separately and keep deployment results private.
 
 ## HTTPS entry checks
 
