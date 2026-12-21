@@ -17,7 +17,10 @@ const document = {getElementById:id=>e[id],querySelector:()=>login,querySelector
 const a="a".repeat(32), b="b".repeat(32);
 const projects=[{name:"First",id:a,phase:"closed"}];
 const messages=[], control=[];
-let grant, blocked=false;
+let grant, blocked=false, mismatch=false;
+const storage=new Map();
+const preference="atomos.workspace.lastProject";
+window.localStorage={getItem:k=>storage.get(k) ?? null, setItem:(k,v)=>storage.set(k,v)};
 async function fetch(path, options) {
     if(path==="/session") return new Response("c".repeat(64));
     if(path==="/logout") return new Response("");
@@ -41,7 +44,7 @@ async function fetch(path, options) {
         if(blocked) throw Error("lost receipt");
     }
     if(action.kind==="stop_session") p.phase="closed";
-    return Response.json({live:false,name:p.name,project,events:[
+    return Response.json({live:false,name:p.name,project:mismatch?a:project,events:[
         {actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"}],
         chat_session:{grant,phase:p.phase,remaining:2,expires:2000000000}});
 }
@@ -63,6 +66,50 @@ e.name.value="FIRST";
 await e.create.onsubmit(event);
 assert.equal(e.projects.children.length,2);
 e.dismiss.onclick();
+// Only an explicit, successful selection or creation writes the browser preference.
+assert.deepEqual([...storage],[[preference,b]]);
+async function reconnect(expected) {
+    window.pagehide();
+    await window.pageshow();
+    await tick();
+    assert.equal(e.project.textContent,expected);
+    assert.equal(e.timeline.children[0].children[1].textContent,expected);
+}
+await reconnect("Second");
+projects[0].phase="ready";
+await reconnect("Second");
+assert.equal(e["live-controls"].hidden,true);
+storage.set(preference,"e".repeat(32)); // No longer in the authenticated index
+await reconnect("First");
+projects[0].phase="closed";
+storage.set(preference,"<invalid>");
+await reconnect("First");
+const available=window.localStorage;
+Object.defineProperty(window,"localStorage",{configurable:true,get(){throw Error("blocked");}});
+await reconnect("First");
+e.projects.children[1].onclick();
+await tick();
+assert.equal(e.project.textContent,"Second");
+Object.defineProperty(window,"localStorage",{value:available});
+storage.set(preference,a); // Another tab selected First
+await e.latest.onclick();
+assert.equal(e.project.textContent,"Second");
+assert.equal(storage.get(preference),a);
+await reconnect("First");
+mismatch=true;
+e.projects.children[1].onclick();
+await tick();
+assert.equal(e.project.textContent,"Unavailable");
+assert.equal(storage.get(preference),a);
+mismatch=false;
+await reconnect("First");
+e.projects.children[1].onclick();
+await tick();
+assert.deepEqual([...storage],[[preference,b]]);
+await e.logout.onclick();
+await reconnect("Second");
+assert.deepEqual(messages,[]);
+assert.deepEqual(control,[]);
 assert.equal(e.timeline.children[1].children[1].textContent,"<img src=x>");
 e["begin-live"].onclick();
 e["session-pass"].value="temporary test passphrase";
@@ -100,4 +147,5 @@ assert.equal(e.compose.hidden,true);
 await e.logout.onclick();
 assert.equal(e.projects.children.length,0);
 assert.equal(e.timeline.children.length,0);
-console.log("PASS project selection, drafts, safe text, scoped unlock, no retry, stop and logout");
+assert.deepEqual([...storage],[[preference,b]]);
+console.log("PASS project recall, fallback, tab isolation, drafts, safe text, scoped unlock, no retry, stop and logout");

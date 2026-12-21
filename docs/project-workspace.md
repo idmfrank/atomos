@@ -4,7 +4,7 @@
 
 Sign in with the owner account. Choose a project in the sidebar or use **New project** to create a local Git checkout and private bare origin. Only the original project and projects created here appear. The name is a display label. The browser cannot specify paths, bind an existing checkout or create a hosted repository.
 
-Each project has one saved conversation. **Earlier** reads older messages and **Latest** returns to the end without sending. Opening the workspace selects the active project if available, otherwise the original project. Drafts stay on this page. Finish or clear one before switching. Reloading or signing out clears it.
+Each project has one saved conversation. **Earlier** reads older messages and **Latest** returns to the end without sending. After a successful switch or creation the browser remembers the project ID, including across sign-out. On refresh or sign-in it reopens that project if still listed. With no usable preference it opens the active project or, failing that, the original. Open tabs stay independent. Selecting a different project never transfers a live session. Clearing site data forgets this preference. Drafts stay on this page. Finish or clear one before switching. Reloading or signing out clears it.
 
 Choose **Start live chat** and review the message limit, prior usage and scope. Confirm only if [the account conditions](owner-auth.md#project-chat-session) hold. **Send** or Enter submits one message. Shift+Enter adds a line. ChatGPT replies are unverified text. Only the current message and up to two recent completed live exchanges from the same project are shared, including earlier sessions. Local notes, files, simulations, the initial qualification message and other projects stay out. The local history can be longer than the context the model sees.
 
@@ -21,3 +21,12 @@ This is an opt-in release candidate for an existing qualified catalog. Use dispo
 - Workspace enrollment and context revocation use additive tables and triggers. After a second project uses the account, a legacy single-project sender cannot reconcile the global count. Roll back to login-only access if necessary, preserve all current stores and reconcile with the matching workspace build. Do not downgrade writers.
 
 Installation, startup policy, real provider calls and repository execution require separate review. This mode does not grant GitHub access, read repository files into prompts, or run actions suggested in a reply.
+
+## Workspace startup
+
+Use the optional [systemd drop-in](../deploy/workspace-boot.conf) only with a reviewed private workspace entry and a service manager supporting direct restarts. The base unit must require and follow both restricted sockets, order itself after and conflict with the login-only listener, and name that listener as its failure handler. Keep the broker socket-activated. Keep the independent worker enabled. Never place account secrets in a unit.
+
+1. Check a stopped recovery copy, idle delivery state, closed grants, trusted HTTPS, login-only recovery and both private sockets. Validate the combined unit with the host service manager. Preserve the previous executable, configuration and boot selection.
+2. Install the drop-in under the workspace service, reload the manager and test a cold entry start with both sockets initially stopped. Verify the private listener, certificate, unauthenticated denial, project histories and worker. Switch boot enablement from login-only to the workspace. Only one listener should be enabled.
+3. The entry waits for network readiness and retries failed starts every 20 seconds, allowing six starts in five minutes. Direct restarts defer login-only recovery until retries are exhausted. Check for a recovery page if the workspace fails. If necessary disable and stop the workspace, restore login-only startup and verify access. Preserve all current data and usage.
+4. After an authorized reboot verify a new boot, both sockets, private HTTPS, worker and saved conversations before opening a provider session. Sign in again. Select a second project once, then reload. Confirm the correct history and no new send. A restart cannot unlock a vault or approve another message. Reconcile uncertain deliveries before continuing.

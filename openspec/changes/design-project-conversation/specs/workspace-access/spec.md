@@ -111,3 +111,15 @@ An explicitly configured offline entry SHALL expose only a verified disposable p
 #### Scenario: Browser attempts to expand access
 - **WHEN** a caller lacks the configured session or request proof, supplies a different project or asks for a catalog command
 - **THEN** the request fails without returning conversation data or modifying the catalog
+
+### Requirement: Opt into workspace startup
+
+An explicitly enabled workspace SHALL start its private entry and required sockets at boot independently of an interactive login, without granting provider access.
+
+#### Scenario: Restart with closed sessions
+- **WHEN** the host restarts after the owner has ended all live sessions
+- **THEN** the workspace requires fresh authentication, preserves project history and starts no provider request
+
+#### Scenario: Entry cannot start
+- **WHEN** repeated entry failures exhaust the startup budget
+- **THEN** the configured login-only recovery service can take over without exposing a project or changing the worker

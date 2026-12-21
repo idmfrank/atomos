@@ -120,7 +120,7 @@ Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep dur
 
 The optional specialist evaluation (Step 13) remains deferred. Revisit it only for a measured gap on independent tasks. No model is required for the core workflow.
 
-**Step 25i · Project workspace.** [Start and resume project chat](project-workspace.md) with private Git creation, one conversation per project and a shared account limit. Check context boundaries and recovery offline, then qualify the installed view separately. The next check is an owner switching between two disposable projects, returning after a restart and verifying the context before allowing any real work.
+**Step 25j · Workspace continuity.** [Remember the selected project](project-workspace.md) and opt into workspace startup. Verify an authenticated return after a real reboot, separate histories, a closed provider session and unchanged worker policy. Then use an owner-approved pair of synthetic messages with a refresh between turns. Keep actual deployment and account evidence private.
 
 ## Regression and release gates
 
