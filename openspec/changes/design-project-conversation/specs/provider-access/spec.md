@@ -306,7 +306,7 @@ The optional browser build SHALL permit local preparation of one short sample in
 
 ### Requirement: Authorize bounded browser conversation
 
-The system SHALL require a separate foreground owner decision for one project after the confirmed browser check. It SHALL accept at most 32 explicit sends over at most four hours, retain unknown reservations and keep credentials outside the browser.
+The system SHALL require a separate explicit owner decision for one project after the confirmed browser check. It SHALL accept at most 32 explicit sends over at most four hours, retain unknown reservations and keep provider tokens outside the browser.
 
 #### Scenario: Follow up within an approved session
 
@@ -327,3 +327,22 @@ The system SHALL require a separate foreground owner decision for one project af
 
 - **WHEN** the provider reports a usage limit or delivery becomes uncertain
 - **THEN** the sender stops without retry or paid fallback, requires fresh approval after capacity returns and blocks ambiguous delivery until reconciled
+
+### Requirement: Manage a project session in the browser
+
+An explicitly enabled private entry SHALL allow the authenticated owner to unlock, review, approve and stop a bounded session without a foreground terminal. It SHALL separate unlock material from messages and keep provider tokens in the owner process.
+
+#### Scenario: Review without provider access
+
+- **WHEN** the owner submits a vault passphrase and count through the dedicated form
+- **THEN** the owner process checks local history and displays a time-limited decision without sending any prompt
+
+#### Scenario: Cancel or change login
+
+- **WHEN** the review expires, is cancelled or a different login presents the decision
+- **THEN** the decision cannot start a session
+
+#### Scenario: Start and stop from the project
+
+- **WHEN** the owner confirms the current review and sends a message
+- **THEN** the existing project session limits apply and stopping prevents any later claim even when turns remain

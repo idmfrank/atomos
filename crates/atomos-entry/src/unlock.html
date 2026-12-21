@@ -1,0 +1,20 @@
+<div id="live-controls" hidden>
+  <button type="button" id="begin-live">Start live chat</button>
+  <form id="unlock-form" hidden autocomplete="off">
+    <div class="actions"><strong>ChatGPT session</strong><button id="cancel-live" type="button">Cancel</button></div>
+    <p>Use your private AtomOS vault passphrase for this project. Keep your Linux password separate.</p>
+    <div id="unlock-fields">
+      <label for="session-pass">Vault passphrase</label>
+      <input id="session-pass" type="password" autocomplete="off" maxlength="1024" required>
+      <label for="session-limit">Messages (1–32)</label>
+      <input id="session-limit" type="number" min="1" max="32" step="1" value="2" required>
+      <button id="unlock-live" type="submit">Review session</button>
+    </div>
+    <p id="unlock-note" role="status"></p>
+    <div id="approval" hidden>
+      <p>Only Send to ChatGPT shares your message and up to two earlier live exchanges in this session with OpenAI. No files, tools, retries or paid fallback. Any signed-in owner tab can send. Closing this tab or signing out leaves the session running.</p>
+      <label><input type="checkbox" id="included"> I checked the same personal account, included capacity in every window and for this app, app limit below 100%, credits off and no other sender. I accept the usage limits and prior holds.</label>
+      <button type="button" id="approve-live" disabled>Start session</button>
+    </div>
+  </form>
+</div>

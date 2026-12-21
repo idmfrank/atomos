@@ -32,10 +32,14 @@ async fn start() -> Option<()> {
     }
     enum Mode<'a> {
         Login(&'a str),
+        #[cfg(feature = "browser-session")]
+        Browser(&'a str, &'a str, &'a str),
         #[cfg(feature = "offline-chat")]
         Chat(&'a str, &'a str, &'a str),
     }
     let mode = match (flag.as_str(), rest) {
+        #[cfg(feature = "browser-session")]
+        ("--browser-chat", [catalog, project]) => Mode::Browser(owner, catalog, project),
         ("--owner-page", []) => Mode::Login(owner),
         #[cfg(feature = "offline-chat")]
         ("--offline-chat", [catalog, project]) => Mode::Chat(owner, catalog, project),
@@ -51,6 +55,10 @@ async fn start() -> Option<()> {
     };
     let mut entry = Entry::bind(Some(settings)).ok()??;
     match mode {
+        #[cfg(feature = "browser-session")]
+        Mode::Browser(owner, catalog, project) => entry
+            .enable_browser_chat(owner, std::path::Path::new(catalog), project)
+            .ok()?,
         Mode::Login(owner) => entry.enable_owner_page(owner).ok()?,
         #[cfg(feature = "offline-chat")]
         Mode::Chat(owner, catalog, project) => entry

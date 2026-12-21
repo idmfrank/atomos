@@ -2,7 +2,7 @@
 // Foreground, owner-only provider bridge. The web and queue units never run this.
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {unlock} from './prompt.mjs';
 import {preflight} from './qualification-http.mjs';
 import {AuthError,require} from './protocol.mjs';
@@ -43,6 +43,15 @@ async function main(){
       : mode==='status' && flag===undefined),'expected_status_or_start');
   require(process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY,'interactive_tty_required');
   preflight(start);
+  const pass=unlock('AtomOS vault passphrase (at least 20 characters):');
+  await runSession({dir,catalog,project,limit:Number(max??32),pass,confirm:start?confirm:null,
+    onStop:stop=>{for(const sig of ['SIGINT','SIGTERM','SIGHUP']) process.on(sig,stop);},
+    report:console.log});
+}
+
+// Both entry points use the same project binding, confirmation and dispatch loop.
+export async function runSession({dir,catalog,project,limit,pass,confirm,onStop,report}){
+  const start=!!confirm;
   const bin=fileURLToPath(new URL('./atomos-projects',import.meta.url));
   const rpc=action=>{
     const r=spawnSync(bin,['--chat-session',project],{input:JSON.stringify(action)+'\n',
@@ -50,29 +59,28 @@ async function main(){
     require(r.status===0,'check_project_status');
     return JSON.parse(r.stdout);
   };
-  const provider=start ? await import('./openai-provider.mjs') : null;
   let stopping=false,wake,watcher,session;
   const stop=()=>{ stopping=true; wake?.(); };
-  const pass=unlock('AtomOS vault passphrase (at least 20 characters):');
   try {
+    onStop(stop);
+    const provider=start ? await import('./openai-provider.mjs') : null;
     const operation=start ? {confirm,prepare:checkPlanModel,includedOnly:true,stopped:()=>stopping,
       send:(token,id,text,pairs)=>provider.sessionProvider(text,pairs)(token,id)} : null;
-    const grant=await chatGrant({dir,pass,project,rpc,operation,limit:Number(max??32)});
-    if (!start) {console.log(JSON.stringify(grant,null,2));return;}
+    const grant=await chatGrant({dir,pass,project,rpc,operation,limit});
+    if (!start) {report(JSON.stringify(grant,null,2));return;}
     session=grant;
-    for (const sig of ['SIGINT','SIGTERM','SIGHUP']) process.on(sig,stop);
     // Watch commits instead of polling the vault. The timer covers a missed event.
     let changed=true;
     watcher=fs.watch(catalog,(_,name)=>{
       if (!name || name.startsWith('projects.db')) {changed=true;wake?.();}
     });
     watcher.on('error',stop);
-    console.log('Session active. Keep this terminal open. Select Latest in the browser. Ctrl+C ends access.');
+    report('Session active. Keep this terminal open. Select Latest in the browser. Ctrl+C ends access.');
     while (!stopping) {
       changed=false;
       const phase=await session.step();
       if (phase!=='ready') {
-        console.log(phase==='paused'?'Usage paused. Verify capacity before a new session.':
+        report(phase==='paused'?'Usage paused. Verify capacity before a new session.':
           phase==='interrupted'?'Delivery uncertain. Check status. Do not retry.':'Session closed.');
         break;
       }
@@ -87,7 +95,7 @@ async function main(){
     pass.fill(0);
   }
 }
-main().catch(e=>{
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) main().catch(e=>{
   console.error(e instanceof AuthError ? e.message : 'Session unavailable. Check private status before continuing.');
   process.exitCode=1;
 });

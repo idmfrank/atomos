@@ -7,12 +7,14 @@ conversation = (() => {
     const prepare = field("prepare"), planNote = field("plan-note");
     const ask = field("ask"), stop = field("stop-session"), panel = field("session-panel");
     const sessionNote = field("session-note");
+    const controls = sessionControls();
     let grant;
     const offline = field("simulation").textContent;
     let generation = 0, pending = false, before, timer, refresh;
 
     function clear() {
         generation++;
+        controls?.reset();
         grant = undefined;
         panel.hidden = ask.disabled = stop.hidden = stop.disabled = true;
         sessionNote.textContent = "";
@@ -60,6 +62,7 @@ conversation = (() => {
 
     function session(page, earlier) {
         const chat = page.chat_session;
+        controls?.show(!earlier && ["closed","expired","paused"].includes(chat?.phase));
         grant = chat?.grant;
         panel.hidden = !chat;
         ask.disabled = !grant || earlier || chat.phase !== "ready";
@@ -69,9 +72,9 @@ conversation = (() => {
         prepare.hidden = planNote.hidden = true;
         const waiting = ["queued", "sending"].includes(chat.phase);
         const labels = {
-            closed: "Live chat is off. Start a session in the owner terminal, then choose Latest.",
+            closed: controls ? "Live chat is off." : "Live chat is off. Start a session in the owner terminal, then choose Latest.",
             expired: "Session expired. Unsent messages stay local. Start a new session to continue.",
-            ready: "Live chat · " + chat.remaining + " sends left · ends " +
+            ready: "Live chat · " + chat.remaining + (chat.remaining === 1 ? " send left · ends " : " sends left · ends ") +
                 new Date(chat.expires * 1000).toLocaleTimeString() + ".",
             queued: "Message saved. Waiting for the owner session. Stop live chat to cancel before dispatch.",
             sending: chat.stopped ? "Stopping after this reply." : "Waiting for ChatGPT. You can close this page.",
@@ -182,7 +185,7 @@ conversation = (() => {
             if (sending) draft.value = "";
             list.replaceChildren();
             older.hidden = true;
-            notice.textContent = stopping ? "Stop uncertain. End access in the owner terminal and check Latest." :
+            notice.textContent = stopping ? "Stop uncertain. Check Latest and the saved session state." :
                 sending ? "Delivery uncertain. Check Latest before sending again."
                 : "Conversation unavailable. Check Latest to reconnect.";
         } finally {

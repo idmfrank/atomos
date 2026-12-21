@@ -283,7 +283,7 @@ Use the original installation, the [SDK setup](#sdk-setup-for-qualification) and
 
 ## Project chat session
 
-Use the same protected installation, account and catalog as [one browser message](#one-browser-message). Keep the matching `atomos-projects` binary with feature `chat-session` beside the owner utility. Use an absolute catalog path and the configured project ID. Disable core dumps. Keep the terminal private and never pass the vault secret through arguments, environment variables or the browser.
+Use the same protected installation, account and catalog as [one browser message](#one-browser-message). Keep the matching `atomos-projects` binary with feature `chat-session` beside the owner utility. Use an absolute catalog path and the configured project ID. Disable core dumps. For the terminal workflow, keep the prompt private. Never put the secret in arguments, environment variables or chat. The optional [browser service](#browser-session-service) provides a dedicated unlock form.
 
 1. Run `node chat-session.mjs status ACCOUNT_DIR CATALOG_DIR PROJECT_ID`. This checks the closed chain and local project without network access. Compare prior calls and retained units to the previous receipt. A fresh installation of this feature starts with unused session history and a closed project session. Status grants zero requests.
 2. Verify the same personal account, available included usage in every window and for the app, app limit below 100%, app credits off, one sending installation and unchanged prior holds. These are owner checks. Stop if uncertain.
@@ -291,3 +291,14 @@ Use the same protected installation, account and catalog as [one browser message
 4. Keep the terminal open. Access ends on stop, exhaustion, error or four hours from review. Stop before changing account settings. Known usage denial ends the session and retains the reservation. Recheck included capacity and make a new decision to continue. Ambiguous delivery blocks further use. Do not resend, delete a journal, restore an old store or try another account.
 
 Compare status after closing. Each completed turn should add one call and its reported usage. Earlier unknown usage remains unresolved. The journal allows at most 256 session attempts across grants. Further use needs a separate review of retention and accounting.
+
+## Browser session service
+
+The browser option keeps the same required project and prior account history. It never provisions an account or reopens a one-use decision.
+
+- Build the entry with `browser-session` and use `--browser-chat ORIGIN ADDRESS PREFIX OWNER IPC_DIRECTORY PROJECT_ID`. The existing offline and owner-only modes never enable this route. Keep the normal private catalog bridge and `chat-session` project binary.
+- Use a private, administrator-controlled IPC directory. The supervisor must own the directory and supply one Unix stream listener named `session.sock`, mode 0600, owned by the dedicated service user. Use socket activation with `Accept=no`, one inherited descriptor and a bounded backlog. The web process can connect but cannot replace the socket. No TCP broker listener.
+- Run `node browser-session.mjs ACCOUNT_DIR CATALOG_DIR PROJECT_ID` as the unprivileged owner from the trusted release with the original SDK, decoder and sibling project binary. Use absolute directories and the fixed project. Provide the supervisor socket activation environment and access to the Unix socket table. Use a clean environment, private file creation, no core dumps, no incoming network listener and no request logging. Grant the broker access to the account, catalog and approved provider network. Keep those privileges separate from HTTPS and the offline queue.
+- Stop the private service before any upgrade and reconcile outstanding delivery. Preserve all journals, catalog and witness. Rollback must not restore old usage or expose a new listener. Keep the terminal utility for private recovery.
+
+The HTTPS process relays the passphrase in memory. The broker checks the history in a disposable worker and returns only an opaque decision digest, counts and deadline. A fresh review is tied to one authenticated login and browser attempt. The session becomes available to authenticated owner tabs for that project only after approval. Service shutdown cannot resume the grant.
