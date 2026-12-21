@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 pub(super) struct Program {
     pub files: BTreeMap<String, String>,
     pub examples: usize,
+    pub boundary: usize,
 }
 
 fn integer(s: &str) -> Result<i32> {
@@ -89,16 +90,8 @@ pub(super) fn compile(d: &Draft) -> Result<Program> {
     let (kind, steps) = d.requirement().split_once(' ').ok_or("rule")?;
     check(matches!(kind, "numbers" | "text"))?;
     let numeric = kind == "numbers";
-    let (when, then) = d.criterion();
-    let inputs = examples(when, "inputs ", numeric)?;
-    let outputs = examples(then, "outputs ", numeric)?;
-    let count = inputs.len();
-    check(
-        count == outputs.len()
-            && count >= 2
-            && (0..count).all(|i| !inputs[..i].contains(&inputs[i])),
-    )?;
-    let mut pairs: Vec<_> = inputs.into_iter().zip(outputs).collect();
+    let mut pairs = approved(d, numeric)?;
+    let count = pairs.len();
     let ints = [-1000000_i64, -1, 0, 1, 1000000];
     let words = ["", "  A  b ", "MiX-12", "a'b", "a    z"];
     let mut nums = ints;
@@ -128,9 +121,27 @@ pub(super) fn compile(d: &Draft) -> Result<Program> {
                 .map(|(x, y)| (json!(x), json!(y))),
         );
     }
+    suite(body, pairs, count)
+}
+
+pub(super) fn approved(d: &Draft, numeric: bool) -> Result<Vec<(Value, Value)>> {
+    let (when, then) = d.criterion();
+    let inputs = examples(when, "inputs ", numeric)?;
+    let outputs = examples(then, "outputs ", numeric)?;
+    let count = inputs.len();
+    check(
+        count == outputs.len()
+            && count >= 2
+            && (0..count).all(|i| !inputs[..i].contains(&inputs[i])),
+    )?;
+    Ok(inputs.into_iter().zip(outputs).collect())
+}
+
+pub(super) fn suite(body: String, pairs: Vec<(Value, Value)>, count: usize) -> Result<Program> {
     // Only integer and ASCII string literals, serialized by the encoder.
     let suite=format!("if __package__:\n    from . import apply\n\ncases = {}\nfailed = [i for i, (x, y) in enumerate(cases, 1) if apply(x) != y]\nif failed:\n    print('FAIL', failed[0])\n    raise SystemExit(failed[0])\nprint('PASS', len(cases))\n",serde_json::to_string(&pairs)?);
     Ok(Program {
+        boundary: pairs.len() - count,
         files: BTreeMap::from([("__init__.py".into(), body), ("tests.py".into(), suite)]),
         examples: count,
     })
@@ -167,7 +178,7 @@ impl Program {
                         .ok_or("stdout")?
                         .take(64)
                         .read_to_string(&mut output)?;
-                    let count = self.examples + 5;
+                    let count = self.examples + self.boundary;
                     if status.success() {
                         check(output == format!("PASS {count}\n"))?;
                         return Ok(None);

@@ -153,3 +153,28 @@ The workspace SHALL allow the owner to assign one supported, published rule to a
 
 - **WHEN** the worker restarts after the package was installed but before the final receipt
 - **THEN** it reconciles the pinned directory and exact bytes with saved test evidence, records at most one success and never substitutes another directory or replays tests blindly
+
+### Requirement: Isolate a reviewed source proposal
+
+The workspace SHALL allow the owner to request a proposal for one published requirement and its examples under an active project session. It SHALL bind the reviewed prompt, tests, project, approval, revision, Git base and destination to one assignment. The provider SHALL have no tool or repository authority.
+
+#### Scenario: Review without sending
+
+- **WHEN** the owner previews a supported published change
+- **THEN** the exact prompt, new package and test cases are visible without a provider request or assignment
+
+#### Scenario: Submit once and disconnect
+
+- **WHEN** the owner authorizes the reviewed proposal and closes the browser
+- **THEN** the broker sends only the reviewed prompt once, excludes the exchange from ordinary chat context and links a successful reply to the saved job
+- **AND** the worker reconstructs the supported expression, tests it independently and installs a new package only on success
+
+#### Scenario: Refuse unsupported or stale work
+
+- **WHEN** a grant is stopped before handoff, a proposal is malformed, the source changes or a case fails
+- **THEN** no package is installed, the saved job reports the outcome and no further request runs automatically
+
+#### Scenario: Keep ordinary chat inert
+
+- **WHEN** a regular chat reply contains an otherwise valid expression
+- **THEN** the workspace records no new implementation assignment and writes no code

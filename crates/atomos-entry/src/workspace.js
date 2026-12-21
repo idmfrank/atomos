@@ -189,7 +189,7 @@ conversation = (() => {
             paused:"Usage paused. Check your available allowance before starting again."};
         note.textContent = other ? "Stop live chat in " + active.name + " to start here." :
             ready ? s.remaining + (s.remaining === 1 ? " send left · until " : " sends left · until ") + new Date(s.expires*1000).toLocaleTimeString() +
-                " · Includes up to two recent live exchanges from this project." :
+                " · Includes up to two recent chats. Code proposals stay separate." :
                 labels[s.phase] ?? "Live chat unavailable.";
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
         if (waiting && !older && reads > 0)

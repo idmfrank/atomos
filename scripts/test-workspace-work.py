@@ -18,12 +18,6 @@ def enable(case):
     case.command(op="enable_workspace_work", id=case.project)
 
 
-class Combo(web["WebSession"]):
-    def check_workspace(self, proc):
-        enable(self)
-        super().check_workspace(proc)
-
-
 class Work(web["WebSession"]):
     git = spec["Changes"].git
 
@@ -116,6 +110,7 @@ class Work(web["WebSession"]):
                          then="outputs "+outputs)
             self.action("save", change=change, expected=0, source=note["cursor"],
                         source_revision=note["revision"], draft=draft)
+            self.action("proposal_preview", 409, change=change)
             self.action("plan", 409, change=change)
             review = self.action("review", change=change)
             self.action("assign", change=change, target=review["target"])
@@ -133,6 +128,93 @@ class Work(web["WebSession"]):
 
     score = ("score", "numbers multiply by 2 then add 1", "0, 3, -1", "1, 7, -1")
     slug = ("slug-name", "text lowercase then hyphenate", "Blue Sky, North", "blue-sky, north")
+
+    def session(self, kind, ok=True, **fields):
+        payload = dict(action=dict(kind=kind, **fields))
+        if kind != "inspect":
+            payload["context_digest"] = self.session("inspect")["context_digest"]
+        p = subprocess.run([self.projects_binary(), "--workspace-session", self.project, self.child],
+            cwd=self.root, env={}, timeout=8, capture_output=True, text=True,
+            input=json.dumps(payload)+"\n")
+        self.assertEqual(p.returncode == 0, ok, p.stderr)
+        if ok:
+            return json.loads(p.stdout)
+
+    def open_session(self):
+        view = self.session("inspect")
+        self.session("open", grant="a"*64, approval=view["approval"], expires=int(time.time())+900,
+                     limit=8, serial=view["serial"])
+
+    def proposal(self, change, expression=None):
+        preview = self.action("proposal_preview", change=change)
+        args = dict(change=change, **{k:preview[k] for k in ("target","epoch","grant")})
+        for field, bad in [("grant","x"*64), ("epoch",91), ("target","stale"), ("path","other"),
+                           ("text","different proposal")]:
+            self.action("propose", 409, **dict(args, **{field:bad}))
+        self.action("propose", 409, self.project, **args)
+        job = self.action("propose", **args)
+        self.assertEqual(job["state"], "awaiting_proposal")
+        self.assertEqual(self.action("propose", **args)["task"], job["task"])
+        view = self.session("inspect")
+        self.assertTrue(view["isolated"])
+        self.assertEqual(view["text"], preview["prompt"])
+        self.assertEqual(view["key"], job["task"])
+        claim = {k:view[k] for k in ("key","text","grant","serial")}
+        self.session("claim", False, **claim)
+        if expression is not None:
+            self.session("claim", isolated=True, **claim)
+            text = json.dumps(dict(analysis="Explanation only", expression=expression))
+            answer = dict(web["base"]["record"], text=text, streamed_text=text)
+            self.session("finish", grant=view["grant"], serial=view["serial"]+1, paused=False, answer=answer)
+            self.assertEqual(self.session("inspect")["pairs"], [])
+        return job["task"]
+
+    square = ("square", "numbers square the input", "2, 3, -4", "4, 9, 16")
+
+    def test_proposals(self):
+        square, score, slug = self.publish_rules(self.square, self.score, self.slug)
+        plan = self.action("proposal_preview", change=square)
+        self.assertIsNone(plan["grant"])
+        self.assertEqual((plan["examples"],plan["boundary"]), (3,0))
+        self.open_session()
+        job = self.proposal(square,"value * value")
+        wrong = self.proposal(score,"value + 1")
+        bad = self.proposal(slug,"value.lower(); print(1)")
+        self.assertEqual(self.session("inspect")["remaining"], 5)
+        self.assertFalse((self.checkout/"rule_square").exists())
+        self.drain()
+        self.start()
+        self.login()
+        result = self.action("status",task=job)
+        self.assertEqual((result["operation"],result["state"]), ("proposal","completed"))
+        self.assertEqual(result["report"]["passed"], 3)
+        self.assertEqual(self.action("proposal_preview",change=square)["task"],job)
+        checked = self.action("verify_proposal", change=square)
+        self.assertIn("return (value * value)", checked["files"]["__init__.py"])
+        self.assertEqual(checked["files"]["tests.py"],plan["files"]["tests.py"])
+        self.assertEqual(self.action("status",task=bad)["state"], "rejected")
+        self.assertEqual(self.action("status",task=wrong)["report"]["failed_case"], 2)
+        for name in ["rule_score","rule_slug_name"]:
+            self.assertFalse((self.checkout/name).exists())
+        (self.checkout/"rule_square"/"tests.py").write_text("changed")
+        self.action("verify_proposal",409,change=square)
+
+    def test_proposal_stop_and_drift(self):
+        score, slug, square = self.publish_rules(self.score, self.slug, self.square)
+        self.open_session()
+        job = self.proposal(score, "value * 2 + 1")
+        stale = self.proposal(slug)
+        view = self.session("inspect")
+        self.git("commit","--allow-empty","-qm","advance")
+        self.session("claim",False,isolated=True,**{k:view[k] for k in ("grant","serial","text","key")})
+        self.session("stop",grant=view["grant"])
+        self.drain()
+        self.start()
+        self.login()
+        self.assertEqual(self.action("status", task=job)["state"], "interrupted")
+        self.assertEqual(self.action("status", task=stale)["state"], "invalidated")
+        self.assertFalse((self.checkout/"rule_score").exists())
+        self.assertFalse((self.checkout/"rule_slug_name").exists())
 
     def test_implement(self):
         score, slug, wrong, prose = self.publish_rules(self.score, self.slug,
@@ -334,8 +416,73 @@ class Work(web["WebSession"]):
         self.action("verify", 409, change=change)
 
 
+class Combo(web["WebSession"]):
+    action = Work.action
+    drain = Work.drain
+    page = Work.page
+    publish_rules = Work.publish_rules
+
+    def check_workspace(self, proc):
+        enable(self)
+        super().check_workspace(proc)
+        self.child = self.chat(dict(kind="projects"))["projects"][1]["id"]
+        change, = self.publish_rules(Work.square)
+        ref = self.child.encode()+token(310).encode()
+        def control(body):
+            return self.control(ref+body)
+
+        def wait(phase):
+            deadline = time.monotonic()+90
+            while time.monotonic()<deadline:
+                self.assertIsNone(proc.poll())
+                value = control(b"status").split()
+                if value[0] == phase:
+                    return value
+                self.assertIn(value[0], ("checking", "opening"))
+                time.sleep(.4)
+            self.fail("session deadline")
+
+        self.assertEqual(control(b"unlock2\ndisposable sdk policy passphrase"), "checking")
+        review = wait("review")
+        self.assertEqual(review[2:4], ["2","21"])
+        self.assertEqual(control(b"approve"+review[1].encode()), "opening")
+        wait("active")
+        preview = self.action("proposal_preview", change=change)
+        task = self.action("propose",change=change,**{k:preview[k] for k in ("target","epoch","grant")})["task"]
+        self.stop(self.proc)
+        # The broker receives the handoff even with the HTTPS process gone.
+        deadline = time.monotonic()+60
+        while time.monotonic()<deadline:
+            req = dict(kind="work", project=self.child, action=dict(kind="status",task=task))
+            reply = subprocess.check_output([self.projects_binary(),"--workspace",self.project],
+                cwd=self.root,env={},input=json.dumps(req)+"\n",text=True,timeout=8)
+            if json.loads(reply)["result"]["state"]=="queued":
+                break
+            time.sleep(.4)
+        else:
+            self.fail("proposal not queued")
+        self.start()
+        self.login()
+        self.drain()
+        self.start()
+        self.login()
+        result = self.action("status",task=task)
+        self.assertEqual(result["report"]["passed"],3)
+        self.action("verify_proposal",change=change)
+        # A subsequent ordinary chat must retain only the earlier ordinary pair.
+        action = dict(kind="ask",grant=preview["grant"],text="After?",key=token(321))
+        self.chat(dict(kind="conversation",project=self.child,action=action))
+        deadline = time.monotonic()+60
+        while time.monotonic()<deadline:
+            page = self.page()
+            if page["chat_session"]["phase"]=="closed":
+                break
+            time.sleep(.4)
+        self.assertEqual(page["events"][-1]["text"],"Azure")
+
+
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":

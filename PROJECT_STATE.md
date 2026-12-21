@@ -4,6 +4,12 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
+## Step 28 · Reviewed source proposals
+
+The [proposal workflow](docs/workspace-work.md#review-a-chatgpt-proposal) connects one published requirement and its examples to a single explicit live send. The private broker omits chat history. The local worker can accept a bounded expression, reconstruct a standalone Python function, run predetermined cases and install two new files. Neither the reply nor ordinary chat grants repository authority. Existing files and Git history stay unchanged.
+
+Compare the [rule worker baseline](https://github.com/idmfrank/atomos/commit/24f99a2649e957d7c659f686da498f504427eaa7) with the [proposed scenarios](openspec/changes/design-project-conversation/specs/project-authority/spec.md) and [offline checks](docs/resource-budget.md#workspace-work-checks). No schema change. Deploy matching entry, broker and project worker together after review. Installation and a separately authorized live browser check remain outstanding.
+
 ## Rule implementation candidate
 
 The [workspace worker](docs/workspace-work.md#implement-a-rule) can compile supported number and text rules from a published OpenSpec change into a reusable Python function and tests. The owner assigns the exact implementation once. The worker can test and install the new package while the web service is stopped. A separate read checks the installed bytes. The existing assignment journal holds test counts and recovery evidence. No schema migration, live request, repository script, existing source edit or Git publication is involved.
@@ -18,7 +24,7 @@ The [work-enabled workspace](docs/project-workspace.md#delete-and-restore) adds 
 
 The [project work extension](docs/workspace-work.md) combines the [workspace baseline](https://github.com/idmfrank/atomos/commit/b0d457899e053eb234fe1828b4ac5525021d6a74) with the local change and assignment engines. A separately enabled catalog can inspect committed text and derive a structural outline. The owner can create or revise an OpenSpec draft, review an exact four-file addition and assign its publication. A dedicated worker can check the committed change layout, verify catalog health or create and verify the reviewed files while the browser is closed. No action grants the provider access to files or tools.
 
-The [offline checks](docs/resource-budget.md#workspace-work-checks) use disposable catalogs, HTTPS and a synthetic SDK transport. Keep the [proposed scenarios](openspec/changes/design-project-conversation/specs/project-authority/spec.md) separate from baseline requirements pending independent review. Installation, recovery on the target and an owner browser exercise remain separate gates. Editing existing tracked files, executing arbitrary source, implementing tasks from prose and publishing to a remote remain outside this candidate.
+The [offline checks](docs/resource-budget.md#workspace-work-checks) use disposable catalogs, HTTPS and a synthetic SDK transport. Keep the [proposed scenarios](openspec/changes/design-project-conversation/specs/project-authority/spec.md) separate from baseline requirements pending independent review. Installation, recovery on the target and an owner browser exercise remain separate gates. Editing existing tracked files, executing arbitrary source, implementing unrestricted tasks from prose and publishing to a remote remain outside this candidate.
 
 ## Workspace continuity
 

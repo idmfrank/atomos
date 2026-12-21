@@ -77,6 +77,18 @@ pub(super) fn enqueue(
     key: String,
     text: String,
 ) -> Result<Value> {
+    enqueue_bound(db, root, id, grant, key, text, |_| Ok(()))
+}
+
+pub(super) fn enqueue_bound(
+    db: &mut Connection,
+    root: &Path,
+    id: &str,
+    grant: String,
+    key: String,
+    text: String,
+    bind: impl FnOnce(&rusqlite::Transaction<'_>) -> Result<()>,
+) -> Result<Value> {
     check(text.len() <= 2048 && installed(db)?)?;
     let head = db.query_row(
         "SELECT max(position) FROM history WHERE project=?",
@@ -102,7 +114,7 @@ pub(super) fn enqueue(
                 "INSERT INTO chat_exchange VALUES(?,?,?,NULL)",
                 params![id, grant, pos],
             )?;
-            Ok(())
+            bind(tx)
         },
     )?;
     check(result["state"]=="committed" && db.query_row(
@@ -131,6 +143,8 @@ pub(super) enum Owner {
         serial: i64,
     },
     Claim {
+        #[serde(default)]
+        isolated: bool,
         grant: String,
         key: String,
         text: String,
@@ -179,6 +193,10 @@ pub(super) fn scoped_owner(
                     [id],
                     |r| Ok((r.get(0)?, r.get(1)?)),
                 )?;
+                #[cfg(feature = "workspace-work")]
+                if super::work::implementation::proposal::pending(db, id)?.is_some() {
+                    v["isolated"] = json!(true);
+                }
                 v["key"] = json!(key);
                 v["text"] = json!(text);
             }
@@ -216,6 +234,7 @@ pub(super) fn scoped_owner(
             history::commit(tx)?;
         }
         Owner::Claim {
+            isolated,
             grant,
             key,
             text,
@@ -223,6 +242,18 @@ pub(super) fn scoped_owner(
         } => {
             space(root)?;
             let tx = db.transaction()?;
+            #[cfg(feature = "workspace-work")]
+            {
+                use super::work::implementation::proposal;
+                let assignment = proposal::pending(&tx, id)?;
+                check(isolated == assignment.is_some())?;
+                if let Some(k) = assignment {
+                    check(k == key)?;
+                    proposal::confirm(&tx, root, id, &k, &text)?;
+                }
+            }
+            #[cfg(not(feature = "workspace-work"))]
+            check(!isolated)?;
             check(tx.execute("UPDATE chat_grant SET phase='sending',remaining=remaining-1,serial=serial+1
       WHERE project=? AND grant_id=? AND phase='queued' AND expires>? AND stopped=0 AND remaining>0
       AND serial=? AND source=(SELECT position FROM message_event WHERE project=? AND token=? AND body=? AND revision=1)",
@@ -265,6 +296,15 @@ pub(super) fn scoped_owner(
                     "ready"
                 }
             };
+            #[cfg(feature = "workspace-work")]
+            if let Some(k) = super::work::implementation::proposal::pending(&tx, id)? {
+                let state = if !stopped && expires > now()? && !answer.is_null() {
+                    "queued"
+                } else {
+                    "invalidated"
+                };
+                super::execution::record_in(&tx, id, &k, state)?;
+            }
             tx.execute(
                 "UPDATE chat_grant SET phase=?,source=NULL WHERE project=?",
                 params![phase, id],

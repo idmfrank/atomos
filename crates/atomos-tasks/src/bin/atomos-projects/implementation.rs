@@ -9,8 +9,18 @@ use std::{
     path::Path,
 };
 
+#[path = "proposal.rs"]
+pub(crate) mod proposal;
 #[path = "rules.rs"]
 mod rules;
+
+fn resolve(db: &Connection, id: &str, change: &str, checkout: &Path, ai: bool) -> Result<Plan> {
+    if ai {
+        proposal::resolve(db, id, change, checkout)
+    } else {
+        plan(db, id, change, checkout)
+    }
+}
 
 struct Plan {
     package: String,
@@ -115,7 +125,7 @@ fn matches(path: &Path, p: &Plan, pin: &str) -> Result<()> {
 
 fn report(p: &Plan) -> Value {
     json!({"path":p.package,"revision":p.revision,"commit":p.base.1,"examples":p.code.examples,
-           "boundary":5,"files_sha256":digest(json!(p.code.files).to_string().as_bytes())})
+           "boundary":p.code.boundary,"files_sha256":digest(json!(p.code.files).to_string().as_bytes())})
 }
 
 // The assignment lock spans each dispatch. A staged receipt records successful
@@ -128,13 +138,18 @@ pub(crate) fn run(
     job: &execution::Job,
     prior: Option<&str>,
 ) -> Result<String> {
-    let execution::Job::Implement {
-        change,
-        target,
-        epoch,
-    } = job
-    else {
-        return Err("job".into());
+    let (change, target, epoch, ai) = match job {
+        execution::Job::Implement {
+            change,
+            target,
+            epoch,
+        } => (change, target, epoch, false),
+        execution::Job::Proposal {
+            change,
+            target,
+            epoch,
+        } => (change, target, epoch, true),
+        _ => return Err("job".into()),
     };
     let anchor: String = db.query_row(
         "SELECT anchor FROM workspace_scope JOIN workspace_job ON token=? AND project=?",
@@ -150,7 +165,10 @@ pub(crate) fn run(
             r.get::<_, String>(0)
         })? == checkout.to_str().ok_or("root")?,
     )?;
-    let p = plan(db, id, change, &checkout)?;
+    let p = match resolve(db, id, change, &checkout, ai) {
+        Err(e) if e.is::<proposal::Rejected>() => return Ok("rejected".into()),
+        answer => answer?,
+    };
     check(*target == p.target)?;
     let stage = root.join(format!(".rule-{k}"));
     let destination = checkout.join(&p.package);
@@ -179,7 +197,8 @@ pub(crate) fn run(
         pin
     };
     open(db, id)?;
-    check(plan(db, id, change, &checkout)?.target == *target)?;
+    let current = resolve(db, id, change, &checkout, ai)?;
+    check(current.target == *target && current.code.files == p.code.files)?;
     if !artifacts::missing(&stage)? {
         matches(&stage, &p, &pin)?;
         available(&p, &checkout)?;
@@ -190,12 +209,18 @@ pub(crate) fn run(
     matches(&destination, &p, &pin)?;
     File::open(&checkout)?.sync_all()?;
     File::open(root)?.sync_all()?;
-    receipt["passed"] = json!(p.code.examples + 5);
+    receipt["passed"] = json!(p.code.examples + p.code.boundary);
     Ok(receipt.to_string())
 }
 
-pub(super) fn verify(db: &Connection, id: &str, change: &str, checkout: &Path) -> Result<Value> {
-    let p = plan(db, id, change, checkout)?;
+pub(super) fn verify(
+    db: &Connection,
+    id: &str,
+    change: &str,
+    checkout: &Path,
+    ai: bool,
+) -> Result<Value> {
+    let p = resolve(db, id, change, checkout, ai)?;
     let k = task(id, change, &p.target);
     let evidence: String = db.query_row(
         "SELECT evidence FROM assignment JOIN workspace_job USING(project,token)
@@ -204,7 +229,7 @@ pub(super) fn verify(db: &Connection, id: &str, change: &str, checkout: &Path) -
         |r| r.get(0),
     )?;
     let mut expected = report(&p);
-    expected["passed"] = json!(p.code.examples + 5);
+    expected["passed"] = json!(p.code.examples + p.code.boundary);
     check(serde_json::from_str::<Value>(&evidence)? == expected)?;
     let path = checkout.join(&p.package);
     matches(&path, &p, &repository::directory(&path)?)?;

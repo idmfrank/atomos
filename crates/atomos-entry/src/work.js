@@ -1,5 +1,5 @@
 "use strict";
-// All actions use the signed-in project route. No provider call or browser storage.
+// All actions use the signed-in project route. Only an explicit proposal send uses the private session.
 function projectWork(request, key, project, refresh, available) {
     const panel = field("work-panel"), content = field("work-content"), notice = field("work-notice");
     const open = field("work-open"), close = field("work-close");
@@ -48,7 +48,7 @@ function projectWork(request, key, project, refresh, available) {
         if (busy || !panel.open) return;
         const id = project(), generation = epoch;
         busy = content.inert = close.disabled = true;
-        const write = ["note","save","assign","implement","check","cancel"].includes(action.kind);
+        const write = ["note","save","assign","implement","propose","check","cancel"].includes(action.kind);
         changed ||= write;
         notice.textContent = "Checking project…";
         try {
@@ -60,6 +60,10 @@ function projectWork(request, key, project, refresh, available) {
         } catch {
             if (generation !== epoch) return;
             if (write) screen("Check saved activity");
+            if (action.kind === "proposal_preview") {
+                notice.textContent = "Check the published numbers or text requirement, matching examples and unused destination.";
+                return;
+            }
             if (action.kind === "plan" || action.kind === "verify_implementation") {
                 notice.textContent = action.kind === "plan" ?
                     "Cannot prepare this rule. Check the supported syntax, published files and destination." :
@@ -99,6 +103,7 @@ function projectWork(request, key, project, refresh, available) {
             example("Text rule example",["slug","Format a label","Use ASCII text","text lowercase then hyphenate","inputs Blue Sky, North","outputs blue-sky, north"]);
         }
         content.append(node("p","Start with numbers or text. Join up to four steps with ‘then’. Numbers support add N, subtract N, multiply by N, at least N, at most N and absolute value. Text supports lowercase, uppercase, trim, collapse spaces, hyphenate and reverse. Use whole numbers from -1000 to 1000 for N. In When, type ‘inputs ’ followed by 2–8 distinct values separated by commas. In Then, type ‘outputs ’ and the matching values."));
+        content.append(node("p","For a ChatGPT proposal, you can also describe a calculation or text transformation in plain English after numbers or text. For example, use numbers square the input with inputs 2, 3, -4 and outputs 4, 9, 16. Include every required behavior in the requirement and examples. Only these fields are shared after review."));
         button("Save draft", () => {
             const draft = {};
             for (const [name,input] of Object.entries(fields)) {
@@ -155,6 +160,27 @@ function projectWork(request, key, project, refresh, available) {
         const change = r.change;
         if (r.state === "published") {
             button("Verify files", () => verify(change));
+            button("Review ChatGPT proposal", () => run({kind:"proposal_preview",change}, plan => {
+                if (plan.task) {
+                    screen("Proposal already assigned");
+                    button("View job", () => run({kind:"status",task:plan.task},status));
+                    return;
+                }
+                if (plan.revision !== r.revision) throw Error();
+                screen("ChatGPT proposal · revision " + plan.revision);
+                content.append(node("p","One live message to OpenAI. Only this prompt is shared. No project files or chat history. The exchange stays in the timeline and is excluded from future chat context."),
+                    node("pre",plan.prompt),
+                    node("p","Base " + plan.commit + " · Add " + plan.path + "/__init__.py and tests.py only. No overwrite, commit or push."),
+                    node("p","The worker will check the proposed expression and apply it automatically if it passes " + plan.examples + " examples and " + plan.boundary + " boundary checks. Work continues after you close the tab."),
+                    node("p","Passing these tests covers only the cases shown. Review the saved code before using it."));
+                files(plan);
+                if (plan.grant) {
+                    button("Send, test and apply", () => run({kind:"propose",change,target:plan.target,epoch:plan.epoch,grant:plan.grant}, status));
+                } else {
+                    content.append(node("p","Start live chat in this project and reopen this review to send."));
+                }
+                button("Back to change", () => saved(r), content, true);
+            }));
             button("Review implementation", () => run({kind:"plan",change}, plan => {
                 if (plan.task) {
                     screen("Implementation already assigned");
@@ -186,17 +212,22 @@ function projectWork(request, key, project, refresh, available) {
         button("Edit draft", () => edit(r), content, true);
     }
     function status(job) {
-        const implementing=job.operation==="implement";
-        screen((implementing ? "Implementation" : job.operation === "audit_specs" ? "OpenSpec layout" : job.operation === "publish_change" ? "OpenSpec publication" : job.operation === "check_catalog" ? "Catalog check" : "Work") + " · " + job.state);
+        const proposal=job.operation==="proposal", implementing=proposal || job.operation==="implement";
+        screen((proposal ? "ChatGPT proposal" : implementing ? "Implementation" : job.operation === "audit_specs" ? "OpenSpec layout" : job.operation === "publish_change" ? "OpenSpec publication" : job.operation === "check_catalog" ? "Catalog check" : "Work") + " · " + job.state);
         if (implementing) {
             const report=job.report;
-            if (report) {
+            if (job.state==="awaiting_proposal") {
+                content.append(node("p","Waiting for ChatGPT. Close this panel to stop live chat or follow the job in the conversation. Stopping cannot recall a sent request."));
+                button("Refresh status", () => run({kind:"status",task:job.task}, status));
+            } else if (job.state==="rejected") {
+                content.append(node("p","The answer did not contain a supported expression. No tests run or files installed. Inspect the saved reply."));
+            } else if (report) {
                 content.append(node("p",report.path + "/ · revision " + report.revision + " · base " + report.commit));
                 if (job.state==="failed") {
                     content.append(node("p","Test " + report.failed_case + " failed. No files installed. Review the examples and rule before publishing a new change."));
                 } else if (job.state==="completed") {
                     content.append(node("p",report.passed + " tests passed · " + report.examples + " examples and " + report.boundary + " boundary checks. Two local files added."));
-                    button("Verify implementation", () => run({kind:"verify_implementation",change:job.change}, checked => {
+                    button("Verify implementation", () => run({kind:proposal?"verify_proposal":"verify_implementation",change:job.change}, checked => {
                         screen("Implementation files match " + checked.path);
                         files(checked);
                     }));
@@ -258,7 +289,7 @@ function projectWork(request, key, project, refresh, available) {
             button("View change", () => start(() => run({kind:"draft",change:event.change}, saved)), row, true);
         }
         if (event.kind === "assignment") {
-            text.textContent = (event.operation==="implement" ? "Implementation · " : "Project work · ") + event.state;
+            text.textContent = (event.operation==="proposal" ? "ChatGPT proposal · " : event.operation==="implement" ? "Implementation · " : "Project work · ") + event.state;
             if (event.tests_passed) text.textContent += " · " + event.tests_passed + " tests passed";
             if (event.failed_case) text.textContent += " · test " + event.failed_case + " failed";
             button("View job", () => start(() => run({kind:"status",task:event.task}, status)), row, true);

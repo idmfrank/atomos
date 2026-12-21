@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{env, path::Path};
 
-fn exists(db: &Connection, table: &str) -> Result<bool> {
+pub(super) fn exists(db: &Connection, table: &str) -> Result<bool> {
     Ok(db.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?)",
         [table],
@@ -84,7 +84,7 @@ fn move_project(
     check(dialog::describe(db, id)?["phase"] == "closed")?;
     check(db.query_row(
         "SELECT NOT EXISTS(SELECT 1 FROM assignment WHERE project=? AND
-        state IN ('queued','running','approved','waiting_approval','interrupted'))",
+        state IN ('awaiting_proposal','queued','running','approved','waiting_approval','interrupted'))",
         [id],
         |r| r.get(0),
     )?)?;
@@ -240,11 +240,16 @@ fn context(db: &Connection, id: &str) -> Result<Value> {
     if !exists(db, "chat_exchange")? {
         return Ok(json!([]));
     }
-    let mut query=db.prepare("SELECT u.body,a.body FROM chat_exchange e
+    let filter = if exists(db, "workspace_job")? {
+        "AND NOT EXISTS(SELECT 1 FROM assignment j WHERE j.project=e.project AND j.token=u.token AND json_extract(j.job,'$.operation')='proposal')"
+    } else {
+        ""
+    };
+    let mut query=db.prepare(&format!("SELECT u.body,a.body FROM chat_exchange e
       JOIN message_event u ON u.project=e.project AND u.position=e.source
       JOIN message_event a ON a.project=e.project AND a.position=e.reply
       WHERE e.project=? AND u.revision=1 AND a.revision=1 AND u.body IS NOT NULL AND a.body IS NOT NULL
-      ORDER BY e.source DESC LIMIT 2")?;
+      {filter} ORDER BY e.source DESC LIMIT 2"))?;
     let mut pairs = query
         .query_map([id], |r| {
             Ok([r.get::<_, String>(0)?, r.get::<_, String>(1)?])

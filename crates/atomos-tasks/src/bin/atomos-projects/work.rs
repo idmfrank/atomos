@@ -78,6 +78,9 @@ pub(super) fn audit(db: &Connection, root: &Path, id: &str, commit: &str) -> Res
 pub(super) fn step(anchor: &str) -> Result<bool> {
     let (_lock, root, mut db, history) = acquire(false, false, true)?;
     check(history && enabled(&db, anchor)?)?;
+    if implementation::proposal::expire(&mut db)? {
+        return Ok(true);
+    }
     let ready = db
         .query_row(
             "SELECT a.project,a.token FROM assignment a
@@ -129,6 +132,18 @@ pub(super) enum Action {
         change: String,
     },
     Plan {
+        change: String,
+    },
+    ProposalPreview {
+        change: String,
+    },
+    Propose {
+        change: String,
+        target: String,
+        epoch: i64,
+        grant: String,
+    },
+    VerifyProposal {
         change: String,
     },
     Implement {
@@ -255,13 +270,25 @@ pub(super) fn apply(
             )
         }
         Action::Plan { change } => implementation::preview(db, id, &change, &checkout),
+        Action::ProposalPreview { change } => {
+            implementation::proposal::preview(db, id, &change, &checkout)
+        }
+        Action::Propose {
+            change,
+            target,
+            epoch,
+            grant,
+        } => implementation::proposal::send(db, root, id, change, target, epoch, grant),
+        Action::VerifyProposal { change } => {
+            implementation::verify(db, id, &change, &checkout, true)
+        }
         Action::Implement {
             change,
             target,
             epoch,
         } => implementation::assign(db, root, id, change, target, epoch),
         Action::VerifyImplementation { change } => {
-            implementation::verify(db, id, &change, &checkout)
+            implementation::verify(db, id, &change, &checkout, false)
         }
         Action::Audit { task, commit } => {
             key(&task)?;

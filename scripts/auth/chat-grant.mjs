@@ -108,7 +108,9 @@ export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}
       return draft.grant===grant && !draft.stopped && draft.phase==='ready' ? 'ready' : 'closed';
     if(anchor) require(draft.project===project && hash(draft.pairs)===hash(pairs),'context_changed');
     const {text,key,serial}=draft;
-    const {proposal,body_sha256}=sessionProposal(text,pairs);
+    const isolated=!!anchor && draft.isolated===true;
+    const context=isolated?[]:pairs;
+    const {proposal,body_sha256}=sessionProposal(text,context);
     require(proposal.destination===review.destination && proposal.body.model===review.model &&
       draft.remaining===review.new_calls-sent && serial+base.calls===review.prior_calls+sent &&
       draft.expires===review.expires && draft.approval===base.approval,'session_conflict');
@@ -133,14 +135,14 @@ export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}
       data.records.push(record);
       save(()=>{
         require(active(),'session_ended');
-        const claimed=rpc({kind:'claim',grant,key,text,serial});
+        const claimed=rpc({kind:'claim',grant,key,text,serial,...(isolated?{isolated:true}:{})});
         require(claimed.grant===grant && claimed.phase==='sending' && claimed.serial===serial+1 &&
           !claimed.stopped,'claim_uncertain_check_status');
       });
       require(active(),'claim_uncertain_check_status');
       sent++;
       let reply;
-      try { reply=await operation.send(current.access_token,id,text,pairs); }
+      try { reply=await operation.send(current.access_token,id,text,context); }
       catch { /* No automatic retry or raw errors. */ }
       const result=browserResult(reply);
       const success=result.completion_confirmed===true && result.outcome==='answered' && !!reply?.answer;
@@ -156,7 +158,7 @@ export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}
       const finished=rpc({kind:'finish',grant,serial:serial+1,answer:success?reply.answer:null,paused:limited});
       if (!success) return limited?'paused':'interrupted';
       require(finished.grant===grant && ['ready','closed'].includes(finished.phase),'check_saved_status');
-      pairs.push([text,reply.answer.text]);
+      if (!isolated) pairs.push([text,reply.answer.text]);
       if (pairs.length>2) pairs.shift();
       return finished.phase;
     });
