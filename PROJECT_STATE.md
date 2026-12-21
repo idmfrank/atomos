@@ -4,6 +4,12 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
+## Rule implementation candidate
+
+The [workspace worker](docs/workspace-work.md#implement-a-rule) can compile supported number and text rules from a published OpenSpec change into a reusable Python function and tests. The owner assigns the exact implementation once. The worker can test and install the new package while the web service is stopped. A separate read checks the installed bytes. The existing assignment journal holds test counts and recovery evidence. No schema migration, live request, repository script, existing source edit or Git publication is involved.
+
+Compare the [previous workspace](https://github.com/idmfrank/atomos/commit/f28a9c61234fe5a9b5c4307fd457d9ea6a443a17) with the [proposed authority scenarios](openspec/changes/design-project-conversation/specs/project-authority/spec.md) and [offline checks](docs/resource-budget.md#workspace-work-checks). Independent review, installation and a signed-in browser exercise remain separate gates.
+
 ## Reversible project deletion
 
 The [work-enabled workspace](docs/project-workspace.md#delete-and-restore) adds a confirmed move to Trash and a restore operation for eligible workspace projects. The original account project stays available. Deleted entries retain their Git binding, name, history and usage counters. There is no permanent erase or automatic cleanup. Compare with the [local work baseline](https://github.com/idmfrank/atomos/commit/9692f6e84d906b3dcda9bb91407f2e75636aef2c). The [offline checks](docs/resource-budget.md#workspace-work-checks) exercise deletion and restore with disposable projects. Installation and owner browser verification remain separate.

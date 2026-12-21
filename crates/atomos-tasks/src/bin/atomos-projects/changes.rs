@@ -380,3 +380,23 @@ pub(super) fn confirm_files(db: &Connection, id: &str, k: &str, proof: &str) -> 
     verify(id, k, &checkout, &bundle, &r)?;
     Ok(())
 }
+
+#[cfg(feature = "workspace-work")]
+pub(super) fn published(
+    db: &Connection,
+    id: &str,
+    k: &str,
+    checkout: &Path,
+) -> Result<(Draft, i64, String)> {
+    key(k)?;
+    let r = load(db, id, k)?.ok_or("change")?;
+    check(r.phase == "published")?;
+    source_active(db, id, r.source, r.source_revision)?;
+    let draft = r.draft.as_ref().ok_or("withdrawn")?;
+    verify(id, k, checkout, &Bundle::new(draft), &r)?;
+    Ok((
+        r.draft.ok_or("withdrawn")?,
+        r.revision,
+        r.decision.ok_or("approval")?,
+    ))
+}

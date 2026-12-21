@@ -55,7 +55,7 @@ fn registered(db: &Connection, anchor: &str, id: &str) -> Result<()> {
 
 // Odd revisions are in Trash. Restore advances the revision too so a
 // delayed request from an old tab cannot delete the restored project.
-fn trash_revision(db: &Connection, id: &str) -> Result<i64> {
+pub(super) fn trash_revision(db: &Connection, id: &str) -> Result<i64> {
     if !exists(db, "workspace_trash")? {
         return Ok(0);
     }

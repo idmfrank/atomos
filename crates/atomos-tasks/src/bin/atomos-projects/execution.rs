@@ -48,6 +48,12 @@ pub(super) fn enable(db: &mut Connection, root: &Path) -> Result<Value> {
 pub(super) enum Job {
     CheckCatalog {},
     #[cfg(feature = "workspace-work")]
+    Implement {
+        change: String,
+        target: String,
+        epoch: i64,
+    },
+    #[cfg(feature = "workspace-work")]
     AuditSpecs {
         commit: String,
     },
@@ -148,6 +154,15 @@ fn status(db: &Connection, id: &str, k: &str) -> Result<Value> {
         "simulated_notice_consumed":t.consumed,"network_calls":0});
     match t.job {
         #[cfg(feature = "workspace-work")]
+        Job::Implement { change, .. } => {
+            result["operation"] = json!("implement");
+            result["change"] = json!(change);
+            result["local_evidence"] = Value::Null;
+            if matches!(t.state.as_str(), "completed" | "failed") {
+                result["report"] = serde_json::from_str(t.evidence.as_deref().ok_or("report")?)?;
+            }
+        }
+        #[cfg(feature = "workspace-work")]
         Job::AuditSpecs { commit } => {
             result["operation"] = json!("audit_specs");
             result["commit"] = json!(commit);
@@ -225,6 +240,20 @@ pub(super) fn annotate(db: &Connection, id: &str, n: i64, e: &mut Value) -> Resu
         e["generation"] = json!(generation);
         e["occurrence"] = json!(position);
     }
+    #[cfg(feature = "workspace-work")]
+    if let Some(t) = load(db, id, &task)? {
+        if matches!(t.job, Job::Implement { .. }) {
+            e["operation"] = json!("implement");
+            if matches!(state.as_str(), "completed" | "failed") {
+                let report: Value = serde_json::from_str(t.evidence.as_deref().ok_or("report")?)?;
+                if state == "completed" {
+                    e["tests_passed"] = report["passed"].clone();
+                } else {
+                    e["failed_case"] = report["failed_case"].clone();
+                }
+            }
+        }
+    }
     e["state"] = json!(state);
     Ok(())
 }
@@ -276,7 +305,7 @@ pub(super) fn submit(
             Some(publication)
         }
         #[cfg(feature = "workspace-work")]
-        Job::AuditSpecs { .. } => {
+        Job::AuditSpecs { .. } | Job::Implement { .. } => {
             check(workspace)?;
             None
         }
@@ -353,6 +382,10 @@ pub(super) fn apply(
                 t.state.as_str(),
                 "queued" | "running" | "waiting_approval" | "approved"
             ))?;
+            #[cfg(feature = "workspace-work")]
+            if matches!(&t.job, Job::Implement { .. }) {
+                check(t.state == "queued")?;
+            }
             if matches!(action, Action::Cancel {}) {
                 "cancelled"
             } else {
@@ -389,8 +422,13 @@ fn check_catalog(db: &Connection, root: &Path) -> Result<()> {
 
 // The directory lease serializes the immutable intent, change publication
 // and its read-back. A restarted worker uses the same publication identity.
-fn local(db: &mut Connection, root: &Path, id: &str, t: &Task) -> Result<(String, bool)> {
+fn local(db: &mut Connection, root: &Path, id: &str, _k: &str, t: &Task) -> Result<(String, bool)> {
     match &t.job {
+        #[cfg(feature = "workspace-work")]
+        Job::Implement { .. } => Ok((
+            super::work::implementation::run(db, root, id, _k, &t.job, t.evidence.as_deref())?,
+            false,
+        )),
         #[cfg(feature = "workspace-work")]
         Job::AuditSpecs { commit } => Ok((super::work::audit(db, root, id, commit)?, false)),
         Job::CheckCatalog {} => {
@@ -499,7 +537,7 @@ pub(super) fn dispatch(
         )?;
         record(tx, &id, &k, "running")?;
     }
-    let (evidence, notify) = match local(db, root, &id, &t) {
+    let (evidence, notify) = match local(db, root, &id, &k, &t) {
         Ok(v) => v,
         Err(e) => {
             // A failed SQL boundary is uncertain. Reopen and reconcile on
@@ -516,6 +554,13 @@ pub(super) fn dispatch(
         "UPDATE assignment SET evidence=? WHERE token=?",
         params![evidence, k],
     )?;
+    #[cfg(feature = "workspace-work")]
+    if matches!(&t.job, Job::Implement { .. })
+        && serde_json::from_str::<Value>(&evidence)?["failed_case"].is_number()
+    {
+        record(tx, &id, &k, "failed")?;
+        return Ok(true);
+    }
     if notify {
         let expires = now()? + 900;
         tx.execute(

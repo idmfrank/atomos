@@ -129,3 +129,27 @@ An enabled workspace SHALL inspect only eligible committed text in its assigned 
 
 - **WHEN** an assignment lacks a workspace tag or belongs to a different scope
 - **THEN** the workspace worker cannot dispatch it and the selected project cannot cancel it
+
+### Requirement: Implement approved rules in the assigned project
+
+The workspace SHALL allow the owner to assign one supported, published rule to a local worker. The worker SHALL bind the project, approval, revision, source, Git base and exact generated files, execute the tests independently of the web process and retain the outcome in project history.
+
+#### Scenario: Complete after disconnect
+
+- **WHEN** the owner assigns a reviewed function and closes the browser before dispatch
+- **THEN** the worker checks the approved examples and independent boundary cases, installs the two new files only on success and reports the test count when the owner returns
+
+#### Scenario: Reject an invalid assignment
+
+- **WHEN** a draft is unpublished, the rule is unsupported or the request supplies a command or stale target
+- **THEN** no implementation starts and no repository program or provider is invoked
+
+#### Scenario: Protect the project on failure
+
+- **WHEN** an example fails, the Git base changes, the reviewed files drift or the destination already exists
+- **THEN** no package overwrites existing content, the job cannot report success and independent work can continue
+
+#### Scenario: Recover an interrupted installation
+
+- **WHEN** the worker restarts after the package was installed but before the final receipt
+- **THEN** it reconciles the pinned directory and exact bytes with saved test evidence, records at most one success and never substitutes another directory or replays tests blindly
