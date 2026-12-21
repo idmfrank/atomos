@@ -14,7 +14,7 @@ The [SDK plan reader](inference-architecture.md#openai-sdk-adapter) needs the ma
 
 ## SDK observation
 
-For an eligible, unused included-only review, append `--diagnose-sdk` after `--confirm-included-only` to enable a fixed local observation on that one request. This option is available on recovery, native, final, metadata and snapshot reviews. The [diagnostic qualification](#sdk-diagnostic-qualification) requires it. It changes neither the prompt nor the approval process. A review can renew credentials and check the catalog. Use status alone for offline inspection. Never run review again for a consumed attempt.
+For an eligible, unused included-only review, append `--diagnose-sdk` after `--confirm-included-only` to enable a fixed local observation on that one request. This option is available on recovery, native, final, metadata and snapshot reviews. The [diagnostic](#sdk-diagnostic-qualification) and [end-to-end](#end-to-end-qualification) checks require it. It changes neither the prompt nor the approval process. A review can renew credentials and check the catalog. Use status alone for offline inspection. Never run review again for a consumed attempt.
 
 The encrypted receipt may contain `sdk_observation` alongside the normal verdict. An old receipt without this field remains unchanged.
 
@@ -46,6 +46,22 @@ On a closed `invalid_stream` receipt, inspect the saved status only. A recognize
 | `sdk_stream`, `adapter` | SDK processing or an unexpected local audit error |
 | `usage`, `verifier_rejected` | Usage fields or the reduced record rejected by Rust, including inconsistent totals |
 | `verifier_unavailable`, `verifier_output` | Verifier execution or unreadable proof |
+
+## End-to-end qualification
+
+Use the reviewed private build on the original installation. Keep the passphrase, challenge and receipt private. This [one-use policy](inference-architecture.md#end-to-end-policy) tests a fixed arithmetic request. It cannot enable project chat.
+
+1. Run `node qualify-once.mjs endtoend-status ABSOLUTE_PRIVATE_DIR` offline. Expect `unused`, 16 prior records, 13,653,072 retained planning units, unknown prior usage and zero authorized requests. The previous diagnostic must have both `sdk_observation: completed_expected` and `sdk_diagnostic: metadata_payload`. Check the original prompt, `sdk_diagnostics: true`, 1,050,000 reserved units and a 14,703,072-unit ceiling. Status cannot renew credentials, read the catalog or issue a challenge.
+2. Stop on missing, conflicting, interrupted or consumed evidence. Let any pending review expire. Confirm the same personal account, one sending installation, included capacity in every applicable window and the app, app limit below 100% and connected-app credits off.
+3. Only when ready for account traffic, run `node qualify-once.mjs endtoend-review ABSOLUTE_PRIVATE_DIR --check-model-and-renew-if-needed --confirm-included-only --diagnose-sdk`. Renewal and model discovery may occur before approval. Neither confirms capacity.
+4. Compare the proposal and limits with the preview. Press Enter alone to decline. Entering the fresh `VERIFY` challenge within two minutes sends one request immediately. There is no provider output cap. The request can consume remaining included usage. No retries, redirects, tools or paid fallback.
+5. After dispatch, use only `endtoend-status`. Check that the saved outcome matches the review. A missing receipt keeps the full reservation and blocks replay.
+
+| Evidence | Interpretation |
+|---|---|
+| `sdk_observation: completed_expected` | The SDK saw the expected answer. This alone cannot establish usage. |
+| `outcome: matched`, `completion_confirmed: true`, `usage_status: reported` | AtomOS accepted the answer and reported usage for this request. Earlier usage stays unknown. |
+| `verified: true` | HTTP request correlation also passed. A confirmed answer with `verified: false` lacks full correlation. |
 
 ## SDK diagnostic qualification
 

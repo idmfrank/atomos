@@ -231,6 +231,19 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **AND** a completed SDK answer with rejected evidence preserves unknown usage and the reservation
 - **AND** a lost receipt, interruption or rejection cannot authorize another request
 
+#### Scenario: Inspect the end-to-end decision offline
+
+- **WHEN** the authenticated history ends in the diagnostic that saw the expected answer but rejected the metadata payload
+- **THEN** the owner can inspect the unchanged proposal, required diagnostics and aggregate limits without renewal, discovery, a challenge or send authority
+- **AND** missing evidence, a different observation or rejection, and absent mandatory flags prevent account traffic
+
+#### Scenario: Confirm one end-to-end answer and recover the receipt
+
+- **WHEN** the owner confirms included capacity and approves the unchanged request against the sealed history
+- **THEN** a separate intent is consumed before one dispatch and earlier reservations remain intact
+- **AND** the recovered receipt distinguishes the SDK observation, answer confirmation, reported usage and HTTP correlation
+- **AND** a missing acknowledgement retains the full reservation and no result permits replay
+
 #### Scenario: A separate SDK review follows a matching rejection
 
 - **WHEN** the original owner approves one fixed SDK request against unchanged sealed history and cumulative limits
