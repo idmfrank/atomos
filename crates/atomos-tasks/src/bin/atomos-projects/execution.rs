@@ -48,6 +48,12 @@ pub(super) fn enable(db: &mut Connection, root: &Path) -> Result<Value> {
 pub(super) enum Job {
     CheckCatalog {},
     #[cfg(feature = "workspace-work")]
+    Proposal {
+        change: String,
+        target: String,
+        epoch: i64,
+    },
+    #[cfg(feature = "workspace-work")]
     Implement {
         change: String,
         target: String,
@@ -152,10 +158,15 @@ fn status(db: &Connection, id: &str, k: &str) -> Result<Value> {
     };
     let mut result = json!({"project":id,"task":k,"state":t.state,"local_evidence":t.evidence,
         "simulated_notice_consumed":t.consumed,"network_calls":0});
+    #[cfg(feature = "workspace-work")]
+    let proposal = matches!(t.job, Job::Proposal { .. });
     match t.job {
         #[cfg(feature = "workspace-work")]
-        Job::Implement { change, .. } => {
-            result["operation"] = json!("implement");
+        Job::Implement { change, .. } | Job::Proposal { change, .. } => {
+            if proposal {
+                result.as_object_mut().unwrap().remove("network_calls");
+            }
+            result["operation"] = json!(if proposal { "proposal" } else { "implement" });
             result["change"] = json!(change);
             result["local_evidence"] = Value::Null;
             if matches!(t.state.as_str(), "completed" | "failed") {
@@ -190,6 +201,11 @@ fn status(db: &Connection, id: &str, k: &str) -> Result<Value> {
 }
 
 pub(super) fn record(tx: Transaction, id: &str, k: &str, state: &str) -> Result<()> {
+    record_in(&tx, id, k, state)?;
+    commit(tx)
+}
+
+pub(super) fn record_in(tx: &Transaction<'_>, id: &str, k: &str, state: &str) -> Result<()> {
     check(
         tx.execute(
             "UPDATE assignment SET state=? WHERE project=? AND token=?",
@@ -206,9 +222,9 @@ pub(super) fn record(tx: Transaction, id: &str, k: &str, state: &str) -> Result<
         params![id, k, state, id],
     )?;
     if k.starts_with("schedule-") {
-        super::schedule::transition(&tx, id, k, state)?;
+        super::schedule::transition(tx, id, k, state)?;
     }
-    commit(tx)
+    Ok(())
 }
 
 pub(super) fn annotate(db: &Connection, id: &str, n: i64, e: &mut Value) -> Result<()> {
@@ -221,7 +237,7 @@ pub(super) fn annotate(db: &Connection, id: &str, n: i64, e: &mut Value) -> Resu
     e["task"] = json!(task);
     e["actor"] = json!(if matches!(
         state.as_str(),
-        "queued" | "approved" | "denied" | "cancelled" | "revoked"
+        "awaiting_proposal" | "queued" | "approved" | "denied" | "cancelled" | "revoked"
     ) {
         "owner"
     } else {
@@ -242,8 +258,15 @@ pub(super) fn annotate(db: &Connection, id: &str, n: i64, e: &mut Value) -> Resu
     }
     #[cfg(feature = "workspace-work")]
     if let Some(t) = load(db, id, &task)? {
-        if matches!(t.job, Job::Implement { .. }) {
-            e["operation"] = json!("implement");
+        if matches!(t.job, Job::Implement { .. } | Job::Proposal { .. }) {
+            if matches!(t.job, Job::Proposal { .. }) {
+                e["operation"] = json!("proposal");
+                if state == "queued" {
+                    e["actor"] = json!("instance");
+                }
+            } else {
+                e["operation"] = json!("implement");
+            }
             if matches!(state.as_str(), "completed" | "failed") {
                 let report: Value = serde_json::from_str(t.evidence.as_deref().ok_or("report")?)?;
                 if state == "completed" {
@@ -261,7 +284,7 @@ pub(super) fn annotate(db: &Connection, id: &str, n: i64, e: &mut Value) -> Resu
 pub(super) fn room(db: &Connection) -> Result<bool> {
     let (total, active): (i64, i64) = db.query_row(
         "SELECT count(*),count(*) FILTER
-        (WHERE state IN ('queued','running','waiting_approval','approved')) FROM assignment",
+        (WHERE state IN ('awaiting_proposal','queued','running','waiting_approval','approved')) FROM assignment",
         [],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
@@ -304,6 +327,8 @@ pub(super) fn submit(
             )?;
             Some(publication)
         }
+        #[cfg(feature = "workspace-work")]
+        Job::Proposal { .. } => return Err("use proposal review".into()),
         #[cfg(feature = "workspace-work")]
         Job::AuditSpecs { .. } | Job::Implement { .. } => {
             check(workspace)?;
@@ -383,7 +408,7 @@ pub(super) fn apply(
                 "queued" | "running" | "waiting_approval" | "approved"
             ))?;
             #[cfg(feature = "workspace-work")]
-            if matches!(&t.job, Job::Implement { .. }) {
+            if matches!(&t.job, Job::Implement { .. } | Job::Proposal { .. }) {
                 check(t.state == "queued")?;
             }
             if matches!(action, Action::Cancel {}) {
@@ -425,7 +450,7 @@ fn check_catalog(db: &Connection, root: &Path) -> Result<()> {
 fn local(db: &mut Connection, root: &Path, id: &str, _k: &str, t: &Task) -> Result<(String, bool)> {
     match &t.job {
         #[cfg(feature = "workspace-work")]
-        Job::Implement { .. } => Ok((
+        Job::Implement { .. } | Job::Proposal { .. } => Ok((
             super::work::implementation::run(db, root, id, _k, &t.job, t.evidence.as_deref())?,
             false,
         )),
@@ -555,7 +580,12 @@ pub(super) fn dispatch(
         params![evidence, k],
     )?;
     #[cfg(feature = "workspace-work")]
-    if matches!(&t.job, Job::Implement { .. })
+    if matches!(&t.job, Job::Proposal { .. }) && evidence == "rejected" {
+        record(tx, &id, &k, "rejected")?;
+        return Ok(true);
+    }
+    #[cfg(feature = "workspace-work")]
+    if matches!(&t.job, Job::Implement { .. } | Job::Proposal { .. })
         && serde_json::from_str::<Value>(&evidence)?["failed_case"].is_number()
     {
         record(tx, &id, &k, "failed")?;
