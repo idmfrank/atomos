@@ -109,4 +109,4 @@ A [bounded project session](offline-chat.md#live-chat-session) separates login f
 
 ## Project workspace
 
-The [workspace entry](project-workspace.md) uses separate web and owner commands. The catalog serializes membership, Git verification, local conversation writes and grant transitions. Browser selection is per tab. The same private service holds at most one active grant and retains one shared journal.
+The [workspace entry](project-workspace.md) uses separate web and owner commands. The catalog serializes membership, Git verification, local conversation writes and grant transitions. Open tabs keep their own selection. A successful project switch or creation saves one origin-local ID for the next authenticated opening. The [boot policy](project-workspace.md#workspace-startup) starts the entry and its private sockets independently of the worker. The same private service holds at most one active grant and retains one shared journal.

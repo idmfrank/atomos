@@ -1,5 +1,5 @@
 "use strict";
-// A selection is local to this tab. Reconnect is always a read.
+// Reconnect reads the authenticated index before consulting the browser preference.
 conversation = (() => {
     const projects = field("projects"), list = field("timeline"), draft = field("draft");
     const notice = field("notice"), create = field("create"), name = field("name");
@@ -60,9 +60,19 @@ conversation = (() => {
         list.append(row);
     }
 
+    const preference = "atomos.workspace.lastProject";
+    function remembered(items) {
+        try {
+            const id = window.localStorage.getItem(preference);
+            return items.find(p => p.id === id)?.id;
+        } catch {
+            return undefined; // Storage may be disabled on this device.
+        }
+    }
+
     function sidebar(items, chosen) {
         const active = items.find(p => ["ready","sending","queued"].includes(p.phase));
-        selected = chosen ?? active?.id ?? items[0].id;
+        selected = chosen ?? remembered(items) ?? active?.id ?? items[0].id;
         if (!items.some(p => p.id === selected)) throw Error();
         projects.replaceChildren();
         for (const p of items) {
@@ -117,6 +127,7 @@ conversation = (() => {
     async function show(chosen, action, reads = 35) {
         if (pending || busy || !csrf) return;
         const token = csrf, epoch = ++generation;
+        const switching = chosen !== selected;
         const send = action?.kind === "ask", adding = action?.kind === "create";
         const wrap = action => ({kind:"conversation",project:selected,action});
         pending = field("chat").inert = true;
@@ -140,6 +151,11 @@ conversation = (() => {
             const page = await request(wrap({kind:"page",before:action?.before}),token);
             if (epoch !== generation || page.project !== selected) throw Error();
             present(page,active,!!action?.before,reads);
+            // Other tabs can poll or finish sends without overwriting the owner's choice.
+            if (adding || switching) {
+                try { window.localStorage.setItem(preference,selected); }
+                catch { /* A blocked preference must not turn a successful create into a retry. */ }
+            }
             clearTimeout(expiry);
             expiry = setTimeout(() => {
                 clear(); csrf = "";

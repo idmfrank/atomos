@@ -133,3 +133,11 @@ The owner SHALL be able to create a local Git project and switch between saved c
 #### Scenario: Select a different project
 - **WHEN** the owner selects a workspace member after reconnecting
 - **THEN** only its verified history and controls appear and no message is submitted
+
+#### Scenario: Return to a saved selection
+- **WHEN** the owner reopens the workspace in the same browser after selecting or creating a project
+- **THEN** the last successfully opened choice is resolved against the authenticated list without sending a message or moving a grant
+
+#### Scenario: Browser preference is missing or unusable
+- **WHEN** storage is unavailable or the remembered project is absent from the authenticated list
+- **THEN** the active project or the original project opens without requesting an unlisted conversation

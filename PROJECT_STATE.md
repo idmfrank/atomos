@@ -4,6 +4,10 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
+## Workspace continuity
+
+The [workspace](docs/project-workspace.md) can remember the last project in one browser. The optional [startup policy](deploy/workspace-boot.conf) targets an already isolated installation. Neither feature approves a provider session. The [previous workspace tree](https://github.com/idmfrank/atomos/commit/6541b4da980024cd4de930c82141b4b253a5273e) is the comparison baseline. The [offline checks](docs/resource-budget.md#project-workspace-checks) cover selection and reconnect. Record actual boot and live conversation evidence privately after separate operator checks.
+
 ## Project chat candidate
 
 The [workspace mode](docs/project-workspace.md) extends the [single-project baseline](https://github.com/idmfrank/atomos/commit/14337352e77be2daf3c8901fa11fb663d890a0e1). It separates project selection and history from account-wide admission. Only the original qualified project and new workspace members appear. A new session can include up to two completed live exchanges in that project. The [offline checks](docs/resource-budget.md#project-workspace-checks) use disposable credentials and a mock transport. Source availability does not establish installation, live verification, worker access or production readiness.
