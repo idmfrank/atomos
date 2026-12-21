@@ -25,3 +25,15 @@ export function preview() {
       'request_limits_and_pricing', 'durable_one_use_approval', 'transport_and_decoder']
   };
 }
+
+export function browserProposal(text) {
+  // Keep the owner review a single printable line. No history, system prompt or tools.
+  if (typeof text!=='string' || !/^[ -~]{1,512}$/.test(text) || text.trim()!==text)
+    throw Error('invalid_message');
+  const {proposal}=preview();
+  proposal.policy='browser-text-once-v1';
+  proposal.purpose='Send only the selected browser message and save one plain text reply';
+  delete proposal.expected_text;
+  proposal.body.input[0].content=text;
+  return {proposal,proposal_sha256:sha(proposal),body_sha256:sha(proposal.body)};
+}

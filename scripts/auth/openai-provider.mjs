@@ -3,19 +3,17 @@
 import OpenAI from 'openai';
 import {request} from 'node:https';
 import {createHash} from 'node:crypto';
-import {preview} from './proposal.mjs';
+import {preview,browserProposal} from './proposal.mjs';
 import {require} from './protocol.mjs';
 import {checkWire,sdkAnswer,observeSDK} from './sdk-answer.mjs';
 import {boundedBody,readResponse,verifyAnswer,verifyBody} from './qualification-http.mjs';
 import {AnswerError,safeFailure} from './provider-failure.mjs';
 
-const {proposal} = preview();
-const wire = JSON.stringify(proposal.body);
 const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
 // Retain raw header multiplicity, EOF, trailer checks and a fresh TLS socket.
 // Only these headers may leave the host, including when SDK defaults change.
-function post(url, options) {
+function post(url, options, wire) {
   return new Promise((resolve,reject)=>{
     const req = request(url,{...options,agent:false,rejectUnauthorized:true,
       minVersion:'TLSv1.2',maxHeaderSize:16384},resolve);
@@ -36,6 +34,15 @@ function eventFailure(event,status) {
 
 export function provider(profile, transport=post, {diagnostics=false}={}) {
   require(['basic','plan','evidence'].includes(profile),'unknown_profile');
+  return adapter(profile,transport,diagnostics,preview().proposal,false);
+}
+
+export function browserProvider(text,transport=post) {
+  return adapter('plan',transport,false,browserProposal(text).proposal,true);
+}
+
+function adapter(profile,transport,diagnostics,proposal,browser) {
+  const wire=JSON.stringify(proposal.body);
   return async (token,id)=>{
     require(typeof token==='string' && token.length>0 && typeof id==='string' &&
       idPattern.test(id),'invalid_client_request_id');
@@ -57,7 +64,7 @@ export function provider(profile, transport=post, {diagnostics=false}={}) {
         const res=await transport(proposal.destination,{method:'POST',signal,
           headers:{authorization:headers.get('authorization'),'x-client-request-id':id,
             accept:'text/event-stream','accept-encoding':'identity','content-type':'application/json',
-            'content-length':Buffer.byteLength(wire),connection:'close'}});
+            'content-length':Buffer.byteLength(wire),connection:'close'}},wire);
         status=res.statusCode;
         try {
           // Buffer once within the wire limit. Only a complete, admitted stream
@@ -103,7 +110,14 @@ export function provider(profile, transport=post, {diagnostics=false}={}) {
         if (failed) firstFailure=eventFailure(failed,status);
         if (!firstFailure) {
           if (sdkError) throw new AnswerError('sdk_stream');
-          result={...result,...verifyAnswer(sdkAnswer(events,proposal.body.model))};
+          const answer=sdkAnswer(events,proposal.body.model);
+          result={...result,...verifyAnswer(answer)};
+          // The verifier's arithmetic comparison is irrelevant for free text.
+          // Both comparison outcomes require the same full stream and usage checks.
+          if (browser && ['matched','mismatch'].includes(result.outcome)) {
+            result.outcome='answered';
+            result.answer=answer;
+          }
         }
       } catch (e) {
         if (!firstFailure) result.sdk_diagnostic=sdkError && e.code==='sdk_disagreement'

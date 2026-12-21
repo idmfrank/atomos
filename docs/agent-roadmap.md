@@ -106,7 +106,11 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 25d · Durable offline queue.** Save a pending SDK turn with the message. Let one [queue worker](offline-chat.md#durable-queue) resume eligible unsent work after disconnect, recheck the reviewed revision, release the catalog lock during simulation and preserve ambiguous claims. Verify restart and reads independently of the page.
 
-**Next · Qualify the queue in isolation.** Rehearse the service boundary, restart, usage pause and recovery with a disposable project. Review disclosure, usage, available capacity, recovery and explicit authorization independently before any live request.
+**Step 25e · Qualify the queue in isolation.** Rehearse the service boundary, restart, usage pause and recovery with a disposable project. Review disclosure, usage, available capacity, recovery and explicit authorization independently before any live request.
+
+**Step 25f · One reviewed browser message.** Prepare a synthetic message in the Git conversation. A separate [owner review](owner-auth.md#one-browser-message) can send the exact message once and save an unverified provider reply. Keep both offline routes available and credentials out of the browser and workers.
+
+**Next · Qualify delivery.** Verify the isolated build and private status first. Only after fresh consent, compare the same saved reply and usage receipt after reconnect. Resolve any disagreement before considering recurring access or conversation context.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

@@ -16,10 +16,12 @@
     <textarea id="draft" rows="3" required disabled maxlength="2048" spellcheck="false" aria-describedby="simulation"></textarea>
     <p id="simulation">Offline demo · Use sample data only. The math example replays a saved OpenAI fixture. Other messages get a fixed sample reply. Nothing goes to an AI service.</p>
     <p id="sdk-note" hidden></p>
+    <p id="plan-note" role="status" hidden></p>
     <div class="actions">
       <button type="button" id="example" disabled>Fill math example</button>
       <button id="send" disabled>Send locally</button>
       <button id="sdk" type="submit" aria-describedby="sdk-note" hidden disabled>Test SDK offline</button>
+      <button id="prepare" type="submit" aria-describedby="plan-note" hidden disabled>Prepare for ChatGPT</button>
     </div>
   </form>
 </div>

@@ -22,6 +22,7 @@ sha2 = { version = "=0.10.9", optional = true }
 [features]
 offline-chat = ["provider-replay"]
 sdk-chat = ["offline-chat"]
+browser-plan = ["sdk-chat"]
 project-execution = ["project-changes"]
 project-changes = ["git-projects", "dep:atomos-spec"]
 provider-replay = ["git-projects", "dep:atomos-core"]

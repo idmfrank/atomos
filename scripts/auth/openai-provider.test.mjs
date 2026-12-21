@@ -1129,6 +1129,73 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   assert.equal(endResult.retained_units,47);
   assert.doesNotMatch(JSON.stringify(endResult),/private_detail|req_fixture|disposable-access/);
   assert.deepEqual({...await endToEndCheck(endDir,pass),model_listed:true},endResult);
+  {
+    const browserDir=path.join(tmp,'browser');
+    fs.cpSync(endDir,browserDir,{recursive:true});
+    const {browserCheck}=await at('qualification.mjs');
+    const {browserProvider}=await at('openai-provider.mjs');
+    const draft={state:'prepared',binding:'c'.repeat(64),text:'Name one sample color.'};
+    let phase='prepared',sentBrowser=0,answer,claim;
+    const project=action=>{
+      if (action.kind==='inspect') return {...draft,state:phase};
+      assert.equal(action.binding,draft.binding);
+      if (action.kind==='claim') {
+        assert.ok(fs.existsSync(path.join(browserDir,'qualification-browser-intent.json')));
+        assert.equal(phase,'prepared');
+        claim=action.approval;
+        phase='claimed';
+      } else {
+        assert.equal(action.kind,'finish');
+        assert.equal(phase,'claimed');
+        assert.equal(action.approval,claim);
+        assert.ok(fs.existsSync(path.join(browserDir,'qualification-browser-receipt.json')));
+        answer=action.answer;
+        phase='answered';
+      }
+      return {state:phase};
+    };
+    const status=await browserCheck(browserDir,pass,project);
+    assert.equal(status.state,'prepared');
+    assert.equal(status.prior_retained_units,13653072+47);
+    assert.equal(status.preview.limits.aggregate_planning_units,14703072+47);
+    assert.equal(status.authorized_requests,0);
+    assert.equal(status.preview.proposal.body.input[0].content,draft.text);
+    assert.throws(()=>browserProvider('multi\nline'));
+    assert.throws(()=>browserProvider('x'.repeat(513)));
+    const turn={includedOnly:true,prepare,confirm:r=>{
+      assert.deepEqual(r.proposal,status.preview.proposal);
+      return approve(r);
+    },send:(token,id,text)=>browserProvider(text,async(url,options,wire)=>{
+      sentBrowser++;
+      assert.equal(phase,'claimed');
+      assert.equal(wire,JSON.stringify(status.preview.proposal.body));
+      return {headersDistinct:{},statusCode:200,rawTrailers:[],complete:true,destroy(){},
+        async *[Symbol.asyncIterator](){yield Buffer.from(structured.replaceAll('"5"','"Azure"'));}};
+    })(token,id)};
+    await assert.rejects(browserCheck(browserDir,pass,project,{...turn,includedOnly:false}),/included_usage_check_required/);
+    const changed=path.join(tmp,'changed-draft');
+    fs.cpSync(browserDir,changed,{recursive:true});
+    let edited=false;
+    await assert.rejects(browserCheck(changed,pass,action=>edited ? {...draft,text:'Changed'} : project(action),
+      {...turn,confirm:r=>{edited=true;return approve(r);}}),/journal_conflict/);
+    assert.equal(sentBrowser,0);
+    assert.equal(fs.existsSync(path.join(changed,'qualification-browser-intent.json')),false);
+    const closed=await browserCheck(browserDir,pass,project,turn);
+    assert.equal(closed.outcome,'answered');
+    assert.equal(closed.completion_confirmed,true);
+    assert.equal(closed.verified,false);
+    assert.equal(answer.text,'Azure');
+    assert.doesNotMatch(JSON.stringify(closed),/Azure|sample color|disposable-access/);
+    assert.deepEqual(await browserCheck(browserDir,pass,project),closed);
+    await assert.rejects(browserCheck(browserDir,pass,project,turn),/browser_closed_check_status/);
+    assert.equal(sentBrowser,1);
+    fs.unlinkSync(path.join(browserDir,'qualification-browser-receipt.json'));
+    const lost=await browserCheck(browserDir,pass,project);
+    assert.equal(lost.state,'interrupted');
+    assert.equal(lost.retained_units,1050000);
+    await assert.rejects(browserCheck(browserDir,pass,project,turn),/browser_closed_check_status/);
+    assert.equal(sentBrowser,1);
+  }
   assert.deepEqual({...await probeCheck(endDir,pass),model_listed:true},outcome);
   await assert.rejects(endToEndCheck(endDir,pass,probeReject),/endtoend_closed_check_status/);
   fs.unlinkSync(path.join(endDir,'qualification-endtoend-receipt.json'));

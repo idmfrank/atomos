@@ -721,6 +721,11 @@ pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(super) enum Chat {
+    #[cfg(feature = "browser-plan")]
+    Prepare {
+        key: String,
+        text: String,
+    },
     Page {
         before: Option<String>,
     },
@@ -744,6 +749,8 @@ pub(super) fn chat(
     use super::history::{self, Action as History};
     check(version(db)? == 2)?;
     match action {
+        #[cfg(feature = "browser-plan")]
+        Chat::Prepare { key, text } => super::browser::prepare(db, root, id, key, text),
         Chat::Page { before } => {
             let mut page = history::apply(
                 db,
@@ -760,6 +767,10 @@ pub(super) fn chat(
             #[cfg(feature = "sdk-chat")]
             {
                 sdk_queue::describe(db, id, &mut page)?;
+            }
+            #[cfg(feature = "browser-plan")]
+            {
+                page["browser_state"] = json!(super::browser::state(db, id)?);
             }
             Ok(page)
         }

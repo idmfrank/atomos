@@ -1,8 +1,10 @@
 #!/usr/bin/env node
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {unlock} from './prompt.mjs';
 import {require, AuthError} from './protocol.mjs';
 import {checkPlanModel} from './atomos-auth.mjs';
-import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck, sdkCheck, recoveryCheck, nativeCheck, finalCheck, metadataCheck, snapshotCheck, probeCheck, endToEndCheck} from './qualification.mjs';
+import {qualify, diagnoseMedia, streamCheck, planCheck, evidenceCheck, sdkCheck, recoveryCheck, nativeCheck, finalCheck, metadataCheck, snapshotCheck, probeCheck, endToEndCheck, browserCheck} from './qualification.mjs';
 import {preflight} from './qualification-http.mjs';
 
 async function confirm(review) {
@@ -41,7 +43,12 @@ async function confirm(review) {
     'The account catalog lists the requested model. No prompt has been sent yet.\n' +
     'This is a NEW one-use decision. Both previous stream checks stay closed.\n' +
     'It cannot enable project chat. No follow-up request will run.\n');
-  const verb = check ? check[0] : recovery ? 'RECOVER' : sdk ? 'SDK' :
+  const browser=review.purpose==='browser_message';
+  if (browser) process.stderr.write(
+    'Model listed. Review the exact browser text below. Use sample data only.\n' +
+    'This sends one message to OpenAI. No history, tools, retry or fallback.\n' +
+    'One unverified reply can be saved in this project. Confirm included capacity in every window.\n');
+  const verb = browser ? 'CHAT' : check ? check[0] : recovery ? 'RECOVER' : sdk ? 'SDK' :
     evidence ? 'EVIDENCE' : plan ? 'PLAN' : stream ? 'CHECK' : diagnostic ? 'DIAGNOSE' : 'APPROVE';
   const challenge = verb + ' ' + review.approval_sha256.slice(0,16);
   if (stream) process.stderr.write(
@@ -78,6 +85,31 @@ async function confirm(review) {
 
 async function main() {
   const [cmd, dir, ...extra] = process.argv.slice(2);
+  if (cmd==='browser-status' || cmd==='browser-review') {
+    const review=cmd==='browser-review';
+    const [catalog,id,...flags]=extra;
+    require(dir && catalog?.startsWith('/') && id && !id.startsWith('-') &&
+      (review ? flags.length===2 && flags[0]==='--check-model-and-renew-if-needed' &&
+        flags[1]==='--confirm-included-only' : !flags.length),'expected_browser_arguments');
+    require(process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY,'interactive_tty_required');
+    preflight(review);
+    const project=action=>{
+      const bin=fileURLToPath(new URL('./atomos-projects',import.meta.url));
+      const run=spawnSync(bin,['--browser-turn',id],{cwd:catalog,env:{},timeout:5000,
+        maxBuffer:65536,input:JSON.stringify(action)+'\n',encoding:'utf8',stdio:['pipe','pipe','ignore']});
+      require(run.status===0,'check_project_status');
+      return JSON.parse(run.stdout);
+    };
+    const adapter=review ? await import('./openai-provider.mjs') : null;
+    const pass=unlock('AtomOS vault passphrase (at least 20 characters):');
+    try {
+      const result=await browserCheck(dir,pass,project,review ? {confirm,prepare:checkPlanModel,
+        includedOnly:true,send:(token,id,text)=>adapter.browserProvider(text)(token,id)} : null);
+      console.log(JSON.stringify(result,null,2));
+      if (review && !result.completion_confirmed) process.exitCode=1;
+    } finally { pass.fill(0); }
+    return;
+  }
   const routes = new Map([
     ['',qualify],['diagnostic-',diagnoseMedia],['stream-',streamCheck],
     ['plan-',planCheck],['evidence-',evidenceCheck],['sdk-',sdkCheck],['recovery-',recoveryCheck],
