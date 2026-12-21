@@ -539,7 +539,7 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   const at=n=>import(pathToFileURL(path.join(tmp,n)));
   const {installReturning,withStore}=await at('store.mjs');
   const {SCOPES}=await at('protocol.mjs');
-  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck,recoveryCheck,nativeCheck,finalCheck,metadataCheck,snapshotCheck,probeCheck}=await at('qualification.mjs');
+  const {qualify,diagnoseMedia,streamCheck,planCheck,evidenceCheck,sdkCheck,recoveryCheck,nativeCheck,finalCheck,metadataCheck,snapshotCheck,probeCheck,endToEndCheck}=await at('qualification.mjs');
   const pass=Buffer.from('disposable sdk policy passphrase');
   const dir=path.join(tmp,'sdk-history');
   installReturning(dir,pass,'oaiapp_fixture','fixture',{records:3,retained_planning_units:3072,
@@ -1039,6 +1039,11 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
     fs.unlinkSync(path.join(probeConflict,'qualification-snapshot-receipt.json'));
     return approve(r);
   }}),/journal_conflict/);
+  // A different SDK observation on the same rejection cannot authorize the next check.
+  const otherProbe=path.join(tmp,'probe-other');
+  fs.cpSync(probeDir,otherProbe,{recursive:true});
+  await probeCheck(otherProbe,pass,{...probe,send:()=>({...legacyPayload,sdk_observation:'completed_other'})});
+  await assert.rejects(endToEndCheck(otherProbe,pass,probeReject),/closed_probe_match_required/);
   let probes=0;
   const outcome=await probeCheck(probeDir,pass,{...probe,confirm:r=>{
     assert.deepEqual(r.limits,probeStatus.preview.limits);
@@ -1059,6 +1064,8 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   assert.deepEqual({...await probeCheck(probeDir,pass),model_listed:true},outcome);
   assert.deepEqual({...await snapshotCheck(probeDir,pass),model_listed:true},previous);
   await assert.rejects(probeCheck(probeDir,pass,probeReject),/probe_closed_check_status/);
+  const endDir=path.join(tmp,'end-to-end');
+  fs.cpSync(probeDir,endDir,{recursive:true});
   fs.unlinkSync(path.join(probeDir,'qualification-probe-receipt.json'));
   const lostProbe=await probeCheck(probeDir,pass);
   assert.equal(lostProbe.state,'interrupted');
@@ -1068,6 +1075,69 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
 
   const structured=render([...frames.slice(0,2),
     {type:'keepalive',metadata:{text:'private_detail'}},...frames.slice(2)]);
+  await assert.rejects(endToEndCheck(probeDir,pass,probeReject),/closed_probe_match_required/);
+  const savedFiles=fs.readdirSync(endDir).sort();
+  const originalChain=()=>savedFiles.map(n=>hash(fs.readFileSync(path.join(endDir,n))));
+  const chainBefore=originalChain();
+  const endPreview=await endToEndCheck(endDir,pass);
+  assert.equal(endPreview.state,'unused');
+  assert.equal(endPreview.purpose,'end_to_end');
+  assert.equal(endPreview.prior_records,16);
+  assert.equal(endPreview.prior_retained_units,13653072);
+  assert.equal(endPreview.prior_provider_usage,'unknown');
+  assert.equal(endPreview.authorized_requests,0);
+  assert.equal(endPreview.previous.sdk_observation,'completed_expected');
+  assert.equal(endPreview.previous.sdk_diagnostic,'metadata_payload');
+  assert.deepEqual(endPreview.preview,{...probeStatus.preview,limits:{...probeStatus.preview.limits,
+    policy:'personal-plan-end-to-end-once-v1',task:'end_to_end',aggregate_calls:17,
+    aggregate_planning_units:14703072}});
+  assert.doesNotMatch(JSON.stringify(endPreview),/approval_sha256|request_headers|disposable-access/);
+  assert.deepEqual(fs.readdirSync(endDir).sort(),savedFiles);
+  assert.deepEqual(originalChain(),chainBefore);
+  await assert.rejects(endToEndCheck(endDir,pass,blocked),/included_usage_check_required/);
+  await assert.rejects(endToEndCheck(endDir,pass,reject),/sdk_diagnostics_required/);
+  const declinedEnd=await endToEndCheck(endDir,pass,{...probe,confirm:()=>null});
+  assert.equal(declinedEnd.state,'not_approved');
+  assert.equal(fs.existsSync(path.join(endDir,'qualification-endtoend-intent.json')),false);
+  await assert.rejects(endToEndCheck(endDir,pass,probeReject),/review_in_progress/);
+  now+=121000;
+  const endConflict=path.join(tmp,'end-conflict');
+  fs.cpSync(endDir,endConflict,{recursive:true});
+  await assert.rejects(endToEndCheck(endConflict,pass,{...probe,confirm:r=>{
+    fs.unlinkSync(path.join(endConflict,'qualification-probe-receipt.json'));
+    return approve(r);
+  }}),/journal_conflict/);
+  let sentEnd=0;
+  const endResult=await endToEndCheck(endDir,pass,{...probe,confirm:r=>{
+    assert.deepEqual(r.proposal,endPreview.preview.proposal);
+    assert.deepEqual(r.limits,endPreview.preview.limits);
+    return approve(r);
+  },send:provider('plan',async()=>{
+    sentEnd++;
+    assert.ok(fs.existsSync(path.join(endDir,'qualification-endtoend-intent.json')));
+    return {headersDistinct:{'x-request-id':['req_fixture']},statusCode:200,rawTrailers:[],
+      complete:true,destroy(){},async *[Symbol.asyncIterator](){yield Buffer.from(structured);}};
+  },{diagnostics:true})});
+  assert.equal(sentEnd,1);
+  assert.equal(endResult.state,'closed');
+  assert.equal(endResult.sdk_observation,'completed_expected');
+  assert.equal(endResult.outcome,'matched');
+  assert.equal(endResult.completion_confirmed,true);
+  assert.equal(endResult.verified,true);
+  assert.equal(endResult.reference_sha256,hash('req_fixture'));
+  assert.equal(endResult.usage_status,'reported');
+  assert.equal(endResult.retained_units,47);
+  assert.doesNotMatch(JSON.stringify(endResult),/private_detail|req_fixture|disposable-access/);
+  assert.deepEqual({...await endToEndCheck(endDir,pass),model_listed:true},endResult);
+  assert.deepEqual({...await probeCheck(endDir,pass),model_listed:true},outcome);
+  await assert.rejects(endToEndCheck(endDir,pass,probeReject),/endtoend_closed_check_status/);
+  fs.unlinkSync(path.join(endDir,'qualification-endtoend-receipt.json'));
+  const lostEnd=await endToEndCheck(endDir,pass);
+  assert.equal(lostEnd.state,'interrupted');
+  assert.equal(lostEnd.retained_units,1050000);
+  await assert.rejects(endToEndCheck(endDir,pass,probeReject),/endtoend_closed_check_status/);
+  assert.deepEqual(originalChain(),chainBefore);
+
   const accepted=await snapshotCheck(closedDir,pass,{...recovery,confirm:r=>{
     assert.deepEqual(r.proposal,snapshotStatus.preview.proposal);
     assert.deepEqual(r.limits,snapshotStatus.preview.limits);

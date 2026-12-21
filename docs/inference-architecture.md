@@ -173,6 +173,12 @@ The [metadata check](owner-auth.md#metadata-compatibility-qualification) authent
 
 The `metadata-` journal retains thirteen previous attempts and 10,503,072 local planning units. The same fixed proposal allows one new reservation of 1,050,000 for a cumulative ceiling of fourteen attempts and 11,553,072 units. Reservations do not establish provider consumption. Recheck the account and history under the writer lock, consume a distinct intent before sending and never reopen it after loss. A new usage limit pauses work. No retries, tool access, paid fallback or background inference.
 
+## End-to-end policy
+
+The [owner check](owner-auth.md#end-to-end-qualification) authenticates the complete chain through the closed diagnostic. Require an invalid HTTP 200 stream with absent media headers and request ID, `completed_expected` from the SDK, `metadata_payload` from local validation, unknown usage and a full reservation. No answer confirmation, saved reference, decoder diagnosis or provider failure may accompany it. A different observation, missing receipt or matching answer alone cannot open the review.
+
+The separate `endtoend-` journal binds the unchanged arithmetic proposal, required diagnostics and all sixteen prior decisions to one approval. The prior 13,653,072 local planning units plus one 1,050,000-unit reservation give a ceiling of 14,703,072 units and seventeen calls. Consume the intent before dispatch. Use the same response to check SDK evidence, answer, usage and HTTP correlation. Preserve previous receipts and reservations even on success. Missing acknowledgement leaves the new reservation unresolved and the intent consumed.
+
 ## SDK diagnostic policy
 
 The [diagnostic qualification](owner-auth.md#sdk-diagnostic-qualification) authenticates all fifteen previous decisions. The snapshot must have closed with an invalid HTTP 200 stream, absent media headers and request ID, `metadata_payload`, unknown usage and no SDK observation, answer, reference, decoder diagnosis or provider failure. An observation from a newer reader cannot substitute for that receipt.
