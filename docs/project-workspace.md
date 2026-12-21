@@ -12,6 +12,14 @@ Switching projects leaves the previous session in place. Stop it before opening 
 
 When enabled, **Project work** opens the [local repository and OpenSpec controls](workspace-work.md). The signed-in owner can queue work even with live chat off. A saved specification is a durable project record. A new repository starts with no commit and can receive its first local change without a placeholder commit.
 
+## Delete and restore
+
+In a work-enabled workspace, select the project, close live chat and finish or cancel outstanding jobs. Choose **Delete project**, type the exact name and choose **Move to Trash**. Cancel leaves everything in place. The original project anchors account access and cannot be deleted. Resolve interrupted work or pending publication before moving a project.
+
+**Trash** lists removed projects. Choose **Restore** beside the name to reopen the same repository and conversation. If the connection drops, reload and check the sidebar and Trash before acting again. A stale tab cannot repeat an earlier deletion after restoration. Already displayed text in another tab remains visible until refreshed.
+
+This is reversible removal from the browser workspace. It preserves Git files, saved messages, drafts, usage accounting and completed work on the server. It does not release a name, space or a catalog slot. There is no purge button. Treat Trash and backups as private data. Local maintenance commands retain their own access.
+
 ## Operator contract
 
 This is an opt-in release candidate for an existing qualified catalog. Use disposable data for qualification. Keep [the single-project lab](offline-chat.md) separate. Stop previous senders and reconcile any outstanding deliveries. Back up the stopped catalog, witness, repositories and private account state together. Verify recovery in isolation. Never restore stale counters or account files over newer usage.
@@ -20,7 +28,7 @@ This is an opt-in release candidate for an existing qualified catalog. Use dispo
 - The restricted catalog bridge must run only `atomos-projects --workspace ANCHOR` in the protected catalog. The catalog process needs local Git and write access for new project directories. The web service needs neither catalog nor vault access. Keep the same private HTTPS, origin, sign-in and CSRF checks.
 - Use the [owner service isolation](owner-auth.md#browser-session-service) with a separate private `workspace.sock` listener and `node browser-session.mjs ACCOUNT_DIR CATALOG_DIR ANCHOR --workspace`. Keep the matching project binary beside the service. Never expose its owner-only `--workspace-session ANCHOR PROJECT` command through the web bridge.
 - Membership is recorded with the creation intent. Incomplete projects cannot open. The initial answered browser receipt remains the account trust anchor. The existing encrypted journal stays in place. The owner compares its record count to the sum of project send counters and refuses a mismatch. An ambiguous delivery blocks further sessions. Never mix senders or use a per-project journal.
-- Workspace enrollment and context revocation use additive tables and triggers. After a second project uses the account, a legacy single-project sender cannot reconcile the global count. Roll back to login-only access if necessary, preserve all current stores and reconcile with the matching workspace build. Do not downgrade writers.
+- Workspace enrollment and context revocation use additive tables and triggers. After a second project uses the account, a legacy single-project sender cannot reconcile the global count. Roll back to login-only access if necessary, preserve all current stores and reconcile with the matching workspace build. Do not downgrade writers. Use matching entry, broker, worker and catalog binaries with Trash support before the first deletion. Older builds can expose removed entries again.
 
 Installation, startup policy, real provider calls and repository execution require separate review. This mode does not grant GitHub access, read repository files into prompts, or run actions suggested in a reply.
 

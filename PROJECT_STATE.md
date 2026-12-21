@@ -4,6 +4,10 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
+## Reversible project deletion
+
+The [work-enabled workspace](docs/project-workspace.md#delete-and-restore) adds a confirmed move to Trash and a restore operation for eligible workspace projects. The original account project stays available. Deleted entries retain their Git binding, name, history and usage counters. There is no permanent erase or automatic cleanup. Compare with the [local work baseline](https://github.com/idmfrank/atomos/commit/9692f6e84d906b3dcda9bb91407f2e75636aef2c). The [offline checks](docs/resource-budget.md#workspace-work-checks) exercise deletion and restore with disposable projects. Installation and owner browser verification remain separate.
+
 ## Local project work candidate
 
 The [project work extension](docs/workspace-work.md) combines the [workspace baseline](https://github.com/idmfrank/atomos/commit/b0d457899e053eb234fe1828b4ac5525021d6a74) with the local change and assignment engines. A separately enabled catalog can inspect committed text and derive a structural outline. The owner can create or revise an OpenSpec draft, review an exact four-file addition and assign its publication. A dedicated worker can check the committed change layout, verify catalog health or create and verify the reviewed files while the browser is closed. No action grants the provider access to files or tools.

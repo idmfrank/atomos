@@ -58,6 +58,8 @@ These are planned outcomes. The design adds no operational privileges.
 
 **Step 26 · Inspect and assign local work.** Review the opt-in [workspace worker](workspace-work.md). Rehearse a stopped backup, schema upgrade and recovery before activation. Create one synthetic change from a local note, close the browser, reconnect and compare every file. On a committed fixture, queue a layout check and confirm that a changed base blocks stale work. Leave provider access off throughout.
 
+**Project lifecycle.** Verify [Delete project and Restore](project-workspace.md#delete-and-restore) with a disposable workspace member. Keep the original account project, Git identity, task evidence and usage accounting intact. Confirm that stale tabs and pending work cannot change the selection in Trash.
+
 **Next · Extend one operation at a time.** Choose an actual maintenance task, define its allowed edits and independent check, then qualify conflicts, rollback and recovery. General source edits, remote Git operations and model-directed execution require their own reviewed scope.
 
 ## Delivery checks
