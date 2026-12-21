@@ -4,11 +4,13 @@
 
 Sign in with the owner account. Choose a project in the sidebar or use **New project** to create a local Git checkout and private bare origin. Only the original project and projects created here appear. The name is a display label. The browser cannot specify paths, bind an existing checkout or create a hosted repository.
 
-Each project has one saved conversation. **Earlier** reads older messages and **Latest** returns to the end without sending. After a successful switch or creation the browser remembers the project ID, including across sign-out. On refresh or sign-in it reopens that project if still listed. With no usable preference it opens the active project or, failing that, the original. Open tabs stay independent. Selecting a different project never transfers a live session. Clearing site data forgets this preference. Drafts stay on this page. Finish or clear one before switching. Reloading or signing out clears it.
+Each project has one saved conversation. **Earlier** reads older messages and **Latest** returns to the end without sending. After a successful switch or creation the browser remembers the project ID, including across sign-out. On refresh or sign-in it reopens that project if still listed. With no usable preference it opens the active project or, failing that, the original. Open tabs stay independent. Selecting a different project never transfers a live session. Clearing site data forgets this preference. Unsent composer drafts stay on this page. Finish or clear one before switching. Reloading or signing out clears it.
 
 Choose **Start live chat** and review the message limit, prior usage and scope. Confirm only if [the account conditions](owner-auth.md#project-chat-session) hold. **Send** or Enter submits one message. Shift+Enter adds a line. ChatGPT replies are unverified text. Only the current message and up to two recent completed live exchanges from the same project are shared, including earlier sessions. Local notes, files, simulations, the initial qualification message and other projects stay out. The local history can be longer than the context the model sees.
 
 Switching projects leaves the previous session in place. Stop it before opening another. Closing a tab or signing out does not revoke an approved session. A claimed request can finish after Stop. Check Latest after a disconnect. Never retry uncertain sends. After an uncertain creation check the list first. Resubmitting the unchanged form in the same tab reuses its request key. If creation cannot be reconciled, inspect the private catalog before creating another project.
+
+When enabled, **Project work** opens the [local repository and OpenSpec controls](workspace-work.md). The signed-in owner can queue work even with live chat off. A saved specification is a durable project record. A new repository starts with no commit and can receive its first local change without a placeholder commit.
 
 ## Operator contract
 

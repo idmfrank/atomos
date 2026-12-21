@@ -9,7 +9,16 @@ conversation = (() => {
     const key = () => crypto.randomUUID().replaceAll("-", "");
     let selected, grant, before, poll, expiry, createKey, generation = 0, pending = false;
 
+    const work = projectWork(request, key, () => selected, () => show(selected), () => {
+        if (pending || busy || !create.hidden || !field("unlock-form").hidden || draft.value) {
+            notice.textContent = "Finish your review, project form or message before opening project work.";
+            return false;
+        }
+        return true;
+    });
+
     function resetThread() {
+        work.reset();
         clearTimeout(poll);
         controls.reset();
         grant = before = undefined;
@@ -57,6 +66,7 @@ conversation = (() => {
             ({corrected:"Message corrected",forgotten:"Message removed",
                 replay_started:"Simulation started",replay_queued:"Simulation queued"}[event.kind] ?? "Project activity");
         row.append(author,text);
+        work.decorate(event, row, text);
         list.append(row);
     }
 
@@ -100,8 +110,9 @@ conversation = (() => {
         before = page.events[0]?.cursor;
         earlier.hidden = !page.more;
         const events = page.events.filter(e => e.kind !== "project_created");
+        work.enable(page.work_enabled && !["queued","sending"].includes(s.phase));
         events.forEach(render);
-        if (!events.length) notice.textContent = "Your Git project is ready. Start live chat to begin.";
+        if (!events.length) notice.textContent = page.work_enabled ? "Choose Project work to inspect files or draft a specification, or start live chat." : "Your Git project is ready. Start live chat to begin.";
         list.scrollTop = list.scrollHeight;
         grant = s.grant;
         const waiting = ["queued","sending"].includes(s.phase);

@@ -148,6 +148,7 @@ pub(super) enum Owner {
 }
 
 pub(super) fn owner(db: &mut Connection, root: &Path, id: &str, action: Owner) -> Result<Value> {
+    check(db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 2)?;
     scoped_owner(db, root, id, id, action)
 }
 
@@ -158,7 +159,10 @@ pub(super) fn scoped_owner(
     id: &str,
     action: Owner,
 ) -> Result<Value> {
-    check(db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 2)?;
+    let legacy = db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 2;
+    #[cfg(feature = "workspace-work")]
+    let legacy = legacy || super::work::enabled(db, anchor)?;
+    check(legacy)?;
     let prior: String = db.query_row(
         "SELECT approval FROM browser_turn WHERE project=? AND phase='answered'",
         [anchor],

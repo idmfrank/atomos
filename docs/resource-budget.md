@@ -395,6 +395,21 @@ python3 -I scripts/test-browser-session.py -v
 
 Verify the disabled route, replay and wrong-login denial, review cancellation, one approval, reconnect, two synthetic SDK replies, stop and rejection of a later send. The broker inherits one local listener, allows eight concurrent control connections, one session worker and five unlock attempts per minute per process. The browser polls only while checking or starting. The owner session retains the same time, turn, context and receipt limits.
 
+## Workspace work checks
+
+Use the [workspace prerequisites](#project-workspace-checks) and pinned OpenSpec launcher. Build the combined catalog last and point the fixtures at that executable. Set `ATOMOS_ENTRY_TEST` from the [entry test build](#offline-chat-checks) with `browser-session` and use the existing offline qualification decoder.
+
+```sh
+cargo build --offline --locked -p atomos-tasks --features workspace-work --bin atomos-projects
+export ATOMOS_PROJECTS_BIN="$(realpath "${CARGO_TARGET_DIR:-target}/debug/atomos-projects")"
+node scripts/test-workspace-ui.mjs
+python3 -I scripts/test-workspace-work.py -v
+python3 -I scripts/test-project-changes.py
+python3 -I scripts/test-project-execution.py
+```
+
+Repeat with the release catalog before activation. Exercise disabled routes, wrong scope, commit drift, oversized and binary files, stale drafts, duplicate submission, cancellation, unrelated work and independent publication while HTTPS is stopped. Check recovery, exact bytes and the synthetic SDK flow separately. The [inspection bounds](workspace-work.md#inspection-limits) and [assignment limits](#project-execution-checks) both apply. Check supervisor idle load, catalog lock latency and storage headroom separately on the intended deployment.
+
 ## Project workspace checks
 
 Use the [browser session setup](#browser-session-controls). Run `node scripts/test-workspace-ui.mjs` and `python3 -I scripts/test-browser-session.py WebSession.test_workspace -v`. Check remembered selection, unavailable storage, stale IDs, independent tabs, logout and no send on reload. Rehearse [workspace startup](project-workspace.md#workspace-startup) using copied units with the drop-in, service manager validation and isolated boot enablement and rollback. An isolated test cannot establish a successful host reboot. Exercise two projects and an excluded checkout, duplicate creation, restart, wrong-project review and send, shared accounting, exact simulated context and withdrawal after forgetting. The catalog ceiling is 32 projects including excluded and unfinished entries. Each page reads a bounded index and one project. The existing storage, grant and context limits apply.

@@ -220,6 +220,18 @@ fn verify(id: &str, k: &str, checkout: &Path, b: &Bundle, r: &Record) -> Result<
     )
 }
 
+#[cfg(feature = "workspace-work")]
+pub(super) fn verified_files(db: &Connection, id: &str, k: &str, checkout: &Path) -> Result<Value> {
+    key(k)?;
+    let r = load(db, id, k)?.ok_or("missing")?;
+    check(r.phase == "published")?;
+    source_active(db, id, r.source, r.source_revision)?;
+    let b = Bundle::new(r.draft.as_ref().ok_or("withdrawn")?);
+    let mut result = verify(id, k, checkout, &b, &r)?;
+    result["files"] = json!(b.files);
+    Ok(result)
+}
+
 pub(super) fn apply(
     db: &mut Connection,
     root: &Path,
@@ -259,6 +271,10 @@ pub(super) fn apply(
         return verify(id, k, &checkout, &bundle, &r);
     }
     let base = repository::base(&checkout)?;
+    #[cfg(feature = "workspace-work")]
+    if base.1 == "unborn" {
+        super::work::check_empty_base(db, root, id, &checkout)?;
+    }
     let hash = target(id, k, &r, &bundle, &base)?;
     if r.phase != "pending" && r.phase != "published" {
         bundle.available(&checkout)?;

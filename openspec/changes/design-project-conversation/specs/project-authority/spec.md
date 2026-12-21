@@ -105,3 +105,27 @@ The project worker SHALL admit a finite catalog check only under its saved proje
 
 - **WHEN** a worker restarts with a running check and no saved terminal receipt
 - **THEN** it preserves the interruption without repeating the check and can continue independent assignments
+
+### Requirement: Bind local workspace operations to the selected Git project
+
+An enabled workspace SHALL inspect only eligible committed text in its assigned repository and treat file content as untrusted data. It SHALL preserve explicit local assignments independently of the browser and provider session.
+
+#### Scenario: Read a committed file
+
+- **WHEN** the owner selects an eligible file and the checkout has unsaved edits
+- **THEN** the workspace shows the committed text and a local outline without running the file or including it in provider context
+
+#### Scenario: The commit changes before a layout check
+
+- **WHEN** a queued check refers to a commit that is no longer current
+- **THEN** the worker withholds a successful report and continues with other eligible assignments
+
+#### Scenario: Publish the first change without a provider session
+
+- **WHEN** the owner assigns the exact reviewed addition on an eligible initial branch and closes the browser
+- **THEN** the worker creates and verifies only those files, records the result once and leaves Git history and implementation tasks unchanged
+
+#### Scenario: A different job shares the catalog
+
+- **WHEN** an assignment lacks a workspace tag or belongs to a different scope
+- **THEN** the workspace worker cannot dispatch it and the selected project cannot cancel it

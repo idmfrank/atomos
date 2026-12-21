@@ -18,6 +18,15 @@ nav { overflow:auto; min-height:3rem }
 #signed nav button:hover, #signed nav [aria-current=true], #signed button:hover:not(:disabled) { color:var(--accent); background:var(--tint) }
 #signed #new-project, #begin-live, #ask, #create button:first-child { background:var(--accent); color:white }
 #logout { position:absolute; left:1.1rem; bottom:1rem }
+#work-panel { width:min(94vw,46rem); max-height:90dvh; overflow:auto; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:1rem; padding:1.2rem; overflow-wrap:anywhere }
+#work-panel::backdrop { background:#091c32a6 }
+#work-content { display:grid; grid-template-columns:minmax(0,1fr); gap:.55rem; margin-top:1rem }
+#work-content h3 { margin:.6rem 0 0; font-size:1rem }
+#work-content pre { min-width:0; margin:0; white-space:pre-wrap; overflow-wrap:anywhere; padding:.7rem; border:1px solid var(--line); border-radius:.55rem; font-size:.83rem; max-height:38dvh; overflow:auto }
+#work-content textarea { border:1px solid var(--line); border-radius:.6rem }
+#work-notice { font-weight:600 }
+#signed #work-open, #signed .work-link, #signed #work-close { text-align:left; color:var(--accent); background:var(--tint); overflow-wrap:anywhere }
+#signed li .work-link { margin-top:.45rem; font-size:.82rem }
 #stop-session, #latest, #older { border:1px solid var(--line) }
 .thread { min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto }
 header,.actions { display:flex; align-items:center; justify-content:space-between; gap:.55rem; flex-wrap:wrap }

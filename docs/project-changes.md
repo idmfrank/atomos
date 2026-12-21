@@ -2,7 +2,7 @@
 
 An owner asks for a remote attendance option. A trusted client clarifies what the agenda should show and presents a small engineering draft. The owner saves it against one message revision in the [project conversation](project-history.md). The owner can then review the proposed files, decide whether the requirement is right and separately authorize writing those files into the bound checkout.
 
-This optional local command supports **one new capability with one requirement and one WHEN/THEN scenario per change**. Use a disposable project. The client supplies the structured draft. There is no language model, transcript import, browser route or general Markdown parser. The [selected graph draft](project-specifications.md) and its [interchange command](draft-interchange.md) remain independent.
+This optional local command supports **one new capability with one requirement and one WHEN/THEN scenario per change**. Use a disposable project. The client supplies the structured draft. There is no language model, transcript import or general Markdown parser. The optional [workspace controls](workspace-work.md) expose a restricted subset through the signed-in project. The [selected graph draft](project-specifications.md) and its [interchange command](draft-interchange.md) remain independent.
 
 ## Set up
 
@@ -45,7 +45,7 @@ Use the same outer request and change only its action below. Save with `expected
 | Action object | What to check |
 | --- | --- |
 | `{"kind":"get"}` | Read the private record. Check project, source, both revisions, intent and state. |
-| `{"kind":"review"}` | Inspect the current Git reference, base commit, directory and exact contents of four files. A new checkout needs its first commit before review. |
+| `{"kind":"review"}` | Inspect the current Git reference, base commit, directory and exact contents of four files. A new checkout needs its first commit except for the explicitly enabled initial-branch case in [workspace work](workspace-work.md). |
 | `{"kind":"decide","target":"REVIEW_TARGET","approve":true}` | Record the owner's explicit decision against the displayed target. Use false to reject. This creates no checkout files. |
 | `{"kind":"review"}` | Confirm the same revision and base. Only a current approval or matching pending write returns a publication value. |
 | `{"kind":"publish","publication":"PUBLICATION_VALUE"}` | After separate authorization for this exact disclosure, install the four files into the bound checkout. |

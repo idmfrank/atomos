@@ -51,6 +51,11 @@ pub(super) fn member(db: &Connection, anchor: &str, id: &str) -> Result<()> {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Web {
+    #[cfg(feature = "workspace-work")]
+    Work {
+        project: String,
+        action: super::work::Action,
+    },
     Projects {},
     Create {
         key: String,
@@ -64,6 +69,13 @@ enum Web {
 
 fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Value> {
     match action {
+        #[cfg(feature = "workspace-work")]
+        Web::Work { project, action } => {
+            member(db, anchor, &project)?;
+            check(super::work::enabled(db, anchor)?)?;
+            let result = super::work::apply(db, root, anchor, &project, action)?;
+            Ok(json!({"live":false,"project":project,"result":result}))
+        }
         Web::Projects {} => {
             let mut ids = vec![anchor.to_owned()];
             if exists(db, "workspace_member")? {
@@ -105,6 +117,10 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
                             query: None,
                         },
                     )?;
+                    #[cfg(feature = "workspace-work")]
+                    if super::work::enabled(db, anchor)? {
+                        page["work_enabled"] = json!(true);
+                    }
                     page["name"] = verified["name"].clone();
                     page["project"] = json!(project);
                     page["live"] = json!(false);
