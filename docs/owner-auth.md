@@ -24,7 +24,7 @@ The encrypted receipt may contain `sdk_observation` alongside the normal verdict
 | `no_text`, `no_completion`, `multiple_completions` | No suitable text, no completed event or conflicting completions |
 | `provider_failure`, `sdk_error` | A failure event or an SDK exception interrupted processing |
 
-A diagnostic match can coexist with an invalid stream. For example, the SDK can receive the expected text while the usage totals disagree. Check `completion_confirmed`, `usage_status` and `verified` separately. Observation cannot release an answer, settle usage, authorize a retry or recover the content of an earlier response. No raw provider data is stored.
+The SDK decodes supplemental metadata. Its contents never appear in the observation or receipt. A diagnostic match can coexist with an invalid stream. For example, the SDK can receive the expected text while the usage totals disagree. Check `completion_confirmed`, `usage_status` and `verified` separately. Observation cannot release an answer, settle usage, authorize a retry or recover the content of an earlier response. No raw provider data is stored.
 
 ## Plan response diagnostics
 
@@ -38,12 +38,10 @@ On a closed `invalid_stream` receipt, inspect the saved status only. A recognize
 | `metadata_count` | More than four supplemental events, including keepalives |
 | `metadata_type` | Unrecognized notice name format |
 | `metadata_restricted` | A name indicates a restricted event, such as a tool call, steering or a failure signal |
-| `metadata_extension` | An unfamiliar text-part notice carried an extra field |
-| `metadata_payload` | A keepalive carried a reserved or invalid field name, or a notice supplied annotation or metadata content |
-| `metadata_value` | A field had an invalid type, index or size, including a structured keepalive attribute |
+| `metadata_extension`, `metadata_payload`, `metadata_value` | Earlier attribute checks rejected a notice. These codes remain readable. They cannot identify the original field or reopen the request. |
 | `metadata_fields` | Earlier field rejection. The event, key and value cannot be recovered from this code. |
 | `metadata` | Earlier receipt with no finer distinction. Preserve it unchanged. |
-| `policy`, `output`, `text_conflict` | Tool signals, output shape, missing SDK deltas or conflicting streamed and final text |
+| `policy`, `output`, `text_conflict` | Direct conflicts on notices, tool signals, output shape, missing SDK deltas or conflicting streamed and final text |
 | `sdk_disagreement` | The decoded SDK events differ from the original frames |
 | `sdk_stream`, `adapter` | SDK processing or an unexpected local audit error |
 | `usage`, `verifier_rejected` | Usage fields or the reduced record rejected by Rust, including inconsistent totals |

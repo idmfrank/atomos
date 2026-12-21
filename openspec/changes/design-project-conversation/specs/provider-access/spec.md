@@ -111,7 +111,7 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 
 #### Scenario: A validated keepalive arrives outside the text part
 
-- **WHEN** a sequenced keepalive with allowed fields arrives between creation and completion
+- **WHEN** a sequenced keepalive arrives between creation and completion
 - **THEN** the SDK receives the keepalive and the adapter counts it against the same four-notice bound as inert extensions
 - **AND** it cannot supply answer text, usage, a new identity or tool authority
 
@@ -121,17 +121,23 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 - **THEN** the SDK receives the original stream and its events must agree with the wire, with all text deltas matching the explicit terminal message
 - **AND** a mismatch withholds completion and usage even when the final response alone looks valid
 
-#### Scenario: A keepalive includes extra attributes
+#### Scenario: The SDK decodes supplemental metadata
 
-- **WHEN** a validated keepalive carries bounded scalar attributes with nonreserved names
-- **THEN** the SDK can consume it without exposing those attributes in the verifier input or receipt
-- **AND** structured attributes, conflicting identities and reserved content fields are rejected with fixed diagnostics
+- **WHEN** a sequenced keepalive or an inert notice inside the text part carries additional attributes including nested metadata or annotations
+- **THEN** the SDK receives the original event and the outcome, answer and usage match the same notice without those attributes
+- **AND** the verifier and receipt receive no attribute contents
+- **AND** duplicate keys, oversized frames, conflicting identities, direct output claims and tool or usage conflicts still prevent acceptance
+
+#### Scenario: Metadata cannot replace evidence
+
+- **WHEN** an extra attribute contains apparent answer text or usage but the required SDK evidence is missing
+- **THEN** the adapter withholds confirmation and retains the unresolved reservation without another request
 
 #### Scenario: A metadata check rejects a notice
 
-- **WHEN** an inadmissible notice fails the position, count, name format, restricted category or field check
+- **WHEN** an inadmissible notice fails the position, count, name format, restricted category or direct conflict check
 - **THEN** the receipt can distinguish the failed check using a fixed code without copying the event name, payload or provider identifiers
-- **AND** an older generic metadata receipt stays closed with its original code and reservation
+- **AND** an older metadata rejection stays closed with its original code, observation if present and reservation
 
 #### Scenario: Optional SDK observation differs from local acceptance
 

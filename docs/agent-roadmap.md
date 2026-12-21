@@ -94,6 +94,8 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 24k · SDK diagnostic qualification.** Check the [offline preview](owner-auth.md#sdk-diagnostic-qualification) against the original snapshot payload rejection. Require diagnostics and a separate owner decision for one fixed request. Compare the SDK observation with the local verdict on the same response.
 
+**Step 24L · Supplemental metadata.** Let the [SDK](inference-architecture.md#openai-sdk-adapter) decode notice attributes. Check that structured extras cannot change the answer, usage or tool restrictions. Preserve previous receipts and test offline.
+
 **Next · Review the evidence before enabling project access.** Keep answer and usage verification separate from HTTP request correlation. Inspect any saved rejection offline. No retry or automatic follow-up. Project integration and release remain gated on independent evidence.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
