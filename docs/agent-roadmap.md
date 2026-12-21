@@ -104,7 +104,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 25c · Offline SDK chat.** Use [one on-demand SDK worker](offline-chat.md#sdk-worker) over a private socket. Verify selected-message scope, attribution, simulated limits, interrupted replies and restart with the official client and no external transport.
 
-**Next · Durable provider queue.** Before live project inference, persist each accepted turn and release the catalog lock and browser connection. Have one worker claim work and commit a correlated result separately. Stop on uncertain delivery. Review disclosure, usage, available capacity, recovery and explicit authorization independently before any live request.
+**Step 25d · Durable offline queue.** Save a pending SDK turn with the message. Let one [queue worker](offline-chat.md#durable-queue) resume eligible unsent work after disconnect, recheck the reviewed revision, release the catalog lock during simulation and preserve ambiguous claims. Verify restart and reads independently of the page.
+
+**Next · Qualify the queue in isolation.** Rehearse the service boundary, restart, usage pause and recovery with a disposable project. Review disclosure, usage, available capacity, recovery and explicit authorization independently before any live request.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

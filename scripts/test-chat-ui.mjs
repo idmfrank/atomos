@@ -15,6 +15,7 @@ const elements = Object.fromEntries([...file("owner.html").concat(file("chat.htm
 const form = element(), window = element(), e = elements;
 const document = {getElementById:id=>e[id],createElement:element,querySelector:()=>form,querySelectorAll:()=>[]};
 const calls = [];
+let refresh;
 let fail = false, expire = false, release;
 const token = "a".repeat(64);
 const page = {live:false, name:"Sample", more:true, events:[
@@ -38,7 +39,8 @@ async function fetch(path, options) {
     return Response.json(page);
 }
 runInNewContext(file("owner.js")+"\n"+file("chat.js"), {document,window,fetch,crypto:webcrypto,
-    TextEncoder, setTimeout:()=>1,clearTimeout:()=>{}});
+    TextEncoder, setTimeout:(fn,ms)=>{ if(ms===1200) refresh=fn; return fn; },
+    clearTimeout:fn=>{ if(refresh===fn) refresh=undefined; }});
 const tick = () => new Promise(resolve=>setImmediate(resolve));
 const submit = () => e.compose.onsubmit({preventDefault() {}});
 await window.pageshow();
@@ -82,7 +84,23 @@ assert.equal(calls.at(-2).text,"Review this synthetic project");
 assert.match(e.timeline.children.at(-1).children[0].textContent,/SDK · simulated · 35 in/);
 assert(e.sdk.disabled && !e.send.disabled);
 assert.match(e["sdk-note"].textContent,/paused/);
+page.sdk_state="queued";
+await e.latest.onclick();
+assert.match(e["sdk-note"].textContent,/queued/);
+page.sdk_state="running";
+refresh();
+await tick();
+assert.match(e["sdk-note"].textContent,/running/);
+for (let i=0; i<4; i++) {
+    refresh();
+    await tick();
+}
+assert.equal(refresh,undefined);
+assert(calls.slice(-6).every(a=>a.kind==="page"));
+await e.latest.onclick();
+assert.equal(typeof refresh,"function");
 const pending=e.older.onclick();
+assert.equal(refresh,undefined);
 assert.equal(calls.at(-1).before,"first");
 await e.logout.onclick();
 release();
