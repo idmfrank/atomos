@@ -2,6 +2,8 @@
 
 This optional command tests a provider change in the [local conversation](project-history.md). It works with disposable data only. No socket, account connection, inference, model process, credential or tool call is involved. All returned suggestions are simulated. A fixed reply tests the delivery path and tells you nothing about model quality.
 
+The [offline chat](offline-chat.md) uses these same replay turns. Its fixed sample selects the Responses fixture. Other synthetic messages select the substitute. Browser clients cannot choose an outcome or clear a hold.
+
 ## Try the fixture
 
 Use the [offline build](resource-budget.md#project-provider-checks) and a fresh [private catalog](git-projects.md). Initialize it, create a project and enable history with that build. Back up the stopped catalog before upgrading. Run `{"op":"enable_replay"}` once through stdin in the catalog directory. This moves schema 1 to 2 and rotates the recovery guard. Only the replay-enabled build can open this upgraded catalog. Repeating enable preserves turns, holds and pauses. Do not point this experiment at a working installation.

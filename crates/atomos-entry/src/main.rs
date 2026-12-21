@@ -24,12 +24,23 @@ fn credential(name: &str) -> Option<Vec<u8>> {
 
 async fn start() -> Option<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let [flag, origin, address, prefix, owner] = args.as_slice() else {
+    let [flag, origin, address, prefix, owner, rest @ ..] = args.as_slice() else {
         return None;
     };
-    if flag != "--owner-page" || owner == "root" || owner == "0" {
+    if owner == "root" || owner == "0" {
         return None;
     }
+    enum Mode<'a> {
+        Login(&'a str),
+        #[cfg(feature = "offline-chat")]
+        Chat(&'a str, &'a str, &'a str),
+    }
+    let mode = match (flag.as_str(), rest) {
+        ("--owner-page", []) => Mode::Login(owner),
+        #[cfg(feature = "offline-chat")]
+        ("--offline-chat", [catalog, project]) => Mode::Chat(owner, catalog, project),
+        _ => return None,
+    };
     let settings = Settings {
         origin: origin.clone(),
         address: address.parse().ok()?,
@@ -39,7 +50,13 @@ async fn start() -> Option<()> {
         key: PrivateKeyDer::try_from(credential("key.der")?).ok()?,
     };
     let mut entry = Entry::bind(Some(settings)).ok()??;
-    entry.enable_owner_page(owner).ok()?;
+    match mode {
+        Mode::Login(owner) => entry.enable_owner_page(owner).ok()?,
+        #[cfg(feature = "offline-chat")]
+        Mode::Chat(owner, catalog, project) => entry
+            .enable_offline_chat(owner, std::path::Path::new(catalog), project)
+            .ok()?,
+    }
     loop {
         match entry.serve_one().await {
             Ok(()) | Err(Error::Denied | Error::Timeout | Error::Transport) => (),

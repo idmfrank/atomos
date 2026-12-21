@@ -6,6 +6,8 @@
 
 **Git-bound projects.** The optional [local catalog](docs/git-projects.md) creates a checkout and local Git origin or verifies an existing checkout. A branch or display-name change keeps the project ID. Enable [local project history](docs/project-history.md) to post a message, reconnect from another client and search or correct earlier work. Existing notes stay separate. Hosted provisioning and browser creation remain future work.
 
+**Try the [offline project chat](docs/offline-chat.md).** Sign in to a separate test build, send a synthetic message and reopen the same conversation after restart. The page distinguishes your messages, AtomOS activity and simulated replies. One configured project is available. The standard login page stays separate.
+
 **Offline provider replay.** [Try a simulated turn](docs/project-provider.md) in a disposable project. Review one selected message, inspect a labeled OpenAI fixture reply, cancel it or choose a deterministic replacement. Nothing leaves the catalog process for inference.
 
 **From conversation to specification.** [Review an OpenSpec change](docs/project-changes.md) from one selected owner message. Keep the draft private, inspect the four proposed files and authorize a local write separately. Verify the files without running the proposed tasks.

@@ -98,7 +98,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 24m · End-to-end qualification.** Inspect the [offline preview](owner-auth.md#end-to-end-qualification) after the diagnostic both observed the expected answer and rejected the stream. Require a fresh owner decision for one fixed request. Compare the SDK observation, confirmed answer, reported usage, HTTP correlation and recovered receipt.
 
-**Next · Review the evidence before enabling project access.** Keep answer and usage verification separate from HTTP request correlation. Inspect any saved rejection offline. No retry or automatic follow-up. Project integration and release remain gated on independent evidence.
+**Step 25a · Offline project chat.** Connect an explicitly scoped HTTPS session to one [persistent project conversation and replay adapter](offline-chat.md). Exercise sign-in, attribution, lost responses, duplicate delivery and restart with disposable data. Keep account credentials and live transport out of this path.
+
+**Next · Review the offline boundary.** Rehearse the UI in a real browser and isolate catalog access from the deployed entry before considering activation. For any future live turn, separately review the exact disclosure, allowed usage, request correlation and recovery after an uncertain send. No automatic follow-up.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

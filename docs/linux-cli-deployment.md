@@ -34,6 +34,8 @@ All three require the configured Host and an exact `X-AtomOS-Project` header. On
 
 The helper source is separate from the Rust build. The fixed path is `/usr/libexec/atomos-entry-pam`. Run it without elevated privileges as the designated OS user. The dedicated `/etc/pam.d/atomos-entry` policy must be a regular root-owned file without group or other write access. Protect the executable and parent directories. Require both authentication and account checks, a single hidden password prompt and no user mapping. Never install the synthetic module. No policy or installation is supplied by the [isolated checks](resource-budget.md#https-entry-checks).
 
+The [offline chat evaluation](offline-chat.md) has a separate build and scope. Its additional POST route is excluded from the following owner-page deployment. Do not add catalog permissions to a running login service.
+
 ### Owner page trial
 
 Build `cargo build --locked --offline --release -p atomos-entry --features owner-entry` on Linux. The [launcher](../crates/atomos-entry/src/main.rs) requires an explicit mode, canonical origin, assigned socket address with port 443, numeric LAN prefix length and local non-root username. No argument defaults to an address or user. Use the following invocation only inside a controlled trial with the [activation requirements](#activation-requirements) reviewed.

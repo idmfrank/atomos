@@ -1,6 +1,8 @@
 //! Private HTTPS readiness and opt-in owner sessions. No worker access.
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "offline-chat")]
+mod chat;
 mod page;
 mod session;
 use session::Sessions;
@@ -240,6 +242,26 @@ impl Entry {
         Ok(())
     }
 
+    /// Configure a separate evaluation scope. Only trusted operator settings
+    /// may select the executable, private fixture catalog and single project.
+    #[cfg(feature = "offline-chat")]
+    pub fn enable_offline_chat(
+        &mut self,
+        owner: &str,
+        catalog: &std::path::Path,
+        id: &str,
+    ) -> Result<(), Error> {
+        self.disable_owner_sessions();
+        let bin = std::env::current_exe()
+            .map_err(|_| Error::Denied)?
+            .with_file_name("atomos-projects");
+        let bridge = chat::Bridge::new(bin, catalog, id)?;
+        self.enable_owner_sessions(owner, "offline")?;
+        self.sessions.as_mut().ok_or(Error::Denied)?.bridge = Some(bridge);
+        self.page = true;
+        Ok(())
+    }
+
     /// Stop accepting credentials and revoke the current session without touching the worker.
     pub fn disable_owner_sessions(&mut self) {
         self.page = false;
@@ -294,7 +316,7 @@ impl Entry {
                     if !self.page || end != used {
                         return Err(Error::Denied);
                     }
-                    asset.reply()
+                    asset.reply(self.sessions.as_ref().is_some_and(Sessions::chat_enabled))
                 } else if req.ready {
                     if end != used {
                         return Err(Error::Denied);
@@ -302,7 +324,7 @@ impl Entry {
                     Zeroizing::new(READY.to_vec())
                 } else {
                     let sessions = self.sessions.as_mut().ok_or(Error::Denied)?;
-                    let mut body = Zeroizing::new([0u8; 512]);
+                    let mut body = Zeroizing::new(vec![0u8; req.length]);
                     let count = used - end;
                     if count > req.length {
                         return Err(Error::Denied);

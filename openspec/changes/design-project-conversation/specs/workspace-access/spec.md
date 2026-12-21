@@ -95,3 +95,19 @@ The entry SHALL serve the fixed owner page only in explicitly selected page mode
 
 - **WHEN** the operator disables sessions or changes the entry to ordinary project scope
 - **THEN** the previous page session loses access and the static page is unavailable
+
+### Requirement: Separate offline conversation access from owner login
+
+An explicitly configured offline entry SHALL expose only a verified disposable project to the authenticated owner and SHALL limit provider interaction to local simulation.
+
+#### Scenario: Recover the conversation without sending again
+- **WHEN** the owner signs in after restart and reads the latest page
+- **THEN** the entry shows committed owner messages, instance activity and labeled simulated suggestions in the existing order without starting or finishing any turn
+
+#### Scenario: An earlier delivery may have reached the adapter
+- **WHEN** a submission is repeated after its message committed and the reply was lost
+- **THEN** the original message stays unique and no replay attempt is created or resumed
+
+#### Scenario: Browser attempts to expand access
+- **WHEN** a caller lacks the configured session or request proof, supplies a different project or asks for a catalog command
+- **THEN** the request fails without returning conversation data or modifying the catalog

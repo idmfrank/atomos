@@ -1,0 +1,79 @@
+// Exercise the actual browser scripts with a minimal DOM and an in-memory peer.
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+import {webcrypto} from "node:crypto";
+
+function element() {
+    return {value:"", hidden:true, children:[], addEventListener(name, fn) { this[name] = fn; },
+        append(...items) { this.children.push(...items); }, replaceChildren() { this.children = []; },
+        set innerHTML(_) { throw Error("unsafe markup"); }, focus() {}};
+}
+const file = name => readFileSync(new URL("../crates/atomos-entry/src/"+name,import.meta.url),"utf8");
+const elements = Object.fromEntries([...file("owner.html").concat(file("chat.html")).matchAll(/id="([^"]+)"/g)]
+    .map(m => [m[1],element()]));
+const form = element(), window = element(), e = elements;
+const document = {getElementById:id=>e[id],createElement:element,querySelector:()=>form,querySelectorAll:()=>[]};
+const calls = [];
+let fail = false, expire = false, release;
+const token = "a".repeat(64);
+const page = {live:false, name:"Sample", more:true, events:[
+    {cursor:"first",actor:"owner",text:"<img src=x>"},
+    {actor:"instance",kind:"replay_started"},
+    {actor:"provider",provider:"openai",text:"5"}]};
+async function fetch(path, options) {
+    assert.equal(options.headers["X-AtomOS-Project"],"offline");
+    if (path === "/session") return new Response(token);
+    if (path === "/logout") return new Response("");
+    assert.equal(path, "/chat");
+    assert.equal(options.headers["X-AtomOS-CSRF"],token);
+    const action = JSON.parse(options.body);
+    calls.push(action);
+    if (expire) return new Response(null,{status:403});
+    if (action.kind === "send") {
+        if (fail) throw Error("lost reply");
+        return Response.json({state:"completed", live:false});
+    }
+    if (action.before) await new Promise(resolve => { release = resolve; });
+    return Response.json(page);
+}
+runInNewContext(file("owner.js")+"\n"+file("chat.js"), {document,window,fetch,crypto:webcrypto,
+    TextEncoder, setTimeout:()=>1,clearTimeout:()=>{}});
+const tick = () => new Promise(resolve=>setImmediate(resolve));
+const submit = () => e.compose.onsubmit({preventDefault() {}});
+await window.pageshow();
+await tick();
+assert.equal(e.project.textContent,"Sample");
+assert.deepEqual(e.timeline.children.map(row=>row.children[0].textContent),["You","AtomOS","OpenAI · simulated"]);
+assert.equal(e.timeline.children[0].children[1].textContent,"<img src=x>");
+e.example.onclick();
+submit();
+submit();
+await tick();
+assert.equal(calls[1].text,"Reply with only the digit for 2 + 3.");
+assert.match(calls[1].key,/^[a-f0-9]{32}$/);
+assert.deepEqual(calls.map(c=>c.kind),["page","send","page"]);
+fail=true;
+e.draft.value="private";
+submit();
+await tick();
+assert.match(e.notice.textContent,/uncertain/);
+assert(e.draft.disabled);
+window.pagehide();
+assert.equal(e.timeline.children.length,0);
+await window.pageshow();
+await tick();
+assert.equal(calls.at(-1).kind,"page");
+assert.equal(calls.filter(c=>c.kind==="send").length,2);
+const pending=e.older.onclick();
+assert.equal(calls.at(-1).before,"first");
+await e.logout.onclick();
+release();
+await pending;
+assert.equal(e.timeline.children.length,0);
+expire=true;
+await window.pageshow();
+await tick();
+assert.equal(e.signed.hidden,true);
+assert.equal(form.hidden,false);
+console.log("PASS attribution, text rendering, double submit, lost response, reconnect, logout and expiry");

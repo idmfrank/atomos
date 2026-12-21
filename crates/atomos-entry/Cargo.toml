@@ -18,6 +18,7 @@ rustls-pemfile = "=2.2.0"
 tokio = { version = "=1.54.1", features = ["rt", "macros"] }
 
 [features]
+offline-chat = ["owner-entry"]
 owner-entry = ["tokio/rt"]
 
 [[bin]]

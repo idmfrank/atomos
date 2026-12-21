@@ -1,0 +1,23 @@
+<div id="chat">
+  <header>
+    <div>
+      <span class="label">Git project</span>
+      <h2 id="project" dir="auto">Opening…</h2>
+    </div>
+    <nav aria-label="Conversation pages">
+      <button type="button" id="older" hidden>Earlier</button>
+      <button type="button" id="latest">Latest</button>
+    </nav>
+  </header>
+  <ol id="timeline" aria-label="Saved conversation"></ol>
+  <p id="notice" role="status"></p>
+  <form id="compose" method="post" autocomplete="off">
+    <label for="draft">Message</label>
+    <textarea id="draft" rows="3" required disabled maxlength="2048" spellcheck="false" aria-describedby="simulation"></textarea>
+    <p id="simulation">Offline demo · Use sample data only. The math example replays a saved OpenAI fixture. Other messages get a fixed sample reply. Nothing goes to an AI service.</p>
+    <div class="actions">
+      <button type="button" id="example" disabled>Fill math example</button>
+      <button id="send" disabled>Send locally</button>
+    </div>
+  </form>
+</div>
