@@ -61,6 +61,11 @@ async function fetch(path, options) {
             assign:{state:"queued",operation:"publish_change",task:"job"},status:{state:"completed",change:record?.change},
             draft:{...record,state:"published"},plan:{target:"rule",epoch:2,revision:1,path:"rule_score",examples:2,
                 files:{"__init__.py":"def apply(value):","tests.py":"<unsafe>"}},
+            edit_sources:{sources:[{path:"rule_score",previous:"first",tests:7}]},
+            edit_preview:{target:"pin2",epoch:4,path:"rule_score",revision:1,before:"prior code",examples:2,boundary:5,regression:7,
+                files:{"tests.py":"combined cases"},grant:action.ai?"session":null,prompt:action.ai?"isolated prompt":null},
+            edit:{operation:"edit",task:action.grant?"external":"local",state:"queued"},
+            verify_edit:{path:"rule_score",files:{"__init__.py":"updated code"}},
             proposal_preview:{target:"pin",epoch:3,revision:1,path:"rule_square",grant:"session",prompt:"<prompt>",examples:3,boundary:0,files:{"tests.py":"cases"}},
             propose:{operation:"proposal",task:"proposal",state:"awaiting_proposal"},
             verify_proposal:{path:"rule_square",files:{"__init__.py":"checked source"}},
@@ -70,6 +75,10 @@ async function fetch(path, options) {
         }[action.kind];
         if (action.kind==="status" && action.task==="implementation")
             Object.assign(result,{operation:"implement",report:{examples:2,boundary:5,passed:7}});
+        if (action.kind==="status" && action.task==="local")
+            Object.assign(result,{operation:"edit",report:{examples:2,boundary:5,regression:7,passed:14}});
+        if (action.kind==="status" && action.task==="external")
+            Object.assign(result,{operation:"edit",state:"failed",report:{regression:7,failed_case:2,rolled_back:true}});
         if (action.kind==="status" && action.task==="proposal")
             Object.assign(result,{operation:"proposal",report:{examples:3,boundary:0,passed:3}});
         return Response.json({live:false,project:mismatch?a:project,result});
@@ -234,6 +243,28 @@ assert.ok(items().some(item=>item.textContent?.includes("3 tests passed")));
 await click("Verify implementation");
 assert.ok(items().some(item=>item.textContent==="checked source"));
 await e["work-close"].onclick();
+for (const ai of [false,true]) {
+    await reconnect("Second");
+    await e.timeline.children[2].children[2].onclick();
+    await click("Update existing function");
+    click("rule_score · 7 tests");
+    await click(ai?"Preview ChatGPT edit":"Preview local edit");
+    assert.ok(items().some(x=>x.textContent==="prior code"));
+    assert.ok(items().some(x=>x.textContent==="combined cases"));
+    assert.equal(items().some(x=>x.textContent==="isolated prompt"),ai);
+    const apply=ai?"Send, test and update":"Test and update";
+    await Promise.all([click(apply),click(apply)]);
+    assert.equal(jobs.filter(j=>j.kind==="edit").length,ai?2:1);
+    assert.deepEqual({...jobs.at(-1)},{kind:"edit",change:record.change,previous:"first",target:"pin2",epoch:4,grant:ai?"session":null});
+    await click("Refresh status");
+    if (ai) assert.ok(items().some(x=>x.textContent?.includes("rolled back")));
+    else {
+        assert.ok(items().some(x=>x.textContent?.includes("14 tests passed")));
+        await click("Verify implementation");
+        assert.ok(items().some(x=>x.textContent==="updated code"));
+    }
+    await e["work-close"].onclick();
+}
 published=false;
 e["delete-project"].onclick();
 e["confirm-name"].value="First";

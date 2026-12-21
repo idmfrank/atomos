@@ -178,3 +178,27 @@ The workspace SHALL allow the owner to request a proposal for one published requ
 
 - **WHEN** a regular chat reply contains an otherwise valid expression
 - **THEN** the workspace records no new implementation assignment and writes no code
+
+### Requirement: Update an existing function with regression protection
+
+The workspace SHALL bind a reviewed update to a published change, the latest successful implementation in the selected project, its original files, the Git base and the combined test cases. Only an explicit provider send SHALL permit disclosure of the previewed prompt.
+
+#### Scenario: Update after disconnect
+
+- **WHEN** the owner assigns a compatible update and leaves the workspace
+- **THEN** the worker tests the candidate against every saved case and the new cases, replaces the two package files together only on success and records the counts without staging or committing changes
+
+#### Scenario: Roll back a regression or a failed new example
+
+- **WHEN** any previous or new case fails
+- **THEN** the worker discards the candidate before publication, preserves both previous files and records the failing case and rollback
+
+#### Scenario: Protect a changed package
+
+- **WHEN** the selection belongs to another project, the package contains extra files or links, the prior bytes differ or the index has staged changes for that package
+- **THEN** the worker refuses replacement without invoking any checkout program
+
+#### Scenario: Recover a lost update receipt
+
+- **WHEN** the worker restarts after exchanging the package but before recording completion
+- **THEN** it checks the tested identity and hashes, reconciles only matching files and avoids a second exchange, model request or test run

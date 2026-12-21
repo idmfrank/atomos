@@ -48,6 +48,14 @@ pub(super) fn enable(db: &mut Connection, root: &Path) -> Result<Value> {
 pub(super) enum Job {
     CheckCatalog {},
     #[cfg(feature = "workspace-work")]
+    Edit {
+        change: String,
+        previous: String,
+        target: String,
+        epoch: i64,
+        ai: bool,
+    },
+    #[cfg(feature = "workspace-work")]
     Proposal {
         change: String,
         target: String,
@@ -159,18 +167,32 @@ fn status(db: &Connection, id: &str, k: &str) -> Result<Value> {
     let mut result = json!({"project":id,"task":k,"state":t.state,"local_evidence":t.evidence,
         "simulated_notice_consumed":t.consumed,"network_calls":0});
     #[cfg(feature = "workspace-work")]
-    let proposal = matches!(t.job, Job::Proposal { .. });
+    let proposal = matches!(t.job, Job::Proposal { .. } | Job::Edit { ai: true, .. });
+    #[cfg(feature = "workspace-work")]
+    let edit = matches!(t.job, Job::Edit { .. });
     match t.job {
         #[cfg(feature = "workspace-work")]
-        Job::Implement { change, .. } | Job::Proposal { change, .. } => {
+        Job::Implement { change, .. } | Job::Proposal { change, .. } | Job::Edit { change, .. } => {
             if proposal {
                 result.as_object_mut().unwrap().remove("network_calls");
             }
-            result["operation"] = json!(if proposal { "proposal" } else { "implement" });
+            result["operation"] = json!(if edit {
+                "edit"
+            } else if proposal {
+                "proposal"
+            } else {
+                "implement"
+            });
             result["change"] = json!(change);
             result["local_evidence"] = Value::Null;
             if matches!(t.state.as_str(), "completed" | "failed") {
                 result["report"] = serde_json::from_str(t.evidence.as_deref().ok_or("report")?)?;
+                if edit {
+                    result["report"]
+                        .as_object_mut()
+                        .ok_or("report")?
+                        .remove("installed");
+                }
             }
         }
         #[cfg(feature = "workspace-work")]
@@ -258,8 +280,16 @@ pub(super) fn annotate(db: &Connection, id: &str, n: i64, e: &mut Value) -> Resu
     }
     #[cfg(feature = "workspace-work")]
     if let Some(t) = load(db, id, &task)? {
-        if matches!(t.job, Job::Implement { .. } | Job::Proposal { .. }) {
-            if matches!(t.job, Job::Proposal { .. }) {
+        if matches!(
+            t.job,
+            Job::Implement { .. } | Job::Proposal { .. } | Job::Edit { .. }
+        ) {
+            if let Job::Edit { ai, .. } = t.job {
+                e["operation"] = json!("edit");
+                if ai && state == "queued" {
+                    e["actor"] = json!("instance");
+                }
+            } else if matches!(t.job, Job::Proposal { .. }) {
                 e["operation"] = json!("proposal");
                 if state == "queued" {
                     e["actor"] = json!("instance");
@@ -328,9 +358,11 @@ pub(super) fn submit(
             Some(publication)
         }
         #[cfg(feature = "workspace-work")]
-        Job::Proposal { .. } => return Err("use proposal review".into()),
+        Job::Proposal { .. } | Job::Edit { ai: true, .. } => {
+            return Err("use proposal review".into())
+        }
         #[cfg(feature = "workspace-work")]
-        Job::AuditSpecs { .. } | Job::Implement { .. } => {
+        Job::AuditSpecs { .. } | Job::Implement { .. } | Job::Edit { ai: false, .. } => {
             check(workspace)?;
             None
         }
@@ -408,7 +440,10 @@ pub(super) fn apply(
                 "queued" | "running" | "waiting_approval" | "approved"
             ))?;
             #[cfg(feature = "workspace-work")]
-            if matches!(&t.job, Job::Implement { .. } | Job::Proposal { .. }) {
+            if matches!(
+                &t.job,
+                Job::Implement { .. } | Job::Proposal { .. } | Job::Edit { .. }
+            ) {
                 check(t.state == "queued")?;
             }
             if matches!(action, Action::Cancel {}) {
@@ -450,7 +485,7 @@ fn check_catalog(db: &Connection, root: &Path) -> Result<()> {
 fn local(db: &mut Connection, root: &Path, id: &str, _k: &str, t: &Task) -> Result<(String, bool)> {
     match &t.job {
         #[cfg(feature = "workspace-work")]
-        Job::Implement { .. } | Job::Proposal { .. } => Ok((
+        Job::Implement { .. } | Job::Proposal { .. } | Job::Edit { .. } => Ok((
             super::work::implementation::run(db, root, id, _k, &t.job, t.evidence.as_deref())?,
             false,
         )),
@@ -580,13 +615,16 @@ pub(super) fn dispatch(
         params![evidence, k],
     )?;
     #[cfg(feature = "workspace-work")]
-    if matches!(&t.job, Job::Proposal { .. }) && evidence == "rejected" {
+    if matches!(&t.job, Job::Proposal { .. } | Job::Edit { ai: true, .. }) && evidence == "rejected"
+    {
         record(tx, &id, &k, "rejected")?;
         return Ok(true);
     }
     #[cfg(feature = "workspace-work")]
-    if matches!(&t.job, Job::Implement { .. } | Job::Proposal { .. })
-        && serde_json::from_str::<Value>(&evidence)?["failed_case"].is_number()
+    if matches!(
+        &t.job,
+        Job::Implement { .. } | Job::Proposal { .. } | Job::Edit { .. }
+    ) && serde_json::from_str::<Value>(&evidence)?["failed_case"].is_number()
     {
         record(tx, &id, &k, "failed")?;
         return Ok(true);

@@ -134,6 +134,22 @@ pub(super) enum Action {
     Plan {
         change: String,
     },
+    EditSources {},
+    EditPreview {
+        change: String,
+        previous: String,
+        ai: bool,
+    },
+    Edit {
+        change: String,
+        previous: String,
+        target: String,
+        epoch: i64,
+        grant: Option<String>,
+    },
+    VerifyEdit {
+        task: String,
+    },
     ProposalPreview {
         change: String,
     },
@@ -269,6 +285,20 @@ pub(super) fn apply(
                 true,
             )
         }
+        Action::EditSources {} => implementation::edit::sources(db, id),
+        Action::EditPreview {
+            change,
+            previous,
+            ai,
+        } => implementation::edit::preview(db, id, &change, &checkout, &previous, ai),
+        Action::Edit {
+            change,
+            previous,
+            target,
+            epoch,
+            grant,
+        } => implementation::edit::assign(db, root, id, change, previous, target, epoch, grant),
+        Action::VerifyEdit { task } => implementation::edit::verify(db, id, &checkout, &task),
         Action::Plan { change } => implementation::preview(db, id, &change, &checkout),
         Action::ProposalPreview { change } => {
             implementation::proposal::preview(db, id, &change, &checkout)

@@ -1,4 +1,4 @@
-//! One assignment tests one compiled rule and publishes one new package.
+//! Test and publish a new or revised function under one assignment.
 use super::super::{artifacts, digest, mkdir};
 use super::{changes, check, execution, history, open, repository, space, workspace, Result};
 use rusqlite::{params, Connection};
@@ -9,6 +9,8 @@ use std::{
     path::Path,
 };
 
+#[path = "edit.rs"]
+pub(crate) mod edit;
 #[path = "proposal.rs"]
 pub(crate) mod proposal;
 #[path = "rules.rs"]
@@ -149,6 +151,13 @@ pub(crate) fn run(
             target,
             epoch,
         } => (change, target, epoch, true),
+        execution::Job::Edit {
+            change,
+            target,
+            epoch,
+            ai,
+            ..
+        } => (change, target, epoch, *ai),
         _ => return Err("job".into()),
     };
     let anchor: String = db.query_row(
@@ -165,6 +174,12 @@ pub(crate) fn run(
             r.get::<_, String>(0)
         })? == checkout.to_str().ok_or("root")?,
     )?;
+    if let execution::Job::Edit { .. } = job {
+        return match edit::run(db, root, id, k, job, prior) {
+            Err(e) if e.is::<proposal::Rejected>() => Ok("rejected".into()),
+            other => other,
+        };
+    }
     let p = match resolve(db, id, change, &checkout, ai) {
         Err(e) if e.is::<proposal::Rejected>() => return Ok("rejected".into()),
         answer => answer?,

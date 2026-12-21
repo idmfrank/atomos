@@ -53,9 +53,25 @@ Use this option when a small function is easier to describe than to write as a s
 
 The model supplies a brief explanation and one expression in a JSON object. Only the expression can affect generated code. The worker accepts arithmetic on `value`, bounded integers, positive literal divisors, `abs`, `min` and `max`, or up to six approved ASCII text transformations. See the exact grammar in the preview. A proposal cannot choose file names, tests, imports, commands, credentials or tools. An unsupported reply is rejected without execution. An ordinary chat reply cannot start work.
 
-The worker derives cases before the request. Recognized local rules include five extra boundary checks. Other descriptions rely on the approved examples alone. A passing job establishes those results only. Neither path edits existing files, stages Git changes or pushes. The two paths share a destination, so choose one per capability.
+The worker derives cases before the request. Recognized local rules include five extra boundary checks. Other descriptions rely on the approved examples alone. A passing job establishes those results only. These creation actions require a new directory. They leave Git staging and history unchanged. The two paths share a destination, so choose one per capability.
 
 **Stop live chat** can prevent dispatch or invalidate an outstanding proposal before its answer is saved. It cannot retract a sent message. After handoff, use **Cancel job** while queued. A failed delivery, stopped session or rejected proposal never triggers an automatic retry. A repeated assignment identifies the original job. Check saved activity after any interruption and publish a new change for a revised attempt.
+
+## Update an existing function
+
+1. Save and publish a new OpenSpec change with a fresh capability key. Specify the full desired behavior and examples for the additional cases. Use the same input type as the installed function. An approval to publish a specification alone never authorizes editing source.
+2. Open **View change → Update existing function**. Select the existing package in this project. Each choice shows the number of previously passing cases. Only packages with a completed implementation receipt are eligible.
+3. Choose **Preview local edit** for a supported local rule or **Preview ChatGPT edit** for a provider proposal. Check the current source, Git base, replacement or exact prompt, and combined test file. The provider sees only the new requirement and examples with fixed instructions. It cannot see the old file or earlier cases unless you repeat their contents in the new fields.
+4. Choose **Test and update** or, in an active session, **Send, test and update**. The second action uses one live message. Both paths work independently of the browser once accepted. A queued job can be cancelled before dispatch. Reconnect through **Latest → View job** without submitting again.
+5. On success, choose **Verify implementation** to compare both installed files with the latest receipt. A failure identifies the first failing case in the combined list, counting from one. Previous cases come first, then new examples and applicable boundary checks. The worker discards the in-memory candidate on failure and checks that the original package still matches. The checkout never contains a candidate that failed tests.
+
+For example, a function that rounds up nonnegative item counts to boxes of twelve can gain a rule for negative counts. Describe both the original packing behavior and the new zero result for negative counts. Supply examples such as `inputs -13, -1, 0, 120` and `outputs 0, 0, 0, 10`. All previous cases must still pass. A change that intentionally breaks earlier expectations requires a new capability.
+
+### Edit boundary and recovery
+
+The worker updates only the two private files `__init__.py` and `tests.py` in an existing managed package. Keep the original owner, directory mode 0700 and regular file mode 0600. Extra files, links, mismatched bytes, a changed base or staged changes to the package block the edit. A tracked package must have both ordinary files in the Git tree and matching index. The worker never stages or commits changes. Keep other writers out during execution.
+
+Use a local filesystem supporting atomic directory exchange. A successful test precedes a durable checkpoint and one exchange of the complete package. Recovery checks directory identities and file digests before finishing an exchange or recognizing the installed result. It removes only the two verified displaced files and their private staging directory. If interrupted, preserve the catalog, guard, checkout and any `.edit-*` directory together. Inspect the saved job before intervening. An interrupted job is not proof of rollback. Never restore an older catalog over later work.
 
 ### Implementation recovery
 
