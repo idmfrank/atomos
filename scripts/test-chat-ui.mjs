@@ -31,6 +31,10 @@ async function fetch(path, options) {
     const action = JSON.parse(options.body);
     calls.push(action);
     if (expire) return new Response(null,{status:403});
+    if (action.kind === "prepare") {
+        page.browser_state = "prepared";
+        return Response.json({state:"prepared",live:false});
+    }
     if (action.kind === "send") {
         if (fail) throw Error("lost reply");
         return Response.json({state:"completed", live:false});
@@ -84,6 +88,28 @@ assert.equal(calls.at(-2).text,"Review this synthetic project");
 assert.match(e.timeline.children.at(-1).children[0].textContent,/SDK · simulated · 35 in/);
 assert(e.sdk.disabled && !e.send.disabled);
 assert.match(e["sdk-note"].textContent,/paused/);
+assert(e.prepare.hidden && e.prepare.disabled);
+page.browser_state="empty";
+await e.latest.onclick();
+assert(!e.prepare.hidden && !e.prepare.disabled);
+const prepare = () => e.compose.onsubmit({submitter:e.prepare,preventDefault() {}});
+e.draft.value="two\nlines";
+prepare();
+assert.match(e.notice.textContent,/ASCII/);
+e.draft.value="Sample color?";
+prepare();
+prepare();
+await tick();
+assert.equal(calls.filter(c=>c.kind==="prepare").length,1);
+assert.equal(calls.at(-2).text,"Sample color?");
+assert(e.prepare.disabled);
+assert.match(e["plan-note"].textContent,/owner terminal/);
+page.browser_state="answered";
+page.events.push({kind:"browser_answer",actor:"provider",provider:"openai",text:"<b>Azure</b>"});
+await e.latest.onclick();
+assert.equal(e.timeline.children.at(-1).children[0].textContent,"ChatGPT · live · unverified");
+assert.equal(e.timeline.children.at(-1).children[1].textContent,"<b>Azure</b>");
+assert(e.prepare.disabled);
 page.sdk_state="queued";
 await e.latest.onclick();
 assert.match(e["sdk-note"].textContent,/queued/);

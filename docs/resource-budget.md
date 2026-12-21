@@ -356,3 +356,16 @@ The [native answer check](owner-auth.md#native-answer-qualification) adds at mos
 The [usage recovery check](owner-auth.md#usage-recovery-qualification) adds at most one encrypted review, intent and receipt. Test the paused tenth receipt, missing capacity confirmation, declined approval, repeated limit, successful synthetic recovery, lost receipt and replay prevention with disposable stores. No polling or reset job runs.
 
 Each [one-use operation](owner-auth.md#one-use-qualification) runs outside the service. The optional diagnostic adds at most three encrypted records and holds the same per-request limits. The [stream checks](inference-architecture.md#stream-check-policy) add at most six encrypted records across two separately approved requests. Each operation holds the account writer lock during interactive review (up to two minutes), the single HTTPS exchange (30-second deadline), decoding and journal writes. Allow 16 KiB for response headers, 256 KiB for the body and two seconds for a single decoder process with bounded output. The optional end marker shares the existing event and wire limits. Decoder output remains bounded to 256 bytes. Rejection diagnostics use the same receipt and require no additional requests or processes. Local timeouts and byte limits cannot bound provider generation. Keep terminal and release evidence private. Use only synthetic data in automated checks.
+
+## Browser review checks
+
+Use the [SDK chat prerequisites](#sdk-chat-checks) and the pinned release decoder. Point the test environment at the new catalog binary. Run with disposable files and no external provider connectivity.
+
+```sh
+cargo build --locked --offline -p atomos-tasks --features browser-plan --bin atomos-projects
+python3 -I scripts/test-browser-plan.py -v
+node scripts/test-chat-ui.mjs
+node --test scripts/auth/openai-provider.test.mjs
+```
+
+Exercise the browser action with synthetic HTTPS, reject browser claims and settlements and verify restart, redaction and simulation holds. Check the private journal separately with an encrypted fixture and fake transport. Verify changed text, lost receipts, exact input, ordinary non-arithmetic output and duplicate denial. Bound the single prepared message to 512 printable ASCII bytes. Retain the SDK stream limit, 4 KiB answer text limit and one 30-second request. No resident provider process or additional background polling is required.

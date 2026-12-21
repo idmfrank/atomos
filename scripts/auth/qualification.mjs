@@ -7,7 +7,7 @@ import {seal, unseal} from './vault.mjs';
 import {catalogAllowed, require} from './protocol.mjs';
 import {safeFailure,safeDiagnostic,safeObservation} from './provider-failure.mjs';
 import {safeDecoderDiagnostic} from './qualification-http.mjs';
-import {preview} from './proposal.mjs';
+import {preview,browserProposal} from './proposal.mjs';
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const initialLimits = Object.freeze({policy:'personal-plan-once-v1', task:'arithmetic',
@@ -169,14 +169,17 @@ function attempt(dir, pass, operation, diagnostic) {
   }, {existing:true});
 }
 
-async function runOnce({p, log, binding, summary, limits, operation, recheck, settle = result}) {
+async function runOnce({p, log, binding, summary, limits, operation, recheck, settle = result, selected}) {
+  const {proposal,proposal_sha256,body_sha256}=selected ?? preview();
   const check = now => {
     catalogAllowed(p, Math.floor(now/1000));
     require(p.expires_at*1000 > now + proposal.deadline_ms + 5000, 'grant_too_short');
     const fits = (value, cap) => limits.max_tests ? value <= cap : value === cap;
     require(fits(summary.prior_records + 1,limits.aggregate_calls) &&
       fits(summary.prior_retained_units + reservation,limits.aggregate_planning_units) &&
-      proposal_sha256 === '16a52cbbedfaeea323954b7ce8c59e522989d48e8645c9f49e636ea0277f7f9d',
+      (selected ? limits.task==='browser_message' && proposal_sha256===hash(proposal) &&
+        body_sha256===hash(proposal.body) :
+        proposal_sha256 === '16a52cbbedfaeea323954b7ce8c59e522989d48e8645c9f49e636ea0277f7f9d'),
       'policy_conflict');
   };
   const created_ms = Date.now(), start = performance.now();
@@ -207,10 +210,15 @@ async function runOnce({p, log, binding, summary, limits, operation, recheck, se
   let reply;
   try {
     check(Date.now());
-    if (current()) reply = await operation.send(p.access_token, client_request_id);
+    if (current()) {
+      if (selected) operation.claim(digest);
+      check(Date.now());
+      if (current()) reply = await operation.send(p.access_token, client_request_id);
+    }
   } catch { /* Keep the full reservation. Never log an exception from transport. */ }
   const settled = settle(reply);
   log.write('receipt', {intent:hash(consumed), result:settled});
+  if (selected) operation.finish(digest,settled,reply?.answer);
   return {...summary, state:'closed', ...settled};
 }
 
@@ -457,7 +465,8 @@ const completionPolicies = [
     previous:rejectedProbe,missing:'closed_probe_match_required'}
 ];
 const filesFor = policy => keys.map(key=>'qualification-'+policy.prefix+key+'.json');
-const completionFiles = completionPolicies.flatMap(filesFor);
+const browserPrefix='browser-';
+const completionFiles = [...completionPolicies.flatMap(filesFor),...filesFor({prefix:browserPrefix})];
 
 export const planCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,0);
 export const evidenceCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,1);
@@ -537,5 +546,91 @@ async function checkCompletion(dir,pass,operation,index) {
     const completed=await runOnce({p:active,log,binding,summary:{...summary,model_listed:true},
       limits,operation,recheck:()=>snapshotNow()===saved,settle});
     return {...completed,...usageState(completed.state==='closed' ? completed : previous)};
+  },{existing:true});
+}
+
+// A successful prior SDK answer can lack the optional HTTP request ID.
+// Require the sealed response identity, terminal confirmation and reported usage.
+function browserHistory(open,p) {
+  let binding=planBinding(open,p);
+  for (let i=0;i<completionPolicies.length-1;i++) {
+    const policy=completionPolicies[i],next=completionPolicies[i+1];
+    binding=closedHistory(open(policy.prefix),binding,policy.limits,next.previous,next.missing);
+  }
+  const end=open('endtoend-');
+  const last=planResult(end.read('receipt')?.result);
+  require(last.completion_confirmed && last.sdk_observation==='completed_expected' &&
+    last.usage_status==='reported' && !last.provider_failure,'confirmed_sdk_answer_required');
+  binding=closedHistory(end,binding,endToEndLimits,last,'confirmed_sdk_answer_required');
+  return {binding,priorUnits:probeLimits.aggregate_planning_units+last.retained_units};
+}
+
+function browserResult(reply) {
+  if (reply?.outcome==='answered') {
+    const proof=planResult({...reply,outcome:'mismatch'});
+    if (proof.response_id_sha256 && proof.usage_status==='reported' && proof.usage.output>0)
+      return {...proof,outcome:'answered',verified:false,completion_confirmed:true};
+  }
+  return planResult(['matched','mismatch','answered'].includes(reply?.outcome)?null:reply);
+}
+
+export async function browserCheck(dir,pass,project,operation=null) {
+  return withStore(dir,pass,async store=>{
+    const p=store.profile,prior=p.continuity;
+    require(prior?.records===3 && prior.retained_planning_units===3072 &&
+      prior.provider_usage==='unknown' && !store.pendingRegistration,'returning_account_required');
+    const open=prefix=>journal(dir,pass,p.host,prefix);
+    const snap=(ignoreProfile=false)=>snapshot(dir,'qualification-browser-review.json',completionFiles,ignoreProfile);
+    const original=snap(),history=snap(true);
+    const {binding,priorUnits}=browserHistory(open,p);
+    const limits=Object.freeze({...initialLimits,policy:'personal-plan-browser-once-v1',
+      task:'browser_message',aggregate_calls:18,aggregate_planning_units:priorUnits+reservation});
+    const summary={purpose:limits.task,prior_records:17,prior_provider_usage:'unknown',
+      prior_retained_units:priorUnits,authorized_requests:0};
+    const log=open(browserPrefix);
+    const review=log.read('review'),intent=log.read('intent'),receipt=log.read('receipt');
+    if (review) require(review.state==='waiting_approval' && hash(review.limits)===hash(limits) &&
+      review.binding.startsWith(binding+'/') && Number.isSafeInteger(review.created_ms) &&
+      review.created_ms>0 && review.created_ms<=Date.now() && review.expires_ms===review.created_ms+ttl,
+      'journal_conflict');
+    if (intent || receipt) {
+      require(review && intent && hash(intent)===hash({review:hash(review),state:'consumed',
+        reserved:reservation,usage:'unknown'}),'journal_conflict');
+      if (receipt) require(receipt.intent===hash(intent) &&
+        hash(receipt.result)===hash(browserResult(receipt.result)),'journal_conflict');
+      require(!operation,'browser_closed_check_status');
+      return {...summary,state:receipt?'closed':'interrupted',...(receipt?.result??browserResult(null)),
+        ...usageState(receipt?.result)};
+    }
+    if (review && Date.now()<review.expires_ms) {
+      require(!operation,'review_in_progress');
+      return {...summary,state:'waiting_expiry'};
+    }
+    const draft=project({kind:'inspect'});
+    if (!operation && draft.state==='empty') return {...summary,state:'empty',limits};
+    require(draft.state==='prepared' && /^[a-f0-9]{64}$/.test(draft.binding),'prepared_message_required');
+    const selected=browserProposal(draft.text);
+    const same=()=>hash(project({kind:'inspect'}))===hash(draft);
+    if (!operation) return {...summary,state:'prepared',preview:{proposal:selected.proposal,
+      limits,reserved_units:reservation}};
+    require(operation.includedOnly===true && snap()===original,'included_usage_check_required');
+    if (review) log.expireReview();
+    const active=await operation.prepare(store,selected.proposal.body.model);
+    require(active===store.profile && active.host===p.host && active.client_id===p.client_id &&
+      active.subject===p.subject && hash(active.continuity)===hash(prior) &&
+      !store.pendingRegistration && snap(true)===history,'account_conflict');
+    const saved=snap();
+    require((active!==p || saved===original) && same(),'journal_conflict');
+    const result=await runOnce({p:active,log,binding:binding+'/'+draft.binding,
+      summary,limits,selected,settle:browserResult,recheck:()=>snap()===saved && same(),
+      operation:{confirm:operation.confirm,
+        claim:approval=>require(project({kind:'claim',binding:draft.binding,approval}).state==='claimed','claim_failed'),
+        send:(token,id)=>operation.send(token,id,draft.text),
+        finish:(approval,result,answer)=>{
+          const done=project({kind:'finish',binding:draft.binding,approval,
+            answer:result.completion_confirmed ? answer : null});
+          require(done.state===(result.completion_confirmed?'answered':'interrupted'),'check_saved_status');
+        }}});
+    return {...result,...usageState(result)};
   },{existing:true});
 }

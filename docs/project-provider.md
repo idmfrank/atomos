@@ -58,3 +58,7 @@ A `limit` after a possible send pauses the shared account and preserves the orig
 - A change to the source before completion suppresses delivery. Correcting or forgetting a source clears derived reply text and digests, including search results. Owners can forget a suggestion directly. They cannot rewrite it or use it as the next owner input. Accounting remains independent.
 
 Keep the catalog and guard together under the [recovery procedure](project-history.md#recovery). Reconcile all later holds, cancellations and deletions before any restore. This simulation never opens or modifies real qualification journals. Real authorization, independent settlement evidence, usage availability, multi-installation coordination, streaming compatibility and unattended recovery remain [release gates](provider-feasibility.md#before-a-live-integration).
+
+## Separate browser approval
+
+[Prepare for ChatGPT](offline-chat.md#one-reviewed-message) uses a separate catalog slot and account journal. A replay hold affects only simulation. An offline success, usage recheck, login or queued fixture cannot authorize a live request. The live sender must pass [owner review](owner-auth.md#one-browser-message).

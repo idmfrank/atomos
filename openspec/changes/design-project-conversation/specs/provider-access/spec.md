@@ -287,3 +287,19 @@ The catalog SHALL commit an accepted test with its owner message and permit only
 #### Scenario: Claim survives worker loss
 - **WHEN** a worker exits after claiming a test but before recording its result
 - **THEN** the next worker records an interruption, preserves the hold and never sends the test again
+
+### Requirement: Review one browser message outside the web service
+
+The optional browser build SHALL permit local preparation of one short sample in a bound Git project. The owner process SHALL require a confirmed prior SDK result, unchanged history, included capacity attestation and fresh approval of the exact message and limits. It SHALL NOT forward other messages, tools or repository content.
+
+#### Scenario: Prepare without disclosure
+- **WHEN** the owner saves a sample and closes the browser
+- **THEN** the project retains one selection and no web or queue process can send it to a provider
+
+#### Scenario: Deliver an approved reply
+- **WHEN** the owner approves the unchanged sample and the SDK returns a complete consistent answer with reported usage
+- **THEN** the owner process records the receipt and saves one unverified suggestion visible after reconnect
+
+#### Scenario: Interrupted or changed selection
+- **WHEN** the selection changes before claim or an approved operation loses its receipt
+- **THEN** the system blocks stale dispatch or redelivery and preserves any consumed reservation

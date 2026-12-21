@@ -4,6 +4,8 @@ conversation = (() => {
     const list = field("timeline"), draft = field("draft"), notice = field("notice");
     const older = field("older"), latest = field("latest"), example = field("example");
     const sdk = field("sdk"), sdkNote = field("sdk-note");
+    const prepare = field("prepare"), planNote = field("plan-note");
+    const offline = field("simulation").textContent;
     let generation = 0, pending = false, before, timer, refresh;
 
     function clear() {
@@ -18,6 +20,9 @@ conversation = (() => {
         draft.disabled = example.disabled = field("send").disabled = true;
         sdk.hidden = sdk.disabled = sdkNote.hidden = true;
         sdkNote.textContent = "";
+        prepare.hidden = prepare.disabled = planNote.hidden = true;
+        planNote.textContent = "";
+        field("simulation").textContent = offline;
         older.hidden = true;
         latest.disabled = false;
     }
@@ -34,6 +39,7 @@ conversation = (() => {
             const usage = event.simulated_usage;
             by.textContent = "OpenAI SDK · simulated · " + usage.input + " in / " + usage.output + " out";
         }
+        if (event.kind === "browser_answer") by.textContent = "ChatGPT · live · unverified";
         const labels = {project_created: "Project created", corrected: "Message corrected",
             forgotten: "Message removed", replay_started: "Offline simulation started",
             replay_queued: "Offline SDK test queued",
@@ -65,9 +71,9 @@ conversation = (() => {
         if (!csrf || pending || busy) return;
         clearTimeout(refresh);
         const epoch = generation, token = csrf;
-        const sending = action.kind === "send";
+        const sending = action.kind === "send" || action.kind === "prepare";
         pending = true;
-        sdk.disabled = true;
+        prepare.disabled = sdk.disabled = true;
         draft.disabled = example.disabled = older.disabled = latest.disabled = field("send").disabled = true;
         notice.textContent = sending ? "Saving locally…" : "Reading saved activity…";
         let ready = false;
@@ -77,7 +83,8 @@ conversation = (() => {
                 const receipt = await request(action, token);
                 if (epoch !== generation) return;
                 draft.value = "";
-                message = receipt.state === "completed" || receipt.state === "queued" ? "Saved locally." :
+                message = action.kind === "prepare" ? "Saved locally. Check the ChatGPT status below." :
+                    receipt.state === "completed" || receipt.state === "queued" ? "Saved locally." :
                     receipt.state === "duplicate" ? "Already saved. No repeat simulation." :
                     receipt.state === "interrupted" ? "Message saved. SDK reply interrupted. No retry." :
                     "Message saved. Simulation unavailable. Check the project limits.";
@@ -87,6 +94,21 @@ conversation = (() => {
             list.replaceChildren();
             field("project").textContent = page.name;
             page.events.forEach(render);
+            const steps = {
+                empty: "Prepare saves one sample for terminal review. Only that message can go to OpenAI after approval. Use one line of up to 512 printable English keyboard characters.",
+                prepared: "Saved locally. Review the message in the owner terminal. Choose Latest after approval.",
+                claimed: "ChatGPT request claimed. Choose Latest to check for a reply. Do not resend.",
+                interrupted: "No reply saved. Check the private receipt. Do not resend.",
+                answered: "One ChatGPT reply saved. Further live requests are disabled.",
+                unavailable: "ChatGPT preparation unavailable."
+            };
+            const plan = Object.hasOwn(steps, page.browser_state);
+            prepare.hidden = planNote.hidden = !plan;
+            prepare.disabled = !plan || !!action.before || page.browser_state !== "empty";
+            planNote.textContent = plan ? steps[page.browser_state] : "";
+            field("simulation").textContent = plan
+                ? "Sample data only. Send locally and Test SDK offline use simulated replies."
+                : offline;
             const enabled = typeof page.sdk_ready === "boolean";
             sdk.hidden = sdkNote.hidden = !enabled;
             sdk.disabled = !!action.before || page.sdk_ready !== true;
@@ -142,6 +164,14 @@ conversation = (() => {
             return;
         }
         const action = {kind:"send", key:crypto.randomUUID().replaceAll("-", ""), text:draft.value};
+        if (event.submitter === prepare) {
+            if (prepare.hidden || prepare.disabled) return;
+            if (!/^[ -~]{1,512}$/.test(draft.value) || draft.value.trim() !== draft.value) {
+                notice.textContent = "Use 1–512 printable ASCII characters on one line without spaces at either end.";
+                return;
+            }
+            action.kind = "prepare";
+        }
         if (event.submitter === sdk) {
             if (sdk.hidden || sdk.disabled) return;
             action.sdk = true;

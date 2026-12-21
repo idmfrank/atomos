@@ -204,3 +204,9 @@ The two hashes cover compact UTF-8 JSON in the emitted property order without a 
 ## Validation
 
 Use synthetic strict/extended fixtures covering completion/refusal/failure, malformed framing, usage, cancellation, identity and persistence faults. Preserve independent text/charge expectations. Test full context and transport failures before credentials. Keep local operation useful offline. [Resources](resource-budget.md), [security](threat-model.md).
+
+## Single browser delivery
+
+The [owner operation](owner-auth.md#one-browser-message) requires the complete closed history through a confirmed SDK answer. It retains every earlier unknown reservation and counts the reported usage of that answer. It reserves the full request maximum again, without treating planning units as provider billing. It binds the new decision to the account chain, selected project, original revision, submission key, message text, exact body and limits.
+
+The official SDK sends a single text input with no previous response, tools or storage. The same bounded stream and Rust checks apply. The fixed arithmetic match flag has no meaning for a free-text reply. Require confirmed message identity, matching text and deltas, terminal completion and valid usage. Save a plain-text suggestion only after the private receipt. Never infer truth, authorize work or enable a second turn from this result.

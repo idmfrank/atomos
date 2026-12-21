@@ -366,6 +366,15 @@ fn page(db: &Connection, id: &str, head: i64, action: Action) -> Result<Value> {
                 event["text"] = json!(row.get::<_, Option<String>>(5)?);
                 event["forgotten"] = json!(event["text"].is_null());
             }
+            #[cfg(feature = "browser-plan")]
+            "browser_answer" => {
+                event["actor"] = json!("provider");
+                event["provider"] = json!("openai");
+                event["verified"] = json!(false);
+                event["revision"] = json!(row.get::<_, i64>(4)?);
+                event["text"] = json!(row.get::<_, Option<String>>(5)?);
+                event["forgotten"] = json!(event["text"].is_null());
+            }
             "corrected" | "forgotten" => {
                 event["actor"] = json!("owner");
                 event["target"] = json!(cursor(id, row.get(2)?));

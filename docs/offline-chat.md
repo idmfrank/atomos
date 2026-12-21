@@ -1,6 +1,6 @@
-# Offline project chat
+# Project chat and offline tests
 
-Test one continuous conversation over authenticated HTTPS using disposable Git history and the [project replay adapter](project-provider.md). No provider credentials, network inference, project worker dispatch or task execution are involved. Use synthetic messages only. Keep the owner-only entry and any working installation unchanged.
+Test one continuous conversation over authenticated HTTPS using disposable Git history and the [project replay adapter](project-provider.md). The default routes have no provider credentials, external inference, project worker dispatch or task execution. The [optional review](#one-reviewed-message) adds local preparation only to the web service. Use synthetic messages only. Keep the owner-only entry and any working installation unchanged.
 
 ## Try the conversation
 
@@ -50,3 +50,14 @@ For a single offline check, use `--sdk-once` with the same ID instead. Never run
 - **Finished.** The worker checks the binding again and commits the simulated result and usage under the original key. A lost worker after claim, bad response or failed completion cannot trigger another attempt. Inspect the saved state and hold before taking any further action.
 
 The page reads saved activity up to five more times while a test is queued or running. Starting a draft, navigating or leaving the page stops automatic refresh. Choose **Latest** to check again. The queue uses a local Linux filesystem with SQLite, file locks and change notifications. Keep older binaries away from a catalog once the queue has written new event kinds.
+
+## One reviewed message
+
+Build the catalog with `browser-plan` and use the chat entry with the same protected login, one disposable Git project and offline queue. The owner uses a separate trusted release outside the service. Keep the installed web process, queue and simulation peer isolated from the vault and provider network.
+
+1. Sign in, confirm the test project and enter a short synthetic message such as “Name one color in a single word.” Use one line of 1 to 512 printable ASCII characters without surrounding spaces.
+2. Choose **Prepare for ChatGPT**. This saves the message locally. There is one slot per test catalog. Check **Latest** if delivery is uncertain. The other two buttons always simulate.
+3. Follow the separate [owner procedure](owner-auth.md#one-browser-message). Closing the page does not cancel an approved terminal operation. Keep that terminal open. No previous messages, repository data or tools are included automatically.
+4. Choose **Latest** to read the saved response. A live label identifies its source. Treat the text as an unverified suggestion. A claimed or interrupted turn requires checking private status. Never resubmit it.
+
+Keep the feature enabled for reading a catalog with live answer events. Before rollout, stop writers and preserve a matching backup of the disposable catalog and its witness. For rollback, isolate the new catalog, retain all account journals and reconcile any newer activity before using the previous build. Never restore an earlier account store to repeat the decision.
