@@ -100,7 +100,11 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 25a · Offline project chat.** Connect an explicitly scoped HTTPS session to one [persistent project conversation and replay adapter](offline-chat.md). Exercise sign-in, attribution, lost responses, duplicate delivery and restart with disposable data. Keep account credentials and live transport out of this path.
 
-**Next · Review the offline boundary.** Rehearse the UI in a real browser and isolate catalog access from the deployed entry before considering activation. For any future live turn, separately review the exact disclosure, allowed usage, request correlation and recovery after an uncertain send. No automatic follow-up.
+**Step 25b · Isolated browser evaluation.** Rehearse the UI with synthetic data. Separate the browser entry, private catalog and original worker. Preserve the owner-only rollback path.
+
+**Step 25c · Offline SDK chat.** Use [one on-demand SDK worker](offline-chat.md#sdk-worker) over a private socket. Verify selected-message scope, attribution, simulated limits, interrupted replies and restart with the official client and no external transport.
+
+**Next · Durable provider queue.** Before live project inference, persist each accepted turn and release the catalog lock and browser connection. Have one worker claim work and commit a correlated result separately. Stop on uncertain delivery. Review disclosure, usage, available capacity, recovery and explicit authorization independently before any live request.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

@@ -48,6 +48,18 @@ The [TLS fixture](../scripts/test-offline-chat.py) starts the ignored test peer 
 
 The [chat evaluation](offline-chat.md) accepts at most 4 KiB of JSON, 2 KiB of message text, a single sibling command per request and 64 KiB of reply data. Page limits, replay admission and the five-second entry deadline still apply. There is no automatic retry. Test owner-only mode separately.
 
+## SDK chat checks
+
+Use the [offline chat prerequisites](#offline-chat-checks), the pinned SDK from the offline provider checks and a private temporary directory with a short path for Unix sockets. Keep external networking blocked. After setting the two test executable paths above, build the SDK-enabled catalog in the same target directory and run the [integration suite](../scripts/test-sdk-chat.py).
+
+```sh
+cargo build --locked --offline -p atomos-tasks --features sdk-chat --bin atomos-projects
+python3 -I scripts/test-sdk-chat.py -v
+node scripts/test-chat-ui.mjs
+```
+
+Verify both existing routes, exact message selection, reuse across turns, the simulated hold, malformed usage, loss of the SDK and interrupted catalog writes. Separately exercise [socket activation](offline-chat.md#sdk-worker) with an isolated supervisor. Check that page reads do not start the runtime, the idle process exits and the next eligible turn starts a fresh instance. Measure startup and warm response times separately. Record process RSS and whole-service peak memory separately and keep deployment results private.
+
 ## HTTPS entry checks
 
 Run on Linux with the locked dependencies, Rust 1.95, OpenSSL CLI and both loopback families available. The [fixture](../crates/atomos-entry/src/tests.rs) creates disposable certificates in memory. It substitutes an ephemeral loopback socket only in tests. It exercises a verified TLS exchange, an occupied socket, mismatched names and keys, invalid trust and validity times, IPv4 and IPv6 denial, plaintext, excess input and idle timeout. A test injects address unavailability at the bind boundary. Port 443 is enforced in policy and never claimed by tests. These checks provide no evidence about a deployment's DNS, firewall, operating system login, privileged binding or reboot behavior.

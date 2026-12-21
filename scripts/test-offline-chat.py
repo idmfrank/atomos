@@ -22,12 +22,15 @@ class Browser(unittest.TestCase):
     call = history["History"].call
     sql = history["History"].sql
 
+    def projects_binary(self):
+        return history["BIN"]
+
     def setUp(self):
         history["History"].setUp(self)
         self.base = self.root.parent
         self.entry = self.base / "entry-test"
         shutil.copy(os.environ["ATOMOS_ENTRY_TEST"], self.entry)
-        (self.base / "atomos-projects").symlink_to(history["BIN"])
+        (self.base / "atomos-projects").symlink_to(self.projects_binary())
         self.other = self.command(op="create", key=token(45), name="Excluded")["id"]
         self.call("post", project=self.other, key=token(46), text="excluded text")
         self.start()

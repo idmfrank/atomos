@@ -248,3 +248,20 @@ The standalone owner check SHALL bind a new decision to the original account, cl
 
 - **WHEN** the original owner approves one fixed SDK request against unchanged sealed history and cumulative limits
 - **THEN** the utility records a new consumed intent before dispatch, preserves previous reservations and prevents any follow-up request even after a lost acknowledgement
+
+### Requirement: Isolate offline SDK conversation tests
+
+The optional SDK evaluation SHALL process only the selected owner message through the official client and an in-memory transport. It SHALL preserve simulation labels, usage holds and delivery state across browser and worker lifetimes.
+
+#### Scenario: Send one selected message
+- **WHEN** the authenticated owner submits an eligible SDK simulation
+- **THEN** the catalog records admission before dispatch, sends only the reviewed single-message body and stores the validated synthetic reply and usage together
+- **AND** a later read returns the simulated attribution without another SDK request
+
+#### Scenario: No valid SDK completion
+- **WHEN** the SDK worker is unavailable, the reply fails validation or the final write is lost
+- **THEN** the original hold remains and neither a duplicate message nor legacy replay creates a replacement reply
+
+#### Scenario: Idle worker
+- **WHEN** the SDK worker exits after an idle period
+- **THEN** reading a project requires no running provider and only a new eligible SDK submission can activate the worker

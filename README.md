@@ -1,38 +1,33 @@
 <h1><img src="assets/atomos.svg" width="320" alt="AtomOS"></h1>
 
-**AtomOS keeps project decisions, unfinished work and verified results on a Linux host you control.** Return to a project, see what changed and pick up where you left off.
-
-**Available today.** An authorized ChatGPT or Codex session can use SSH to read selected records and check supported tasks. The sample worker can continue after disconnect. This path needs no resident model or web service.
-
-**Git-bound projects.** The optional [local catalog](docs/git-projects.md) creates a checkout and local Git origin or verifies an existing checkout. A branch or display-name change keeps the project ID. Enable [local project history](docs/project-history.md) to post a message, reconnect from another client and search or correct earlier work. Existing notes stay separate. Hosted provisioning and browser creation remain future work.
-
-**Try the [offline project chat](docs/offline-chat.md).** Sign in to a separate test build, send a synthetic message and reopen the same conversation after restart. The page distinguishes your messages, AtomOS activity and simulated replies. One configured project is available. The standard login page stays separate.
-
-**Offline provider replay.** [Try a simulated turn](docs/project-provider.md) in a disposable project. Review one selected message, inspect a labeled OpenAI fixture reply, cancel it or choose a deterministic replacement. Nothing leaves the catalog process for inference.
-
-**From conversation to specification.** [Review an OpenSpec change](docs/project-changes.md) from one selected owner message. Keep the draft private, inspect the four proposed files and authorize a local write separately. Verify the files without running the proposed tasks.
-
-**Assign local work.** The optional [project worker](docs/project-execution.md) can publish and check an approved OpenSpec change or check catalog health after you disconnect. A separate worker invocation runs the queue. A simulated outside request pauses only the affected task. No network access or standing schedule is enabled.
-
-**Schedule a check.** In a disposable project catalog, [set a time and a run count](docs/project-schedules.md), then leave an independent worker running. Come back to the saved results or cancel the remaining checks. A missed window stops the series for review. This feature is opt-in and installs no service.
-
-**Try owner access.** The optional [HTTPS owner page](docs/linux-cli-deployment.md#owner-page-trial) checks a local Linux account. It has no project or model access. The [qualification checklist](docs/workspace-qualification.md) distinguishes working local commands, browser trials and the gates for live responses.
-
-**Proposed workspace.** [One continuous conversation per Git project](openspec/changes/design-project-conversation/design.md) brings messages, decisions and local actions together in a private browser interface. Choose a project and ask “Where did we leave off?” Open details only when needed. AtomOS would own the history, with OpenAI as the first planned provider. The production browser and provider integration are design targets. The [offline evaluation](docs/provider-feasibility.md) explains when the interface should show a pause. Live inference and automatic resumption remain disabled.
-
-**Assign work and step away.** The [workspace plan](docs/workspace-release.md) calls for accepted tasks and scheduled jobs to continue without an open browser. Assigned work on the instance and its bound repository should run without repeated approvals. When outside access is missing, hold that step, show one request and let independent work continue. The [private HTTPS foundation](docs/linux-cli-deployment.md#private-browser-entry) enforces port 443. The [owner session library](docs/linux-cli-deployment.md#owner-sessions) supports a designated Linux account in isolation. The [isolation rehearsal](docs/linux-cli-deployment.md#disposable-service-rehearsal) checks that a scheduled sample finishes after logout and entry shutdown. No browser service starts with the worker.
+**AtomOS is a self-hosted workspace for keeping project decisions, conversations and task results on a Linux machine you control.** Come back after a disconnect, see what finished and decide what to do next. The goal is one continuous conversation per Git project, with a worker that can keep going while you are away.
 
 [Current state](PROJECT_STATE.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/agent-roadmap.md) · [Release criteria](docs/mvp-contract.md)
 
-## Try the workspace preview
+## Choose a starting point
 
-Open [prototype/index.html](prototype/index.html) from a local checkout. A sample catalog needs your decision. Inspect the evidence, compare two approaches and switch projects without opening another thread. Try a usage pause from **Prototype**. The [walkthrough](prototype/README.md) explains the controls. This offline demo uses fictional data, keeps changes in one tab and resets on reload.
+| Path | What works today |
+| --- | --- |
+| [Project memory](docs/project-memory.md) and [sample worker](docs/ssh-workspace.md) | An authorized SSH session can save selected decisions and open work. Submit the sample check, disconnect and retrieve the result later. No resident model or browser is required. |
+| [Private browser chat](docs/offline-chat.md) | An isolated HTTPS build supports Linux account sign-in and one configured Git project. Send sample messages and reopen the saved conversation after restart. The separate [owner page](docs/linux-cli-deployment.md#owner-page-trial) checks sign-in only. |
+| [OpenAI SDK simulation](docs/offline-chat.md#sdk-worker) | An optional worker starts on demand and processes an in-memory response through the official SDK. AtomOS saves the simulated reply and usage. The worker exits after two idle minutes. |
+| [Interface prototype](prototype/README.md) | Open [the prototype](prototype/index.html) from a checkout to explore project switching and usage pauses with fictional data. Reloading resets the prototype. |
 
-## How AtomOS works in 30 seconds
+**Browser replies are simulated.** Project chat has no live AI access, tool execution or automatic resumption. The [workspace plan](docs/workspace-release.md) describes how accepted tasks should run independently, pause at an access or usage limit and resume safely. See the [design](openspec/changes/design-project-conversation/design.md) and [qualification checklist](docs/workspace-qualification.md) for the remaining work.
 
-[![Animated walkthrough of a sample project from the initial decision to the verified result](assets/how-it-works.svg)](assets/atomos.mp4)
+## Try the offline browser conversation
+
+In the SDK-enabled test build, sign in and check the project name. Choose **Fill math example** and then **Test SDK offline**. The simulated reply should be **5**. Refresh the page to confirm the same reply appears once. A pending usage hold pauses further SDK tests. You can still read the conversation. Use synthetic data only.
+
+The browser talks to AtomOS. Only the new message enters the local SDK request. The worker receives no account credentials or prior conversation. [Setup and limits](docs/offline-chat.md#sdk-worker) explain how the test stays offline.
+
+## Project memory and the SSH worker in 30 seconds
+
+[![An SSH session saves a decision, submits one sample check and retrieves the verified shortfall after reconnecting.](assets/how-it-works.svg)](assets/atomos.mp4)
 
 [Watch or download the silent MP4](assets/atomos.mp4?raw=true) · [Read the steps](#what-you-can-do-today)
+
+The video shows the SSH workflow. The sample export delivers 9 of 12 records. The worker verifies the shortfall, and a later session retrieves the receipt without repeating the check.
 
 ## What you can do today
 
@@ -52,6 +47,14 @@ For example, you decide to stage an export before release and leave a review of 
 A work item records intent. Closing it records your decision. Neither operation runs a task. Submit the sample check separately and keep its task key. The supervised worker can finish after you disconnect. Query that key later to see the verified receipt without repeating the read. The export failed because only 9 of 12 records arrived. The check succeeded because it verified that shortfall.
 
 **Picking up where you left off?** A saved briefing can be current even if new work was added later. Ask for a fresh open list as well. The [cross-session walkthrough](docs/integrated-qualification.md) shows how to check both and verify a result without running the task again.
+
+## Work in a Git project
+
+- **Connect a repository.** The [local catalog](docs/git-projects.md) creates a checkout and local Git origin or verifies an existing checkout. [Project history](docs/project-history.md) keeps the conversation searchable across clients. A branch or display-name change preserves the project ID.
+- **Review a change.** Turn one message into a [private OpenSpec draft](docs/project-changes.md). Review the four proposed files before authorizing a local write. Checking the files does not run the proposed tasks.
+- **Assign a task.** A separate [project worker](docs/project-execution.md) can publish and check an approved local change or verify catalog health after disconnect. A simulated outside request pauses only the affected task.
+- **Schedule a check.** In a disposable catalog, [choose a time and run count](docs/project-schedules.md). Leave the independent worker running, then return to inspect results or cancel remaining checks. A missed window stops the series for review.
+- **Explore provider behavior.** [Replay a turn locally](docs/project-provider.md) or [compare offline adapters](docs/provider-feasibility.md). The catalog simulation works without the optional Node.js worker.
 
 ## Give your instance its own identity
 
@@ -76,7 +79,7 @@ For the worker, prepare the [frozen test references](docs/resource-budget.md#off
 
 ## Specifications and interaction evidence
 
-AtomOS uses [OpenSpec for engineering](docs/specifications.md). Developers can check public requirements against the existing [project](openspec/specs/project-continuity/spec.md), [draft](openspec/specs/project-specifications/spec.md), [review](openspec/specs/conversation-review/spec.md), [handoff](openspec/specs/specification-handoff/spec.md), [work link](openspec/specs/specification-work-links/spec.md), [evidence](openspec/specs/criterion-evidence/spec.md), [interchange](openspec/specs/draft-interchange/spec.md), [worker](openspec/specs/sample-workspace/spec.md), [instance](openspec/specs/instance-binding/spec.md) and [avatar](openspec/specs/instance-presentation/spec.md) behavior. The host needs no OpenSpec service or Node.js installation for everyday work.
+AtomOS uses [OpenSpec for engineering](docs/specifications.md). Developers can check public requirements against the existing [project](openspec/specs/project-continuity/spec.md), [draft](openspec/specs/project-specifications/spec.md), [review](openspec/specs/conversation-review/spec.md), [handoff](openspec/specs/specification-handoff/spec.md), [work link](openspec/specs/specification-work-links/spec.md), [evidence](openspec/specs/criterion-evidence/spec.md), [interchange](openspec/specs/draft-interchange/spec.md), [worker](openspec/specs/sample-workspace/spec.md), [instance](openspec/specs/instance-binding/spec.md) and [avatar](openspec/specs/instance-presentation/spec.md) behavior. The local memory commands and sample worker run without Node.js or an OpenSpec service. The optional SDK simulation needs Node.js and the locked SDK dependencies.
 
 The [offline Rust experiment](docs/specifications.md#offline-draft-experiment) shows how a selected requirement can become a reviewable document. A valid specification grants no permission. With the optional [private draft command](docs/project-specifications.md), you can save one requirement and its acceptance criterion, return in another session and revise the exact version you read. You can also [recover a stopped project](docs/project-specifications.md#stopped-recovery) under its original root. In [a review conversation](docs/conversation-review.md#example-conversation), the assistant selects the relevant fields. AtomOS checks for gaps and records your explicit approval or rejection against the saved version. Neither decision starts a task. The [interaction guide](docs/instance-interaction.md) explains when a statement can be attributed to a host and when it comes from saved context or the assistant.
 
@@ -86,4 +89,4 @@ The [offline Rust experiment](docs/specifications.md#offline-draft-experiment) s
 - [Storage lifecycle](docs/storage-lifecycle.md) covers private temporary jobs, stale reports and protection of persistent records.
 - The [Linux operations guide](docs/linux-cli-deployment.md) covers supervision, backups and rollback. A merge leaves existing installations unchanged.
 - [Security and authority](docs/threat-model.md) explains what may leave the host. A stored note or proposal grants no permission. Keep private records, credentials and deployment details out of public artifacts.
-- The [maintenance CLI](docs/cli-session-contract.md), [offline fixtures](docs/inference-architecture.md) and [owner utility](docs/owner-auth.md) are separate from project chat. For a separately approved plan check, the [official OpenAI SDK](docs/inference-architecture.md#openai-sdk-adapter) decodes the original stream, including supplemental metadata. AtomOS verifies the answer and usage independently and discards the extra fields. Optional [SDK diagnostics](docs/owner-auth.md#sdk-observation) distinguish what the SDK received from what AtomOS verified. They never send another request. The [end-to-end qualification](docs/owner-auth.md#end-to-end-qualification) previews a fixed arithmetic request offline after a matching diagnostic result. One fresh owner approval is required to send. Project chat stays disabled. [Project replay](docs/project-provider.md#pause-and-resume) stays offline.
+- The [maintenance CLI](docs/cli-session-contract.md), [offline fixtures](docs/inference-architecture.md) and [owner utility](docs/owner-auth.md) are separate from project chat. For a separately approved plan check, the [official OpenAI SDK](docs/inference-architecture.md#openai-sdk-adapter) decodes the original stream, including supplemental metadata. AtomOS verifies the answer and usage independently and discards the extra fields. Optional [SDK diagnostics](docs/owner-auth.md#sdk-observation) distinguish what the SDK received from what AtomOS verified. They never send another request. The [end-to-end qualification](docs/owner-auth.md#end-to-end-qualification) previews a fixed arithmetic request offline after a matching diagnostic result. One fresh owner approval is required to send. Live project inference stays disabled. [Project replay](docs/project-provider.md#pause-and-resume) stays offline.
