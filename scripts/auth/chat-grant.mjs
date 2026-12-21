@@ -1,0 +1,166 @@
+// Owner process only. A grant lives in this process, never in an HTTP session.
+// Keep only digests, bounds and settlement in the encrypted account journal.
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash,randomUUID} from 'node:crypto';
+import {openRead,saveChatLedger,withStore} from './store.mjs';
+import {seal,unseal} from './vault.mjs';
+import {catalogAllowed,require} from './protocol.mjs';
+import {sessionProposal} from './proposal.mjs';
+import {browserResult,sessionBaseline,sessionIdentity,sessionSnapshot} from './qualification.mjs';
+
+const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const policy='project-session-v1';
+const maxRecords=256;
+const now=()=>Math.floor(Date.now()/1000);
+
+function ledger(dir,pass,store,base,project) {
+  const p=store.profile;
+  require(!store.pendingRegistration && sessionIdentity(p)===base.identity &&
+    sessionSnapshot(dir)===base.chain,'account_history_changed');
+  const aad=p.host+'/'+policy;
+  const file=path.join(dir,'qualification-session.json');
+  const binding=hash([base.identity,base.chain,base.approval,project]);
+  const data=fs.lstatSync(file,{throwIfNoEntry:false})
+    ? unseal(openRead(file),pass,aad) : {binding,records:[]};
+  require(data.binding===binding && Array.isArray(data.records) &&
+    data.records.length<=maxRecords,'session_history_conflict');
+  const save=(beforeCommit=()=>{})=>{
+    const sealed=seal(data,pass,aad);
+    beforeCommit();
+    saveChatLedger(dir,sealed);
+  };
+  return {data,save};
+}
+
+function summary(base,data) {
+  const retained=data.records.reduce((n,r)=>n+(r.units??base.reservation),base.units);
+  const last=data.records.at(-1);
+  return {prior_calls:base.calls+data.records.length,prior_retained_units:retained,
+    prior_provider_usage:'unknown',authorized_requests:0,
+    state:last?.state??'unused',last_usage:last?.usage??null};
+}
+
+function paused(reply,result) {
+  return result.outcome==='rate_limited' || reply?.media_diagnostic?.http_status===429 ||
+    ['subscription_sharing_usage_limit_exceeded','subscription_sharing_usage_unavailable',
+      'rate_limit_exceeded','insufficient_quota'].includes(result.provider_failure?.code);
+}
+
+export async function chatGrant({dir,pass,project,rpc,operation,limit=32}) {
+  require(/^[0-9a-f]{32}$/.test(project) && Number.isInteger(limit) && limit>0 && limit<=32,
+    'invalid_project_or_limit');
+  const base=await sessionBaseline(dir,pass);
+  const inspect=()=>rpc({kind:'inspect'});
+  const locked=fn=>withStore(dir,pass,async store=>{
+    const journal=ledger(dir,pass,store,base,project);
+    return fn(store,journal.data,journal.save);
+  },{existing:true});
+  const preview=await locked(async(store,data,save)=>{
+    const state=inspect(), totals=summary(base,data);
+    require(state.approval===base.approval,'different_project');
+    if (!operation) return {...totals,project_state:state.phase,remaining_records:maxRecords-data.records.length};
+    require(['unused','answered','paused'].includes(totals.state) &&
+      data.records.length===state.serial && ['closed','expired','paused'].includes(state.phase),
+      'session_active_or_unreconciled');
+    require(operation.includedOnly===true && store.profile.status==='active','check_included_plan');
+    const count=Math.min(limit,maxRecords-data.records.length);
+    require(count>0,'session_ledger_full');
+    const issued=now(), start=performance.now();
+    const review={policy,project,account_binding:data.binding,nonce:randomUUID(),...totals,
+      destination:'https://api.openai.com/v1/responses',model:'gpt-6.3-astra',method:'POST',
+      scope:'Only explicit live messages plus up to two preceding live exchanges in this session',
+      max_message_bytes:2048,max_answer_bytes:4096,store:false,tools:0,retries:0,redirects:0,
+      new_calls:count,max_input:base.input,max_output_including_reasoning:base.output,
+      provider_output_token_cap:null,reserved_per_call:base.reservation,
+      aggregate_calls:totals.prior_calls+count,aggregate_planning_units:totals.prior_retained_units+count*base.reservation,
+      incremental_spend:0,app_credits:false,approve_before:issued+120,expires:issued+14400};
+    const grant=hash(review);
+    const approved=await operation.confirm({...review,grant});
+    require(approved===grant && now()>=issued && now()<review.approve_before &&
+      performance.now()-start<120000 && !operation.stopped(),'session_not_approved');
+    require(hash(inspect())===hash(state) && sessionSnapshot(dir)===base.chain,'selection_changed');
+    data.grant=grant;
+    save();
+    const opened=rpc({kind:'open',grant,approval:base.approval,expires:review.expires,limit:count,serial:state.serial});
+    require(opened.phase==='ready' && opened.grant===grant,'session_unavailable');
+    return {grant,review,start};
+  });
+  if (!operation) return preview;
+
+  const {grant,review,start}=preview;
+  let sent=0,known=0;
+  const pairs=[];
+  const active=()=>!operation.stopped() && now()>=review.approve_before-120 && now()<review.expires &&
+    performance.now()-start<14400000 && sent<review.new_calls;
+  const stop=()=>{
+    try { rpc({kind:'stop',grant}); } catch { /* No authority survives this process. */ }
+  };
+  const step=async()=>{
+    if (!active()) return 'closed';
+    const draft=inspect();
+    if (draft.grant!==grant || draft.stopped || draft.phase!=='queued')
+      return draft.grant===grant && !draft.stopped && draft.phase==='ready' ? 'ready' : 'closed';
+    const {text,key,serial}=draft;
+    const {proposal,body_sha256}=sessionProposal(text,pairs);
+    require(proposal.destination===review.destination && proposal.body.model===review.model &&
+      draft.remaining===review.new_calls-sent && serial+base.calls===review.prior_calls+sent &&
+      draft.expires===review.expires && draft.approval===base.approval,'session_conflict');
+    return locked(async(store,data,save)=>{
+      const p=store.profile;
+      require(data.grant===grant && data.records.length===serial && p.status==='active' &&
+        known+base.reservation<=review.new_calls*base.reservation,'session_conflict');
+      if (!active() || hash(inspect())!==hash(draft)) return 'closed';
+      if (sent===0 || p.expires_at<=now()+165) {
+        const current=await operation.prepare(store,review.model);
+        require(current===store.profile && sessionIdentity(current)===base.identity &&
+          !store.pendingRegistration && sessionSnapshot(dir)===base.chain,'account_history_changed');
+      }
+      const current=store.profile;
+      catalogAllowed(current);
+      require(current.expires_at>now()+35,'grant_too_short');
+      if (!active() || hash(inspect())!==hash(draft)) return 'closed';
+      const id=randomUUID();
+      // Seal first so a stop during key derivation can still cancel the queued
+      // message. Both the atomic claim and durable intent must precede transport.
+      const record={grant,body_sha256,selection:hash([project,key,serial]),id,state:'unknown'};
+      data.records.push(record);
+      save(()=>{
+        require(active(),'session_ended');
+        const claimed=rpc({kind:'claim',grant,key,text,serial});
+        require(claimed.grant===grant && claimed.phase==='sending' && claimed.serial===serial+1 &&
+          !claimed.stopped,'claim_uncertain_check_status');
+      });
+      require(active(),'claim_uncertain_check_status');
+      sent++;
+      let reply;
+      try { reply=await operation.send(current.access_token,id,text,pairs); }
+      catch { /* No automatic retry or raw errors. */ }
+      const result=browserResult(reply);
+      const success=result.completion_confirmed===true && result.outcome==='answered' && !!reply?.answer;
+      const limited=!success && paused(reply,result);
+      if (success) {
+        record.state='answered';
+        record.units=result.retained_units;
+        record.usage=result.usage;
+        record.response=result.response_id_sha256;
+        known+=record.units;
+      } else if (limited) record.state='paused';
+      save();
+      const finished=rpc({kind:'finish',grant,serial:serial+1,answer:success?reply.answer:null,paused:limited});
+      if (!success) return limited?'paused':'interrupted';
+      require(finished.grant===grant && ['ready','closed'].includes(finished.phase),'check_saved_status');
+      pairs.push([text,reply.answer.text]);
+      if (pairs.length>2) pairs.shift();
+      return finished.phase;
+    });
+  };
+  // Only the single owner loop may advance context or dispatch a request.
+  let busy=false;
+  return {stop,expires:review.expires,async step(){
+    require(!busy,'session_busy');
+    busy=true;
+    try { return await step(); }
+    finally { busy=false; }
+  }};
+}

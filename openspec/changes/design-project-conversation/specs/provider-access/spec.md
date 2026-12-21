@@ -303,3 +303,27 @@ The optional browser build SHALL permit local preparation of one short sample in
 #### Scenario: Interrupted or changed selection
 - **WHEN** the selection changes before claim or an approved operation loses its receipt
 - **THEN** the system blocks stale dispatch or redelivery and preserves any consumed reservation
+
+### Requirement: Authorize bounded browser conversation
+
+The system SHALL require a separate foreground owner decision for one project after the confirmed browser check. It SHALL accept at most 32 explicit sends over at most four hours, retain unknown reservations and keep credentials outside the browser.
+
+#### Scenario: Follow up within an approved session
+
+- **WHEN** the owner chooses the live send action in the authorized project
+- **THEN** the sender includes only that post and at most two preceding complete live exchanges from this session and saves a confirmed answer as unverified text
+
+#### Scenario: Reconnect or repeat a submission
+
+- **WHEN** the owner reloads or repeats a saved submission
+- **THEN** the project retains one selection and the sender performs no additional request for it
+
+#### Scenario: Stop or expire
+
+- **WHEN** the session is stopped, expired or exhausted
+- **THEN** no further message can be claimed and a previously claimed request may settle once
+
+#### Scenario: Pause or lose delivery evidence
+
+- **WHEN** the provider reports a usage limit or delivery becomes uncertain
+- **THEN** the sender stops without retry or paid fallback, requires fresh approval after capacity returns and blocks ambiguous delivery until reconciled

@@ -62,3 +62,7 @@ Keep the catalog and guard together under the [recovery procedure](project-histo
 ## Separate browser approval
 
 [Prepare for ChatGPT](offline-chat.md#one-reviewed-message) uses a separate catalog slot and account journal. A replay hold affects only simulation. An offline success, usage recheck, login or queued fixture cannot authorize a live request. The live sender must pass [owner review](owner-auth.md#one-browser-message).
+
+## Session turns
+
+The optional [session](offline-chat.md#live-chat-session) extends the confirmed single-message project. An authenticated send saves a new post and selection together. Only the private owner process can claim or settle it. The session ID separates old tabs from a new grant. Repeating the same submission key and text does not create another turn. Removing a source invalidates the session context and hides dependent replies. Read the saved project to reconnect. No session action releases a simulation hold.

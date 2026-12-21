@@ -466,7 +466,7 @@ const completionPolicies = [
 ];
 const filesFor = policy => keys.map(key=>'qualification-'+policy.prefix+key+'.json');
 const browserPrefix='browser-';
-const completionFiles = [...completionPolicies.flatMap(filesFor),...filesFor({prefix:browserPrefix})];
+const completionFiles = [...completionPolicies.flatMap(filesFor),...filesFor({prefix:browserPrefix}),'qualification-session.json'];
 
 export const planCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,0);
 export const evidenceCheck = (dir,pass,operation=null) => checkCompletion(dir,pass,operation,1);
@@ -565,7 +565,7 @@ function browserHistory(open,p) {
   return {binding,priorUnits:probeLimits.aggregate_planning_units+last.retained_units};
 }
 
-function browserResult(reply) {
+export function browserResult(reply) {
   if (reply?.outcome==='answered') {
     const proof=planResult({...reply,outcome:'mismatch'});
     if (proof.response_id_sha256 && proof.usage_status==='reported' && proof.usage.output>0)
@@ -580,7 +580,8 @@ export async function browserCheck(dir,pass,project,operation=null) {
     require(prior?.records===3 && prior.retained_planning_units===3072 &&
       prior.provider_usage==='unknown' && !store.pendingRegistration,'returning_account_required');
     const open=prefix=>journal(dir,pass,p.host,prefix);
-    const snap=(ignoreProfile=false)=>snapshot(dir,'qualification-browser-review.json',completionFiles,ignoreProfile);
+    const files=operation ? completionFiles.filter(n=>n!=='qualification-session.json') : completionFiles;
+    const snap=(ignoreProfile=false)=>snapshot(dir,'qualification-browser-review.json',files,ignoreProfile);
     const original=snap(),history=snap(true);
     const {binding,priorUnits}=browserHistory(open,p);
     const limits=Object.freeze({...initialLimits,policy:'personal-plan-browser-once-v1',
@@ -633,4 +634,31 @@ export async function browserCheck(dir,pass,project,operation=null) {
         }}});
     return {...result,...usageState(result)};
   },{existing:true});
+}
+
+// Pin the same closed account chain and exact project approval before allowing
+// a separate session. No previous one-use authorization is reused.
+export function sessionSnapshot(dir) {
+  return snapshot(dir,'qualification-session.json',completionFiles,true);
+}
+
+export async function sessionBaseline(dir,pass) {
+  const chain=sessionSnapshot(dir);
+  const previous=await browserCheck(dir,pass,()=>({state:'empty'}));
+  require(previous.state==='closed' && previous.outcome==='answered' &&
+    previous.completion_confirmed && previous.usage_status==='reported','confirmed_browser_answer_required');
+  return withStore(dir,pass,async store=>{
+    const p=store.profile;
+    const log=journal(dir,pass,p.host,browserPrefix);
+    const intent=log.read('intent');
+    require(chain===sessionSnapshot(dir) && intent?.review===hash(log.read('review')) &&
+      !store.pendingRegistration,'journal_conflict');
+    return {chain,approval:intent.review,identity:sessionIdentity(p),
+      calls:previous.prior_records+1,units:previous.prior_retained_units+previous.retained_units,
+      reservation,input:initialLimits.max_input,output:initialLimits.max_output_including_reasoning};
+  },{existing:true});
+}
+
+export function sessionIdentity(p) {
+  return hash([p.host,p.client_id,p.subject,p.continuity]);
 }

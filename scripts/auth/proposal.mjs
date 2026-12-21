@@ -37,3 +37,21 @@ export function browserProposal(text) {
   proposal.body.input[0].content=text;
   return {proposal,proposal_sha256:sha(proposal),body_sha256:sha(proposal.body)};
 }
+
+// Only the current owner post and the most recent complete pairs from this grant.
+export function sessionProposal(text,pairs) {
+  const valid=(s,max)=>typeof s==='string' && s.trim().length && s.isWellFormed() &&
+    Buffer.byteLength(s)<=max && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(s);
+  if (!valid(text,2048) || !Array.isArray(pairs) || pairs.length>2 ||
+      pairs.some(pair=>!Array.isArray(pair) || pair.length!==2 ||
+        !valid(pair[0],2048) || !valid(pair[1],4096))) throw Error('invalid_session_input');
+  const {proposal}=preview();
+  proposal.policy='browser-session-v1';
+  proposal.purpose='Answer a message from this project session';
+  delete proposal.expected_text;
+  proposal.body.input=pairs.flatMap(([user,assistant])=>[
+    {role:'user',content:user},{role:'assistant',content:assistant}
+  ]);
+  proposal.body.input.push({role:'user',content:text});
+  return {proposal,body_sha256:sha(proposal.body)};
+}
