@@ -48,7 +48,7 @@ function projectWork(request, key, project, refresh, available) {
         if (busy || !panel.open) return;
         const id = project(), generation = epoch;
         busy = content.inert = close.disabled = true;
-        const write = ["note","save","assign","check","cancel"].includes(action.kind);
+        const write = ["note","save","assign","implement","check","cancel"].includes(action.kind);
         changed ||= write;
         notice.textContent = "Checking project…";
         try {
@@ -60,6 +60,12 @@ function projectWork(request, key, project, refresh, available) {
         } catch {
             if (generation !== epoch) return;
             if (write) screen("Check saved activity");
+            if (action.kind === "plan" || action.kind === "verify_implementation") {
+                notice.textContent = action.kind === "plan" ?
+                    "Cannot prepare this rule. Check the supported syntax, published files and destination." :
+                    "Cannot verify against the current project. Check the commit, approval and both files.";
+                return;
+            }
             notice.textContent = write ? "Result uncertain. Close and check Latest before trying again." :
                 "Unavailable. Check the latest revision, file type, size and repository state.";
         } finally {
@@ -69,6 +75,7 @@ function projectWork(request, key, project, refresh, available) {
     function edit(record) {
         screen(record.revision ? "Edit OpenSpec draft · revision " + record.revision : "New OpenSpec draft");
         content.append(node("p","Use a short lowercase key such as reading-group. Start each field with a letter or number. Use plain English letters, numbers, spaces, commas, periods, apostrophes and hyphens. Up to 160 characters each."));
+        content.append(node("p","For a reusable Python function, choose a rule example below or enter a supported rule. You can edit it before saving."));
         const fields = {};
         for (const [name, title] of Object.entries({key:"Capability key",objective:"Objective (local only)",
             constraint:"Constraint (local only)",requirement:"The project must…",when:"When…",then:"Then…"})) {
@@ -80,6 +87,18 @@ function projectWork(request, key, project, refresh, available) {
             label.append(input);
             content.append(label);
         }
+        if (!record.revision) {
+            const example = (label,values) => button(label, () => {
+                if (Object.values(fields).some(input=>input.value)) {
+                    notice.textContent="Clear your fields to use an example.";
+                    return;
+                }
+                Object.values(fields).forEach((input,i)=>{input.value=values[i];});
+            }, content, true);
+            example("Number rule example",["score","Calculate a score","Use integers","numbers multiply by 2 then add 1","inputs 0, 3, -1","outputs 1, 7, -1"]);
+            example("Text rule example",["slug","Format a label","Use ASCII text","text lowercase then hyphenate","inputs Blue Sky, North","outputs blue-sky, north"]);
+        }
+        content.append(node("p","Start with numbers or text. Join up to four steps with ‘then’. Numbers support add N, subtract N, multiply by N, at least N, at most N and absolute value. Text supports lowercase, uppercase, trim, collapse spaces, hyphenate and reverse. Use whole numbers from -1000 to 1000 for N. In When, type ‘inputs ’ followed by 2–8 distinct values separated by commas. In Then, type ‘outputs ’ and the matching values."));
         button("Save draft", () => {
             const draft = {};
             for (const [name,input] of Object.entries(fields)) {
@@ -134,7 +153,24 @@ function projectWork(request, key, project, refresh, available) {
         content.append(node("p","Source " + r.source + " · revision " + r.source_revision));
         for (const [name, value] of Object.entries(r.draft)) content.append(node("p",name + " · " + value));
         const change = r.change;
-        if (r.state === "published") return button("Verify files", () => verify(change));
+        if (r.state === "published") {
+            button("Verify files", () => verify(change));
+            button("Review implementation", () => run({kind:"plan",change}, plan => {
+                if (plan.task) {
+                    screen("Implementation already assigned");
+                    button("View job", () => run({kind:"status",task:plan.task},status));
+                    return;
+                }
+                if (plan.revision !== r.revision) throw Error();
+                screen("Implement " + plan.path + " · revision " + plan.revision);
+                content.append(node("p",plan.reference + " · " + plan.commit),
+                    node("p","Run " + plan.examples + " approved examples and five boundary tests. On success, add these two Python files under " + plan.path + "/. No overwrite, commit, model call or network access."));
+                files(plan);
+                button("Implement and test", () => run({kind:"implement",change,target:plan.target,epoch:plan.epoch}, status));
+                button("Back to change", () => saved(r), content, true);
+            }));
+            return;
+        }
         if (r.state === "pending") return;
         if (["draft","approved"].includes(r.state)) button("Review files", () => run({kind:"review",change}, review => {
             if (review.record.revision !== r.revision) throw Error();
@@ -150,7 +186,25 @@ function projectWork(request, key, project, refresh, available) {
         button("Edit draft", () => edit(r), content, true);
     }
     function status(job) {
-        screen((job.operation === "audit_specs" ? "OpenSpec layout" : job.operation === "publish_change" ? "OpenSpec publication" : job.operation === "check_catalog" ? "Catalog check" : "Work") + " · " + job.state);
+        const implementing=job.operation==="implement";
+        screen((implementing ? "Implementation" : job.operation === "audit_specs" ? "OpenSpec layout" : job.operation === "publish_change" ? "OpenSpec publication" : job.operation === "check_catalog" ? "Catalog check" : "Work") + " · " + job.state);
+        if (implementing) {
+            const report=job.report;
+            if (report) {
+                content.append(node("p",report.path + "/ · revision " + report.revision + " · base " + report.commit));
+                if (job.state==="failed") {
+                    content.append(node("p","Test " + report.failed_case + " failed. No files installed. Review the examples and rule before publishing a new change."));
+                } else if (job.state==="completed") {
+                    content.append(node("p",report.passed + " tests passed · " + report.examples + " examples and " + report.boundary + " boundary checks. Two local files added."));
+                    button("Verify implementation", () => run({kind:"verify_implementation",change:job.change}, checked => {
+                        screen("Implementation files match " + checked.path);
+                        files(checked);
+                    }));
+                }
+            } else if (["interrupted","invalidated"].includes(job.state)) {
+                content.append(node("p","No verified result. Check the repository, rule and worker before taking further action. An interrupted write may have left files."));
+            }
+        }
         if (job.audit) {
             const a = job.audit;
             content.append(node("p","Committed paths at " + job.commit + " · " + a.baseline + " baseline specs · " +
@@ -158,12 +212,12 @@ function projectWork(request, key, project, refresh, available) {
             for (const gap of a.examples) content.append(node("p",gap.change + " · Missing " + gap.missing.join(", ")));
         }
         if (job.local_evidence) content.append(node("p","Recorded evidence · " + job.local_evidence));
-        if (job.state === "completed" && job.change) button("Verify files", () => verify(job.change));
+        if (job.state === "completed" && job.change && !implementing) button("Verify files", () => verify(job.change));
         const task = job.task;
         if (["queued","running"].includes(job.state)) {
-            content.append(node("p","Close to follow this job later from the conversation. Cancelling preserves completed work."));
+            content.append(node("p","Close to follow this job later from the conversation."));
             button("Refresh status", () => run({kind:"status",task}, status));
-            button("Cancel job", () => run({kind:"cancel",task}, status), content, true);
+            if (!implementing || job.state==="queued") button("Cancel job", () => run({kind:"cancel",task}, status), content, true);
         }
     }
     function repository(offset = 0) {
@@ -204,7 +258,9 @@ function projectWork(request, key, project, refresh, available) {
             button("View change", () => start(() => run({kind:"draft",change:event.change}, saved)), row, true);
         }
         if (event.kind === "assignment") {
-            text.textContent = "Project work · " + event.state;
+            text.textContent = (event.operation==="implement" ? "Implementation · " : "Project work · ") + event.state;
+            if (event.tests_passed) text.textContent += " · " + event.tests_passed + " tests passed";
+            if (event.failed_case) text.textContent += " · test " + event.failed_case + " failed";
             button("View job", () => start(() => run({kind:"status",task:event.task}, status)), row, true);
         }
     }

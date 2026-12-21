@@ -10,6 +10,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
+#[path = "implementation.rs"]
+pub(super) mod implementation;
 #[path = "inspect.rs"]
 mod inspect;
 
@@ -126,6 +128,17 @@ pub(super) enum Action {
     Verify {
         change: String,
     },
+    Plan {
+        change: String,
+    },
+    Implement {
+        change: String,
+        target: String,
+        epoch: i64,
+    },
+    VerifyImplementation {
+        change: String,
+    },
     Audit {
         task: String,
         commit: String,
@@ -240,6 +253,15 @@ pub(super) fn apply(
                 },
                 true,
             )
+        }
+        Action::Plan { change } => implementation::preview(db, id, &change, &checkout),
+        Action::Implement {
+            change,
+            target,
+            epoch,
+        } => implementation::assign(db, root, id, change, target, epoch),
+        Action::VerifyImplementation { change } => {
+            implementation::verify(db, id, &change, &checkout)
         }
         Action::Audit { task, commit } => {
             key(&task)?;

@@ -86,7 +86,8 @@ class Work(web["WebSession"]):
         self.action("read", 409, commit=commit, path="README.md")
 
     def drain(self):
-        self.action("check", task=token(95))
+        self.barrier = getattr(self,"barrier", 500) + 1
+        self.action("check", task=token(self.barrier))
         self.stop(self.proc)
         proc = subprocess.Popen([self.projects_binary(), "--workspace-worker", self.project],
                                 cwd=self.root, env={})
@@ -94,7 +95,7 @@ class Work(web["WebSession"]):
             until = time.monotonic()+12
             while True:
                 self.assertIsNone(proc.poll())
-                req = dict(kind="work", project=self.child, action=dict(kind="status", task=token(95)))
+                req = dict(kind="work", project=self.child, action=dict(kind="status", task=token(self.barrier)))
                 reply = subprocess.check_output([self.projects_binary(), "--workspace", self.project],
                     cwd=self.root, env={}, input=json.dumps(req)+"\n", text=True, timeout=8)
                 current = json.loads(reply)["result"]
@@ -105,6 +106,134 @@ class Work(web["WebSession"]):
         finally:
             proc.terminate()
             proc.wait(timeout=6)
+
+    def publish_rules(self, *rules):
+        changes = []
+        for i, (name, rule, inputs, outputs) in enumerate(rules):
+            change = token(300+i)
+            note = self.action("note", key=token(400+i), text="Transform a value")
+            draft = dict(spec["DRAFT"], key=name, requirement=rule, when="inputs "+inputs,
+                         then="outputs "+outputs)
+            self.action("save", change=change, expected=0, source=note["cursor"],
+                        source_revision=note["revision"], draft=draft)
+            self.action("plan", 409, change=change)
+            review = self.action("review", change=change)
+            self.action("assign", change=change, target=review["target"])
+            changes.append(change)
+        self.drain()
+        self.start()
+        self.login()
+        for change in changes:
+            self.assertEqual(self.action("draft", change=change)["state"], "published")
+        return changes
+
+    def plan(self, change):
+        review = self.action("plan", change=change)
+        return dict(change=change, target=review["target"], epoch=review["epoch"])
+
+    score = ("score", "numbers multiply by 2 then add 1", "0, 3, -1", "1, 7, -1")
+    slug = ("slug-name", "text lowercase then hyphenate", "Blue Sky, North", "blue-sky, north")
+
+    def test_implement(self):
+        score, slug, wrong, prose = self.publish_rules(self.score, self.slug,
+            ("wrong","numbers absolute value","-1, 3","1, 0"),
+            ("unsupported","run a command","one, two","three, four"))
+        self.action("plan", 409, change=prose)
+        args = self.plan(score)
+        self.action("implement", 409, self.project, **args)
+        self.action("implement", 409, **dict(args, target="stale"))
+        self.action("implement", 409, **dict(args, epoch=8))
+        self.action("implement", 409, command="anything", **args)
+        failed = self.action("implement", **self.plan(wrong))["task"]
+        task = self.action("implement", **args)["task"]
+        self.assertEqual(self.action("implement", **args)["task"], task)
+        text = self.action("implement", **self.plan(slug))["task"]
+        self.assertFalse((self.checkout/"rule_score").exists())
+        self.drain()
+        self.start()
+        self.login()
+        error = self.action("status", task=failed)
+        self.assertEqual((error["state"], error["report"]["failed_case"]), ("failed", 2))
+        self.assertFalse((self.checkout/"rule_wrong").exists())
+        self.assertFalse((self.checkout/"rule_unsupported").exists())
+        for change, job, name, count in [(score,task,"score",8),(slug,text,"slug_name",7)]:
+            result = self.action("status", task=job)
+            self.assertEqual((result["state"], result["network_calls"]), ("completed", 0))
+            self.assertEqual(result["report"]["passed"], count)
+            checked = self.action("verify_implementation", change=change)
+            path = self.checkout/("rule_"+name)
+            for f in ["__init__.py","tests.py"]:
+                self.assertEqual((path/f).read_text(), checked["files"][f])
+            self.assertEqual(subprocess.check_output(["/usr/bin/python3","-B","-S","-m",
+                "rule_"+name+".tests"], cwd=self.checkout, env={}, text=True, timeout=5).strip(),
+                "PASS "+str(count))
+        self.assertEqual(subprocess.check_output(["/usr/bin/python3","-B","-S","-c",
+            "import rule_score,rule_slug_name; print(rule_score.apply(42),rule_slug_name.apply('New Entry'))"],
+            cwd=self.checkout, env={}, text=True, timeout=5).strip(),"85 new-entry")
+        self.assertEqual(self.action("implement", **args)["task"], task)
+        events = [e for e in self.page()["events"] if e.get("task")==task]
+        self.assertEqual([e["state"] for e in events], ["queued","running","completed"])
+        self.assertEqual(events[-1]["tests_passed"],8)
+        (self.checkout/"rule_score/tests.py").write_text("raise RuntimeError()")
+        self.action("verify_implementation", 409, change=score)
+        self.assertEqual(self.action("status", task=task)["state"],"completed")
+
+    def test_implementation_conflicts(self):
+        score, slug, third, fourth = self.publish_rules(self.score, self.slug,
+            ("cancel","text reverse","abc, hi","cba, ih"),
+            ("drift","numbers at least 0","1, -1","1, 0"))
+        jobs = [self.action("implement", **self.plan(c))["task"] for c in (score,slug,third,fourth)]
+        self.action("cancel", task=jobs[2])
+        (self.checkout/"rule_score").symlink_to(self.base)
+        (self.checkout/"openspec/changes/add-slug-name/design.md").write_text("drift")
+        self.drain()
+        self.start()
+        self.login()
+        self.assertEqual([self.action("status", task=t)["state"] for t in jobs],
+                         ["interrupted","interrupted","cancelled","completed"])
+        self.assertFalse((self.base/"tests.py").exists())
+        self.assertFalse((self.checkout/"rule_slug_name").exists())
+        self.assertFalse((self.checkout/"rule_cancel").exists())
+
+    def test_rule_base(self):
+        score, slug = self.publish_rules(self.score,self.slug)
+        stale = self.plan(slug)
+        task = self.action("implement", **self.plan(score))["task"]
+        self.git("commit","--allow-empty","-qm","advance")
+        self.action("implement",409,**stale)
+        self.drain()
+        self.start()
+        self.login()
+        self.assertEqual(self.action("status",task=task)["state"],"interrupted")
+        self.assertFalse((self.checkout/"rule_score").exists())
+        path = self.checkout/"rule_slug_name"
+        path.mkdir()
+        (path/"original").write_text("keep")
+        self.action("plan",409,change=slug)
+        self.assertEqual((path/"original").read_text(),"keep")
+
+    def test_implementation_restart(self):
+        change, = self.publish_rules(self.score)
+        args = self.plan(change)
+        job = self.action("implement", **args)["task"]
+        self.stop(self.proc)
+        self.sql("CREATE TRIGGER interrupt BEFORE UPDATE OF state ON assignment "
+                 "WHEN NEW.state='completed' BEGIN SELECT RAISE(ABORT,'fixture'); END")
+        proc = subprocess.run([self.projects_binary(),"--workspace-worker",self.project],
+                              cwd=self.root, env={}, timeout=10, capture_output=True)
+        self.assertNotEqual(proc.returncode, 0)
+        path = self.checkout/"rule_score"
+        identity = path.stat().st_ino
+        self.sql("DROP TRIGGER interrupt")
+        self.start()
+        self.login()
+        self.assertEqual(self.action("status",task=job)["state"],"running")
+        self.drain()
+        self.start()
+        self.login()
+        self.assertEqual(self.action("status",task=job)["state"],"completed")
+        self.assertEqual(path.stat().st_ino, identity)
+        self.assertEqual(self.action("implement", **args)["task"],job)
 
     def test_trash(self):
         delete = dict(kind="delete_project", project=self.child, name="Reading", expected=0)
@@ -206,7 +335,7 @@ class Work(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":

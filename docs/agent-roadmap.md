@@ -53,14 +53,13 @@ These are planned outcomes. The design adds no operational privileges.
 | 24 | Integrated qualification | Do the reviewed release gates pass with independent evidence? |
 | 25 | Project conversations | Can a signed-in owner return to the right history and control provider access? |
 | 26 | [Local project work](workspace-work.md) | Can an owner inspect a pinned revision and recover independently verified local work after disconnecting? |
+| 27 | [Implement a rule](workspace-work.md#implement-a-rule) | Does the worker install only tested code and recover the same report without a browser? |
 
 ## Immediate next step
 
-**Step 26 · Inspect and assign local work.** Review the opt-in [workspace worker](workspace-work.md). Rehearse a stopped backup, schema upgrade and recovery before activation. Create one synthetic change from a local note, close the browser, reconnect and compare every file. On a committed fixture, queue a layout check and confirm that a changed base blocks stale work. Leave provider access off throughout.
+**Step 27 · Implement a reusable function.** Review the [local rule worker](workspace-work.md#implement-a-rule) and [offline evidence](resource-budget.md#workspace-work-checks). Rehearse recovery before installation. Assign a published rule, close the browser, return to the same job and compare the installed files. Confirm a contradictory example leaves no package. Keep live chat off.
 
-**Project lifecycle.** Verify [Delete project and Restore](project-workspace.md#delete-and-restore) with a disposable workspace member. Keep the original account project, Git identity, task evidence and usage accounting intact. Confirm that stale tabs and pending work cannot change the selection in Trash.
-
-**Next · Extend one operation at a time.** Choose an actual maintenance task, define its allowed edits and independent check, then qualify conflicts, rollback and recovery. General source edits, remote Git operations and model-directed execution require their own reviewed scope.
+**Next · Expand supported changes.** Choose an existing source integration and an independent acceptance test. Require precise edit boundaries, recovery and isolation before running broader project tests or enabling model-directed changes.
 
 ## Delivery checks
 

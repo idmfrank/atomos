@@ -18,6 +18,7 @@ const a="a".repeat(32), b="b".repeat(32);
 const projects=[{name:"First",id:a,phase:"closed"}];
 const messages=[], control=[];
 let grant, blocked=false, mismatch=false, workEnabled=false, record;
+let published=false;
 const jobs=[], removed=[], moves=[];
 const storage=new Map();
 const preference="atomos.workspace.lastProject";
@@ -58,8 +59,14 @@ async function fetch(path, options) {
             read:{commit:"123",path:"demo.js",content:"<img src=x>",summary:{lines:1,outline:[],requirements:0,scenarios:0,unchecked:0}},
             note:{cursor:"source",revision:1}, save:record, review:{record,target:"pin",files:{"tasks.md":"- [ ] Check"}},
             assign:{state:"queued",operation:"publish_change",task:"job"},status:{state:"completed",change:record?.change},
+            draft:{...record,state:"published"},plan:{target:"rule",epoch:2,revision:1,path:"rule_score",examples:2,
+                files:{"__init__.py":"def apply(value):","tests.py":"<unsafe>"}},
+            implement:{operation:"implement",task:"implementation",state:"queued"},
+            verify_implementation:{path:"rule_score",files:{"tests.py":"exact files"}},
             verify:{path:"openspec",files:{"tasks.md":"- [ ] Check"}}
         }[action.kind];
+        if (action.kind==="status" && action.task==="implementation")
+            Object.assign(result,{operation:"implement",report:{examples:2,boundary:5,passed:7}});
         return Response.json({live:false,project:mismatch?a:project,result});
     }
     if(action.kind==="ask") {
@@ -68,7 +75,7 @@ async function fetch(path, options) {
     }
     if(action.kind==="stop_session") p.phase="closed";
     return Response.json({live:false,work_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
-        {actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"}],
+        {actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}] : [])],
         chat_session:{grant,phase:p.phase,remaining:2,expires:2000000000}});
 }
 const context={document,window,fetch,crypto:webcrypto,TextEncoder,setTimeout(){},clearTimeout(){}};
@@ -196,6 +203,20 @@ assert.deepEqual(jobs.map(j=>j.kind),["inspect","read","note","save","review","a
 await e["work-close"].onclick();
 assert.equal(items().length,0);
 assert.equal(e["work-panel"].open,false);
+published=true;
+await reconnect("Second");
+await e.timeline.children[2].children[2].onclick();
+await click("Review implementation");
+assert.ok(items().some(item=>item.textContent==="<unsafe>"));
+await Promise.all([click("Implement and test"),click("Implement and test")]);
+assert.equal(jobs.filter(j=>j.kind==="implement").length,1);
+assert.deepEqual([jobs.at(-1).epoch,jobs.at(-1).target],[2,"rule"]);
+await click("Refresh status");
+assert.ok(items().some(item=>item.textContent?.includes("7 tests passed")));
+await click("Verify implementation");
+assert.ok(items().some(item=>item.textContent==="exact files"));
+await e["work-close"].onclick();
+published=false;
 e["delete-project"].onclick();
 e["confirm-name"].value="First";
 e["confirm-name"].oninput();

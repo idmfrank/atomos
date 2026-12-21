@@ -20,7 +20,7 @@ pub(super) struct Bundle {
     key: String,
 }
 
-fn missing(path: &Path) -> Result<bool> {
+pub(super) fn missing(path: &Path) -> Result<bool> {
     match path.symlink_metadata() {
         Ok(_) => Ok(false),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(true),
@@ -77,15 +77,7 @@ impl Bundle {
         mkdir(stage)?;
         let pin = directory(stage)?;
         parents(stage, &["specs", &format!("specs/{}", self.key)], true)?;
-        for (path, content) in &self.files {
-            let mut f = File::options()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(stage.join(path))?;
-            f.write_all(content.as_bytes())?;
-            f.sync_all()?;
-        }
+        write_files(stage, &self.files)?;
         for part in [format!("specs/{}", self.key), "specs".into(), "".into()] {
             File::open(stage.join(part))?.sync_all()?;
         }
@@ -106,21 +98,7 @@ impl Bundle {
                 .collect::<std::io::Result<Vec<_>>>()?;
             check(entries.len() == count)?;
         }
-        for (name, expected) in &self.files {
-            let file = path.join(name);
-            let m = file.symlink_metadata()?;
-            check(
-                m.is_file()
-                    && m.nlink() == 1
-                    && m.uid() == rustix::process::geteuid().as_raw()
-                    && m.mode() & 0o022 == 0
-                    && m.len() == expected.len() as u64,
-            )?;
-            let mut data = Vec::new();
-            File::open(file)?.take(m.len() + 1).read_to_end(&mut data)?;
-            check(data == expected.as_bytes())?;
-        }
-        Ok(())
+        check_files(path, &self.files)
     }
 
     pub fn verify(&self, checkout: &Path, pin: &str) -> Result<()> {
@@ -151,4 +129,34 @@ impl Bundle {
         File::open(stage.parent().ok_or("stage")?)?.sync_all()?;
         Ok(())
     }
+}
+
+pub(super) fn write_files(stage: &Path, files: &BTreeMap<String, String>) -> Result<()> {
+    for (path, content) in files {
+        let mut f = File::options()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(stage.join(path))?;
+        f.write_all(content.as_bytes())?;
+        f.sync_all()?;
+    }
+    Ok(())
+}
+pub(super) fn check_files(path: &Path, files: &BTreeMap<String, String>) -> Result<()> {
+    for (name, expected) in files {
+        let file = path.join(name);
+        let m = file.symlink_metadata()?;
+        check(
+            m.is_file()
+                && m.nlink() == 1
+                && m.uid() == rustix::process::geteuid().as_raw()
+                && m.mode() & 0o022 == 0
+                && m.len() == expected.len() as u64,
+        )?;
+        let mut data = Vec::new();
+        File::open(file)?.take(m.len() + 1).read_to_end(&mut data)?;
+        check(data == expected.as_bytes())?;
+    }
+    Ok(())
 }
