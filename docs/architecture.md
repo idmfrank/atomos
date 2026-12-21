@@ -8,6 +8,8 @@
 
 A separate [offline chat build](offline-chat.md) passes one authenticated request by pipe to a trusted sibling project command. The catalog lock covers binding verification, owner submission and fixture replay. Each committed step survives the browser independently. The entry never launches the SDK or an assignment.
 
+The optional [SDK worker](offline-chat.md#sdk-worker) receives only a reviewed single-message body over a private Unix socket. The supervisor can start it on demand and keep it warm between turns. Reads and ordinary replay do not start Node. This short offline path waits under the catalog lock. For real inference, enqueue the turn durably, release the lock, then claim it in one worker. Recheck authorization, revision and budget at dispatch. Reacquire the lock to commit the result or interruption. The browser should read by cursor independently of provider latency.
+
 The [service rehearsal](linux-cli-deployment.md#disposable-service-rehearsal) uses an independent supervisor for each role. The browser fixture never submits work. A separate workspace client schedules a single sample, then disconnects. Restarting either role must leave the other's process intact. Only the worker holds the task store lease.
 
 ## Local project identity

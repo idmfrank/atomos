@@ -34,6 +34,9 @@ mod repository;
 #[cfg(feature = "project-execution")]
 #[path = "atomos-projects/schedule.rs"]
 mod schedule;
+#[cfg(feature = "sdk-chat")]
+#[path = "atomos-projects/sdk_chat.rs"]
+mod sdk_chat;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const DB: &str = "projects.db";

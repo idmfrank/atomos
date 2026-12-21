@@ -345,6 +345,21 @@ pub(super) fn annotate(db: &Connection, id: &str, n: i64, e: &mut Value) -> Resu
         )?;
         e["reason"] = json!(reason);
     }
+    if e["kind"] == "replay_suggestion" && route == "openai" {
+        let raw: Option<String> = db.query_row(
+            "SELECT usage FROM replay_event JOIN replay_turn USING(project,token)
+            WHERE project=? AND position=?",
+            params![id, n],
+            |row| row.get(0),
+        )?;
+        if let Some(raw) = raw {
+            let usage: Value = serde_json::from_str(&raw)?;
+            if usage["sdk"] == true {
+                e["sdk"] = json!(true);
+                e["simulated_usage"] = json!({"input":usage["input"],"output":usage["output"]});
+            }
+        }
+    }
     e["verified"] = json!(false);
     Ok(())
 }
@@ -364,7 +379,7 @@ fn reason(access: Access) -> Option<&'static str> {
 fn gate(tx: &Transaction, pause: Option<&str>) -> Result<()> {
     if pause == Some("authorization") {
         tx.execute(
-            "UPDATE replay_turn SET revoked=1 WHERE route='openai' AND phase IN ('pending','waiting_usage')",
+            "UPDATE replay_turn SET revoked=1 WHERE route='openai' AND phase IN ('pending','sdk_pending','waiting_usage')",
             [],
         )?;
     }
@@ -459,14 +474,22 @@ fn recheck(db: &mut Connection, id: &str, access: Access) -> Result<Value> {
     )
 }
 
+enum Mode {
+    Begin,
+    Queue,
+    #[cfg(feature = "sdk-chat")]
+    Sdk,
+}
+
 fn begin(
     db: &mut Connection,
     id: &str,
     s: Selection,
     proof: String,
     access: Access,
-    queue: bool,
+    mode: Mode,
 ) -> Result<Value> {
+    let queue = matches!(mode, Mode::Queue);
     let k = &s.key;
     let source = position(id, &s.source, i64::MAX)?;
     let shared = s.route == Route::Openai;
@@ -498,7 +521,13 @@ fn begin(
     if shared && !wait && !room(&tx)? {
         return Ok(json!({"state":"blocked","reason":"shared_limit_or_hold"}));
     }
-    let phase = if wait { "waiting_usage" } else { "pending" };
+    // Never let legacy replay completion synthesize a reply for a lost SDK call.
+    let phase = match mode {
+        #[cfg(feature = "sdk-chat")]
+        Mode::Sdk => "sdk_pending",
+        Mode::Queue if wait => "waiting_usage",
+        _ => "pending",
+    };
     tx.execute(
         "INSERT INTO replay_turn VALUES(?,?,?,?,?,?,?,NULL,0)",
         params![
@@ -549,7 +578,17 @@ fn finish(tx: &Transaction, id: &str, k: &str, t: &Turn, outcome: Outcome) -> Re
     if t.held && outcome == Outcome::Limit {
         gate(tx, Some("limit"))?;
     }
-    let result = t.route.adapter().receive(outcome);
+    record_result(tx, id, k, t, outcome, t.route.adapter().receive(outcome))
+}
+
+fn record_result(
+    tx: &Transaction,
+    id: &str,
+    k: &str,
+    t: &Turn,
+    outcome: Outcome,
+    result: Option<Suggestion>,
+) -> Result<()> {
     if let Some(s) = &result {
         if t.held {
             tx.execute(
@@ -612,7 +651,7 @@ pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) 
             access,
         } => {
             space(root)?;
-            return begin(db, id, selection, review, access, false);
+            return begin(db, id, selection, review, access, Mode::Begin);
         }
         Action::Queue {
             selection,
@@ -620,7 +659,7 @@ pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) 
             access,
         } => {
             space(root)?;
-            return begin(db, id, selection, review, access, true);
+            return begin(db, id, selection, review, access, Mode::Queue);
         }
         _ => space(root)?,
     }
@@ -669,8 +708,16 @@ pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(super) enum Chat {
-    Page { before: Option<String> },
-    Send { key: String, text: String },
+    Page {
+        before: Option<String>,
+    },
+    Send {
+        key: String,
+        text: String,
+        #[cfg(feature = "sdk-chat")]
+        #[serde(default)]
+        sdk: bool,
+    },
 }
 
 #[cfg(feature = "offline-chat")]
@@ -697,11 +744,23 @@ pub(super) fn chat(
             )?;
             page["name"] = name;
             page["live"] = json!(false);
+            #[cfg(feature = "sdk-chat")]
+            {
+                let admitted:bool=db.query_row("SELECT pause IS NULL AND (SELECT count(*) FROM replay_turn)<32 FROM replay_gate WHERE id=1",[],|r|r.get(0))?;
+                page["sdk_ready"] = json!(admitted && room(db)?);
+            }
             Ok(page)
         }
-        Chat::Send { key: token, text } => {
+        Chat::Send {
+            key: token,
+            text,
+            #[cfg(feature = "sdk-chat")]
+            sdk,
+        } => {
+            #[cfg(not(feature = "sdk-chat"))]
+            let sdk = false;
             check(text.len() <= 2048)?;
-            let route = if text == "Reply with only the digit for 2 + 3." {
+            let route = if sdk || text == "Reply with only the digit for 2 + 3." {
                 Route::Openai
             } else {
                 Route::Substitute
@@ -733,6 +792,24 @@ pub(super) fn chat(
             };
             let preview = review(db, id, &selection)?;
             let proof = preview["review"].as_str().ok_or("review")?.to_owned();
+            #[cfg(feature = "sdk-chat")]
+            if sdk {
+                space(root)?;
+                let mut turn = begin(db, id, selection, proof, Access::Eligible, Mode::Sdk)?;
+                if turn["state"] == "sdk_pending" {
+                    let t = lookup(db, id, &k)?.ok_or("missing turn")?;
+                    check(t.phase == "sdk_pending" && t.held && t.route == Route::Openai)?;
+                    // Only the reviewed body crosses this pipe, after durable admission.
+                    let result = super::sdk_chat::run(&preview["preview"]["request"]["body"])
+                        .ok()
+                        .map(|(text, usage)| Suggestion { text, usage });
+                    let tx = db.transaction()?;
+                    record_result(&tx, id, &k, &t, Outcome::Complete, result)?;
+                    commit(tx)?;
+                    turn = status(db, id, &k)?;
+                }
+                return Ok(json!({"state":turn["state"],"live":false}));
+            }
             let mut result = apply(
                 db,
                 root,

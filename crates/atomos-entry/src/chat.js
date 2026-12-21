@@ -3,6 +3,7 @@
 conversation = (() => {
     const list = field("timeline"), draft = field("draft"), notice = field("notice");
     const older = field("older"), latest = field("latest"), example = field("example");
+    const sdk = field("sdk"), sdkNote = field("sdk-note");
     let generation = 0, pending = false, before, timer;
 
     function clear() {
@@ -14,6 +15,8 @@ conversation = (() => {
         field("project").textContent = "Opening…";
         draft.value = notice.textContent = "";
         draft.disabled = example.disabled = field("send").disabled = true;
+        sdk.hidden = sdk.disabled = sdkNote.hidden = true;
+        sdkNote.textContent = "";
         older.hidden = true;
         latest.disabled = false;
     }
@@ -26,6 +29,10 @@ conversation = (() => {
         by.textContent = event.actor === "owner" ? "You" : event.actor === "provider"
             ? (event.provider === "openai" ? "OpenAI · simulated" : "Demo provider · simulated")
             : "AtomOS";
+        if (event.actor === "provider" && event.sdk === true) {
+            const usage = event.simulated_usage;
+            by.textContent = "OpenAI SDK · simulated · " + usage.input + " in / " + usage.output + " out";
+        }
         const labels = {project_created: "Project created", corrected: "Message corrected",
             forgotten: "Message removed", replay_started: "Offline simulation started",
             replay_interrupted: "Simulation interrupted", replay_settled: "Simulation settled",
@@ -57,6 +64,7 @@ conversation = (() => {
         const epoch = generation, token = csrf;
         const sending = action.kind === "send";
         pending = true;
+        sdk.disabled = true;
         draft.disabled = example.disabled = older.disabled = latest.disabled = field("send").disabled = true;
         notice.textContent = sending ? "Saving locally…" : "Reading saved activity…";
         let ready = false;
@@ -68,6 +76,7 @@ conversation = (() => {
                 draft.value = "";
                 message = receipt.state === "completed" ? "Saved locally." :
                     receipt.state === "duplicate" ? "Already saved. No repeat simulation." :
+                    receipt.state === "interrupted" ? "Message saved. SDK reply interrupted. No retry." :
                     "Message saved. Simulation unavailable. Check the project limits.";
             }
             const page = await request(sending ? {kind:"page"} : action, token);
@@ -75,6 +84,12 @@ conversation = (() => {
             list.replaceChildren();
             field("project").textContent = page.name;
             page.events.forEach(render);
+            const enabled = typeof page.sdk_ready === "boolean";
+            sdk.hidden = sdkNote.hidden = !enabled;
+            sdk.disabled = !!action.before || page.sdk_ready !== true;
+            sdkNote.textContent = !enabled ? "" : page.sdk_ready
+                ? "Test SDK offline runs this message through the OpenAI SDK using a simulated reply. The SDK test and local math example share one hold."
+                : "SDK test and math example paused by the simulation limit. Other local messages still work.";
             before = page.events[0]?.cursor;
             older.hidden = !page.more;
             list.scrollTop = list.scrollHeight;
@@ -116,7 +131,12 @@ conversation = (() => {
             notice.textContent = "Enter a message of up to 2,048 UTF-8 bytes.";
             return;
         }
-        show({kind:"send", key:crypto.randomUUID().replaceAll("-", ""), text:draft.value});
+        const action = {kind:"send", key:crypto.randomUUID().replaceAll("-", ""), text:draft.value};
+        if (event.submitter === sdk) {
+            if (sdk.hidden || sdk.disabled) return;
+            action.sdk = true;
+        }
+        show(action);
     };
     older.onclick = () => show({kind:"page", before});
     latest.onclick = () => show({kind:"page"});

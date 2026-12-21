@@ -16,3 +16,5 @@ main:has(#chat) #logout { margin-top: 1.25rem }
 #timeline div { white-space: pre-wrap }
 #draft { resize: vertical; width: 100%; border: 1px solid #8fa3b2; border-radius: .7rem; background: transparent; color: inherit; padding: .7rem; font: inherit }
 #chat #simulation { font-size: .84rem; margin: .4rem 0 .9rem }
+#chat #sdk-note { margin: .45rem 0 .85rem; font-size: .84rem; font-weight: 550 }
+#chat #sdk:not([hidden]) { background: #006b60; color: #fff; border-color: transparent }

@@ -2,7 +2,7 @@
 
 This optional command tests a provider change in the [local conversation](project-history.md). It works with disposable data only. No socket, account connection, inference, model process, credential or tool call is involved. All returned suggestions are simulated. A fixed reply tests the delivery path and tells you nothing about model quality.
 
-The [offline chat](offline-chat.md) uses these same replay turns. Its fixed sample selects the Responses fixture. Other synthetic messages select the substitute. Browser clients cannot choose an outcome or clear a hold.
+The [offline chat](offline-chat.md) uses these same replay turns. Its fixed sample selects the Responses fixture. Other synthetic messages select the substitute. The [offline SDK option](offline-chat.md#sdk-worker) also uses the OpenAI simulation budget. Browser clients cannot choose an outcome or clear a hold.
 
 ## Try the fixture
 
