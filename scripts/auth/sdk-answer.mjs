@@ -43,10 +43,12 @@ export function checkWire(bytes,events) {
 }
 
 // Supplemental events are never a source of text, usage or tool authority.
-const noticeKeys=new Set(['type','sequence_number','item_id','response_id','content_index','output_index']);
+// Reject direct claims about the answer or an action. The SDK owns the
+// remaining attributes. Never read their values or merge them into the record.
+const noticeConflicts=['delta','text','output_text','part','content','output','role','model',
+  'status','refusal','incomplete_details','tool','tool_call','function_call','arguments',
+  'input_tokens','output_tokens','total_tokens','store'];
 const restricted=/(error|fail|cancel|incomplete|refus|tool|call|function|mcp|shell|search|computer|interpreter|argument|complet|usage|delta|done|reasoning|steer|compaction|audio|image_generation)/;
-// Keep opaque keepalive attributes out of the answer and receipt. Unknown
-// response extensions still require the narrow, inert, text-only envelope.
 function checkNotice(e,inside,count) {
   check(count<=4,'metadata_count');
   if (e.type!=='keepalive') {
@@ -54,22 +56,7 @@ function checkNotice(e,inside,count) {
     check(!restricted.test(e.type),'metadata_restricted');
     check(inside,'metadata_position');
   }
-  for (const [key,v] of Object.entries(e)) {
-    if (noticeKeys.has(key)) continue;
-    if (key==='annotation_index') check(Number.isSafeInteger(v) && v>=0,'metadata_value');
-    else if (key==='annotation' || key==='metadata')
-      check(v===null || (v && typeof v==='object' && !Array.isArray(v) &&
-        Object.keys(v).length===0),'metadata_payload');
-    else if (key==='obfuscation') check(typeof v==='string' && v.length<=256,'metadata_value');
-    else {
-      check(e.type==='keepalive','metadata_extension');
-      check(/^[a-z][a-z0-9_]{0,63}$/.test(key) && !restricted.test(key) &&
-        !/((^|_)(id|index)$|status|model|output|input|token|content|text|role|message|store|response|annotation|constructor|prototype)/.test(key),
-        'metadata_payload');
-      check(v===null || typeof v==='boolean' || Number.isSafeInteger(v) ||
-        (typeof v==='string' && v.length<=256),'metadata_value');
-    }
-  }
+  check(!noticeConflicts.some(key=>Object.hasOwn(e,key)),'policy');
 }
 
 function textPart(p) {

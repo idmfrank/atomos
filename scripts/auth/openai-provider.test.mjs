@@ -147,7 +147,7 @@ test('SDK plan accepts inert text-part metadata rejected by the replay grammar',
   assert.equal((await run(data.replace('response.fixture.notice','keepalive'))).outcome,'matched');
   assert.equal((await run(data.replaceAll('"5"','"4"'))).outcome,'mismatch');
   for (const patch of [{usage:{}},{delta:'5'},{item_id:'other'},{response_id:'other'},
-    {output_index:1},{content_index:1},{metadata:{text:'5'}},{type:'response.unexpected_tool'},
+    {output_index:1},{content_index:1},{part:{text:'5'}},{type:'response.unexpected_tool'},
     {type:'response.function_call_arguments.delta'},{type:'response.cancelled'}]) {
     const bad=await run(render([...frames.slice(0,5),{...note,...patch},...frames.slice(5)]));
     assert.equal(bad.outcome,'invalid_stream');
@@ -181,13 +181,41 @@ test('SDK reads every original event including keepalives and opaque notices',as
   assert.equal((await run(data.replace('"total_tokens":47','"total_tokens":48'))).outcome,'invalid_stream');
 });
 
-test('SDK handles scalar keepalive attributes without disclosing them',async()=>{
-  const beat={type:'keepalive',extra:'private_detail',stamp:42,idle:true,tag:null};
-  for (const pos of [1,2,5,8]) {
-    const r=await run(render([...frames.slice(0,pos),beat,...frames.slice(pos)]));
-    assert.equal(r.outcome,'matched');
-    assert.equal(r.supplemental_events,1);
-    assert.doesNotMatch(JSON.stringify(r),/private_detail|extra|stamp/);
+test('SDK metadata stays opaque and cannot change the answer or usage',async()=>{
+  const attrs={metadata:{text:'private_detail',usage:{total_tokens:1},role:'user',tools:[{}]},
+    annotation:{text:'private_detail'},extra:[null,{nested:true}],annotation_index:-1,
+    'Vendor-Tag':'private_detail',obfuscation:'x'.repeat(257),stamp:0.25};
+  for (const [type,positions] of [['keepalive',[1,2,5,8]],['response.fixture.notice',[5]]]) {
+    for (const pos of positions) {
+      const insert=fields=>render([...frames.slice(0,pos),{type,...fields},...frames.slice(pos)]);
+      const bare=await run(insert({}),{diagnostics:true});
+      const r=await run(insert(attrs),{diagnostics:true});
+      assert.equal(r.outcome,'matched');
+      assert.equal(r.supplemental_events,1);
+      assert.equal(r.sdk_observation,'completed_expected');
+      assert.deepEqual(r,bare);
+      assert.deepEqual(r.usage,{input:35,output:12,cached:10,reasoning:4});
+      assert.equal((await run(insert(attrs).replaceAll('"5"','"4"'))).outcome,'mismatch');
+    }
+  }
+});
+
+test('opaque metadata cannot replace missing evidence or bypass wire bounds',async()=>{
+  const notice={type:'keepalive',metadata:{text:'5',usage:frames.at(-1).response.usage}};
+  const stream=render([...frames.slice(0,5),notice,...frames.slice(5)]);
+  const noUsage=structuredClone(frames);
+  delete noUsage.at(-1).response.usage;
+  for (const [body,code] of [
+    [render([...noUsage.slice(0,5),notice,...noUsage.slice(5)]),'usage'],
+    [render([...frames.slice(0,5),notice,...frames.slice(5,-1)]),'completion'],
+    [stream.replace('"text":"5","usage":','"text":"5","text":"5","usage":'),'event_json'],
+    [stream.replace('"text":"5","usage":','"text":"'+'x'.repeat(32768)+'","usage":'),'stream_limit'],
+    [stream.replace('"delta":"5"','"delta":"4"'),'text_conflict']
+  ]) {
+    const r=await run(body,{diagnostics:true});
+    assert.equal(r.sdk_diagnostic,code);
+    assert.equal(r.usage,undefined);
+    assert.equal(r.outcome,'invalid_stream');
   }
 });
 
@@ -212,9 +240,9 @@ test('optional SDK observation survives a local rejection without granting verif
     assert.equal(r.outcome,'matched');
   }
   for (const [data,code] of [
-    [sample({type:'keepalive',metadata:{text:'private_detail'}}),'metadata_payload'],
-    [sample({type:'response.fixture.notice',extra:'private_detail'}),'metadata_extension'],
-    [sample({type:'keepalive',tool:'private_detail'}),'metadata_payload'],
+    [sample({type:'keepalive',text:'private_detail'}),'policy'],
+    [sample({type:'response.fixture.notice',delta:'private_detail'}),'policy'],
+    [sample({type:'keepalive',tool:'private_detail'}),'policy'],
     [good.replace('"delta":"5"','"delta":"4"'),'text_conflict'],
     [good+'data: [DONE]\n\ndata: private_detail\n\n','trailing_data'],
     [good.replace('"total_tokens":47','"total_tokens":48'),'verifier_rejected']
@@ -244,7 +272,8 @@ test('metadata rejections distinguish fixed categories and never release provide
   const beat={type:'keepalive'};
   const {safeDiagnostic}=await import('./provider-failure.mjs');
   assert.equal(safeDiagnostic('metadata'),'metadata');
-  assert.equal(safeDiagnostic('metadata_fields'),'metadata_fields');
+  for (const legacy of ['metadata_fields','metadata_payload','metadata_extension','metadata_value'])
+    assert.equal(safeDiagnostic(legacy),legacy);
   assert.equal(safeDiagnostic('metadata_private_detail'),null);
   for (const [code,pos,events] of [
     ['metadata_position',2,[note]],['metadata_position',8,[note]],
@@ -252,17 +281,10 @@ test('metadata rejections distinguish fixed categories and never release provide
     ['metadata_type',5,[{type:'private_detail'}]],
     ['metadata_restricted',5,[{type:'response.function_call_arguments.delta'}]],
     ['metadata_restricted',2,[{type:'response.steer.accepted'}]],
-    ['metadata_payload',5,[{...note,metadata:{text:'private_detail'}}]],
-    ['metadata_extension',5,[{...note,extra:'private_detail'}]],
-    ['metadata_value',5,[{...beat,obfuscation:'x'.repeat(257)}]],
-    ['metadata_value',2,[{...beat,annotation_index:-1}]],
-    ['metadata_payload',2,[{...beat,annotation:{text:'private_detail'}}]],
-    ['metadata_payload',2,[{...beat,metadata:[]}]],
-    ['metadata_value',2,[{...beat,extra:{info:'private_detail'}}]],
-    ['metadata_value',2,[{...beat,extra:['private_detail']}]],
-    ['metadata_value',2,[{...beat,extra:'x'.repeat(257)}]],
-    ...['delta','output_text','tool','command_index','model','status','constructor','role','token_count']
-      .map(key=>['metadata_payload',5,[{...beat,[key]:'private_detail'}]]),
+    ...['delta','text','output_text','part','content','output','tool','tool_call','function_call',
+      'arguments','model','status','role','refusal','incomplete_details','store',
+      'input_tokens','output_tokens','total_tokens']
+      .map(key=>['policy',5,[{...beat,[key]:'private_detail'}]]),
     ['identity',2,[{...beat,response_id:'private_detail'}]],
     ['identity',5,[{...beat,item_id:'private_detail'}]],
     ['policy',2,[{...beat,tools:[]}]],['policy',5,[{...beat,usage:{}}]],
@@ -406,7 +428,7 @@ test('offline stage codes distinguish wire, policy, completion, text, usage and 
     ['sequence',good.replace('"sequence_number":5','"sequence_number":6')],
     ['identity',good.replace('gpt-6.3-astra','private_detail')],
     ['completion',render(frames.slice(0,-1))],
-    ['metadata_extension',mutate(a=>a.splice(5,0,{type:'response.fixture.notice',text:'private_detail'}))],
+    ['policy',mutate(a=>a.splice(5,0,{type:'response.fixture.notice',text:'private_detail'}))],
     ['text_conflict',good.replace('"delta":"5"','"delta":"4"')],
     ['policy',mutate(a=>a.at(-1).response.tools=[{}])],
     ['output',mutate(a=>a.at(-1).response.output[0].type='function_call')],
@@ -968,9 +990,10 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   fs.cpSync(closedDir,probeDir,{recursive:true});
   const diagnosticDir=path.join(tmp,'diagnostic-decline');
   fs.cpSync(closedDir,diagnosticDir,{recursive:true});
-  const badNotice=render([...frames.slice(0,2),{type:'keepalive',metadata:{text:'private_detail'}},...frames.slice(2)]);
-  const rejectedSDK=await snapshotCheck(diagnosticDir,pass,{...recovery,send:()=>
-    run(badNotice,{diagnostics:true})});
+  // Preserve a historical receipt exactly. The current reader ignores the
+  // opaque notice payload and must never rewrite a previous settlement.
+  const legacyPayload={...invalid,sdk_observation:'completed_expected',sdk_diagnostic:'metadata_payload'};
+  const rejectedSDK=await snapshotCheck(diagnosticDir,pass,{...recovery,send:()=>legacyPayload});
   assert.equal(rejectedSDK.outcome,'invalid_stream');
   assert.equal(rejectedSDK.sdk_observation,'completed_expected');
   assert.equal(rejectedSDK.sdk_diagnostic,'metadata_payload');
@@ -1024,7 +1047,7 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   },send:()=>{
     probes++;
     assert.ok(fs.existsSync(path.join(probeDir,'qualification-probe-intent.json')));
-    return run(badNotice,{diagnostics:true});
+    return legacyPayload;
   }});
   assert.equal(probes,1);
   assert.equal(outcome.sdk_observation,'completed_expected');
@@ -1043,7 +1066,8 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
   await assert.rejects(probeCheck(probeDir,pass,probeReject),/probe_closed_check_status/);
   assert.deepEqual(probeHistory(),savedProbe);
 
-  const scalar=render([...frames.slice(0,2),{type:'keepalive',extra:'fixture'},...frames.slice(2)]);
+  const structured=render([...frames.slice(0,2),
+    {type:'keepalive',metadata:{text:'private_detail'}},...frames.slice(2)]);
   const accepted=await snapshotCheck(closedDir,pass,{...recovery,confirm:r=>{
     assert.deepEqual(r.proposal,snapshotStatus.preview.proposal);
     assert.deepEqual(r.limits,snapshotStatus.preview.limits);
@@ -1052,8 +1076,9 @@ test('SDK decisions bind the exact preceding receipts and permit only one review
     calls++;
     assert.ok(fs.existsSync(path.join(closedDir,'qualification-snapshot-intent.json')));
     return {headersDistinct:{},statusCode:200,rawTrailers:[],complete:true,destroy(){},
-      async *[Symbol.asyncIterator](){yield Buffer.from(scalar);}};
+      async *[Symbol.asyncIterator](){yield Buffer.from(structured);}};
   },{diagnostics:true})});
+  assert.doesNotMatch(JSON.stringify(accepted),/private_detail/);
   assert.equal(accepted.sdk_observation,'completed_expected');
   assert.equal((await snapshotCheck(closedDir,pass)).sdk_observation,'completed_expected');
   assert.equal(accepted.state,'closed');
