@@ -48,7 +48,7 @@ function projectWork(request, key, project, refresh, available) {
         if (busy || !panel.open) return;
         const id = project(), generation = epoch;
         busy = content.inert = close.disabled = true;
-        const write = ["note","save","assign","implement","propose","check","cancel"].includes(action.kind);
+        const write = ["note","save","assign","implement","edit","propose","check","cancel"].includes(action.kind);
         changed ||= write;
         notice.textContent = "Checking project…";
         try {
@@ -60,6 +60,10 @@ function projectWork(request, key, project, refresh, available) {
         } catch {
             if (generation !== epoch) return;
             if (write) screen("Check saved activity");
+            if (action.kind === "edit_preview" || action.kind === "verify_edit") {
+                notice.textContent = "Cannot verify this revision. Check the rule type, current files, Git status and test limits.";
+                return;
+            }
             if (action.kind === "proposal_preview") {
                 notice.textContent = "Check the published numbers or text requirement, matching examples and unused destination.";
                 return;
@@ -152,6 +156,47 @@ function projectWork(request, key, project, refresh, available) {
             files(result);
         });
     }
+    function updates(r) {
+        return run({kind:"edit_sources"}, result => {
+            screen("Update an existing function");
+            content.append(node("p", result.sources.length ?
+                "Choose a function previously installed by AtomOS. The new requirement must preserve all its earlier cases." :
+                "This project has no installed functions yet."));
+            for (const item of result.sources) {
+                button(item.path + " · " + item.tests + " tests", () => {
+                    screen("Update " + item.path);
+                    content.append(node("p",r.draft.requirement),node("p",r.draft.when),node("p",r.draft.then));
+                    button("Preview local edit", () => reviewEdit(r,item,false));
+                    button("Preview ChatGPT edit", () => reviewEdit(r,item,true));
+                    button("Back to functions", () => updates(r),content,true);
+                });
+            }
+            button("Back to change", () => saved(r),content,true);
+        });
+    }
+    function reviewEdit(r,item,ai) {
+        const change=r.change, previous=item.previous;
+        return run({kind:"edit_preview",change,previous,ai}, p => {
+            if (p.path!==item.path || p.revision!==r.revision || !!p.prompt!==ai) throw Error();
+            screen("Review update · " + p.path);
+            if (p.existing) {
+                button("View job", () => run({kind:"status",task:p.existing},status));
+                return;
+            }
+            content.append(node("p","Revision " + p.revision + " · Git base " + p.commit),
+                node("p","Replace only __init__.py and tests.py in this package. No commit or push."),
+                node("h3","Current function"),node("pre",p.before));
+            if (ai) content.append(node("p","One message to OpenAI. Only this prompt is shared. Existing files, regression cases and chat history stay local. The worker can install the tested reply automatically."),node("pre",p.prompt));
+            else content.append(node("h3","Local replacement"));
+            content.append(node("p",p.regression + " regression cases first, then " + p.examples + " examples and " + p.boundary + " boundary checks. Any failure leaves both original files in place."));
+            files(p);
+            if (!ai || p.grant) {
+                button(ai ? "Send, test and update" : "Test and update", () =>
+                    run({kind:"edit",change,previous,target:p.target,epoch:p.epoch,grant:p.grant},status));
+            } else content.append(node("p","Start live chat and reopen this review to send."));
+            button("Back to functions", () => updates(r),content,true);
+        });
+    }
     function saved(r) {
         screen("OpenSpec · revision " + r.revision + " · " + r.state);
         if (!r.draft) return;
@@ -160,6 +205,7 @@ function projectWork(request, key, project, refresh, available) {
         const change = r.change;
         if (r.state === "published") {
             button("Verify files", () => verify(change));
+            button("Update existing function", () => updates(r));
             button("Review ChatGPT proposal", () => run({kind:"proposal_preview",change}, plan => {
                 if (plan.task) {
                     screen("Proposal already assigned");
@@ -212,8 +258,8 @@ function projectWork(request, key, project, refresh, available) {
         button("Edit draft", () => edit(r), content, true);
     }
     function status(job) {
-        const proposal=job.operation==="proposal", implementing=proposal || job.operation==="implement";
-        screen((proposal ? "ChatGPT proposal" : implementing ? "Implementation" : job.operation === "audit_specs" ? "OpenSpec layout" : job.operation === "publish_change" ? "OpenSpec publication" : job.operation === "check_catalog" ? "Catalog check" : "Work") + " · " + job.state);
+        const edit=job.operation==="edit", proposal=job.operation==="proposal", implementing=edit || proposal || job.operation==="implement";
+        screen((edit ? "Function update" : proposal ? "ChatGPT proposal" : implementing ? "Implementation" : job.operation === "audit_specs" ? "OpenSpec layout" : job.operation === "publish_change" ? "OpenSpec publication" : job.operation === "check_catalog" ? "Catalog check" : "Work") + " · " + job.state);
         if (implementing) {
             const report=job.report;
             if (job.state==="awaiting_proposal") {
@@ -224,10 +270,13 @@ function projectWork(request, key, project, refresh, available) {
             } else if (report) {
                 content.append(node("p",report.path + "/ · revision " + report.revision + " · base " + report.commit));
                 if (job.state==="failed") {
-                    content.append(node("p","Test " + report.failed_case + " failed. No files installed. Review the examples and rule before publishing a new change."));
+                    if (edit && report.rolled_back) {
+                        const which=report.failed_case<=report.regression ? "Regression" : "New";
+                        content.append(node("p",which + " test failed at case " + report.failed_case + ". Update rolled back. Both original files were preserved."));
+                    } else content.append(node("p","Test " + report.failed_case + " failed. No files installed. Review the examples and rule before publishing a new change."));
                 } else if (job.state==="completed") {
-                    content.append(node("p",report.passed + " tests passed · " + report.examples + " examples and " + report.boundary + " boundary checks. Two local files added."));
-                    button("Verify implementation", () => run({kind:proposal?"verify_proposal":"verify_implementation",change:job.change}, checked => {
+                    content.append(node("p",report.passed + " tests passed · " + report.examples + " examples and " + report.boundary + " boundary checks" + (edit ? " and " + report.regression + " regression cases. Both files updated." : ". Two local files added.")));
+                    button("Verify implementation", () => run(edit?{kind:"verify_edit",task:job.task}:{kind:proposal?"verify_proposal":"verify_implementation",change:job.change}, checked => {
                         screen("Implementation files match " + checked.path);
                         files(checked);
                     }));
@@ -289,9 +338,9 @@ function projectWork(request, key, project, refresh, available) {
             button("View change", () => start(() => run({kind:"draft",change:event.change}, saved)), row, true);
         }
         if (event.kind === "assignment") {
-            text.textContent = (event.operation==="proposal" ? "ChatGPT proposal · " : event.operation==="implement" ? "Implementation · " : "Project work · ") + event.state;
+            text.textContent = (event.operation==="edit" ? "Function update · " : event.operation==="proposal" ? "ChatGPT proposal · " : event.operation==="implement" ? "Implementation · " : "Project work · ") + event.state;
             if (event.tests_passed) text.textContent += " · " + event.tests_passed + " tests passed";
-            if (event.failed_case) text.textContent += " · test " + event.failed_case + " failed";
+            if (event.failed_case) text.textContent += " · test " + event.failed_case + " failed" + (event.operation==="edit" ? " · rolled back" : "");
             button("View job", () => start(() => run({kind:"status",task:event.task}, status)), row, true);
         }
     }

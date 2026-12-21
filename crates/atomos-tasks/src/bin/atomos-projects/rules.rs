@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 pub(super) struct Program {
     pub files: BTreeMap<String, String>,
     pub examples: usize,
+    pub pairs: Vec<(Value, Value)>,
     pub boundary: usize,
 }
 
@@ -144,6 +145,7 @@ pub(super) fn suite(body: String, pairs: Vec<(Value, Value)>, count: usize) -> R
         boundary: pairs.len() - count,
         files: BTreeMap::from([("__init__.py".into(), body), ("tests.py".into(), suite)]),
         examples: count,
+        pairs,
     })
 }
 
@@ -178,7 +180,7 @@ impl Program {
                         .ok_or("stdout")?
                         .take(64)
                         .read_to_string(&mut output)?;
-                    let count = self.examples + self.boundary;
+                    let count = self.pairs.len();
                     if status.success() {
                         check(output == format!("PASS {count}\n"))?;
                         return Ok(None);

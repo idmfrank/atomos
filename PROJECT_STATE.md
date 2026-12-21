@@ -4,13 +4,13 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
-## Step 28 · Reviewed source proposals
+## Step 29 · Existing function updates
 
-The [proposal workflow](docs/workspace-work.md#review-a-chatgpt-proposal) connects one published requirement and its examples to a single explicit live send. The private broker omits chat history. The local worker can accept a bounded expression, reconstruct a standalone Python function, run predetermined cases and install two new files. Neither the reply nor ordinary chat grants repository authority. Existing files and Git history stay unchanged.
+The [update workflow](docs/workspace-work.md#update-an-existing-function) targets one previously installed Python package in the selected project, including a tracked package. Publish a new requirement and select the original function. Review a local replacement or a single isolated ChatGPT request. The worker tests the candidate against the prior cases and the new specification. A failed case discards the candidate with both original files intact. A passing update replaces source and tests together. No schema change, commit, push or automatic provider request.
 
-Compare the [rule worker baseline](https://github.com/idmfrank/atomos/commit/24f99a2649e957d7c659f686da498f504427eaa7) with the [proposed scenarios](openspec/changes/design-project-conversation/specs/project-authority/spec.md) and [offline checks](docs/resource-budget.md#workspace-work-checks). No schema change. Deploy matching entry, broker and project worker together after review. Installation and a separately authorized live browser check remain outstanding.
+Compare the [source proposal baseline](https://github.com/idmfrank/atomos/commit/103a36c97c6e5c69b51eb1b636b4f6185e7693d7) with the [proposed scenarios](openspec/changes/design-project-conversation/specs/project-authority/spec.md) and [offline checks](docs/resource-budget.md#workspace-work-checks). Install the matching entry and project binaries together after review. A deployment and owner browser exercise are separate checks. Arbitrary source edits and project test commands remain out of scope.
 
-## Rule implementation candidate
+## Creating functions
 
 The [workspace worker](docs/workspace-work.md#implement-a-rule) can compile supported number and text rules from a published OpenSpec change into a reusable Python function and tests. The owner assigns the exact implementation once. The worker can test and install the new package while the web service is stopped. A separate read checks the installed bytes. The existing assignment journal holds test counts and recovery evidence. No schema migration, live request, repository script, existing source edit or Git publication is involved.
 
@@ -24,7 +24,7 @@ The [work-enabled workspace](docs/project-workspace.md#delete-and-restore) adds 
 
 The [project work extension](docs/workspace-work.md) combines the [workspace baseline](https://github.com/idmfrank/atomos/commit/b0d457899e053eb234fe1828b4ac5525021d6a74) with the local change and assignment engines. A separately enabled catalog can inspect committed text and derive a structural outline. The owner can create or revise an OpenSpec draft, review an exact four-file addition and assign its publication. A dedicated worker can check the committed change layout, verify catalog health or create and verify the reviewed files while the browser is closed. No action grants the provider access to files or tools.
 
-The [offline checks](docs/resource-budget.md#workspace-work-checks) use disposable catalogs, HTTPS and a synthetic SDK transport. Keep the [proposed scenarios](openspec/changes/design-project-conversation/specs/project-authority/spec.md) separate from baseline requirements pending independent review. Installation, recovery on the target and an owner browser exercise remain separate gates. Editing existing tracked files, executing arbitrary source, implementing unrestricted tasks from prose and publishing to a remote remain outside this candidate.
+The [offline checks](docs/resource-budget.md#workspace-work-checks) use disposable catalogs, HTTPS and a synthetic SDK transport. Keep the [proposed scenarios](openspec/changes/design-project-conversation/specs/project-authority/spec.md) separate from baseline requirements pending independent review. Installation, recovery on the target and an owner browser exercise remain separate gates. Editing arbitrary tracked files, executing arbitrary source, implementing unrestricted tasks from prose and publishing to a remote remain outside this candidate.
 
 ## Workspace continuity
 

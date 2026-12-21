@@ -216,6 +216,175 @@ class Work(web["WebSession"]):
         self.assertFalse((self.checkout/"rule_score").exists())
         self.assertFalse((self.checkout/"rule_slug_name").exists())
 
+    def collect(self):
+        self.drain()
+        self.start()
+        self.login()
+
+    def edit_args(self, change, previous, ai=False):
+        plan = self.action("edit_preview", change=change, previous=previous, ai=ai)
+        self.assertIn("def apply(value):", plan["before"])
+        self.assertIn("cases = ", plan["files"]["tests.py"])
+        return dict(change=change, previous=previous, target=plan["target"],
+                    epoch=plan["epoch"], grant=plan["grant"])
+
+    identity = ("original", "numbers add 0", "1, 2", "1, 2")
+    equivalent = ("alternate", "numbers multiply by 1", "6, 7", "6, 7")
+    conflict = ("absolute", "numbers absolute value", "3, 4", "3, 4")
+
+    def existing(self, *rules):
+        original, *changes = self.publish_rules(self.identity, *rules)
+        previous = self.action("implement", **self.plan(original))["task"]
+        self.collect()
+        self.assertEqual(self.action("edit_sources")["sources"],
+                         [dict(path="rule_original", previous=previous, tests=7)])
+        return (self.checkout/"rule_original", previous, *changes)
+
+    def test_edit_tracked(self):
+        folder, previous, conflict, change, wrong = self.existing(self.conflict, self.equivalent,
+            ("wrong", "numbers add 0", "4, 8", "4, 9"))
+        self.git("add", "rule_original")
+        self.git("commit", "-qm", "Track package")
+        base = self.action("inspect", offset=0)["commit"]
+        def snapshot():
+            return {f.name:(f.stat().st_ino, f.read_bytes()) for f in folder.iterdir()}
+        before = snapshot()
+        args = self.edit_args(conflict, previous)
+        for substitutions in [dict(epoch=7), dict(target="stale"), dict(path="elsewhere"),
+                              dict(previous=token(333)), dict(grant="x"*64)]:
+            self.action("edit", 409, **dict(args, **substitutions))
+        self.action("edit", 409, self.project, **args)
+        failed = self.action("edit", **args)["task"]
+        self.assertEqual(self.action("edit", **args)["task"], failed)
+        bad = self.action("edit", **self.edit_args(wrong, previous))["task"]
+        self.collect()
+        for job, index in [(failed,3),(bad,9)]:
+            result = self.action("status", task=job)
+            self.assertEqual(result["state"],"failed",result)
+            self.assertEqual(result["report"]["failed_case"],index)
+            self.assertTrue(result["report"]["rolled_back"])
+        self.assertEqual(snapshot(), before)
+        args = self.edit_args(change, previous)
+        task = self.action("edit", **args)["task"]
+        self.collect()
+        self.assertEqual(self.action("edit", **args)["task"], task)
+        report = self.action("status", task=task)["report"]
+        self.assertEqual((report["passed"],report["regression"]), (14,7))
+        self.assertEqual(self.action("inspect",offset=0)["commit"],base)
+        saved = self.action("verify_edit",task=task)["files"]
+        self.assertIn("* 1",saved["__init__.py"])
+        for name, body in saved.items():
+            self.assertEqual((folder/name).read_text(),body)
+        self.action("edit_preview",409,change=wrong,previous=previous,ai=False)
+        self.assertFalse(list(self.root.glob(".edit-*")))
+        again = self.action("edit", **self.edit_args(wrong,task))["task"]
+        self.collect()
+        self.assertEqual(self.action("status",task=again)["report"]["regression"],14)
+        (folder/"tests.py").write_text("changed")
+        self.action("verify_edit",409,task=task)
+        self.action("edit_preview",409,change=change,previous=task,ai=False)
+
+    def test_edit_proposal(self):
+        folder, previous, change = self.existing(
+            ("incremental","numbers preserve the value except add one to 42","42, 0","43, 0"))
+        self.open_session()
+        args = self.edit_args(change, previous, True)
+        job = self.action("edit", **args)
+        self.assertEqual(job["state"],"awaiting_proposal")
+        view = self.session("inspect")
+        self.assertTrue(view["isolated"])
+        self.assertNotIn("rule_original",view["text"])
+        self.assertNotIn("def apply",view["text"])
+        claim = {k:view[k] for k in ("key","text","grant","serial")}
+        self.session("claim",False,**claim)
+        self.session("claim",isolated=True,**claim)
+        text = json.dumps(dict(analysis="Add one only at 42", expression="value + max(0, 1 - abs(value - 42))"))
+        answer = dict(web["base"]["record"], text=text, streamed_text=text)
+        self.session("finish",grant=view["grant"],serial=view["serial"]+1,paused=False,answer=answer)
+        self.collect()
+        self.assertEqual(self.session("inspect")["pairs"],[])
+        result = self.action("status",task=job["task"])
+        self.assertEqual(result["state"],"completed",result)
+        self.assertEqual(result["report"]["passed"],9)
+        self.assertIn("abs", (folder/"__init__.py").read_text())
+
+    def test_edit_prior_proposal(self):
+        original, extension = self.publish_rules(
+            ("packing", "numbers use boxes of 12", "0, 1, 11, 12, 13, 24, 25, 100", "0, 1, 1, 1, 2, 2, 3, 9"),
+            ("extend", "numbers return zero for negative counts and round up to boxes of 12 otherwise",
+             "-13, -12, -1, 120", "0, 0, 0, 10"))
+        self.open_session()
+        prior = self.proposal(original, "(value + 11) // 12")
+        self.collect()
+        preview = self.action("edit_preview",change=extension,previous=prior,ai=True)
+        self.assertIn("value + 11",preview["before"])
+        self.assertNotIn("value + 11",preview["prompt"])
+        self.assertNotIn("100",preview["prompt"].split("Specification: ")[1])
+        args = self.edit_args(extension,prior,True)
+        job = self.action("edit",**args)
+        self.assertEqual(self.action("edit",**args)["task"],job["task"])
+        view = self.session("inspect")
+        self.assertEqual(view["text"],preview["prompt"])
+        self.session("claim",isolated=True,**{k:view[k] for k in ("key","text","grant","serial")})
+        text = json.dumps(dict(analysis="Clamp to zero",expression="max(0, (value + 11) // 12)"))
+        answer = dict(web["base"]["record"],text=text,streamed_text=text)
+        self.session("finish",grant=view["grant"],serial=view["serial"]+1,paused=False,answer=answer)
+        self.collect()
+        self.assertEqual(self.session("inspect")["pairs"],[])
+        result = self.action("status",task=job["task"])
+        self.assertEqual(result["state"],"completed",result)
+        self.assertEqual(result["report"]["passed"],12)
+        self.assertEqual(result["report"]["regression"],8)
+        saved = self.action("verify_edit",task=job["task"])["files"]
+        self.assertIn("max(0,",saved["__init__.py"])
+        self.assertEqual(saved["tests.py"],preview["files"]["tests.py"])
+        self.assertFalse((self.checkout/"rule_extend").exists())
+
+    def test_edit_conflicts(self):
+        folder, previous, change = self.existing(self.equivalent)
+        args = self.edit_args(change,previous)
+        source = folder/"__init__.py"
+        original = source.read_bytes()
+        link = self.checkout/"link"
+        link.hardlink_to(source)
+        self.action("edit",409,**args)
+        link.unlink()
+        extra = folder/"unrelated"
+        extra.write_text("keep")
+        self.action("edit",409,**args)
+        extra.unlink()
+        self.git("add","rule_original")
+        self.action("edit",409,**args)
+        self.git("commit","-qm","initial")
+        self.action("edit",409,**args)
+        args = self.edit_args(change,previous)
+        task = self.action("edit",**args)["task"]
+        source.write_text("preserve user changes")
+        self.collect()
+        self.assertEqual(self.action("status",task=task)["state"],"interrupted")
+        self.assertEqual(source.read_text(),"preserve user changes")
+        self.assertNotEqual(source.read_bytes(),original)
+
+    def test_edit_recovery(self):
+        folder, previous, change = self.existing(self.equivalent)
+        args = self.edit_args(change,previous)
+        job = self.action("edit",**args)["task"]
+        self.stop(self.proc)
+        self.sql("CREATE TRIGGER interrupt BEFORE UPDATE OF state ON assignment "
+                 "WHEN NEW.state='completed' BEGIN SELECT RAISE(ABORT,'fixture'); END")
+        proc = subprocess.run([self.projects_binary(),"--workspace-worker",self.project],
+                              cwd=self.root,env={},timeout=10,capture_output=True)
+        self.assertNotEqual(proc.returncode,0)
+        installed = folder.stat().st_ino
+        self.assertIn("* 1",(folder/"__init__.py").read_text())
+        self.sql("DROP TRIGGER interrupt")
+        self.start()
+        self.login()
+        self.collect()
+        self.assertEqual(folder.stat().st_ino,installed)
+        self.assertEqual(self.action("status",task=job)["state"],"completed")
+        self.assertFalse(list(self.root.glob(".edit-*")))
+
     def test_implement(self):
         score, slug, wrong, prose = self.publish_rules(self.score, self.slug,
             ("wrong","numbers absolute value","-1, 3","1, 0"),
@@ -482,7 +651,7 @@ class Combo(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":

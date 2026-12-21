@@ -241,7 +241,7 @@ fn context(db: &Connection, id: &str) -> Result<Value> {
         return Ok(json!([]));
     }
     let filter = if exists(db, "workspace_job")? {
-        "AND NOT EXISTS(SELECT 1 FROM assignment j WHERE j.project=e.project AND j.token=u.token AND json_extract(j.job,'$.operation')='proposal')"
+        "AND NOT EXISTS(SELECT 1 FROM assignment j WHERE j.project=e.project AND j.token=u.token AND json_extract(j.job,'$.operation') IN ('proposal','edit'))"
     } else {
         ""
     };

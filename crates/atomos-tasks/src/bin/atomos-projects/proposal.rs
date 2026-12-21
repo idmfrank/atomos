@@ -12,7 +12,7 @@ use std::path::Path;
 #[path = "expression.rs"]
 mod expression;
 
-fn request(
+pub(super) fn request(
     db: &Connection,
     id: &str,
     change: &str,
@@ -105,8 +105,20 @@ pub(crate) fn send(
         target,
         epoch,
     };
-    let authority = execution::authority(db, id, &k, &job)?;
     let prompt = review["prompt"].as_str().ok_or("prompt")?.to_owned();
+    enqueue(db, root, id, grant, k, job, prompt)
+}
+
+pub(super) fn enqueue(
+    db: &mut Connection,
+    root: &Path,
+    id: &str,
+    grant: String,
+    k: String,
+    job: execution::Job,
+    prompt: String,
+) -> Result<Value> {
+    let authority = execution::authority(db, id, &k, &job)?;
     dialog::enqueue_bound(db, root, id, grant, k.clone(), prompt, |tx| {
         tx.execute("INSERT INTO assignment(token,project,job,authority,state) VALUES(?,?,?,?,'awaiting_proposal')",
             params![k,id,serde_json::to_string(&job)?,authority])?;
@@ -136,6 +148,23 @@ pub(crate) fn confirm(db: &Connection, root: &Path, id: &str, k: &str, text: &st
         params![id,k],|r|Ok((r.get(0)?,r.get(1)?)))?;
     let job = serde_json::from_str(&raw)?;
     check(execution::authority(db, id, k, &job)? == grant)?;
+    if let execution::Job::Edit {
+        change,
+        target,
+        epoch,
+        previous,
+        ai: true,
+    } = &job
+    {
+        let checkout = root.join(id).join("checkout");
+        let review = super::edit::preview(db, id, change, &checkout, previous, true)?;
+        return check(
+            review["prompt"] == text
+                && review["target"] == *target
+                && review["epoch"] == *epoch
+                && task(id, change, target) == k,
+        );
+    }
     let execution::Job::Proposal {
         change,
         target,
@@ -191,6 +220,18 @@ struct Answer {
 pub(super) fn resolve(db: &Connection, id: &str, change: &str, checkout: &Path) -> Result<Plan> {
     let (mut p, prompt, numeric) = request(db, id, change, checkout)?;
     let k = task(id, change, &p.target);
+    fill(db, id, &k, &prompt, numeric, &mut p)?;
+    Ok(p)
+}
+
+pub(super) fn fill(
+    db: &Connection,
+    id: &str,
+    k: &str,
+    prompt: &str,
+    numeric: bool,
+    p: &mut Plan,
+) -> Result<()> {
     let raw: Option<String> = db
         .query_row(
             "SELECT a.body FROM chat_exchange e
@@ -216,5 +257,5 @@ pub(super) fn resolve(db: &Connection, id: &str, change: &str, checkout: &Path) 
         "__init__.py".into(),
         format!("def apply(value):\n    return {code}\n"),
     );
-    Ok(p)
+    Ok(())
 }

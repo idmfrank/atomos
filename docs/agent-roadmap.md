@@ -55,12 +55,13 @@ These are planned outcomes. The design adds no operational privileges.
 | 26 | [Local project work](workspace-work.md) | Can an owner inspect a pinned revision and recover independently verified local work after disconnecting? |
 | 27 | [Implement a rule](workspace-work.md#implement-a-rule) | Does the worker install only tested code and recover the same report without a browser? |
 | 28 | [Review a ChatGPT proposal](workspace-work.md#review-a-chatgpt-proposal) | Can a single approved send produce a tested local function without giving the model repository access? |
+| 29 | [Update existing functions](workspace-work.md#update-an-existing-function) | Can local and provider edits preserve all prior cases, leave files unchanged on failure and recover after a lost completion receipt? |
 
 ## Immediate next step
 
-**Step 28 · Qualify reviewed proposals.** Review the [proposal boundary](workspace-work.md#review-a-chatgpt-proposal) and [offline evidence](resource-budget.md#workspace-work-checks). Rehearse recovery and deploy matching entry, project and broker builds. Verify a preview with live chat off. With separate owner approval, send one synthetic requirement, disconnect and verify the saved report and installed files.
+**Step 29 · Qualify existing function updates.** Review the [edit boundary](workspace-work.md#edit-boundary-and-recovery) and [offline checks](resource-budget.md#workspace-work-checks). Deploy matching binaries after review. Verify a passing edit and a deliberately incompatible one through the browser. Confirm both original files survive the failure and check the saved job after reconnecting.
 
-**Next · Expand supported changes.** Choose an existing source integration and an independent acceptance test. Require precise edit boundaries, recovery and isolation before running broader project tests or allowing edits to tracked files.
+**Next · Broaden source support.** Select an additional source format and define independent tests and a safe edit boundary before running wider project checks.
 
 ## Delivery checks
 
