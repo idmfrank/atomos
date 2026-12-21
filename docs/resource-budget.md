@@ -394,3 +394,7 @@ python3 -I scripts/test-browser-session.py -v
 ```
 
 Verify the disabled route, replay and wrong-login denial, review cancellation, one approval, reconnect, two synthetic SDK replies, stop and rejection of a later send. The broker inherits one local listener, allows eight concurrent control connections, one session worker and five unlock attempts per minute per process. The browser polls only while checking or starting. The owner session retains the same time, turn, context and receipt limits.
+
+## Project workspace checks
+
+Use the [browser session setup](#browser-session-controls). Run `node scripts/test-workspace-ui.mjs` and `python3 -I scripts/test-browser-session.py WebSession.test_workspace -v`. Exercise two projects and an excluded checkout, duplicate creation, restart, wrong-project review and send, shared accounting, exact simulated context and withdrawal after forgetting. The catalog ceiling is 32 projects including excluded and unfinished entries. Each page reads a bounded index and one project. The existing storage, grant and context limits apply.

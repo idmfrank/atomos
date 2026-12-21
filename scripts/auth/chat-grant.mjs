@@ -47,13 +47,13 @@ function paused(reply,result) {
       'rate_limit_exceeded','insufficient_quota'].includes(result.provider_failure?.code);
 }
 
-export async function chatGrant({dir,pass,project,rpc,operation,limit=32}) {
+export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}) {
   require(/^[0-9a-f]{32}$/.test(project) && Number.isInteger(limit) && limit>0 && limit<=32,
     'invalid_project_or_limit');
   const base=await sessionBaseline(dir,pass);
   const inspect=()=>rpc({kind:'inspect'});
   const locked=fn=>withStore(dir,pass,async store=>{
-    const journal=ledger(dir,pass,store,base,project);
+    const journal=ledger(dir,pass,store,base,anchor??project);
     return fn(store,journal.data,journal.save);
   },{existing:true});
   const preview=await locked(async(store,data,save)=>{
@@ -67,9 +67,14 @@ export async function chatGrant({dir,pass,project,rpc,operation,limit=32}) {
     const count=Math.min(limit,maxRecords-data.records.length);
     require(count>0,'session_ledger_full');
     const issued=now(), start=performance.now();
-    const review={policy,project,account_binding:data.binding,nonce:randomUUID(),...totals,
+    const history=anchor ? state.pairs : [];
+    if(anchor) {
+      require(state.project===project && Array.isArray(history) && history.length<=2,'wrong_context');
+      sessionProposal('preview',history);
+    }
+    const review={policy,project,...(anchor?{anchor,context_digest:state.context_digest}:{}),account_binding:data.binding,nonce:randomUUID(),...totals,
       destination:'https://api.openai.com/v1/responses',model:'gpt-6.3-astra',method:'POST',
-      scope:'Only explicit live messages plus up to two preceding live exchanges in this session',
+      scope:anchor?'Explicit messages and up to two completed live exchanges from this project across sessions':'Only explicit live messages plus up to two preceding live exchanges in this session',
       max_message_bytes:2048,max_answer_bytes:4096,store:false,tools:0,retries:0,redirects:0,
       new_calls:count,max_input:base.input,max_output_including_reasoning:base.output,
       provider_output_token_cap:null,reserved_per_call:base.reservation,
@@ -84,13 +89,13 @@ export async function chatGrant({dir,pass,project,rpc,operation,limit=32}) {
     save();
     const opened=rpc({kind:'open',grant,approval:base.approval,expires:review.expires,limit:count,serial:state.serial});
     require(opened.phase==='ready' && opened.grant===grant,'session_unavailable');
-    return {grant,review,start};
+    return {grant,review,start,history};
   });
   if (!operation) return preview;
 
   const {grant,review,start}=preview;
   let sent=0,known=0;
-  const pairs=[];
+  const pairs=preview.history.slice();
   const active=()=>!operation.stopped() && now()>=review.approve_before-120 && now()<review.expires &&
     performance.now()-start<14400000 && sent<review.new_calls;
   const stop=()=>{
@@ -101,6 +106,7 @@ export async function chatGrant({dir,pass,project,rpc,operation,limit=32}) {
     const draft=inspect();
     if (draft.grant!==grant || draft.stopped || draft.phase!=='queued')
       return draft.grant===grant && !draft.stopped && draft.phase==='ready' ? 'ready' : 'closed';
+    if(anchor) require(draft.project===project && hash(draft.pairs)===hash(pairs),'context_changed');
     const {text,key,serial}=draft;
     const {proposal,body_sha256}=sessionProposal(text,pairs);
     require(proposal.destination===review.destination && proposal.body.model===review.model &&

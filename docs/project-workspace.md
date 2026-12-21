@@ -1,0 +1,23 @@
+# Project workspace
+
+## Everyday workflow
+
+Sign in with the owner account. Choose a project in the sidebar or use **New project** to create a local Git checkout and private bare origin. Only the original project and projects created here appear. The name is a display label. The browser cannot specify paths, bind an existing checkout or create a hosted repository.
+
+Each project has one saved conversation. **Earlier** reads older messages and **Latest** returns to the end without sending. Opening the workspace selects the active project if available, otherwise the original project. Drafts stay on this page. Finish or clear one before switching. Reloading or signing out clears it.
+
+Choose **Start live chat** and review the message limit, prior usage and scope. Confirm only if [the account conditions](owner-auth.md#project-chat-session) hold. **Send** or Enter submits one message. Shift+Enter adds a line. ChatGPT replies are unverified text. Only the current message and up to two recent completed live exchanges from the same project are shared, including earlier sessions. Local notes, files, simulations, the initial qualification message and other projects stay out. The local history can be longer than the context the model sees.
+
+Switching projects leaves the previous session in place. Stop it before opening another. Closing a tab or signing out does not revoke an approved session. A claimed request can finish after Stop. Check Latest after a disconnect. Never retry uncertain sends. After an uncertain creation check the list first. Resubmitting the unchanged form in the same tab reuses its request key. If creation cannot be reconciled, inspect the private catalog before creating another project.
+
+## Operator contract
+
+This is an opt-in release candidate for an existing qualified catalog. Use disposable data for qualification. Keep [the single-project lab](offline-chat.md) separate. Stop previous senders and reconcile any outstanding deliveries. Back up the stopped catalog, witness, repositories and private account state together. Verify recovery in isolation. Never restore stale counters or account files over newer usage.
+
+- Build the entry with `browser-session` and the project command with `chat-session`. Start the entry with `--workspace ORIGIN ADDRESS PREFIX OWNER IPC_DIRECTORY ANCHOR`. Use the original qualified project ID as ANCHOR.
+- The restricted catalog bridge must run only `atomos-projects --workspace ANCHOR` in the protected catalog. The catalog process needs local Git and write access for new project directories. The web service needs neither catalog nor vault access. Keep the same private HTTPS, origin, sign-in and CSRF checks.
+- Use the [owner service isolation](owner-auth.md#browser-session-service) with a separate private `workspace.sock` listener and `node browser-session.mjs ACCOUNT_DIR CATALOG_DIR ANCHOR --workspace`. Keep the matching project binary beside the service. Never expose its owner-only `--workspace-session ANCHOR PROJECT` command through the web bridge.
+- Membership is recorded with the creation intent. Incomplete projects cannot open. The initial answered browser receipt remains the account trust anchor. The existing encrypted journal stays in place. The owner compares its record count to the sum of project send counters and refuses a mismatch. An ambiguous delivery blocks further sessions. Never mix senders or use a per-project journal.
+- Workspace enrollment and context revocation use additive tables and triggers. After a second project uses the account, a legacy single-project sender cannot reconcile the global count. Roll back to login-only access if necessary, preserve all current stores and reconcile with the matching workspace build. Do not downgrade writers.
+
+Installation, startup policy, real provider calls and repository execution require separate review. This mode does not grant GitHub access, read repository files into prompts, or run actions suggested in a reply.

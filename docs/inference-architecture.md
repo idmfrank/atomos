@@ -220,3 +220,7 @@ The catalog claims one selected revision and advances a serial. The encrypted ac
 ## Browser approval
 
 The optional [owner service](owner-auth.md#browser-session-service) runs the same session loop as the terminal. The authenticated HTTPS handler forwards bounded binary requests over a private Unix socket. The broker checks a project, independent login binding and per-review identifier before returning a summary or accepting its exact decision digest. Checking history, refreshing the page and granting a session cannot dispatch a provider message. Only the existing project send path can select a post. A stopped, expired or interrupted grant cannot restart on a timer.
+
+## Resuming project context
+
+In [workspace mode](project-workspace.md), the catalog selects at most two complete live pairs for the chosen project, oldest first. The review binds their digest. Recheck the selection under the catalog lock before opening, claiming and settling. The shared ledger keeps prior reservations across switches. No model call is needed to summarize or reopen history.

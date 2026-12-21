@@ -38,7 +38,7 @@ export function browserProposal(text) {
   return {proposal,proposal_sha256:sha(proposal),body_sha256:sha(proposal.body)};
 }
 
-// Only the current owner post and the most recent complete pairs from this grant.
+// Only the current owner post and the most recent approved complete pairs for this project.
 export function sessionProposal(text,pairs) {
   const valid=(s,max)=>typeof s==='string' && s.trim().length && s.isWellFormed() &&
     Buffer.byteLength(s)<=max && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(s);

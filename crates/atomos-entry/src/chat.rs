@@ -15,6 +15,7 @@ pub(super) struct Bridge {
     bin: PathBuf,
     catalog: PathBuf,
     id: String,
+    pub workspace: bool,
 }
 
 impl Bridge {
@@ -34,6 +35,7 @@ impl Bridge {
             bin,
             catalog: catalog.into(),
             id: id.into(),
+            workspace: false,
         })
     }
 
@@ -41,7 +43,14 @@ impl Bridge {
         let mut child = Command::new(&self.bin)
             .env_clear()
             .current_dir(&self.catalog)
-            .args(["--offline-chat", &self.id])
+            .args([
+                if self.workspace {
+                    "--workspace"
+                } else {
+                    "--offline-chat"
+                },
+                &self.id,
+            ])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -74,7 +83,23 @@ impl Bridge {
             io::ErrorKind,
             os::unix::fs::{FileTypeExt, MetadataExt},
         };
-        let path = self.catalog.join("session.sock");
+        let (id, body) = if self.workspace {
+            if body.len() < 32
+                || !body[..32]
+                    .iter()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
+            {
+                return Err(ErrorKind::InvalidInput.into());
+            }
+            body.split_at(32)
+        } else {
+            (self.id.as_bytes(), body)
+        };
+        let path = self.catalog.join(if self.workspace {
+            "workspace.sock"
+        } else {
+            "session.sock"
+        });
         let meta = std::fs::symlink_metadata(&path)?;
         if !meta.file_type().is_socket() || meta.mode() & 0o077 != 0 {
             return Err(ErrorKind::PermissionDenied.into());
@@ -83,7 +108,7 @@ impl Bridge {
         if stream.peer_cred()?.uid() != 0 && stream.peer_cred()?.uid() != meta.uid() {
             return Err(ErrorKind::PermissionDenied.into());
         }
-        stream.write_all(self.id.as_bytes()).await?;
+        stream.write_all(id).await?;
         stream.write_all(binding.as_bytes()).await?;
         stream.write_all(body).await?;
         stream.shutdown().await?;

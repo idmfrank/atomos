@@ -120,6 +120,8 @@ Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep dur
 
 The optional specialist evaluation (Step 13) remains deferred. Revisit it only for a measured gap on independent tasks. No model is required for the core workflow.
 
+**Step 25i · Project workspace.** [Start and resume project chat](project-workspace.md) with private Git creation, one conversation per project and a shared account limit. Check context boundaries and recovery offline, then qualify the installed view separately. The next check is an owner switching between two disposable projects, returning after a restart and verifying the context before allowing any real work.
+
 ## Regression and release gates
 
 - Test the direct report read and explicit [mock proposal](inference-architecture.md#scripted-report-proposals). Preserve the original decision across retries and restart. Refuse substitutions and conflicting keys. Keep a failed report distinct from failure to verify it.

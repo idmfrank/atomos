@@ -275,6 +275,18 @@ impl Entry {
         Ok(())
     }
 
+    /// Explicit workspace mode requires a matching private catalog and session broker.
+    #[cfg(feature = "browser-session")]
+    pub fn enable_workspace(&mut self) -> Result<(), Error> {
+        let sessions = self
+            .sessions
+            .as_mut()
+            .filter(|s| s.controls)
+            .ok_or(Error::Denied)?;
+        sessions.bridge.as_mut().ok_or(Error::Denied)?.workspace = true;
+        Ok(())
+    }
+
     /// Stop accepting credentials and revoke the current session without touching the worker.
     pub fn disable_owner_sessions(&mut self) {
         self.page = false;
@@ -333,7 +345,16 @@ impl Entry {
                     let controls = self.sessions.as_ref().is_some_and(|s| s.controls);
                     #[cfg(not(feature = "browser-session"))]
                     let controls = false;
+                    #[cfg(feature = "browser-session")]
+                    let workspace = self
+                        .sessions
+                        .as_ref()
+                        .and_then(|s| s.bridge.as_ref())
+                        .is_some_and(|b| b.workspace);
+                    #[cfg(not(feature = "browser-session"))]
+                    let workspace = false;
                     asset.reply(
+                        workspace,
                         self.sessions.as_ref().is_some_and(Sessions::chat_enabled),
                         controls,
                     )

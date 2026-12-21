@@ -58,6 +58,12 @@ class WebSession(base["fixtures"]["Browser"]):
         self.chat(dict(kind="unlock"), 409)
 
     def test_review_and_stop(self):
+        self.exercise(False)
+
+    def test_workspace(self):
+        self.exercise(True)
+
+    def exercise(self, workspace):
         self.stop(self.proc)
         app = self.base / "broker"
         app.mkdir(mode=0o700)
@@ -81,15 +87,23 @@ class WebSession(base["fixtures"]["Browser"]):
         claim = dict(self.prepare(), approval=approval)
         self.owner(claim)
         self.owner(dict(claim, kind="finish", answer=base["record"]))
+        if workspace:
+            self.stop(self.proc)
+            self.control_mode = "workspace"
+            self.start()
+            self.login()
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
-            address = self.root/"session.sock"
+            address = self.root/("workspace.sock" if workspace else "session.sock")
             listener.bind(str(address))
             address.chmod(0o600)
             listener.listen(4)
             proc = subprocess.Popen([sys.executable, "-I", "-c", launcher, str(listener.fileno()),
-                                     "browser-session.mjs", str(app/"account"), str(self.root), self.project],
+                                     "browser-session.mjs", str(app/"account"), str(self.root), self.project, *(["--workspace"] if workspace else [])],
                                     cwd=app, env=env, pass_fds=(listener.fileno(),))
             self.addCleanup(self.stop, proc)
+        if workspace:
+            self.check_workspace(proc)
+            return
         ref = b"f"*32
         start = ref+b"unlock3\ndisposable sdk policy passphrase"
         self.assertEqual(self.control(start), "checking")
@@ -140,6 +154,86 @@ class WebSession(base["fixtures"]["Browser"]):
         self.chat(dict(kind="stop_session", grant=session["grant"]))
         self.assertEqual(self.chat(page)["chat_session"]["phase"], "closed")
         self.chat(dict(action, key=token(99)), 409)
+
+
+    def check_workspace(self, proc):
+        html = self.http("/")[1]
+        self.assertIn('id="projects"', html)
+        self.assertNotIn("Test SDK offline", html)
+        index = dict(kind="projects")
+        self.chat(index, 403, Cookie="")
+        self.chat(index, 403, **{"X-AtomOS-CSRF": "bad"})
+        self.assertEqual([p["id"] for p in self.chat(index)["projects"]], [self.project])
+        create = dict(kind="create", key=token(200), name="Second")
+        self.chat(dict(create, checkout="/"), 409)
+        child = self.chat(create)["id"]
+        self.assertEqual(self.chat(create)["id"], child)
+        self.chat(dict(create, name="Conflicting"), 409)
+        self.chat(dict(create, key=token(201), name="SECOND"), 409)
+        self.chat(dict(create, key=token(202), name="First"), 409)
+        self.assertTrue((self.root/child/"checkout/.git").is_dir())
+        self.assertTrue((self.root/child/"origin.git").is_dir())
+        self.assertEqual([p["name"] for p in self.chat(index)["projects"]], ["First","Second"])
+
+        def chat(project, action=page, expected=200):
+            return self.chat(dict(kind="conversation", project=project, action=action), expected)
+        chat(self.other, page, 409)
+        chat(child, dict(kind="send", text="offline", key=token(100)), 409)
+        self.assertEqual(len(chat(child)["events"]), 1)
+        self.assertEqual(len(chat(self.project)["events"]), 3)
+        self.control(b"z"*32+b"f"*32+b"status", 409)
+        for iteration, (target, number) in enumerate([(self.project, 1), (child, 1), (self.project, 2)]):
+            ref = token(iteration+1).encode()
+            def control(body):
+                return self.control(target.encode()+ref+body)
+            def wait(phase):
+                deadline = time.monotonic()+90
+                while time.monotonic()<deadline:
+                    self.assertIsNone(proc.poll())
+                    value = control(b"status")
+                    if value.split()[0] == phase:
+                        return value
+                    self.assertIn(value, ("checking", "opening"))
+                    time.sleep(.5)
+                self.fail("session deadline")
+
+            deadline = time.monotonic()+10
+            while control(b"unlock2\ndisposable sdk policy passphrase") != "checking":
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(.4)
+            review = wait("review").split()
+            self.assertEqual(review[2:4], ["2", str(18+iteration)])
+            approve = b"approve"+review[1].encode()
+            other = self.project if target == child else child
+            self.assertEqual(self.control(other.encode()+ref+approve), "unavailable")
+            self.assertEqual(control(approve), "opening")
+            wait("active")
+            session = chat(target)["chat_session"]
+            self.assertEqual(session["phase"], "ready")
+            action = dict(kind="ask", grant=session["grant"], key=token(211+iteration),
+                          text="Separate?" if target == child else f"Color {number}?")
+            chat(other, action, 409)
+            chat(target, action)
+            chat(target, action)
+            deadline = time.monotonic()+40
+            while time.monotonic()<deadline:
+                saved = chat(target)
+                if saved["chat_session"]["phase"] not in ("queued","sending"):
+                    break
+                time.sleep(.5)
+            self.assertEqual(saved["chat_session"]["phase"], "ready")
+            self.assertEqual(saved["chat_session"]["remaining"], 1)
+            self.assertEqual(saved["events"][-1]["text"], "Azure")
+            chat(target, dict(kind="stop_session", grant=session["grant"]))
+            self.stop(self.proc)
+            self.start()
+            self.login()
+            self.assertEqual(chat(target)["chat_session"]["phase"], "closed")
+        self.assertEqual(len(chat(child)["events"]), 3)
+        self.assertEqual(len(chat(self.project)["events"]), 7)
+        self.call("forget", key=token(231), target=self.project+":4", revision=1)
+        self.assertTrue(chat(self.project)["events"][-2]["forgotten"])
+        self.assertEqual(chat(child)["events"][-1]["text"], "Azure")
 
 
 if __name__ == "__main__":

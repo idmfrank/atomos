@@ -1,5 +1,5 @@
 // Independent of the message composer. No secret in a message, URL or web storage.
-function sessionControls() {
+function sessionControls(project = () => "") {
     const panel = field("live-controls");
     if (!panel) return null;
     const form = field("unlock-form"), begin = field("begin-live");
@@ -26,7 +26,7 @@ function sessionControls() {
         const version = epoch, token = csrf;
         if (!token || !id || sending) return;
         sending = true;
-        const prefix = new TextEncoder().encode(id + action);
+        const prefix = new TextEncoder().encode(project() + id + action);
         const data = new Uint8Array(prefix.length + (password?.length ?? 0));
         data.set(prefix);
         if (password) { data.set(password, prefix.length); password.fill(0); }
@@ -86,6 +86,9 @@ function sessionControls() {
         reset();
         panel.hidden = form.hidden = false;
         begin.hidden = true;
+        if (project()) {
+            field("share-note").textContent="Send shares your message and up to two completed live exchanges from this project, including earlier sessions. No files, tools, automatic retry or paid fallback. Any signed-in owner tab can send. Use Stop live chat to end access.";
+        }
         secret.focus();
     };
     form.onsubmit = event => {

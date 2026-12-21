@@ -1,0 +1,30 @@
+<div id="chat">
+  <aside aria-label="Project sidebar">
+    <img src="/atomos.svg" alt="AtomOS" width="136" height="34">
+    <h2>Projects</h2>
+    <nav id="projects" aria-label="Git projects"></nav>
+    <button type="button" id="new-project">＋ New project</button>
+    <form id="create" hidden autocomplete="off">
+      <label for="name">Project name</label>
+      <input id="name" maxlength="64" required>
+      <p>Creates a private Git repository on this server.</p>
+      <div class="actions"><button>Create</button><button type="button" id="dismiss">Cancel</button></div>
+    </form>
+  </aside>
+  <div class="thread">
+    <header><div><span class="label">Git project</span><h2 id="project">Opening…</h2></div>
+      <div class="actions"><button type="button" id="older" hidden>Earlier</button><button type="button" id="latest">Latest</button></div>
+    </header>
+    <ol id="timeline" aria-label="Saved conversation"></ol>
+    <div class="composer">
+      <p role="status" id="notice"></p>
+      <div class="actions"><p role="status" id="session-note"></p><button type="button" id="stop-session" hidden>Stop live chat</button></div>
+      <!--unlock-->
+      <form id="compose" hidden>
+        <label for="draft">Message ChatGPT</label>
+        <textarea id="draft" rows="2" maxlength="2048" placeholder="Write a message…" required></textarea>
+        <button id="ask" disabled>Send</button>
+      </form>
+    </div>
+  </div>
+</div>

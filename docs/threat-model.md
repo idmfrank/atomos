@@ -161,3 +161,7 @@ Tie each selection to the current grant and original revision. Reject expired, s
 Enabling [browser controls](owner-auth.md#browser-session-service) extends trust to the browser and HTTPS relay. Both can see the vault passphrase transiently. A compromised browser, extension, host or modified entry could steal it. Keep the terminal workflow when that trust is inappropriate. Protect the verified TLS origin and runtime directory. No passphrase in the conversation, catalog, logs, URL, command line or persistent browser storage. Clearing buffers cannot guarantee removal of all browser or runtime copies.
 
 Require the Linux owner login, exact origin, project scope, cookie and CSRF check before forwarding any control. A separate random binding identifies the login without exposing its credentials. A new login cannot approve an old review. The service limits attempts, holds one pending or active worker and rejects conflicting approvals. Untrusted local processes with the service identity are outside the isolation boundary. Any owner tab can use a granted session until stopped. A lost approval response requires reading current state.
+
+## Project workspace isolation
+
+The [workspace](project-workspace.md) accepts a project identifier as a selector only. Recheck membership and the repository before reads, review or dispatch. Bind review, login, project and context. Reject unsupported operations and stale selections. Correcting or removing a source withdraws later live replies conservatively and stops the affected grant. This cannot retract data already sent.

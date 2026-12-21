@@ -50,14 +50,21 @@ async function main(){
 }
 
 // Both entry points use the same project binding, confirmation and dispatch loop.
-export async function runSession({dir,catalog,project,limit,pass,confirm,onStop,report}){
+export async function runSession({dir,catalog,project,anchor,limit,pass,confirm,onStop,report}){
   const start=!!confirm;
   const bin=fileURLToPath(new URL('./atomos-projects',import.meta.url));
+  const args=anchor ? ['--workspace-session',anchor,project] : ['--chat-session',project];
+  let context_digest;
   const rpc=action=>{
-    const r=spawnSync(bin,['--chat-session',project],{input:JSON.stringify(action)+'\n',
+    const r=spawnSync(bin,args,{input:JSON.stringify(anchor?{action,context_digest}:action)+'\n',
       cwd:catalog,env:{},encoding:'utf8',timeout:5000,maxBuffer:65536,stdio:['pipe','pipe','ignore']});
     require(r.status===0,'check_project_status');
-    return JSON.parse(r.stdout);
+    const result=JSON.parse(r.stdout);
+    if(anchor && action.kind==='inspect'){
+      require(result.project===project && /^[a-f0-9]{64}$/.test(result.context_digest),'check_context');
+      context_digest=result.context_digest;
+    }
+    return result;
   };
   let stopping=false,wake,watcher,session;
   const stop=()=>{ stopping=true; wake?.(); };
@@ -66,7 +73,7 @@ export async function runSession({dir,catalog,project,limit,pass,confirm,onStop,
     const provider=start ? await import('./openai-provider.mjs') : null;
     const operation=start ? {confirm,prepare:checkPlanModel,includedOnly:true,stopped:()=>stopping,
       send:(token,id,text,pairs)=>provider.sessionProvider(text,pairs)(token,id)} : null;
-    const grant=await chatGrant({dir,pass,project,rpc,operation,limit});
+    const grant=await chatGrant({dir,pass,project,anchor,rpc,operation,limit});
     if (!start) {report(JSON.stringify(grant,null,2));return;}
     session=grant;
     // Watch commits instead of polling the vault. The timer covers a missed event.

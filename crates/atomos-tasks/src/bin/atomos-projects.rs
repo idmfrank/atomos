@@ -43,6 +43,9 @@ mod schedule;
 #[cfg(feature = "sdk-chat")]
 #[path = "atomos-projects/sdk_chat.rs"]
 mod sdk_chat;
+#[cfg(feature = "chat-session")]
+#[path = "atomos-projects/workspace.rs"]
+mod workspace;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const DB: &str = "projects.db";
@@ -264,7 +267,12 @@ fn mkdir(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn create(db: &mut Connection, root: &Path, request: &Request) -> Result<Value> {
+fn create(
+    db: &mut Connection,
+    root: &Path,
+    request: &Request,
+    workspace: Option<&str>,
+) -> Result<Value> {
     let (token, name, existing) = match request {
         Request::Create { key, name } => (key, name, None),
         Request::Bind {
@@ -287,6 +295,10 @@ fn create(db: &mut Connection, root: &Path, request: &Request) -> Result<Value> 
         .optional()?;
     let id = if let Some((id, saved, active)) = prior {
         check(intent == saved)?;
+        #[cfg(feature = "chat-session")]
+        if let Some(anchor) = workspace {
+            workspace::member(db, anchor, &id)?;
+        }
         if active {
             return open(db, &id);
         }
@@ -321,6 +333,12 @@ fn create(db: &mut Connection, root: &Path, request: &Request) -> Result<Value> 
                 origin
             ],
         )?;
+        #[cfg(not(feature = "chat-session"))]
+        check(workspace.is_none())?;
+        #[cfg(feature = "chat-session")]
+        if let Some(anchor) = workspace {
+            workspace::enroll(&tx, anchor, &id)?;
+        }
         if existing.is_some() {
             let pin = repository::verify(&checkout, origin.as_deref())?;
             publish(&tx, &id, &pin)?;
@@ -388,6 +406,13 @@ fn create(db: &mut Connection, root: &Path, request: &Request) -> Result<Value> 
 }
 
 fn run() -> Result<(Value, usize)> {
+    #[cfg(feature = "chat-session")]
+    if matches!(
+        env::args().nth(1).as_deref(),
+        Some("--workspace" | "--workspace-session")
+    ) {
+        return workspace::run().map(|v| (v, history::PAGE_BYTES));
+    }
     #[cfg(feature = "chat-session")]
     if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--chat-session") {
         let id = env::args().nth(2).ok_or("project")?;
@@ -554,7 +579,7 @@ fn locked(request: Request, conversation: bool) -> Result<(Value, usize)> {
             history::apply(&mut db, &root, &id, action)
         }
         Request::Init => Ok(json!({"state":"initialized"})),
-        Request::Create { .. } | Request::Bind { .. } => create(&mut db, &root, &request),
+        Request::Create { .. } | Request::Bind { .. } => create(&mut db, &root, &request, None),
         Request::Status { key: token } => {
             key(&token)?;
             let row: Option<(String, bool)> = db
