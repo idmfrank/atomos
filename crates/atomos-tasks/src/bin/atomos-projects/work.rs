@@ -1,0 +1,257 @@
+//! Typed project work. The web client cannot supply commands, filesystem
+//! locations, Git options, provider instructions or outside destinations.
+use super::{
+    acquire, browser, changes, check,
+    execution::{self, Job},
+    history, key, open, repository, space, workspace, Result,
+};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+
+#[path = "inspect.rs"]
+mod inspect;
+
+fn version(db: &Connection) -> Result<i64> {
+    Ok(db.query_row("PRAGMA user_version", [], |r| r.get(0))?)
+}
+
+pub(super) fn enabled(db: &Connection, anchor: &str) -> Result<bool> {
+    if version(db)?!=6 || !db.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_scope')",[],|r|r.get::<_,bool>(0))? {return Ok(false);}
+    Ok(db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM workspace_scope WHERE anchor=?)",
+        [anchor],
+        |r| r.get(0),
+    )?)
+}
+
+// Local maintenance command only. Existing chat catalogs do not opt in by updating the binary.
+pub(super) fn enable(db: &mut Connection, root: &Path, anchor: &str) -> Result<Value> {
+    open(db, anchor)?;
+    check(version(db)? == 6 && browser::state(db, anchor)? == "answered")?;
+    space(root)?;
+    let tx = db.transaction()?;
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS workspace_scope(
+        slot INTEGER PRIMARY KEY CHECK(slot=1),anchor TEXT NOT NULL REFERENCES project(id)) STRICT;
+        CREATE TABLE IF NOT EXISTS workspace_job(
+        project TEXT NOT NULL,token TEXT PRIMARY KEY,
+        FOREIGN KEY(project,token) REFERENCES assignment(project,token)) STRICT;",
+    )?;
+    tx.execute(
+        "INSERT INTO workspace_scope VALUES(1,?) ON CONFLICT(slot) DO NOTHING",
+        [anchor],
+    )?;
+    check(enabled(&tx, anchor)?)?;
+    history::commit(tx)?;
+    Ok(json!({"state":"workspace_work_enabled"}))
+}
+
+pub(super) fn check_empty_base(
+    db: &Connection,
+    root: &Path,
+    id: &str,
+    checkout: &Path,
+) -> Result<()> {
+    let anchor: String = db.query_row("SELECT anchor FROM workspace_scope", [], |r| r.get(0))?;
+    check(enabled(db, &anchor)? && checkout == root.join(id).join("checkout"))?;
+    workspace::member(db, &anchor, id)
+}
+
+pub(super) fn audit(db: &Connection, root: &Path, id: &str, commit: &str) -> Result<String> {
+    let checkout = PathBuf::from(db.query_row(
+        "SELECT checkout FROM project WHERE id=?",
+        [id],
+        |r| r.get::<_, String>(0),
+    )?);
+    check(checkout == root.join(id).join("checkout"))?;
+    let current = inspect::read(&checkout, 0, None)?;
+    check(current["commit"] == commit)?;
+    Ok(current["coverage"].to_string())
+}
+
+// One independent worker. Never drain another installation's queue, schedules
+// or legacy jobs, even when they use the same catalog.
+pub(super) fn step(anchor: &str) -> Result<bool> {
+    let (_lock, root, mut db, history) = acquire(false, false, true)?;
+    check(history && enabled(&db, anchor)?)?;
+    let ready = db
+        .query_row(
+            "SELECT a.project,a.token FROM assignment a
+        JOIN workspace_job w USING(project,token)
+        WHERE a.state IN ('queued','running') ORDER BY a.rowid LIMIT 1",
+            [],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+        )
+        .optional()?;
+    let Some((id, task)) = ready else {
+        return Ok(false);
+    };
+    workspace::member(&db, anchor, &id)?;
+    execution::dispatch(&mut db, &root, id, task, false)
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub(super) enum Action {
+    Inspect {
+        offset: usize,
+    },
+    Read {
+        commit: String,
+        path: String,
+    },
+    Note {
+        key: String,
+        text: String,
+    },
+    Save {
+        change: String,
+        expected: i64,
+        source: String,
+        source_revision: i64,
+        draft: atomos_spec::Draft,
+    },
+    Draft {
+        change: String,
+    },
+    Review {
+        change: String,
+    },
+    Assign {
+        change: String,
+        target: String,
+    },
+    Verify {
+        change: String,
+    },
+    Audit {
+        task: String,
+        commit: String,
+    },
+    Check {
+        task: String,
+    },
+    Status {
+        task: String,
+    },
+    Cancel {
+        task: String,
+    },
+}
+
+pub(super) fn apply(
+    db: &mut Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    action: Action,
+) -> Result<Value> {
+    use changes::Action as Change;
+    if let Action::Status { task } | Action::Cancel { task } = &action {
+        key(task)?;
+        check(db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM workspace_job WHERE project=? AND token=?)",
+            params![id, task],
+            |r| r.get(0),
+        )?)?;
+        let operation = if matches!(action, Action::Cancel { .. }) {
+            execution::Action::Cancel {}
+        } else {
+            execution::Action::Status {}
+        };
+        return execution::apply(db, root, id, task, operation);
+    }
+    open(db, id)?;
+    let checkout = PathBuf::from(db.query_row(
+        "SELECT checkout FROM project WHERE id=?",
+        [id],
+        |r| r.get::<_, String>(0),
+    )?);
+    check(checkout == root.join(id).join("checkout"))?;
+    match action {
+        Action::Inspect { offset } => inspect::read(&checkout, offset, None),
+        Action::Read { commit, path } => inspect::read(&checkout, 0, Some((commit, path))),
+        Action::Note { key, text } => {
+            history::apply(db, root, id, history::Action::Post { key, text })
+        }
+        Action::Save {
+            change,
+            expected,
+            source,
+            source_revision,
+            draft,
+        } => changes::apply(
+            db,
+            root,
+            id,
+            &change,
+            Change::Save {
+                expected,
+                source,
+                source_revision,
+                draft,
+            },
+        ),
+        Action::Draft { change } => changes::apply(db, root, id, &change, Change::Get),
+        Action::Review { change } => changes::apply(db, root, id, &change, Change::Review),
+        Action::Verify { change } => changes::verified_files(db, id, &change, &checkout),
+        Action::Assign { change, target } => {
+            // One explicit owner instruction binds both decisions to the exact
+            // review. An interrupted approval by itself never schedules work.
+            let task = super::digest(
+                format!("workspace-publish/{anchor}/{id}/{change}/{target}").as_bytes(),
+            )[..32]
+                .to_owned();
+            if db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM workspace_job WHERE project=? AND token=?)",
+                params![id, task],
+                |r| r.get(0),
+            )? {
+                return execution::apply(db, root, id, &task, execution::Action::Status {});
+            }
+            let review = changes::apply(db, root, id, &change, Change::Review)?;
+            check(review["target"] == target)?;
+            if review["record"]["state"] == "draft" {
+                changes::apply(
+                    db,
+                    root,
+                    id,
+                    &change,
+                    Change::Decide {
+                        target,
+                        approve: true,
+                    },
+                )?;
+            }
+            let approved = changes::apply(db, root, id, &change, Change::Review)?;
+            let publication = approved["publication"].as_str().ok_or("stale")?.to_owned();
+            space(root)?;
+            execution::submit(
+                db,
+                root,
+                id,
+                &task,
+                Job::PublishChange {
+                    change,
+                    publication,
+                    simulate_notice: false,
+                },
+                true,
+            )
+        }
+        Action::Audit { task, commit } => {
+            key(&task)?;
+            space(root)?;
+            check(repository::base(&checkout)?.1 == commit && commit != "unborn")?;
+            execution::submit(db, root, id, &task, Job::AuditSpecs { commit }, true)
+        }
+        Action::Check { task } => {
+            key(&task)?;
+            space(root)?;
+            execution::submit(db, root, id, &task, Job::CheckCatalog {}, true)
+        }
+        _ => Err("operation".into()),
+    }
+}

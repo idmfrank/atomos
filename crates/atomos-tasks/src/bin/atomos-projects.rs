@@ -43,6 +43,9 @@ mod schedule;
 #[cfg(feature = "sdk-chat")]
 #[path = "atomos-projects/sdk_chat.rs"]
 mod sdk_chat;
+#[cfg(feature = "workspace-work")]
+#[path = "atomos-projects/work.rs"]
+mod work;
 #[cfg(feature = "chat-session")]
 #[path = "atomos-projects/workspace.rs"]
 mod workspace;
@@ -91,6 +94,10 @@ enum Request {
     EnableHistory,
     #[cfg(feature = "project-execution")]
     EnableExecution {},
+    #[cfg(feature = "workspace-work")]
+    EnableWorkspaceWork {
+        id: String,
+    },
     #[cfg(feature = "project-execution")]
     EnableSchedules {},
     #[cfg(feature = "project-execution")]
@@ -448,7 +455,13 @@ fn run() -> Result<(Value, usize)> {
     if env::args_os().len() == 2
         && env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--supervise"))
     {
-        return supervise();
+        return supervise(|| Ok(locked(Request::Supervised, true)?.0 != false));
+    }
+    #[cfg(feature = "workspace-work")]
+    if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--workspace-worker") {
+        let anchor = env::args().nth(2).ok_or("project")?;
+        key(&anchor)?;
+        return supervise(|| work::step(&anchor));
     }
     #[cfg(feature = "offline-chat")]
     if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--offline-chat") {
@@ -520,6 +533,8 @@ fn locked(request: Request, conversation: bool) -> Result<(Value, usize)> {
         conversation,
     )?;
     let reply = match request {
+        #[cfg(feature = "workspace-work")]
+        Request::EnableWorkspaceWork { id } => work::enable(&mut db, &root, &id),
         Request::EnableHistory => Ok(json!({"state":"enabled"})),
         #[cfg(feature = "provider-replay")]
         Request::EnableReplay => {
@@ -633,7 +648,7 @@ fn locked(request: Request, conversation: bool) -> Result<(Value, usize)> {
 // Started and restarted by an independent supervisor. No listening socket
 // or lock across sleeps. Only the explicitly upgraded catalog is eligible.
 #[cfg(feature = "project-execution")]
-fn supervise() -> Result<(Value, usize)> {
+fn supervise(mut next: impl FnMut() -> Result<bool>) -> Result<(Value, usize)> {
     use std::sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -644,7 +659,7 @@ fn supervise() -> Result<(Value, usize)> {
     }
     while !stop.load(Ordering::Relaxed) {
         for _ in 0..32 {
-            if stop.load(Ordering::Relaxed) || locked(Request::Supervised, true)?.0 == false {
+            if stop.load(Ordering::Relaxed) || !next()? {
                 break;
             }
         }

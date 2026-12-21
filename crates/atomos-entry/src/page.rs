@@ -55,6 +55,8 @@ impl Asset {
                 "\n",
                 include_str!("unlock.js"),
                 "\n",
+                include_str!("work.js"),
+                "\n",
                 include_str!("workspace.js")
             ),
             #[cfg(feature = "browser-session")]

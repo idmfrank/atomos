@@ -51,6 +51,12 @@ fn git(root: &Path, args: &[&str]) -> Result<()> {
 }
 
 fn git_output(root: &Path, args: &[&str], capture: bool) -> Result<String> {
+    output(root, args, capture.then_some(1024))
+}
+
+// Drain as we go. Waiting for exit first deadlocks on trees larger than a pipe.
+pub(super) fn output(root: &Path, args: &[&str], limit: Option<usize>) -> Result<String> {
+    use rustix::fs::{fcntl_setfl, OFlags};
     let mut child = Command::new("/usr/bin/git")
         .env_clear()
         .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -69,7 +75,7 @@ fn git_output(root: &Path, args: &[&str], capture: bool) -> Result<String> {
         ])
         .args(args)
         .stdin(Stdio::null())
-        .stdout(if capture {
+        .stdout(if limit.is_some() {
             Stdio::piped()
         } else {
             Stdio::null()
@@ -77,25 +83,41 @@ fn git_output(root: &Path, args: &[&str], capture: bool) -> Result<String> {
         .stderr(Stdio::null())
         .spawn()?;
     let deadline = Instant::now() + Duration::from_secs(2);
-    loop {
-        if let Some(status) = child.try_wait()? {
-            check(status.success())?;
-            // Only short identity and absence checks use stdout. A full pipe
-            // cannot stall the caller beyond the existing child deadline.
-            let mut s = String::new();
-            if let Some(out) = child.stdout.take() {
-                out.take(1025).read_to_string(&mut s)?;
-                check(s.len() <= 1024)?;
+    let mut read = || -> Result<String> {
+        let mut bytes = Vec::new();
+        let mut buf = [0u8; 8192];
+        if let Some(mut pipe) = child.stdout.take() {
+            fcntl_setfl(&pipe, OFlags::NONBLOCK)?;
+            loop {
+                check(Instant::now() < deadline)?;
+                match pipe.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        check(bytes.len() + n <= limit.unwrap_or(0))?;
+                        bytes.extend_from_slice(&buf[..n]);
+                    }
+                    Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(2))
+                    }
+                    Err(err) => return Err(err.into()),
+                }
             }
-            return Ok(s);
         }
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            child.wait()?;
-            return Err("git timeout".into());
+        while Instant::now() < deadline {
+            if let Some(status) = child.try_wait()? {
+                check(status.success())?;
+                return Ok(String::from_utf8(bytes)?);
+            }
+            std::thread::sleep(Duration::from_millis(3));
         }
-        std::thread::sleep(Duration::from_millis(5));
+        Err("git timeout".into())
+    };
+    let result = read();
+    if result.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
     }
+    result
 }
 
 // Deliberately small, literal subset. Never resolve includes, URL rewrites,
@@ -283,6 +305,10 @@ pub fn provision(root: &Path, bare: &Path, pin: &str, expected: &str) -> Result<
 #[cfg(feature = "project-changes")]
 pub(super) fn base(root: &Path) -> Result<(String, String)> {
     let reference = text(&root.join(".git/HEAD"))?;
+    #[cfg(feature = "workspace-work")]
+    if reference == "ref: refs/heads/main\n" && pristine(root)? {
+        return Ok((reference.trim_end().into(), "unborn".into()));
+    }
     let sha = git_output(
         root,
         &[
@@ -298,8 +324,33 @@ pub(super) fn base(root: &Path) -> Result<(String, String)> {
     Ok((reference.trim_end().to_owned(), sha.to_owned()))
 }
 
+// Only a never-committed, unstaged initial branch can use this base.
+#[cfg(feature = "workspace-work")]
+fn pristine(root: &Path) -> Result<bool> {
+    let dot = root.join(".git");
+    for name in ["index", "packed-refs", "logs", "refs/heads/main"] {
+        match dot.join(name).symlink_metadata() {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Ok(_) => return Ok(false),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(empty(&dot.join("refs/heads"))?
+        && empty(&dot.join("refs/tags"))?
+        && git_output(
+            root,
+            &["for-each-ref", "--count=1", "--format=%(objectname)"],
+            true,
+        )?
+        .is_empty())
+}
+
 #[cfg(feature = "project-changes")]
 pub(super) fn untracked(root: &Path, change: &str, capability: &str) -> Result<()> {
+    #[cfg(feature = "workspace-work")]
+    if base(root)?.1 == "unborn" {
+        return Ok(());
+    }
     for args in [
         &[
             "--no-replace-objects",

@@ -11,9 +11,16 @@
       <div class="actions"><button>Create</button><button type="button" id="dismiss">Cancel</button></div>
     </form>
   </aside>
+  <dialog id="work-panel" aria-labelledby="work-project">
+    <div class="actions"><span class="label">Local project work</span><button id="work-close" type="button">Close</button></div>
+    <h2 id="work-project"></h2>
+    <p>Stays on this server. Closing this view leaves queued work running.</p>
+    <p id="work-notice" role="status"></p>
+    <div id="work-content"></div>
+  </dialog>
   <div class="thread">
     <header><div><span class="label">Git project</span><h2 id="project">Opening…</h2></div>
-      <div class="actions"><button type="button" id="older" hidden>Earlier</button><button type="button" id="latest">Latest</button></div>
+      <div class="actions"><button type="button" id="work-open" hidden>Project work</button><button type="button" id="older" hidden>Earlier</button><button type="button" id="latest">Latest</button></div>
     </header>
     <ol id="timeline" aria-label="Saved conversation"></ol>
     <div class="composer">

@@ -4,6 +4,12 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
+## Local project work candidate
+
+The [project work extension](docs/workspace-work.md) combines the [workspace baseline](https://github.com/idmfrank/atomos/commit/b0d457899e053eb234fe1828b4ac5525021d6a74) with the local change and assignment engines. A separately enabled catalog can inspect committed text and derive a structural outline. The owner can create or revise an OpenSpec draft, review an exact four-file addition and assign its publication. A dedicated worker can check the committed change layout, verify catalog health or create and verify the reviewed files while the browser is closed. No action grants the provider access to files or tools.
+
+The [offline checks](docs/resource-budget.md#workspace-work-checks) use disposable catalogs, HTTPS and a synthetic SDK transport. Keep the [proposed scenarios](openspec/changes/design-project-conversation/specs/project-authority/spec.md) separate from baseline requirements pending independent review. Installation, recovery on the target and an owner browser exercise remain separate gates. Editing existing tracked files, executing arbitrary source, implementing tasks from prose and publishing to a remote remain outside this candidate.
+
 ## Workspace continuity
 
 The [workspace](docs/project-workspace.md) can remember the last project in one browser. The optional [startup policy](deploy/workspace-boot.conf) targets an already isolated installation. Neither feature approves a provider session. The [previous workspace tree](https://github.com/idmfrank/atomos/commit/6541b4da980024cd4de930c82141b4b253a5273e) is the comparison baseline. The [offline checks](docs/resource-budget.md#project-workspace-checks) cover selection and reconnect. Record actual boot and live conversation evidence privately after separate operator checks.

@@ -51,8 +51,16 @@ These are planned outcomes. The design adds no operational privileges.
 | 22 | Repository and host execution | Are covered operations autonomous and outside effects held before dispatch? |
 | 23 | Unattended scheduling and recovery | Does work survive disconnection, waits and restart without duplicate effects? |
 | 24 | Integrated qualification | Do the reviewed release gates pass with independent evidence? |
+| 25 | Project conversations | Can a signed-in owner return to the right history and control provider access? |
+| 26 | [Local project work](workspace-work.md) | Can an owner inspect a pinned revision and recover independently verified local work after disconnecting? |
 
 ## Immediate next step
+
+**Step 26 · Inspect and assign local work.** Review the opt-in [workspace worker](workspace-work.md). Rehearse a stopped backup, schema upgrade and recovery before activation. Create one synthetic change from a local note, close the browser, reconnect and compare every file. On a committed fixture, queue a layout check and confirm that a changed base blocks stale work. Leave provider access off throughout.
+
+**Next · Extend one operation at a time.** Choose an actual maintenance task, define its allowed edits and independent check, then qualify conflicts, rollback and recovery. General source edits, remote Git operations and model-directed execution require their own reviewed scope.
+
+## Delivery checks
 
 Keep the [simple prototype layout](../prototype/README.md) and implement private access in small increments. Use the [release checks](workspace-release.md#release-checks) before promoting any behavior.
 
@@ -114,7 +122,7 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 25h · Browser session controls.** Offer [unlock and review](offline-chat.md#browser-session-controls) for a configured project without a foreground terminal. Start only after an explicit decision and keep the same session, context, accounting and stop limits.
 
-**Next · Verify the deployed controls.** Confirm no active session after installation. Cancel one review and verify zero sends. With separate approval, test a short exchange, reload, ask a follow-up and stop with capacity remaining. Check that no new send is possible. Preserve prior state on rollback.
+**Browser acceptance.** Confirm no active session after installation. Cancel one review and verify zero sends. With separate approval, test a short exchange, reload, ask a follow-up and stop with capacity remaining. Check that no new send is possible. Preserve prior state on rollback.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

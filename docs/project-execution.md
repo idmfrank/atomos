@@ -2,6 +2,8 @@
 
 The optional [project worker](../crates/atomos-tasks/src/bin/atomos-projects/execution.rs) runs two owner-assigned operations on a disposable Linux catalog. A separate process can publish and verify one approved OpenSpec change or check catalog health after the submitting client exits. Neither job requests routine local permissions. An optional outside notification exercises the decision flow entirely in SQLite. It cannot send data.
 
+The optional [workspace worker](workspace-work.md) uses the same journal and assignment limits. It accepts only workspace-tagged jobs and adds a committed OpenSpec layout check. Keep the general worker and scheduler off that catalog. The browser cannot request a simulated notice.
+
 ## Try a local assignment
 
 Use the [execution build](resource-budget.md#project-execution-checks) and the [private change setup](project-changes.md#set-up). Keep the owner-controlled checkout and catalog on the same supported local filesystem, with no other writers. Back up the stopped catalog and repositories before upgrading. Send each JSON request separately to the absolute path of `atomos-projects` on stdin through EOF from the catalog directory.

@@ -5,7 +5,7 @@ import {runInNewContext} from "node:vm";
 import {webcrypto} from "node:crypto";
 
 function el() {
-    return {children:[],value:"",hidden:true,focus(){},addEventListener(name,fn){this[name]=fn;},
+    return {children:[],value:"",hidden:true,showModal(){this.open=true;},close(){this.open=false;},focus(){},addEventListener(name,fn){this[name]=fn;},
         append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},
         setAttribute(name,val){this[name]=val;},set innerHTML(_){throw Error("unsafe content");}};
 }
@@ -17,7 +17,8 @@ const document = {getElementById:id=>e[id],querySelector:()=>login,querySelector
 const a="a".repeat(32), b="b".repeat(32);
 const projects=[{name:"First",id:a,phase:"closed"}];
 const messages=[], control=[];
-let grant, blocked=false, mismatch=false;
+let grant, blocked=false, mismatch=false, workEnabled=false, record;
+const jobs=[];
 const storage=new Map();
 const preference="atomos.workspace.lastProject";
 window.localStorage={getItem:k=>storage.get(k) ?? null, setItem:(k,v)=>storage.set(k,v)};
@@ -39,17 +40,30 @@ async function fetch(path, options) {
     }
     const {project,action}=request;
     const p=projects.find(item=>item.id===project);
+    if(request.kind==="work") {
+        assert.equal(project,b);
+        jobs.push(action);
+        if(action.kind==="save") record={...action,revision:1,state:"draft"};
+        const result={
+            inspect:{reference:"main",commit:"123",eligible:1,total:1,counts:{Source:1},files:[{path:"demo.js",category:"Source"}]},
+            read:{commit:"123",path:"demo.js",content:"<img src=x>",summary:{lines:1,outline:[],requirements:0,scenarios:0,unchecked:0}},
+            note:{cursor:"source",revision:1}, save:record, review:{record,target:"pin",files:{"tasks.md":"- [ ] Check"}},
+            assign:{state:"queued",operation:"publish_change",task:"job"},status:{state:"completed",change:record?.change},
+            verify:{path:"openspec",files:{"tasks.md":"- [ ] Check"}}
+        }[action.kind];
+        return Response.json({live:false,project:mismatch?a:project,result});
+    }
     if(action.kind==="ask") {
         messages.push(request);
         if(blocked) throw Error("lost receipt");
     }
     if(action.kind==="stop_session") p.phase="closed";
-    return Response.json({live:false,name:p.name,project:mismatch?a:project,events:[
+    return Response.json({live:false,work_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
         {actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"}],
         chat_session:{grant,phase:p.phase,remaining:2,expires:2000000000}});
 }
 const context={document,window,fetch,crypto:webcrypto,TextEncoder,setTimeout(){},clearTimeout(){}};
-runInNewContext(["owner.js","unlock.js","workspace.js"].map(file).join("\n"),context);
+runInNewContext(["owner.js","unlock.js","work.js","workspace.js"].map(file).join("\n"),context);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const event={preventDefault(){}};
 await window.pageshow();
@@ -144,8 +158,41 @@ await e.latest.onclick();
 assert.equal(messages.length,2);
 await e["stop-session"].onclick();
 assert.equal(e.compose.hidden,true);
+assert.equal(e["work-open"].hidden,true);
+workEnabled=true;
+await e.latest.onclick();
+assert.equal(e["work-open"].hidden,false);
+const items=()=>e["work-content"].children;
+const click=label=>items().find(item=>item.textContent===label).onclick();
+await e["work-open"].onclick();
+await click("demo.js · Source");
+assert.ok(items().some(item=>item.textContent==="<img src=x>"));
+click("Draft from file reference");
+await click("Save note and draft");
+assert.equal(jobs[2].text.includes("demo.js @ 123"),true);
+assert.equal(jobs[2].text.includes("<img"),false);
+click("Save draft");
+assert.equal(jobs.length,3);
+for(const item of items()) if(item.children.length) item.children[0].value="sample";
+await click("Save draft");
+assert.equal(jobs[3].source,"source");
+await click("Review files");
+assert.ok(items().some(item=>item.textContent==="- [ ] Check"));
+await Promise.all([click("Approve and queue"),click("Approve and queue")]);
+assert.equal(jobs[5].target,"pin");
+await click("Refresh status");
+await click("Verify files");
+assert.deepEqual(jobs.map(j=>j.kind),["inspect","read","note","save","review","assign","status","verify"]);
+await e["work-close"].onclick();
+assert.equal(items().length,0);
+assert.equal(e["work-panel"].open,false);
+mismatch=true;
+await e["work-open"].onclick();
+assert.equal(items().length,0);
+assert.equal(messages.length,2);
 await e.logout.onclick();
+assert.equal(e["work-panel"].open,false);
 assert.equal(e.projects.children.length,0);
 assert.equal(e.timeline.children.length,0);
 assert.deepEqual([...storage],[[preference,b]]);
-console.log("PASS project recall, fallback, tab isolation, drafts, safe text, scoped unlock, no retry, stop and logout");
+console.log("PASS project recall, fallback, tab isolation, drafts, safe text, scoped unlock, no retry, project work, single assignment, stop and logout");

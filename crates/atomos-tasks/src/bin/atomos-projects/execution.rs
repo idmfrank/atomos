@@ -47,6 +47,10 @@ pub(super) fn enable(db: &mut Connection, root: &Path) -> Result<Value> {
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub(super) enum Job {
     CheckCatalog {},
+    #[cfg(feature = "workspace-work")]
+    AuditSpecs {
+        commit: String,
+    },
     PublishChange {
         change: String,
         publication: String,
@@ -143,6 +147,15 @@ fn status(db: &Connection, id: &str, k: &str) -> Result<Value> {
     let mut result = json!({"project":id,"task":k,"state":t.state,"local_evidence":t.evidence,
         "simulated_notice_consumed":t.consumed,"network_calls":0});
     match t.job {
+        #[cfg(feature = "workspace-work")]
+        Job::AuditSpecs { commit } => {
+            result["operation"] = json!("audit_specs");
+            result["commit"] = json!(commit);
+            if t.state == "completed" {
+                result["audit"] = serde_json::from_str(t.evidence.as_deref().ok_or("report")?)?;
+                result["local_evidence"] = json!("layout_checked");
+            }
+        }
         Job::CheckCatalog {} => result["operation"] = json!("check_catalog"),
         Job::PublishChange { change, .. } => {
             result["operation"] = json!("publish_change");
@@ -226,9 +239,23 @@ pub(super) fn room(db: &Connection) -> Result<bool> {
     Ok(total < 128 && active < 16)
 }
 
-fn submit(db: &mut Connection, root: &Path, id: &str, k: &str, job: Job) -> Result<Value> {
+pub(super) fn submit(
+    db: &mut Connection,
+    root: &Path,
+    id: &str,
+    k: &str,
+    job: Job,
+    workspace: bool,
+) -> Result<Value> {
     if let Some(t) = load(db, id, k)? {
         check(t.job == job)?;
+        if workspace {
+            check(db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM workspace_job WHERE token=? AND project=?)",
+                params![k, id],
+                |r| r.get(0),
+            )?)?;
+        }
         return status(db, id, k);
     }
     if !room(db)? {
@@ -248,6 +275,11 @@ fn submit(db: &mut Connection, root: &Path, id: &str, k: &str, job: Job) -> Resu
             )?;
             Some(publication)
         }
+        #[cfg(feature = "workspace-work")]
+        Job::AuditSpecs { .. } => {
+            check(workspace)?;
+            None
+        }
         Job::CheckCatalog {} => None,
     };
     let grant = authority(db, id, k, &job)?;
@@ -257,6 +289,12 @@ fn submit(db: &mut Connection, root: &Path, id: &str, k: &str, job: Job) -> Resu
         VALUES(?,?,?,?,?,'queued')",
         params![k, id, serde_json::to_string(&job)?, grant, proof],
     )?;
+    if workspace {
+        tx.execute(
+            "INSERT INTO workspace_job(project,token) VALUES(?,?)",
+            params![id, k],
+        )?;
+    }
     record(tx, id, k, "queued")?;
     status(db, id, k)
 }
@@ -304,7 +342,7 @@ pub(super) fn apply(
         Action::Status {} => return status(db, id, k),
         Action::Submit { job } => {
             space(root)?;
-            return submit(db, root, id, k, job);
+            return submit(db, root, id, k, job, false);
         }
         _ => {}
     }
@@ -351,11 +389,13 @@ fn check_catalog(db: &Connection, root: &Path) -> Result<()> {
 
 // The directory lease serializes the immutable intent, change publication
 // and its read-back. A restarted worker uses the same publication identity.
-fn local(db: &mut Connection, root: &Path, id: &str, t: &Task) -> Result<(&'static str, bool)> {
+fn local(db: &mut Connection, root: &Path, id: &str, t: &Task) -> Result<(String, bool)> {
     match &t.job {
+        #[cfg(feature = "workspace-work")]
+        Job::AuditSpecs { commit } => Ok((super::work::audit(db, root, id, commit)?, false)),
         Job::CheckCatalog {} => {
             check_catalog(db, root)?;
-            Ok(("catalog_checked", false))
+            Ok(("catalog_checked".into(), false))
         }
         Job::PublishChange {
             change,
@@ -374,7 +414,7 @@ fn local(db: &mut Connection, root: &Path, id: &str, t: &Task) -> Result<(&'stat
             check(result["state"] == "files_match")?;
             open(db, id)?;
             changes::confirm_files(db, id, change, publication)?;
-            Ok(("files_match", *simulate_notice))
+            Ok(("files_match".into(), *simulate_notice))
         }
     }
 }
@@ -397,6 +437,16 @@ pub(super) fn step(db: &mut Connection, root: &Path) -> Result<bool> {
     let Some((id, k)) = ready else {
         return Ok(false);
     };
+    dispatch(db, root, id, k, scheduling)
+}
+
+pub(super) fn dispatch(
+    db: &mut Connection,
+    root: &Path,
+    id: String,
+    k: String,
+    scheduling: bool,
+) -> Result<bool> {
     let t = load(db, &id, &k)?.ok_or("missing")?;
     if matches!(t.state.as_str(), "approved" | "waiting_approval") {
         if now()? >= t.expires.ok_or("expiry")? {
