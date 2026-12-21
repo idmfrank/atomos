@@ -110,7 +110,9 @@ Keep the [simple prototype layout](../prototype/README.md) and implement private
 
 **Step 25f · One reviewed browser message.** Prepare a synthetic message in the Git conversation. A separate [owner review](owner-auth.md#one-browser-message) can send the exact message once and save an unverified provider reply. Keep both offline routes available and credentials out of the browser and workers.
 
-**Next · Qualify delivery.** Verify the isolated build and private status first. Only after fresh consent, compare the same saved reply and usage receipt after reconnect. Resolve any disagreement before considering recurring access or conversation context.
+**Step 25g · Browser conversation.** After the first confirmed browser exchange, authorize a [bounded session](offline-chat.md#live-chat-session) once. Allow explicit sends in that project with recent context, visible remaining turns and immediate revocation of queued work.
+
+**Next · Check the installed session.** Confirm the closed initial state, preserved history and disabled sends. With separate consent, use a synthetic two-turn question and follow-up, reconnect, compare receipt counts and stop. Verify that no further sends are accepted. Keep unattended access and broader disclosure separate.
 
 Apply the [storage lifecycle](storage-lifecycle.md) at every increment. Keep durable data separate from scratch work and require tested recovery before extending any cleanup to the runtime.
 

@@ -3,7 +3,7 @@
 import OpenAI from 'openai';
 import {request} from 'node:https';
 import {createHash} from 'node:crypto';
-import {preview,browserProposal} from './proposal.mjs';
+import {preview,browserProposal,sessionProposal} from './proposal.mjs';
 import {require} from './protocol.mjs';
 import {checkWire,sdkAnswer,observeSDK} from './sdk-answer.mjs';
 import {boundedBody,readResponse,verifyAnswer,verifyBody} from './qualification-http.mjs';
@@ -39,6 +39,10 @@ export function provider(profile, transport=post, {diagnostics=false}={}) {
 
 export function browserProvider(text,transport=post) {
   return adapter('plan',transport,false,browserProposal(text).proposal,true);
+}
+
+export function sessionProvider(text,pairs,transport=post) {
+  return adapter('plan',transport,false,sessionProposal(text,pairs).proposal,true);
 }
 
 function adapter(profile,transport,diagnostics,proposal,browser) {

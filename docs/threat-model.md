@@ -149,3 +149,9 @@ A model proposal cannot expand the task scope. Revalidate the exact destination,
 Treat a prepared message and the catalog as untrusted input. The browser can select one printable line for [separate owner review](owner-auth.md#one-browser-message). Only the trusted terminal can access the grant, consume approval and run the private catalog commands. Keep the binaries and SDK outside writable project directories. Keep the vault inaccessible to the web service and both simulation workers. A same-user process outside service restrictions remains trusted.
 
 Reject a changed selection at review or claim. Commit intent before dispatch. A lost receipt retains the reservation. A saved receipt with missing publication never triggers a second request. Corrections or removal invalidate the original selection and redact dependent answer text locally. They cannot withdraw a disclosure that has already been authorized. Treat model text as inert, unverified content.
+
+## Session disclosure
+
+During a [project session](owner-auth.md#project-chat-session), control of any authenticated owner tab for the configured project can consume remaining turns and disclose typed text with recent context. Confirm the browser and host are trusted before starting. Protect the foreground process and the catalog writer as trusted components. Keep credentials and the vault passphrase out of the web service. Do not use this on a shared host with untrusted writers.
+
+Tie each selection to the current grant and original revision. Reject expired, stopped, mismatched or exhausted access. Stop prevents future claims. Already claimed work can settle. Deleting local text cannot retract a prior disclosure. Retain uncertain usage and block ambiguous redelivery. Included capacity and credit settings require owner confirmation and can change while the session is open. End access before changing them.

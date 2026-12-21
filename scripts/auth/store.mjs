@@ -105,3 +105,7 @@ export function withStore(dir,pass,action,{existing=false}={}){ // synchronous a
     }finally{fs.rmdirSync(lock);syncDir(dir);}
   })();
 }
+
+export function saveChatLedger(dir,encrypted) {
+  atomic(dir,'qualification-session.json',encrypted);
+}

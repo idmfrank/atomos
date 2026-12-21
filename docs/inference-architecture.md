@@ -210,3 +210,9 @@ Use synthetic strict/extended fixtures covering completion/refusal/failure, malf
 The [owner operation](owner-auth.md#one-browser-message) requires the complete closed history through a confirmed SDK answer. It retains every earlier unknown reservation and counts the reported usage of that answer. It reserves the full request maximum again, without treating planning units as provider billing. It binds the new decision to the account chain, selected project, original revision, submission key, message text, exact body and limits.
 
 The official SDK sends a single text input with no previous response, tools or storage. The same bounded stream and Rust checks apply. The fixed arithmetic match flag has no meaning for a free-text reply. Require confirmed message identity, matching text and deltas, terminal completion and valid usage. Save a plain-text suggestion only after the private receipt. Never infer truth, authorize work or enable a second turn from this result.
+
+## Project session delivery
+
+The [owner process](owner-auth.md#project-chat-session) verifies the previous confirmed browser receipt and binds a new decision to the project, account, encrypted history, model, allowance and expiry. It keeps two complete live pairs in memory. Every explicit send builds a new request through the same pinned SDK and response checks. Simulation, the original one-use reply, other sessions, files and tools supply no context.
+
+The catalog claims one selected revision and advances a serial. The encrypted account ledger records an unknown intent before the single provider call. Only a confirmed answer with reported usage replaces that reservation with counts. Settle the ledger before committing the project reply. A crash across stores can leave evidence requiring reconciliation. Refuse to resume a sending or interrupted turn, inconsistent serials or unresolved delivery. No timer initiates a new request.

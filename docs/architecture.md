@@ -102,3 +102,7 @@ No local model is required. [Offline accounting and transport](inference-archite
 ## Local tool process
 
 The [file executor](local-tools.md) uses openat2, Landlock V3 and seccomp with quotas and recoverable writes. The opt-in worker pins the executable, uses pipes, clears inherited capabilities and binds child lifetime to its parent. Direct SDK verification provides no process isolation. Service administration and general shell planning are outside the core path.
+
+## Foreground chat sessions
+
+A [bounded project session](offline-chat.md#live-chat-session) separates login from provider authority. The HTTPS service saves explicit sends to the private catalog. The owner process watches catalog changes while unlocked, checks the selected post and uses the official SDK. It settles usage and saves the answer. The web service, simulation worker and task worker cannot unlock the account. No additional listener or always-on provider service is needed.

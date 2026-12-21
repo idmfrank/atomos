@@ -18,3 +18,9 @@ main:has(#chat) #logout { margin-top: 1.25rem }
 #chat #simulation { font-size: .84rem; margin: .4rem 0 .9rem }
 #chat #sdk-note { margin: .45rem 0 .85rem; font-size: .84rem; font-weight: 550 }
 #chat #sdk:not([hidden]) { background: #006b60; color: #fff; border-color: transparent }
+
+#chat #session-panel:not([hidden]) { margin: .65rem 0; padding: .85rem; border-radius: .8rem; background: #00726710; border: 1px solid #00726755 }
+#chat #session-note { margin: 0 0 .6rem; font-size: .88rem; line-height: 1.45 }
+#chat #ask { color: white; background: #006b60; border-color: transparent }
+#chat #ask:not(:disabled):hover { background: #00534a }
+#chat:has(#session-panel:not([hidden])) #send { background: transparent; color: inherit; border: 1px solid #8fa3b280 }

@@ -1,6 +1,6 @@
 # Project chat and offline tests
 
-Test one continuous conversation over authenticated HTTPS using disposable Git history and the [project replay adapter](project-provider.md). The default routes have no provider credentials, external inference, project worker dispatch or task execution. The [optional review](#one-reviewed-message) adds local preparation only to the web service. Use synthetic messages only. Keep the owner-only entry and any working installation unchanged.
+Test one continuous conversation over authenticated HTTPS using disposable Git history and the [project replay adapter](project-provider.md). The default routes have no provider credentials, external inference, project worker dispatch or task execution. The [optional review](#one-reviewed-message) adds local preparation only to the web service. An optional [live session](#live-chat-session) can share messages after owner approval. Use synthetic messages only. Keep the owner-only entry and any working installation unchanged.
 
 ## Try the conversation
 
@@ -56,8 +56,19 @@ The page reads saved activity up to five more times while a test is queued or ru
 Build the catalog with `browser-plan` and use the chat entry with the same protected login, one disposable Git project and offline queue. The owner uses a separate trusted release outside the service. Keep the installed web process, queue and simulation peer isolated from the vault and provider network.
 
 1. Sign in, confirm the test project and enter a short synthetic message such as “Name one color in a single word.” Use one line of 1 to 512 printable ASCII characters without surrounding spaces.
-2. Choose **Prepare for ChatGPT**. This saves the message locally. There is one slot per test catalog. Check **Latest** if delivery is uncertain. The other two buttons always simulate.
+2. Choose **Prepare for ChatGPT**. This saves the message locally. There is one slot per test catalog. Check **Latest** if delivery is uncertain. The local and SDK test buttons always simulate.
 3. Follow the separate [owner procedure](owner-auth.md#one-browser-message). Closing the page does not cancel an approved terminal operation. Keep that terminal open. No previous messages, repository data or tools are included automatically.
 4. Choose **Latest** to read the saved response. A live label identifies its source. Treat the text as an unverified suggestion. A claimed or interrupted turn requires checking private status. Never resubmit it.
 
 Keep the feature enabled for reading a catalog with live answer events. Before rollout, stop writers and preserve a matching backup of the disposable catalog and its witness. For rollback, isolate the new catalog, retain all account journals and reconcile any newer activity before using the previous build. Never restore an earlier account store to repeat the decision.
+
+## Live chat session
+
+Use the `chat-session` catalog build with the matching HTTPS entry and the original project. Require a confirmed [first reply](#one-reviewed-message) and check the [private status](owner-auth.md#project-chat-session) before enabling access.
+
+1. In a private terminal, approve one session and leave the process running. In the signed-in project, choose **Latest**. Check the remaining sends and expiry.
+2. Enter a synthetic message such as “Remember the color violet.” Click **Send to ChatGPT**. After the saved reply, ask “Which color did I name?” using the same button. Each request includes your new message and up to two earlier complete live exchanges in this session. The local timeline persists across sessions. The context sent to the model starts empty each time.
+3. Reopen the page or use **Latest** to read saved replies. Signing out or closing the page leaves the owner process running. Only one live turn can be pending. Answers are unverified text and cannot perform actions.
+4. Choose **Stop live chat** or press Ctrl+C in the owner terminal. A queued message stays local if stopped before claim. A claimed request can still finish. A usage pause requires checking capacity and a fresh session. Never repeat an uncertain send.
+
+The project grant applies to all authenticated owner tabs for that project. End it before leaving the device. If the process exits abruptly, a stale ready or queued indicator cannot send anything by itself. Stop that session in the browser. Preserve both stores and check private status if delivery is uncertain.

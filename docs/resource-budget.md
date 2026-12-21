@@ -369,3 +369,16 @@ node --test scripts/auth/openai-provider.test.mjs
 ```
 
 Exercise the browser action with synthetic HTTPS, reject browser claims and settlements and verify restart, redaction and simulation holds. Check the private journal separately with an encrypted fixture and fake transport. Verify changed text, lost receipts, exact input, ordinary non-arithmetic output and duplicate denial. Bound the single prepared message to 512 printable ASCII bytes. Retain the SDK stream limit, 4 KiB answer text limit and one 30-second request. No resident provider process or additional background polling is required.
+
+## Chat session checks
+
+Use the offline chat test setup, disposable account fixtures and the matching catalog binary.
+
+```sh
+cargo build --locked --offline -p atomos-tasks --features chat-session --bin atomos-projects
+python3 -I scripts/test-chat-session.py -v
+node scripts/test-chat-ui.mjs
+node --test scripts/auth/chat-grant.test.mjs
+```
+
+Exercise one approval, bounded context, duplicate denial, expiry, stop, restart, redaction, usage pause and ambiguous transport. Keep the SDK transport synthetic. Check explicit reconnect reads without generation. Limit grants to four hours and 32 turns, with one outstanding send, 2,048 UTF-8 bytes per owner message, 4,096 bytes per answer and two context pairs. The foreground utility watches catalog changes with a 30-second fallback. The browser bounds progress reads and offers manual refresh.

@@ -5,11 +5,17 @@ conversation = (() => {
     const older = field("older"), latest = field("latest"), example = field("example");
     const sdk = field("sdk"), sdkNote = field("sdk-note");
     const prepare = field("prepare"), planNote = field("plan-note");
+    const ask = field("ask"), stop = field("stop-session"), panel = field("session-panel");
+    const sessionNote = field("session-note");
+    let grant;
     const offline = field("simulation").textContent;
     let generation = 0, pending = false, before, timer, refresh;
 
     function clear() {
         generation++;
+        grant = undefined;
+        panel.hidden = ask.disabled = stop.hidden = stop.disabled = true;
+        sessionNote.textContent = "";
         clearTimeout(refresh);
         clearTimeout(timer);
         pending = false;
@@ -52,6 +58,34 @@ conversation = (() => {
         list.append(row);
     }
 
+    function session(page, earlier) {
+        const chat = page.chat_session;
+        grant = chat?.grant;
+        panel.hidden = !chat;
+        ask.disabled = !grant || earlier || chat.phase !== "ready";
+        stop.hidden = stop.disabled = !grant || chat.stopped ||
+            !["ready", "queued", "sending"].includes(chat.phase);
+        if (!chat) return false;
+        prepare.hidden = planNote.hidden = true;
+        const waiting = ["queued", "sending"].includes(chat.phase);
+        const labels = {
+            closed: "Live chat is off. Start a session in the owner terminal, then choose Latest.",
+            expired: "Session expired. Unsent messages stay local. Start a new session to continue.",
+            ready: "Live chat · " + chat.remaining + " sends left · ends " +
+                new Date(chat.expires * 1000).toLocaleTimeString() + ".",
+            queued: "Message saved. Waiting for the owner session. Stop live chat to cancel before dispatch.",
+            sending: chat.stopped ? "Stopping after this reply." : "Waiting for ChatGPT. You can close this page.",
+            paused: "Usage paused. Check included capacity before starting another session. No automatic retry.",
+            interrupted: "Delivery uncertain. Check the private receipt. Do not resend."
+        };
+        sessionNote.textContent = labels[chat.phase] ?? "Live chat unavailable.";
+        if (chat.phase === "ready") {
+            sessionNote.textContent += " Send to ChatGPT shares this message and up to two previous live exchanges from this session. Stop live chat to end access.";
+        }
+        if (waiting) sessionNote.textContent += " Latest checks progress without sending again.";
+        return waiting;
+    }
+
     async function request(action, token) {
         const reply = await fetch("/chat", {method:"POST", cache:"no-store", redirect:"error",
             credentials:"same-origin", headers:{"Content-Type":"application/json",
@@ -67,11 +101,13 @@ conversation = (() => {
         return result;
     }
 
-    async function show(action, reads = 5) {
+    async function show(action, reads = 5, liveReads = 35) {
         if (!csrf || pending || busy) return;
         clearTimeout(refresh);
         const epoch = generation, token = csrf;
-        const sending = action.kind === "send" || action.kind === "prepare";
+        const sending = ["send", "prepare", "ask"].includes(action.kind);
+        const stopping = action.kind === "stop_session";
+        ask.disabled = stop.disabled = true;
         pending = true;
         prepare.disabled = sdk.disabled = true;
         draft.disabled = example.disabled = older.disabled = latest.disabled = field("send").disabled = true;
@@ -79,17 +115,18 @@ conversation = (() => {
         let ready = false;
         try {
             let message = "";
-            if (sending) {
+            if (sending || stopping) {
                 const receipt = await request(action, token);
                 if (epoch !== generation) return;
-                draft.value = "";
-                message = action.kind === "prepare" ? "Saved locally. Check the ChatGPT status below." :
+                if (sending) draft.value = "";
+                message = stopping ? "Stop requested. A request already sent may finish." :
+                    action.kind === "ask" ? "Live message saved." : action.kind === "prepare" ? "Saved locally. Check the ChatGPT status below." :
                     receipt.state === "completed" || receipt.state === "queued" ? "Saved locally." :
                     receipt.state === "duplicate" ? "Already saved. No repeat simulation." :
                     receipt.state === "interrupted" ? "Message saved. SDK reply interrupted. No retry." :
                     "Message saved. Simulation unavailable. Check the project limits.";
             }
-            const page = await request(sending ? {kind:"page"} : action, token);
+            const page = await request(sending || stopping ? {kind:"page"} : action, token);
             if (epoch !== generation) return;
             list.replaceChildren();
             field("project").textContent = page.name;
@@ -122,6 +159,13 @@ conversation = (() => {
                     if (epoch === generation && !draft.value) show({kind:"page"}, reads - 1);
                 }, 1200);
             }
+            if (session(page, !!action.before) && !action.before) {
+                clearTimeout(refresh);
+                const remaining = liveReads;
+                if (remaining > 0) refresh = setTimeout(() => {
+                    if (epoch === generation) show({kind:"page"}, 0, remaining - 1);
+                }, 1500);
+            }
             before = page.events[0]?.cursor;
             older.hidden = !page.more;
             list.scrollTop = list.scrollHeight;
@@ -138,7 +182,8 @@ conversation = (() => {
             if (sending) draft.value = "";
             list.replaceChildren();
             older.hidden = true;
-            notice.textContent = sending ? "Delivery uncertain. Check Latest before sending again."
+            notice.textContent = stopping ? "Stop uncertain. End access in the owner terminal and check Latest." :
+                sending ? "Delivery uncertain. Check Latest before sending again."
                 : "Conversation unavailable. Check Latest to reconnect.";
         } finally {
             if (epoch === generation) {
@@ -156,15 +201,23 @@ conversation = (() => {
         example.disabled = true;
         draft.focus();
     };
-    field("compose").onsubmit = event => {
-        event.preventDefault();
+    function submitMessage(submitter) {
         if (draft.disabled) return;
         if (!draft.value.trim() || new TextEncoder().encode(draft.value).length > 2048) {
             notice.textContent = "Enter a message of up to 2,048 UTF-8 bytes.";
             return;
         }
         const action = {kind:"send", key:crypto.randomUUID().replaceAll("-", ""), text:draft.value};
-        if (event.submitter === prepare) {
+        if (submitter === ask) {
+            if (!grant || panel.hidden || ask.disabled) return;
+            if (new TextEncoder().encode(JSON.stringify({...action, grant})).length > 4096) {
+                notice.textContent = "This message has too many special characters. Shorten it before sending.";
+                return;
+            }
+            action.kind = "ask";
+            action.grant = grant;
+        }
+        if (submitter === prepare) {
             if (prepare.hidden || prepare.disabled) return;
             if (!/^[ -~]{1,512}$/.test(draft.value) || draft.value.trim() !== draft.value) {
                 notice.textContent = "Use 1–512 printable ASCII characters on one line without spaces at either end.";
@@ -172,11 +225,19 @@ conversation = (() => {
             }
             action.kind = "prepare";
         }
-        if (event.submitter === sdk) {
+        if (submitter === sdk) {
             if (sdk.hidden || sdk.disabled) return;
             action.sdk = true;
         }
         show(action);
+    }
+    field("compose").onsubmit = event => {
+        event.preventDefault();
+        submitMessage(event.submitter);
+    };
+    ask.onclick = () => submitMessage(ask);
+    stop.onclick = () => {
+        if (grant && !stop.hidden && !stop.disabled) show({kind:"stop_session", grant});
     };
     older.onclick = () => show({kind:"page", before});
     latest.onclick = () => show({kind:"page"});

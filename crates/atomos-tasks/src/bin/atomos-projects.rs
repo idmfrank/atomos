@@ -22,6 +22,9 @@ mod browser;
 #[cfg(feature = "project-changes")]
 #[path = "atomos-projects/changes.rs"]
 mod changes;
+#[cfg(feature = "chat-session")]
+#[path = "atomos-projects/dialog.rs"]
+mod dialog;
 #[cfg(feature = "project-execution")]
 #[path = "atomos-projects/execution.rs"]
 mod execution;
@@ -385,6 +388,18 @@ fn create(db: &mut Connection, root: &Path, request: &Request) -> Result<Value> 
 }
 
 fn run() -> Result<(Value, usize)> {
+    #[cfg(feature = "chat-session")]
+    if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--chat-session") {
+        let id = env::args().nth(2).ok_or("project")?;
+        let action = serde_json::from_slice(&input::read_frame(history::FRAME)?)?;
+        let (_lock, root, mut db, enabled) = acquire(false, false, true)?;
+        check(enabled)?;
+        open(&db, &id)?;
+        return Ok((
+            dialog::owner(&mut db, &root, &id, action)?,
+            history::PAGE_BYTES,
+        ));
+    }
     #[cfg(feature = "browser-plan")]
     if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--browser-turn") {
         let id = env::args().nth(2).ok_or("project")?;

@@ -154,27 +154,7 @@ pub(super) fn owner(db: &mut Connection, root: &Path, id: &str, action: Owner) -
             let tx = db.transaction()?;
             check(tx.execute("UPDATE browser_turn SET phase='interrupted' WHERE project=? AND phase='claimed' AND approval=?",params![id,approval])?==1)?;
             if !answer.is_null() {
-                let (_, usage, _, _) =
-                    atomos_core::responses::answer::verify(&serde_json::to_vec(&answer)?)
-                        .map_err(|_| "invalid answer")?;
-                check(usage.input <= 922000 && usage.output <= 128000)?;
-                let body = answer["text"].as_str().ok_or("text")?;
-                check(body.len()<=8192 && tx.query_row(
-                    "SELECT count(*)<2048 AND coalesce(sum(length(CAST(body AS BLOB))),0)+?<=2097152 FROM message_event",
-                    [body.len() as i64],|r|r.get(0))?)?;
-                let next = head(&tx, id)?.checked_add(1).ok_or("limit")?;
-                tx.execute("INSERT INTO history VALUES(?,?,'browser_answer',CAST(strftime('%s','now') AS INTEGER))",params![id,next])?;
-                tx.execute(
-                    "INSERT INTO message_event VALUES(?,?,?, ?,1,?,?)",
-                    params![
-                        id,
-                        next,
-                        format!("answer/{approval}"),
-                        next,
-                        body,
-                        digest(body.as_bytes())
-                    ],
-                )?;
+                let next = append_answer(&tx, id, &approval, &answer)?;
                 tx.execute(
                     "UPDATE browser_turn SET phase='answered',reply=? WHERE project=?",
                     params![next, id],
@@ -184,4 +164,37 @@ pub(super) fn owner(db: &mut Connection, root: &Path, id: &str, action: Owner) -
             Ok(json!({"state":state(db,id)?}))
         }
     }
+}
+
+pub(super) fn append_answer(
+    tx: &rusqlite::Transaction<'_>,
+    id: &str,
+    approval: &str,
+    answer: &Value,
+) -> Result<i64> {
+    let (_, usage, _, _) = atomos_core::responses::answer::verify(&serde_json::to_vec(answer)?)
+        .map_err(|_| "invalid answer")?;
+    check(usage.input <= 922000 && usage.output <= 128000)?;
+    let body = answer["text"].as_str().ok_or("text")?;
+    check(body.len()<=8192 && tx.query_row(
+                    "SELECT count(*)<2048 AND coalesce(sum(length(CAST(body AS BLOB))),0)+?<=2097152 FROM message_event",
+                    [body.len() as i64],|r|r.get(0))?)?;
+    let next = head(tx, id)?.checked_add(1).ok_or("limit")?;
+    tx.execute(
+        "INSERT INTO history VALUES(?,?,'browser_answer',CAST(strftime('%s','now') AS INTEGER))",
+        params![id, next],
+    )?;
+    tx.execute(
+        "INSERT INTO message_event VALUES(?,?,?, ?,1,?,?)",
+        params![
+            id,
+            next,
+            format!("answer/{approval}"),
+            next,
+            body,
+            digest(body.as_bytes())
+        ],
+    )?;
+
+    Ok(next)
 }

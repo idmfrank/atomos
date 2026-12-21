@@ -15,7 +15,7 @@ const elements = Object.fromEntries([...file("owner.html").concat(file("chat.htm
 const form = element(), window = element(), e = elements;
 const document = {getElementById:id=>e[id],createElement:element,querySelector:()=>form,querySelectorAll:()=>[]};
 const calls = [];
-let refresh;
+let refresh,follow;
 let fail = false, expire = false, release;
 const token = "a".repeat(64);
 const page = {live:false, name:"Sample", more:true, events:[
@@ -31,6 +31,11 @@ async function fetch(path, options) {
     const action = JSON.parse(options.body);
     calls.push(action);
     if (expire) return new Response(null,{status:403});
+    if (action.kind === "ask" || action.kind === "stop_session") {
+        assert.equal(action.grant,page.chat_session.grant);
+        page.chat_session.phase = action.kind === "ask" ? "queued" : "closed";
+        return Response.json({state:"saved",live:false});
+    }
     if (action.kind === "prepare") {
         page.browser_state = "prepared";
         return Response.json({state:"prepared",live:false});
@@ -43,7 +48,7 @@ async function fetch(path, options) {
     return Response.json(page);
 }
 runInNewContext(file("owner.js")+"\n"+file("chat.js"), {document,window,fetch,crypto:webcrypto,
-    TextEncoder, setTimeout:(fn,ms)=>{ if(ms===1200) refresh=fn; return fn; },
+    TextEncoder, setTimeout:(fn,ms)=>{ if(ms===1200) refresh=fn; if(ms===1500) follow=fn; return fn; },
     clearTimeout:fn=>{ if(refresh===fn) refresh=undefined; }});
 const tick = () => new Promise(resolve=>setImmediate(resolve));
 const submit = () => e.compose.onsubmit({preventDefault() {}});
@@ -110,6 +115,36 @@ await e.latest.onclick();
 assert.equal(e.timeline.children.at(-1).children[0].textContent,"ChatGPT · live · unverified");
 assert.equal(e.timeline.children.at(-1).children[1].textContent,"<b>Azure</b>");
 assert(e.prepare.disabled);
+assert(e["session-panel"].hidden);
+page.chat_session={phase:"ready",remaining:8,expires:2000000000,grant:"d".repeat(64)};
+await e.latest.onclick();
+assert(!e.ask.disabled && !e["stop-session"].hidden);
+assert.match(e["session-note"].textContent,/two previous live/);
+e.draft.value="A sample question";
+e.ask.onclick();
+e.ask.onclick();
+await tick();
+assert.equal(calls.filter(a=>a.kind==="ask").length,1);
+assert(e.ask.disabled);
+assert.match(e["session-note"].textContent,/Waiting/);
+page.chat_session.phase="ready";
+follow();
+await tick();
+assert.equal(calls.at(-1).kind,"page");
+assert(!e.ask.disabled);
+e.draft.value="Keep this draft";
+e["stop-session"].onclick();
+await tick();
+assert.equal(calls.at(-2).kind,"stop_session");
+assert(e.ask.disabled && e["stop-session"].hidden);
+assert.equal(e.draft.value,"Keep this draft");
+for (const phase of ["paused","interrupted","expired"]) {
+    page.chat_session.phase=phase;
+    await e.latest.onclick();
+    assert(e.ask.disabled);
+}
+delete page.chat_session;
+e.draft.value="";
 page.sdk_state="queued";
 await e.latest.onclick();
 assert.match(e["sdk-note"].textContent,/queued/);
