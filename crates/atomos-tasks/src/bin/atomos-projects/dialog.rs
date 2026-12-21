@@ -1,6 +1,6 @@
 //! Project-local handoff only. No vault, network or provider input on the web path.
 use super::{browser, check, history, space, Result};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -8,7 +8,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const SCHEMA:&str="
+pub(super) const SCHEMA:&str="
 CREATE TABLE chat_grant(
  project TEXT PRIMARY KEY REFERENCES project(id), grant_id TEXT NOT NULL UNIQUE,
  expires INTEGER NOT NULL, remaining INTEGER NOT NULL, phase TEXT NOT NULL,
@@ -55,7 +55,10 @@ pub(super) fn describe(db: &Connection, id: &str) -> Result<Value> {
     let mut v=db.query_row("SELECT grant_id,expires,remaining,phase,serial,stopped FROM chat_grant WHERE project=?",[id],|r|Ok(json!({
   "grant":r.get::<_,String>(0)?,"expires":r.get::<_,i64>(1)?,"remaining":r.get::<_,i64>(2)?,
   "phase":r.get::<_,String>(3)?,"serial":r.get::<_,i64>(4)?,"stopped":r.get::<_,bool>(5)?
- })))?;
+ }))).optional()?.unwrap_or_else(||json!({"phase":"closed","serial":0}));
+    if v["phase"] == "closed" {
+        return Ok(v);
+    }
     if v["expires"].as_i64().ok_or("expiry")? <= now()?
         && matches!(v["phase"].as_str(), Some("ready" | "queued"))
     {
@@ -145,10 +148,20 @@ pub(super) enum Owner {
 }
 
 pub(super) fn owner(db: &mut Connection, root: &Path, id: &str, action: Owner) -> Result<Value> {
+    scoped_owner(db, root, id, id, action)
+}
+
+pub(super) fn scoped_owner(
+    db: &mut Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    action: Owner,
+) -> Result<Value> {
     check(db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 2)?;
     let prior: String = db.query_row(
         "SELECT approval FROM browser_turn WHERE project=? AND phase='answered'",
-        [id],
+        [anchor],
         |r| r.get(0),
     )?;
     let mut v = describe(db, id)?;

@@ -1,0 +1,244 @@
+//! Explicit browser scope. Only the qualified project and its newly
+//! provisioned children are visible. The owner RPC is never a web operation.
+use super::{
+    acquire, check, create, dialog, history, input, key, open, replay, Request, Result, LIMIT,
+};
+use rusqlite::{params, Connection};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{env, path::Path};
+
+fn exists(db: &Connection, table: &str) -> Result<bool> {
+    Ok(db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?)",
+        [table],
+        |r| r.get(0),
+    )?)
+}
+
+pub(super) fn enroll(db: &Connection, anchor: &str, id: &str) -> Result<()> {
+    db.execute_batch("CREATE TABLE IF NOT EXISTS workspace_member(
+        project TEXT PRIMARY KEY REFERENCES project(id),anchor TEXT NOT NULL REFERENCES project(id)) STRICT;")?;
+    db.execute(
+        "INSERT INTO workspace_member VALUES(?,?)",
+        params![id, anchor],
+    )?;
+    // Reject ambiguous labels even for simultaneous creates or a lost reply
+    // followed by a fresh creation key. Do not test unrelated project names.
+    check(db.query_row(
+        "SELECT NOT EXISTS(
+      SELECT 1 FROM project other JOIN project new ON new.id=?1
+      WHERE other.id<>new.id AND other.name=new.name COLLATE NOCASE AND
+       (other.id=?2 OR other.id IN (SELECT project FROM workspace_member WHERE anchor=?2)))",
+        params![id, anchor],
+        |r| r.get(0),
+    )?)?;
+    history::rotate(db)
+}
+
+pub(super) fn member(db: &Connection, anchor: &str, id: &str) -> Result<()> {
+    key(id)?;
+    check(
+        id == anchor
+            || db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM workspace_member WHERE anchor=? AND project=?)",
+                params![anchor, id],
+                |r| r.get(0),
+            )?,
+    )
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum Web {
+    Projects {},
+    Create {
+        key: String,
+        name: String,
+    },
+    Conversation {
+        project: String,
+        action: replay::Chat,
+    },
+}
+
+fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Value> {
+    match action {
+        Web::Projects {} => {
+            let mut ids = vec![anchor.to_owned()];
+            if exists(db, "workspace_member")? {
+                let mut q = db.prepare(
+                    "SELECT p.id FROM project p JOIN workspace_member w ON w.project=p.id
+                  WHERE w.anchor=? AND p.binding IS NOT NULL ORDER BY p.rowid LIMIT 32",
+                )?;
+                ids.extend(
+                    q.query_map([anchor], |r| r.get::<_, String>(0))?
+                        .collect::<rusqlite::Result<Vec<_>>>()?,
+                );
+            }
+            let mut projects = vec![];
+            for id in ids {
+                // A broken checkout cannot silently become another project.
+                let name: String =
+                    db.query_row("SELECT name FROM project WHERE id=?", [&id], |r| r.get(0))?;
+                let phase = dialog::describe(db, &id)?["phase"].clone();
+                projects.push(json!({"id":id,"name":name,"phase":phase}));
+            }
+            Ok(json!({"live":false,"projects":projects}))
+        }
+        Web::Create { key, name } => {
+            let created = create(db, root, &Request::Create { key, name }, Some(anchor))?;
+            Ok(json!({"live":false,"id":created["id"]}))
+        }
+        Web::Conversation { project, action } => {
+            member(db, anchor, &project)?;
+            let verified = open(db, &project)?;
+            match action {
+                replay::Chat::Page { before } => {
+                    let mut page = history::apply(
+                        db,
+                        root,
+                        &project,
+                        history::Action::Page {
+                            before,
+                            after: None,
+                            query: None,
+                        },
+                    )?;
+                    page["name"] = verified["name"].clone();
+                    page["project"] = json!(project);
+                    page["live"] = json!(false);
+                    page["chat_session"] = dialog::describe(db, &project)?;
+                    Ok(page)
+                }
+                replay::Chat::Ask { grant, key, text } => {
+                    dialog::enqueue(db, root, &project, grant, key, text)
+                }
+                replay::Chat::StopSession { grant } => dialog::stop(db, &project, &grant),
+                _ => Err("unsupported workspace action".into()),
+            }
+        }
+    }
+}
+
+// Context is derived from completed live turns. Never use ordinary posts,
+// simulated answers, failed turns or edited text as provider history.
+fn context(db: &Connection, id: &str) -> Result<Value> {
+    if !exists(db, "chat_exchange")? {
+        return Ok(json!([]));
+    }
+    let mut query=db.prepare("SELECT u.body,a.body FROM chat_exchange e
+      JOIN message_event u ON u.project=e.project AND u.position=e.source
+      JOIN message_event a ON a.project=e.project AND a.position=e.reply
+      WHERE e.project=? AND u.revision=1 AND a.revision=1 AND u.body IS NOT NULL AND a.body IS NOT NULL
+      ORDER BY e.source DESC LIMIT 2")?;
+    let mut pairs = query
+        .query_map([id], |r| {
+            Ok([r.get::<_, String>(0)?, r.get::<_, String>(1)?])
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    pairs.reverse();
+    Ok(json!(pairs))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Envelope {
+    action: dialog::Owner,
+    context_digest: Option<String>,
+}
+
+fn owner(
+    db: &mut Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    mut request: Envelope,
+) -> Result<Value> {
+    use dialog::Owner;
+    member(db, anchor, id)?;
+    open(db, id)?;
+    // One encrypted ledger stays bound to the original account and project.
+    // Translate its global sequence to the selected project's local sequence
+    // under the catalog lock. No per-project reset of the allowance.
+    let offset: i64 = if exists(db, "chat_grant")? {
+        db.query_row(
+            "SELECT coalesce(sum(serial),0) FROM chat_grant WHERE project<>?",
+            [id],
+            |r| r.get(0),
+        )?
+    } else {
+        0
+    };
+    let inspect = matches!(request.action, Owner::Inspect);
+    let pairs = context(db, id)?;
+    let stamp = super::digest(&serde_json::to_vec(&pairs)?);
+    if matches!(
+        request.action,
+        Owner::Open { .. } | Owner::Claim { .. } | Owner::Finish { .. }
+    ) {
+        check(request.context_digest.as_ref() == Some(&stamp))?;
+    }
+    if let Owner::Open { .. } = request.action {
+        if exists(db, "chat_grant")? {
+            check(db.query_row("SELECT NOT EXISTS(SELECT 1 FROM chat_grant WHERE project<>? AND
+              (phase IN ('sending','interrupted') OR (phase IN ('ready','queued') AND expires>CAST(strftime('%s','now') AS INTEGER))))",[id],|r|r.get(0))?)?;
+        }
+        // Conservatively withdraw later answers and revoke a current grant
+        // when a previous exchange that could have informed it is removed.
+        let install = !exists(db, "chat_grant")?;
+        let tx = db.transaction()?;
+        if install {
+            tx.execute_batch(dialog::SCHEMA)?;
+        }
+        tx.execute_batch("CREATE TRIGGER IF NOT EXISTS revoke_workspace_context AFTER UPDATE OF body ON message_event
+          WHEN old.body IS NOT NULL AND new.body IS NULL AND EXISTS(
+            SELECT 1 FROM chat_exchange WHERE project=old.project AND (source=old.position OR reply=old.position))
+          BEGIN
+            UPDATE chat_grant SET stopped=1,phase=CASE WHEN phase='sending' THEN phase ELSE 'closed' END WHERE project=old.project;
+            UPDATE message_event SET body=NULL,content_digest=NULL WHERE project=old.project AND body IS NOT NULL
+              AND position IN (SELECT reply FROM chat_exchange WHERE project=old.project AND reply>old.position);
+          END;")?;
+        history::commit(tx)?;
+    }
+    match &mut request.action {
+        Owner::Open { serial, .. } | Owner::Claim { serial, .. } | Owner::Finish { serial, .. } => {
+            *serial = serial.checked_sub(offset).ok_or("counter")?;
+            check(*serial >= 0)?;
+        }
+        _ => {}
+    }
+    let mut result = dialog::scoped_owner(db, root, anchor, id, request.action)?;
+    if let Some(local) = result["serial"].as_i64() {
+        result["serial"] = json!(local.checked_add(offset).ok_or("counter")?);
+    }
+    if inspect {
+        result["pairs"] = pairs;
+        result["context_digest"] = json!(stamp);
+        result["project"] = json!(id);
+    }
+    Ok(result)
+}
+
+pub(super) fn run() -> Result<Value> {
+    let args: Vec<_> = env::args().skip(1).collect();
+    let [mode, anchor, rest @ ..] = args.as_slice() else {
+        return Err("arguments".into());
+    };
+    let bytes = input::read_frame(if mode == "--workspace" {
+        LIMIT
+    } else {
+        history::FRAME
+    })?;
+    let (_lock, root, mut db, enabled) = acquire(false, false, true)?;
+    check(enabled)?;
+    open(&db, anchor)?;
+    check(super::browser::state(&db, anchor)? == "answered")?;
+    match (mode.as_str(), rest) {
+        ("--workspace", []) => web(&mut db, &root, anchor, serde_json::from_slice(&bytes)?),
+        ("--workspace-session", [id]) => {
+            owner(&mut db, &root, anchor, id, serde_json::from_slice(&bytes)?)
+        }
+        _ => Err("arguments".into()),
+    }
+}

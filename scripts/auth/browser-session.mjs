@@ -12,7 +12,7 @@ const reject = 'unavailable';
 const valid = (value,size)=>value.length===size && /^[a-f0-9]+$/.test(value);
 
 async function sessionWorker() {
-  const {dir,catalog,project,limit,bytes}=workerData;
+  const {dir,catalog,project,limit,bytes,anchor}=workerData;
   const pass=Buffer.from(bytes);
   let cancel,decide,stopped=false;
   parentPort.on('message',action=>{
@@ -31,7 +31,7 @@ async function sessionWorker() {
       parentPort.postMessage(['review',r.grant,r.new_calls,r.prior_calls,r.prior_retained_units,
         r.aggregate_planning_units,r.approve_before].join(' '));
     });
-    await runSession({dir,catalog,project,limit,pass,confirm,
+    await runSession({dir,catalog,project,anchor,limit,pass,confirm,
       onStop:fn=>{cancel=fn;if(stopped) fn();},
       report:message=>{if(message.startsWith('Session active.')) parentPort.postMessage('active');}});
   } finally {
@@ -40,14 +40,16 @@ async function sessionWorker() {
   }
 }
 
-export function controller({dir,catalog,project},launch=options=>new Worker(new URL(import.meta.url),options)) {
+export function controller({dir,catalog,project,workspace=false},launch=options=>new Worker(new URL(import.meta.url),options)) {
   let current;
   const attempts=[];
   function handle(frame) {
     // Project and login binding are prepended by the trusted HTTPS service.
-    if(frame.length<129 || frame.length>1196 || frame.toString('latin1',0,32)!==project) return reject;
-    const key=frame.toString('latin1',32,128);
-    if(!valid(key,96)) return reject;
+    if(frame.length<129 || frame.length>1196 || !valid(frame.subarray(0,32),32)) return reject;
+    const selected=frame.toString('latin1',0,32);
+    if(!workspace && selected!==project) return reject;
+    const key=frame.toString('latin1',0,128);
+    if(!valid(key,128)) return reject;
     const input=frame.subarray(128);
     if(input.subarray(0,6).equals(Buffer.from('unlock'))) {
       const i=input.indexOf(10);
@@ -63,7 +65,7 @@ export function controller({dir,catalog,project},launch=options=>new Worker(new 
       const bytes=new Uint8Array(pass).buffer;
       let worker;
       try {
-        worker=launch({workerData:{dir,catalog,project,limit:Number(limit),bytes},transferList:[bytes]});
+        worker=launch({workerData:{dir,catalog,project:selected,...(workspace?{anchor:project}:{}),limit:Number(limit),bytes},transferList:[bytes]});
       } finally {if(bytes.byteLength) new Uint8Array(bytes).fill(0);}
       const job={key,worker,state:'checking'};
       current=job;
@@ -101,17 +103,18 @@ export function controller({dir,catalog,project},launch=options=>new Worker(new 
 
 function listen() {
   const [dir,catalog,project,...rest]=process.argv.slice(2);
-  require(!rest.length && dir?.startsWith('/') && catalog?.startsWith('/') && hex.test(project??'') &&
+  const workspace=rest.length===1 && rest[0]==='--workspace';
+  require((!rest.length || workspace) && dir?.startsWith('/') && catalog?.startsWith('/') && hex.test(project??'') &&
     process.getuid()!==0 && process.env.LISTEN_PID===String(process.pid) &&
     process.env.LISTEN_FDS==='1' && fs.fstatSync(3).isSocket(),'private_listener_required');
   // Refuse an inherited TCP descriptor, even if misconfigured by a supervisor.
   const inode=String(fs.fstatSync(3).ino);
   require(fs.readFileSync('/proc/net/unix','utf8').split('\n').some(line=>{
     const fields=line.trim().split(/\s+/);
-    return fields[4]==='0001' && fields[6]===inode && fields[7]?.endsWith('/session.sock');
+    return fields[4]==='0001' && fields[6]===inode && fields[7]?.endsWith(workspace?'/workspace.sock':'/session.sock');
   }),'private_listener_required');
   preflight(true);
-  const broker=controller({dir,catalog,project});
+  const broker=controller({dir,catalog,project,workspace});
   let last=performance.now();
   const server=net.createServer({allowHalfOpen:true},socket=>{
     const frame=Buffer.alloc(1196);

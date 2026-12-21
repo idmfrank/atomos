@@ -125,3 +125,11 @@ The catalog SHALL bind a private draft to an owner message revision and require 
 #### Scenario: Local files match
 - **WHEN** a fresh read verifies all authorized local artifacts
 - **THEN** the result identifies the change and base commit without asserting task completion or remote publication
+
+### Requirement: Select a private Git project
+
+The owner SHALL be able to create a local Git project and switch between saved conversations through one composer.
+
+#### Scenario: Select a different project
+- **WHEN** the owner selects a workspace member after reconnecting
+- **THEN** only its verified history and controls appear and no message is submitted

@@ -106,3 +106,7 @@ The [file executor](local-tools.md) uses openat2, Landlock V3 and seccomp with q
 ## Bounded chat sessions
 
 A [bounded project session](offline-chat.md#live-chat-session) separates login from provider authority. The HTTPS service saves explicit sends to the private catalog. The owner process watches catalog changes while unlocked, checks the selected post and uses the official SDK. It settles usage and saves the answer. The web service, simulation worker and task worker cannot unlock the account. The terminal option needs no additional listener. The optional [browser controls](owner-auth.md#browser-session-service) use one supervisor-managed Unix socket. A short request returns immediately while an isolated worker checks encrypted history. Only explicit approval starts the existing owner loop. The listener exits after an idle period.
+
+## Project workspace
+
+The [workspace entry](project-workspace.md) uses separate web and owner commands. The catalog serializes membership, Git verification, local conversation writes and grant transitions. Browser selection is per tab. The same private service holds at most one active grant and retains one shared journal.

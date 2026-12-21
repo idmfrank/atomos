@@ -1,0 +1,220 @@
+"use strict";
+// A selection is local to this tab. Reconnect is always a read.
+conversation = (() => {
+    const projects = field("projects"), list = field("timeline"), draft = field("draft");
+    const notice = field("notice"), create = field("create"), name = field("name");
+    const stop = field("stop-session"), ask = field("ask"), compose = field("compose");
+    const earlier = field("older"), latest = field("latest"), note = field("session-note");
+    const controls = sessionControls(() => selected);
+    const key = () => crypto.randomUUID().replaceAll("-", "");
+    let selected, grant, before, poll, expiry, createKey, generation = 0, pending = false;
+
+    function resetThread() {
+        clearTimeout(poll);
+        controls.reset();
+        grant = before = undefined;
+        earlier.hidden = compose.hidden = stop.hidden = ask.disabled = true;
+        list.replaceChildren();
+        note.textContent = notice.textContent = "";
+        field("project").textContent = "Opening…";
+    }
+    function clear() {
+        generation++;
+        resetThread();
+        clearTimeout(expiry);
+        projects.replaceChildren();
+        selected = createKey = undefined;
+        draft.value = name.value = "";
+        create.hidden = true;
+        pending = false;
+        field("chat").inert = false;
+    }
+
+    async function request(body, token) {
+        const response = await fetch("/chat", {method:"POST", cache:"no-store", redirect:"error",
+            credentials:"same-origin", headers:{"Content-Type":"application/json",
+                "X-AtomOS-Project":scope,"X-AtomOS-CSRF":token},body:JSON.stringify(body)});
+        if (response.status === 403 && token === csrf) {
+            clear();
+            csrf = "";
+            display("Sign in again to read saved activity.", "login");
+        }
+        if (!response.ok) throw Error();
+        const result = await response.json();
+        if (token !== csrf || result.live !== false) throw Error();
+        return result;
+    }
+
+    function render(event) {
+        const row = document.createElement("li"), author = document.createElement("strong");
+        const text = document.createElement("div");
+        const live = event.kind === "browser_answer";
+        row.className = live ? "answer" : event.actor === "owner" ? "mine" : "activity";
+        author.textContent = live ? "ChatGPT · unverified" : event.actor === "owner" ? "You" :
+            event.actor === "provider" ? "Simulation" : "AtomOS";
+        text.dir = "auto";
+        text.textContent = event.forgotten ? "Message removed" : event.text ??
+            ({corrected:"Message corrected",forgotten:"Message removed",
+                replay_started:"Simulation started",replay_queued:"Simulation queued"}[event.kind] ?? "Project activity");
+        row.append(author,text);
+        list.append(row);
+    }
+
+    function sidebar(items, chosen) {
+        const active = items.find(p => ["ready","sending","queued"].includes(p.phase));
+        selected = chosen ?? active?.id ?? items[0].id;
+        if (!items.some(p => p.id === selected)) throw Error();
+        projects.replaceChildren();
+        for (const p of items) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.title = p.name;
+            button.textContent = p.name + (p === active ? " · Live" : "");
+            button.setAttribute("aria-current", String(p.id === selected));
+            button.onclick = () => {
+                if (p.id === selected || pending) return;
+                if (!field("unlock-form").hidden || draft.value || !create.hidden) {
+                    notice.textContent = "Finish or cancel the review, project form or draft before switching.";
+                    return;
+                }
+                show(p.id);
+            };
+            projects.append(button);
+        }
+        return active;
+    }
+
+    function present(page, active, older, reads) {
+        const s = page.chat_session;
+        field("project").textContent = page.name;
+        before = page.events[0]?.cursor;
+        earlier.hidden = !page.more;
+        const events = page.events.filter(e => e.kind !== "project_created");
+        events.forEach(render);
+        if (!events.length) notice.textContent = "Your Git project is ready. Start live chat to begin.";
+        list.scrollTop = list.scrollHeight;
+        grant = s.grant;
+        const waiting = ["queued","sending"].includes(s.phase);
+        const ready = s.phase === "ready" && !!grant && !s.stopped;
+        stop.hidden = !grant || s.stopped || !(ready || waiting);
+        compose.hidden = ask.disabled = !ready || older;
+        const other = active && active.id !== selected;
+        controls.show(!older && !other && ["closed","expired","paused"].includes(s.phase));
+        const labels = {closed:"Live chat is off.",expired:"Session expired.",
+            queued:"Saved. Waiting to send…",sending:s.stopped?"Stopping after this reply…":"Waiting for ChatGPT…",
+            interrupted:"Delivery uncertain. Check the receipt before continuing.",
+            paused:"Usage paused. Check your available allowance before starting again."};
+        note.textContent = other ? "Stop live chat in " + active.name + " to start here." :
+            ready ? s.remaining + (s.remaining === 1 ? " send left · until " : " sends left · until ") + new Date(s.expires*1000).toLocaleTimeString() +
+                " · Includes up to two recent live exchanges from this project." :
+                labels[s.phase] ?? "Live chat unavailable.";
+        if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
+        if (waiting && !older && reads > 0)
+            poll = setTimeout(() => show(selected, null, reads-1), 1500);
+        if (waiting && !reads) notice.textContent = "Choose Latest to check progress. Do not resend.";
+    }
+
+    async function show(chosen, action, reads = 35) {
+        if (pending || busy || !csrf) return;
+        const token = csrf, epoch = ++generation;
+        const send = action?.kind === "ask", adding = action?.kind === "create";
+        const wrap = action => ({kind:"conversation",project:selected,action});
+        pending = field("chat").inert = true;
+        resetThread();
+        try {
+            if (adding) {
+                const created = await request(action, token);
+                if (epoch !== generation) return;
+                chosen = created.id;
+                create.hidden = true;
+                name.value = "";
+                createKey = undefined;
+            } else if (send || action?.kind === "stop_session") {
+                await request(wrap(action),token);
+                if (epoch !== generation) return;
+                if (send) draft.value = "";
+            }
+            const index = await request({kind:"projects"},token);
+            if (epoch !== generation) return;
+            const active = sidebar(index.projects,chosen);
+            const page = await request(wrap({kind:"page",before:action?.before}),token);
+            if (epoch !== generation || page.project !== selected) throw Error();
+            present(page,active,!!action?.before,reads);
+            clearTimeout(expiry);
+            expiry = setTimeout(() => {
+                clear(); csrf = "";
+                display("Check your session to continue.", "unknown");
+            },30*60*1000);
+            if (send && !compose.hidden) draft.focus();
+        } catch {
+            if (epoch !== generation) return;
+            if (send) draft.value = "";
+            field("project").textContent = "Unavailable";
+            notice.textContent = adding ? "Creation uncertain. Check Latest before retrying the same name." :
+                action ? "Check Latest before trying again. No automatic retry." : "Unable to open this project. Check Latest.";
+        } finally {
+            if (epoch === generation) pending = field("chat").inert = false;
+        }
+    }
+
+    field("new-project").onclick = () => {
+        if (pending || !field("unlock-form").hidden || draft.value) {
+            notice.textContent = "Finish your review or draft first.";
+            return;
+        }
+        create.hidden = false;
+        name.focus();
+    };
+    field("dismiss").onclick = () => {create.hidden = true; name.value = "";};
+    create.onsubmit = event => {
+        event.preventDefault();
+        const title = name.value.trim();
+        if (!title || new TextEncoder().encode(title).length > 64) {
+            notice.textContent = "Enter a project name of up to 64 UTF-8 bytes.";
+            return;
+        }
+        if ([...projects.children].some(button => button.title.toLowerCase() === title.toLowerCase())) {
+            notice.textContent = "This name is already in use. Select the project in the sidebar.";
+            return;
+        }
+        if (draft.value || !field("unlock-form").hidden) {
+            notice.textContent = "Finish your review or draft first.";
+            return;
+        }
+        if (createKey?.name !== title) createKey = {kind:"create",name:title,key:key()};
+        return show(selected,createKey);
+    };
+    compose.onsubmit = event => {
+        event.preventDefault();
+        if (compose.hidden || ask.disabled || !grant) return;
+        const action = {kind:"ask",key:key(),grant,text:draft.value};
+        const bytes = s => new TextEncoder().encode(s).length;
+        if (!draft.value.trim() || bytes(draft.value)>2048 || bytes(JSON.stringify(action))>3950) {
+            notice.textContent = "Enter a message of up to 2,048 UTF-8 bytes. Limit special characters.";
+            return;
+        }
+        return show(selected,action);
+    };
+    draft.onkeydown = e => {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            compose.requestSubmit();
+        }
+    };
+    stop.onclick = () => {
+        if (grant && !stop.hidden) {
+            draft.value = "";
+            return show(selected,{kind:"stop_session",grant});
+        }
+    };
+    earlier.onclick = () => {
+        if (!field("unlock-form").hidden || draft.value) {
+            notice.textContent = "Finish your review or draft before browsing earlier messages.";
+            return;
+        }
+        return show(selected,{kind:"page",before});
+    };
+    latest.onclick = () => { if (field("unlock-form").hidden) return show(selected); };
+    window.addEventListener("pagehide", () => {clear(); csrf = "";});
+    return {clear,latest:() => show(selected)};
+})();

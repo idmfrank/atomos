@@ -9,7 +9,8 @@
 | Path | What works today |
 | --- | --- |
 | [Project memory](docs/project-memory.md) and [sample worker](docs/ssh-workspace.md) | An authorized SSH session can save selected decisions and open work. Submit the sample check, disconnect and retrieve the result later. No resident model or browser is required. |
-| [Private browser chat](docs/offline-chat.md) | An isolated HTTPS build supports Linux account sign-in and one configured Git project. Send sample messages and reopen the saved conversation after restart. The separate [owner page](docs/linux-cli-deployment.md#owner-page-trial) checks sign-in only. |
+| [Project workspace](docs/project-workspace.md) | Create private Git projects and switch between their saved conversations. One composer sends to ChatGPT after session approval. Up to two recent live exchanges can carry over when you return. This opt-in build requires a qualified account and a separate installation. |
+| [Single-project lab](docs/offline-chat.md) | An isolated HTTPS build supports Linux account sign-in and one configured Git project. Send sample messages and reopen the saved conversation after restart. The separate [owner page](docs/linux-cli-deployment.md#owner-page-trial) checks sign-in only. |
 | [OpenAI SDK simulation](docs/offline-chat.md#sdk-worker) | The browser saves a queued test in the project. A separate worker delivers it to the official SDK using an in-memory response. The SDK process exits after two idle minutes. |
 | [Interface prototype](prototype/README.md) | Open [the prototype](prototype/index.html) from a checkout to explore project switching and usage pauses with fictional data. Reloading resets the prototype. |
 

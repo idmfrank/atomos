@@ -346,3 +346,11 @@ An explicitly enabled private entry SHALL allow the authenticated owner to unloc
 
 - **WHEN** the owner confirms the current review and sends a message
 - **THEN** the existing project session limits apply and stopping prevents any later claim even when turns remain
+
+### Requirement: Resume bounded project context
+
+A workspace grant SHALL bind one project and at most two recent completed live exchanges from that project across sessions. All projects SHALL share one account journal.
+
+#### Scenario: Return to the first project
+- **WHEN** the owner sends in another project and then approves a new session in the first
+- **THEN** only the first project supplies context and earlier usage remains counted

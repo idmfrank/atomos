@@ -39,7 +39,9 @@ async fn start() -> Option<()> {
     }
     let mode = match (flag.as_str(), rest) {
         #[cfg(feature = "browser-session")]
-        ("--browser-chat", [catalog, project]) => Mode::Browser(owner, catalog, project),
+        ("--browser-chat" | "--workspace", [catalog, project]) => {
+            Mode::Browser(owner, catalog, project)
+        }
         ("--owner-page", []) => Mode::Login(owner),
         #[cfg(feature = "offline-chat")]
         ("--offline-chat", [catalog, project]) => Mode::Chat(owner, catalog, project),
@@ -64,6 +66,10 @@ async fn start() -> Option<()> {
         Mode::Chat(owner, catalog, project) => entry
             .enable_offline_chat(owner, std::path::Path::new(catalog), project)
             .ok()?,
+    }
+    #[cfg(feature = "browser-session")]
+    if flag == "--workspace" {
+        entry.enable_workspace().ok()?;
     }
     loop {
         match entry.serve_one().await {

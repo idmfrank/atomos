@@ -302,3 +302,7 @@ The browser option keeps the same required project and prior account history. It
 - Stop the private service before any upgrade and reconcile outstanding delivery. Preserve all journals, catalog and witness. Rollback must not restore old usage or expose a new listener. Keep the terminal utility for private recovery.
 
 The HTTPS process relays the passphrase in memory. The broker checks the history in a disposable worker and returns only an opaque decision digest, counts and deadline. A fresh review is tied to one authenticated login and browser attempt. The session becomes available to authenticated owner tabs for that project only after approval. Service shutdown cannot resume the grant.
+
+## Workspace sessions
+
+Use the [workspace operator contract](project-workspace.md#operator-contract) for several projects. The login, review and spending checks still apply. A workspace review explicitly includes recent same-project context across sessions. The original single-project mode limits context to its current session.
