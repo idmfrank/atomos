@@ -10,7 +10,22 @@
       <p>Creates a private Git repository on this server.</p>
       <div class="actions"><button>Create</button><button type="button" id="dismiss">Cancel</button></div>
     </form>
+    <div class="actions" id="project-actions" hidden>
+      <button type="button" id="delete-project" hidden>Delete project</button>
+      <button type="button" id="trash" hidden>Trash</button>
+    </div>
   </aside>
+  <dialog id="project-dialog" aria-labelledby="project-dialog-title">
+    <h2 id="project-dialog-title"></h2>
+    <p>Trash keeps the repository, history and name on this server. Restore a project to use it again.</p>
+    <div id="trash-list"></div>
+    <label id="confirm-label" for="confirm-name">Type the project name to confirm</label>
+    <input id="confirm-name" autocomplete="off">
+    <div class="actions">
+      <button type="button" id="cancel-project">Cancel</button>
+      <button type="button" id="confirm-delete" disabled>Move to Trash</button>
+    </div>
+  </dialog>
   <dialog id="work-panel" aria-labelledby="work-project">
     <div class="actions"><span class="label">Local project work</span><button id="work-close" type="button">Close</button></div>
     <h2 id="work-project"></h2>

@@ -37,6 +37,11 @@ pub(super) fn enroll(db: &Connection, anchor: &str, id: &str) -> Result<()> {
 }
 
 pub(super) fn member(db: &Connection, anchor: &str, id: &str) -> Result<()> {
+    registered(db, anchor, id)?;
+    check(trash_revision(db, id)? % 2 == 0)
+}
+
+fn registered(db: &Connection, anchor: &str, id: &str) -> Result<()> {
     key(id)?;
     check(
         id == anchor
@@ -48,9 +53,71 @@ pub(super) fn member(db: &Connection, anchor: &str, id: &str) -> Result<()> {
     )
 }
 
+// Odd revisions are in Trash. Restore advances the revision too so a
+// delayed request from an old tab cannot delete the restored project.
+fn trash_revision(db: &Connection, id: &str) -> Result<i64> {
+    if !exists(db, "workspace_trash")? {
+        return Ok(0);
+    }
+    Ok(db.query_row(
+        "SELECT coalesce((SELECT revision FROM workspace_trash WHERE project=?),0)",
+        [id],
+        |r| r.get(0),
+    )?)
+}
+
+#[cfg(feature = "workspace-work")]
+fn move_project(
+    db: &mut Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    name: &str,
+    expected: i64,
+    restore: bool,
+) -> Result<Value> {
+    check(id != anchor && super::work::enabled(db, anchor)?)?;
+    registered(db, anchor, id)?;
+    check(open(db, id)?["name"] == name)?;
+    let revision = trash_revision(db, id)?;
+    check(revision == expected && (revision % 2 == 1) == restore)?;
+    check(dialog::describe(db, id)?["phase"] == "closed")?;
+    check(db.query_row(
+        "SELECT NOT EXISTS(SELECT 1 FROM assignment WHERE project=? AND
+        state IN ('queued','running','approved','waiting_approval','interrupted'))",
+        [id],
+        |r| r.get(0),
+    )?)?;
+    check(db.query_row(
+        "SELECT NOT EXISTS(SELECT 1 FROM change_record WHERE project=? AND phase='pending')",
+        [id],
+        |r| r.get(0),
+    )?)?;
+    super::space(root)?;
+    let next = revision.checked_add(1).ok_or("revision")?;
+    let tx = db.transaction()?;
+    tx.execute_batch("CREATE TABLE IF NOT EXISTS workspace_trash(
+        project TEXT PRIMARY KEY REFERENCES project(id), revision INTEGER NOT NULL CHECK(revision>0)) STRICT;")?;
+    tx.execute("INSERT INTO workspace_trash VALUES(?,?) ON CONFLICT(project) DO UPDATE SET revision=excluded.revision",params![id,next])?;
+    history::commit(tx)?;
+    Ok(json!({"live":false,"project":id,"revision":next,"deleted":!restore}))
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Web {
+    #[cfg(feature = "workspace-work")]
+    DeleteProject {
+        project: String,
+        name: String,
+        expected: i64,
+    },
+    #[cfg(feature = "workspace-work")]
+    RestoreProject {
+        project: String,
+        name: String,
+        expected: i64,
+    },
     #[cfg(feature = "workspace-work")]
     Work {
         project: String,
@@ -69,6 +136,18 @@ enum Web {
 
 fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Value> {
     match action {
+        #[cfg(feature = "workspace-work")]
+        Web::DeleteProject {
+            project,
+            name,
+            expected,
+        } => move_project(db, root, anchor, &project, &name, expected, false),
+        #[cfg(feature = "workspace-work")]
+        Web::RestoreProject {
+            project,
+            name,
+            expected,
+        } => move_project(db, root, anchor, &project, &name, expected, true),
         #[cfg(feature = "workspace-work")]
         Web::Work { project, action } => {
             member(db, anchor, &project)?;
@@ -89,14 +168,32 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
                 );
             }
             let mut projects = vec![];
+            let mut trash = Vec::new();
+            #[cfg(feature = "workspace-work")]
+            let changes = super::work::enabled(db, anchor)?;
+            #[cfg(not(feature = "workspace-work"))]
+            let changes = false;
             for id in ids {
                 // A broken checkout cannot silently become another project.
                 let name: String =
                     db.query_row("SELECT name FROM project WHERE id=?", [&id], |r| r.get(0))?;
                 let phase = dialog::describe(db, &id)?["phase"].clone();
-                projects.push(json!({"id":id,"name":name,"phase":phase}));
+                let revision = trash_revision(db, &id)?;
+                let mut item = json!({"id":id,"name":name,"phase":phase});
+                if changes && id != anchor {
+                    item["revision"] = json!(revision);
+                }
+                if revision % 2 == 0 {
+                    projects.push(item);
+                } else if changes {
+                    trash.push(item);
+                }
             }
-            Ok(json!({"live":false,"projects":projects}))
+            let mut result = json!({"live":false,"projects":projects});
+            if changes {
+                result["trash"] = json!(trash);
+            }
+            Ok(result)
         }
         Web::Create { key, name } => {
             let created = create(db, root, &Request::Create { key, name }, Some(anchor))?;

@@ -106,6 +106,39 @@ class Work(web["WebSession"]):
             proc.terminate()
             proc.wait(timeout=6)
 
+    def test_trash(self):
+        delete = dict(kind="delete_project", project=self.child, name="Reading", expected=0)
+        self.chat(delete, 403, **{"X-AtomOS-CSRF":"wrong"})
+        for bad in [dict(project=self.project), dict(project=self.other), dict(name="Other"),
+                    dict(expected=1), dict(permanent=True)]:
+            self.chat({**delete, **bad}, 409)
+        self.action("note", key=token(121), text="Preserve this note")
+        self.action("check", task=token(122))
+        self.chat(delete, 409)
+        self.action("cancel", task=token(122))
+        events = self.page()["events"]
+        identity = self.checkout.stat().st_ino
+        self.assertTrue(self.chat(delete)["deleted"])
+        self.chat(delete, 409)
+        self.stop(self.proc)
+        self.start()
+        self.login()
+        index = self.chat(dict(kind="projects"))
+        self.assertEqual([p["id"] for p in index["projects"]], [self.project])
+        self.assertEqual(index["trash"][0]["id"], self.child)
+        self.action("inspect", 409, offset=0)
+        self.chat(dict(kind="conversation", project=self.child, action=dict(kind="page")), 409)
+        self.chat(dict(kind="create", key=token(90), name="Reading"), 409)
+        self.chat(dict(kind="create", key=token(123), name="Reading"), 409)
+        self.chat(dict(delete, kind="restore_project"), 409)
+        restore = dict(delete, kind="restore_project", expected=1)
+        self.assertFalse(self.chat(restore)["deleted"])
+        self.chat(restore, 409)
+        self.chat(delete, 409)
+        self.assertEqual(self.page()["events"], events)
+        self.assertEqual(self.checkout.stat().st_ino, identity)
+        self.assertEqual(self.chat(dict(kind="projects"))["trash"], [])
+
     def test_layout(self):
         partial = self.checkout/"openspec/changes/book-list"
         partial.mkdir(parents=True)
@@ -173,7 +206,7 @@ class Work(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_inspection"), Work("test_layout"), Work("test_worker"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":

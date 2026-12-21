@@ -141,3 +141,22 @@ The owner SHALL be able to create a local Git project and switch between saved c
 #### Scenario: Browser preference is missing or unusable
 - **WHEN** storage is unavailable or the remembered project is absent from the authenticated list
 - **THEN** the active project or the original project opens without requesting an unlisted conversation
+
+### Requirement: Recover removed workspace projects
+
+The work-enabled workspace SHALL require explicit confirmation of the selected project name to move it to Trash. It SHALL preserve repository identity, history and accounting and refuse stale lifecycle revisions, the original account project, an open provider session or outstanding work.
+
+#### Scenario: Restore a project after restart
+
+- **WHEN** the owner moves an idle workspace member to Trash and reconnects after restart
+- **THEN** the active list and workspace operations exclude the member until the owner restores the same project with its original files and conversation
+
+#### Scenario: Delayed confirmation
+
+- **WHEN** a second tab resubmits an older deletion after the project has been restored
+- **THEN** the workspace refuses the stale revision without changing the restored project
+
+#### Scenario: Work remains in progress
+
+- **WHEN** an owner attempts to delete a project with a queued assignment
+- **THEN** the project stays active and the assignment is preserved

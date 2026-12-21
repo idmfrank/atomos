@@ -18,6 +18,14 @@ nav { overflow:auto; min-height:3rem }
 #signed nav button:hover, #signed nav [aria-current=true], #signed button:hover:not(:disabled) { color:var(--accent); background:var(--tint) }
 #signed #new-project, #begin-live, #ask, #create button:first-child { background:var(--accent); color:white }
 #logout { position:absolute; left:1.1rem; bottom:1rem }
+#project-actions { grid-column:1/-1 }
+#project-dialog { width:min(92vw,26rem); color:var(--ink); background:var(--panel); padding:1.25rem; border:1px solid var(--line); border-radius:1rem; overflow-wrap:anywhere }
+#project-dialog::backdrop { background:#091c32a6 }
+#project-dialog .actions, #project-dialog label { margin-top:1rem }
+#trash-list { display:grid; gap:.6rem; overflow-wrap:anywhere }
+#trash-list button { overflow-wrap:anywhere }
+#signed #delete-project, #signed #trash, #signed #cancel-project { color:var(--ink); background:transparent; border:1px solid var(--line) }
+#signed #confirm-delete { background:#9b2737; color:white }
 #work-panel { width:min(94vw,46rem); max-height:90dvh; overflow:auto; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:1rem; padding:1.2rem; overflow-wrap:anywhere }
 #work-panel::backdrop { background:#091c32a6 }
 #work-content { display:grid; grid-template-columns:minmax(0,1fr); gap:.55rem; margin-top:1rem }

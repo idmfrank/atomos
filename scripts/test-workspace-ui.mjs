@@ -18,7 +18,7 @@ const a="a".repeat(32), b="b".repeat(32);
 const projects=[{name:"First",id:a,phase:"closed"}];
 const messages=[], control=[];
 let grant, blocked=false, mismatch=false, workEnabled=false, record;
-const jobs=[];
+const jobs=[], removed=[], moves=[];
 const storage=new Map();
 const preference="atomos.workspace.lastProject";
 window.localStorage={getItem:k=>storage.get(k) ?? null, setItem:(k,v)=>storage.set(k,v)};
@@ -33,7 +33,16 @@ async function fetch(path, options) {
         return new Response("unavailable");
     }
     const request=JSON.parse(options.body);
-    if(request.kind==="projects") return Response.json({live:false,projects});
+    if(request.kind==="projects") return Response.json({live:false,projects,trash:removed});
+    if(["delete_project","restore_project"].includes(request.kind)) {
+        moves.push(request);
+        const deleting=request.kind==="delete_project";
+        const p=deleting ? projects.pop() : removed.pop();
+        assert.deepEqual([request.name,request.project,request.expected],[p.name,p.id,p.revision]);
+        p.revision++;
+        (deleting ? removed : projects).push(p);
+        return Response.json({live:false,project:p.id,revision:p.revision,deleted:deleting});
+    }
     if(request.kind==="create") {
         projects.push({id:b,name:request.name,phase:"closed"});
         return Response.json({live:false,id:b});
@@ -160,6 +169,7 @@ await e["stop-session"].onclick();
 assert.equal(e.compose.hidden,true);
 assert.equal(e["work-open"].hidden,true);
 workEnabled=true;
+projects[1].revision=0;
 await e.latest.onclick();
 assert.equal(e["work-open"].hidden,false);
 const items=()=>e["work-content"].children;
@@ -186,6 +196,28 @@ assert.deepEqual(jobs.map(j=>j.kind),["inspect","read","note","save","review","a
 await e["work-close"].onclick();
 assert.equal(items().length,0);
 assert.equal(e["work-panel"].open,false);
+e["delete-project"].onclick();
+e["confirm-name"].value="First";
+e["confirm-name"].oninput();
+assert.equal(e["confirm-delete"].disabled,true);
+e["cancel-project"].onclick();
+assert.equal(moves.length,0);
+e["delete-project"].onclick();
+assert.equal(e["confirm-name"].value,"");
+e["confirm-name"].value="Second";
+e["confirm-name"].oninput();
+assert.equal(e["confirm-delete"].disabled,false);
+await e["confirm-delete"].onclick();
+assert.equal(e.project.textContent,"First");
+assert.equal(e["delete-project"].hidden,true);
+assert.equal(e.trash.hidden,false);
+await reconnect("First");
+e.trash.onclick();
+assert.equal(e["trash-list"].children[0].textContent,"Restore Second");
+await e["trash-list"].children[0].onclick();
+assert.equal(e.project.textContent,"Second");
+assert.equal(e.trash.hidden,true);
+assert.equal(moves.length,2);
 mismatch=true;
 await e["work-open"].onclick();
 assert.equal(items().length,0);

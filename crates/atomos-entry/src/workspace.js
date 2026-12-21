@@ -17,7 +17,69 @@ conversation = (() => {
         return true;
     });
 
+    const manage = field("project-dialog"), confirm = field("confirm-name"), remove = field("confirm-delete");
+    const del = field("delete-project"), trash = field("trash"), bin = field("trash-list");
+    function dismiss() {
+        if (manage.open) manage.close();
+        bin.replaceChildren();
+        field("project-dialog-title").textContent = confirm.value = "";
+        remove.disabled = true;
+        remove.onclick = confirm.oninput = null;
+    }
+    field("cancel-project").onclick = dismiss;
+    manage.oncancel = event => {event.preventDefault(); dismiss();};
+    function management(index) {
+        const current = index.projects.find(p => p.id === selected);
+        del.hidden = !Number.isInteger(current?.revision);
+        trash.hidden = !index.trash?.length;
+        field("project-actions").hidden = del.hidden && trash.hidden;
+        function ready() {
+            if (busy || pending || !create.hidden || !field("unlock-form").hidden || draft.value) {
+                notice.textContent = "Finish your current draft or review first.";
+                return false;
+            }
+            return true;
+        }
+        function change(p, kind) {
+            if (!manage.open || pending) return;
+            dismiss();
+            return show(undefined,{kind,project:p.id,name:p.name,expected:p.revision});
+        }
+        function open(title, deleting) {
+            field("project-dialog-title").textContent = title;
+            field("confirm-label").hidden = confirm.hidden = remove.hidden = !deleting;
+            manage.showModal();
+        }
+        del.onclick = () => {
+            if (del.hidden || !ready()) return;
+            if (current.phase !== "closed") {
+                notice.textContent = "Close live chat before deleting this project.";
+                return;
+            }
+            open("Delete “" + current.name + "”?", true);
+            confirm.oninput = () => {remove.disabled = confirm.value !== current.name;};
+            remove.onclick = () => {
+                if (confirm.value === current.name) return change(current,"delete_project");
+            };
+            confirm.focus();
+        };
+        trash.onclick = () => {
+            if (trash.hidden || !ready()) return;
+            for (const p of index.trash) {
+                const restore = document.createElement("button");
+                restore.type = "button";
+                restore.textContent = "Restore " + p.name;
+                restore.onclick = () => change(p,"restore_project");
+                bin.append(restore);
+            }
+            open("Trash",false);
+        };
+    }
+
     function resetThread() {
+        dismiss();
+        field("project-actions").hidden = del.hidden = trash.hidden = true;
+        del.onclick = trash.onclick = null;
         work.reset();
         clearTimeout(poll);
         controls.reset();
@@ -140,11 +202,18 @@ conversation = (() => {
         const token = csrf, epoch = ++generation;
         const switching = chosen !== selected;
         const send = action?.kind === "ask", adding = action?.kind === "create";
+        const moving = ["delete_project","restore_project"].includes(action?.kind);
         const wrap = action => ({kind:"conversation",project:selected,action});
         pending = field("chat").inert = true;
         resetThread();
         try {
-            if (adding) {
+            if (moving) {
+                const result = await request(action,token);
+                if (epoch !== generation) return;
+                if (result.project !== action.project || result.revision !== action.expected+1 ||
+                    result.deleted !== (action.kind==="delete_project")) throw Error();
+                if (!result.deleted) chosen = result.project;
+            } else if (adding) {
                 const created = await request(action, token);
                 if (epoch !== generation) return;
                 chosen = created.id;
@@ -158,10 +227,15 @@ conversation = (() => {
             }
             const index = await request({kind:"projects"},token);
             if (epoch !== generation) return;
+            if (!action && chosen && !index.projects.some(p => p.id===chosen) &&
+                index.trash?.some(p => p.id===chosen)) chosen = undefined;
             const active = sidebar(index.projects,chosen);
             const page = await request(wrap({kind:"page",before:action?.before}),token);
             if (epoch !== generation || page.project !== selected) throw Error();
             present(page,active,!!action?.before,reads);
+            management(index);
+            if (moving) notice.textContent = action.kind==="delete_project" ?
+                "Moved to Trash. Your repository and history are preserved." : "Project restored.";
             // Other tabs can poll or finish sends without overwriting the owner's choice.
             if (adding || switching) {
                 try { window.localStorage.setItem(preference,selected); }
@@ -177,7 +251,8 @@ conversation = (() => {
             if (epoch !== generation) return;
             if (send) draft.value = "";
             field("project").textContent = "Unavailable";
-            notice.textContent = adding ? "Creation uncertain. Check Latest before retrying the same name." :
+            notice.textContent = moving ? "Check Latest before trying again. Close live chat and resolve unfinished jobs first." :
+                adding ? "Creation uncertain. Check Latest before retrying the same name." :
                 action ? "Check Latest before trying again. No automatic retry." : "Unable to open this project. Check Latest.";
         } finally {
             if (epoch === generation) pending = field("chat").inert = false;

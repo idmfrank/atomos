@@ -408,7 +408,7 @@ python3 -I scripts/test-project-changes.py
 python3 -I scripts/test-project-execution.py
 ```
 
-Repeat with the release catalog before activation. Exercise disabled routes, wrong scope, commit drift, oversized and binary files, stale drafts, duplicate submission, cancellation, unrelated work and independent publication while HTTPS is stopped. Check recovery, exact bytes and the synthetic SDK flow separately. The [inspection bounds](workspace-work.md#inspection-limits) and [assignment limits](#project-execution-checks) both apply. Check supervisor idle load, catalog lock latency and storage headroom separately on the intended deployment.
+Repeat with the release catalog before activation. Exercise disabled routes, wrong scope, commit drift, oversized and binary files, stale drafts, duplicate submission, cancellation, unrelated work and independent publication while HTTPS is stopped. Check recovery, exact bytes and the synthetic SDK flow separately. Exercise Trash with an eligible project, wrong name, stale revision, protected original project and pending work. Restore after restart and compare the history and repository identity. Removed entries count toward the same 32-project ceiling. The [inspection bounds](workspace-work.md#inspection-limits) and [assignment limits](#project-execution-checks) both apply. Check supervisor idle load, catalog lock latency and storage headroom separately on the intended deployment.
 
 ## Project workspace checks
 
