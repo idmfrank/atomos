@@ -29,6 +29,25 @@ Learning: throughput/drop counts, queue bounds, consolidation CPU/I/O, evidence 
 
 Compare equivalent inputs/state/policy/durability with independent expected facts, revisions, ranking/context bytes, output and charge totals. Record commit, host/compiler/filesystem, counts/errors and p50/p95/p99. Tmpfs is not device durability; preserve fsync and report incomplete samples. Bytes are not tokens, retrieval is not general intelligence, RSS is not whole-device memory/power.
 
+## Offline chat checks
+
+Use the [entry](#https-entry-checks), [Git](#git-project-checks) and [replay](#project-provider-checks) prerequisites plus Node.js for the UI test. Run in a private development checkout with a private, executable temporary directory. Allow only loopback for the HTTPS fixture. Use the locked dependencies already available locally.
+
+```sh
+cargo build --locked --offline -p atomos-tasks --features offline-chat --bin atomos-projects
+cargo build --locked --offline -p atomos-entry --features offline-chat
+export ATOMOS_PROJECTS_BIN="$(realpath "${CARGO_TARGET_DIR:-target}/debug/atomos-projects")"
+ATOMOS_ENTRY_TEST=$(cargo test --locked --offline -p atomos-entry --lib --features offline-chat --no-run --message-format=json |
+  python3 -I -c 'import json,sys; exe,=[r["executable"] for r in map(json.loads,sys.stdin) if r.get("executable")]; print(exe)')
+export ATOMOS_ENTRY_TEST
+python3 -I scripts/test-offline-chat.py
+node scripts/test-chat-ui.mjs
+```
+
+The [TLS fixture](../scripts/test-offline-chat.py) starts the ignored test peer explicitly. Compare the same local history, attribution, reply and fixture usage after reconnect and restart. Break the binding and interrupt the reply transaction. Check duplicate refusal and the retained hold. The [script check](../scripts/test-chat-ui.mjs) uses a minimal DOM and mocked requests. Real browser rendering, installed PAM and live SDK dispatch need separate evidence.
+
+The [chat evaluation](offline-chat.md) accepts at most 4 KiB of JSON, 2 KiB of message text, a single sibling command per request and 64 KiB of reply data. Page limits, replay admission and the five-second entry deadline still apply. There is no automatic retry. Test owner-only mode separately.
+
 ## HTTPS entry checks
 
 Run on Linux with the locked dependencies, Rust 1.95, OpenSSL CLI and both loopback families available. The [fixture](../crates/atomos-entry/src/tests.rs) creates disposable certificates in memory. It substitutes an ephemeral loopback socket only in tests. It exercises a verified TLS exchange, an occupied socket, mismatched names and keys, invalid trust and validity times, IPv4 and IPv6 denial, plaintext, excess input and idle timeout. A test injects address unavailability at the bind boundary. Port 443 is enforced in policy and never claimed by tests. These checks provide no evidence about a deployment's DNS, firewall, operating system login, privileged binding or reboot behavior.
@@ -40,7 +59,7 @@ cargo clippy --locked --offline -p atomos-entry --all-features --all-targets -- 
 node --check crates/atomos-entry/src/owner.js
 ```
 
-One listener requests a backlog of eight. One accepted connection has five seconds total for TLS, request and response. Headers use a 4 KiB buffer with at most 32 fields. Only login accepts a body, capped at 512 bytes. At most one helper runs per entry. A four-second helper alarm supplements the overall connection deadline. The entry admits five login attempts per rolling minute for its configured scope. One in-memory session expires after 30 minutes idle or eight hours total. Readiness still returns six bytes. The [owner page](linux-cli-deployment.md#owner-page-trial) serves only four compiled assets, one per connection. No directory or file name comes from a client. No persistent connection, application queue or automatic retry is supported. TLS and kernel buffers are additional. Recheck the workspace commands below when changing shared dependencies.
+One listener requests a backlog of eight. One accepted connection has five seconds total for TLS, request and response. Headers use a 4 KiB buffer with at most 32 fields. Login accepts up to 512 bytes. The separate offline chat mode also accepts a bounded JSON body. At most one helper runs per entry. A four-second helper alarm supplements the overall connection deadline. The entry admits five login attempts per rolling minute for its configured scope. One in-memory session expires after 30 minutes idle or eight hours total. Readiness still returns six bytes. The [owner page](linux-cli-deployment.md#owner-page-trial) serves only four compiled assets, one per connection. No directory or file name comes from a client. No persistent connection, application queue or automatic retry is supported. TLS and kernel buffers are additional. Recheck the workspace commands below when changing shared dependencies.
 
 The Rust tests use a synthetic password verifier. They cover fresh TLS connections, rotation, logout, expiry, throttling, malformed and foreign requests, project isolation and loss of session state. Separately run `python3 -I crates/atomos-entry/pam/test.py` as an unprivileged user with a C compiler, Linux-PAM development headers and library supporting `pam_start_confdir`, and a private executable temporary directory. It builds the helper and exercises the shared verification code with a test driver, temporary policy and synthetic module. It makes no system policy changes and never runs the production helper. These checks do not establish real login or worker recovery.
 

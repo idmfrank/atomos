@@ -1,0 +1,125 @@
+// Served only with the offline project scope. Never store a session, draft or
+// pending submission in the browser. Every reconnect starts with a read.
+conversation = (() => {
+    const list = field("timeline"), draft = field("draft"), notice = field("notice");
+    const older = field("older"), latest = field("latest"), example = field("example");
+    let generation = 0, pending = false, before, timer;
+
+    function clear() {
+        generation++;
+        clearTimeout(timer);
+        pending = false;
+        before = undefined;
+        list.replaceChildren();
+        field("project").textContent = "Opening…";
+        draft.value = notice.textContent = "";
+        draft.disabled = example.disabled = field("send").disabled = true;
+        older.hidden = true;
+        latest.disabled = false;
+    }
+
+    function render(event) {
+        const row = document.createElement("li");
+        const by = document.createElement("strong");
+        const text = document.createElement("div");
+        row.className = event.actor;
+        by.textContent = event.actor === "owner" ? "You" : event.actor === "provider"
+            ? (event.provider === "openai" ? "OpenAI · simulated" : "Demo provider · simulated")
+            : "AtomOS";
+        const labels = {project_created: "Project created", corrected: "Message corrected",
+            forgotten: "Message removed", replay_started: "Offline simulation started",
+            replay_interrupted: "Simulation interrupted", replay_settled: "Simulation settled",
+            replay_cancelled: "Simulation cancelled", replay_waiting_usage: "Simulation paused"};
+        text.dir = "auto";
+        text.textContent = event.forgotten ? "Message removed" :
+            event.text ?? labels[event.kind] ?? "Project activity";
+        row.append(by, text);
+        list.append(row);
+    }
+
+    async function request(action, token) {
+        const reply = await fetch("/chat", {method:"POST", cache:"no-store", redirect:"error",
+            credentials:"same-origin", headers:{"Content-Type":"application/json",
+                "X-AtomOS-Project":scope, "X-AtomOS-CSRF":token}, body:JSON.stringify(action)});
+        if (reply.status === 403 && token === csrf) {
+            clear();
+            csrf = "";
+            display("Sign in again to read saved activity.", "login");
+        }
+        if (!reply.ok) throw new Error();
+        const result = await reply.json();
+        if (result.live !== false) throw new Error();
+        return result;
+    }
+
+    async function show(action) {
+        if (!csrf || pending || busy) return;
+        const epoch = generation, token = csrf;
+        const sending = action.kind === "send";
+        pending = true;
+        draft.disabled = example.disabled = older.disabled = latest.disabled = field("send").disabled = true;
+        notice.textContent = sending ? "Saving locally…" : "Reading saved activity…";
+        let ready = false;
+        try {
+            let message = "";
+            if (sending) {
+                const receipt = await request(action, token);
+                if (epoch !== generation) return;
+                draft.value = "";
+                message = receipt.state === "completed" ? "Saved locally." :
+                    receipt.state === "duplicate" ? "Already saved. No repeat simulation." :
+                    "Message saved. Simulation unavailable. Check the project limits.";
+            }
+            const page = await request(sending ? {kind:"page"} : action, token);
+            if (epoch !== generation) return;
+            list.replaceChildren();
+            field("project").textContent = page.name;
+            page.events.forEach(render);
+            before = page.events[0]?.cursor;
+            older.hidden = !page.more;
+            list.scrollTop = list.scrollHeight;
+            notice.textContent = action.before ? "Earlier messages. Return to Latest to send." : message;
+            ready = !action.before;
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                clear();
+                csrf = "";
+                display("Check your session to continue.", "unknown");
+            }, 30 * 60 * 1000);
+        } catch {
+            if (epoch !== generation) return;
+            if (sending) draft.value = "";
+            list.replaceChildren();
+            older.hidden = true;
+            notice.textContent = sending ? "Delivery uncertain. Check Latest before sending again."
+                : "Conversation unavailable. Check Latest to reconnect.";
+        } finally {
+            if (epoch === generation) {
+                pending = latest.disabled = older.disabled = false;
+                draft.disabled = field("send").disabled = !ready;
+                example.disabled = !ready || !!draft.value;
+                if (ready && sending) draft.focus();
+            }
+        }
+    }
+
+    draft.oninput = () => { example.disabled = !!draft.value; };
+    example.onclick = () => {
+        draft.value = "Reply with only the digit for 2 + 3.";
+        example.disabled = true;
+        draft.focus();
+    };
+    field("compose").onsubmit = event => {
+        event.preventDefault();
+        if (draft.disabled) return;
+        if (!draft.value.trim() || new TextEncoder().encode(draft.value).length > 2048) {
+            notice.textContent = "Enter a message of up to 2,048 UTF-8 bytes.";
+            return;
+        }
+        show({kind:"send", key:crypto.randomUUID().replaceAll("-", ""), text:draft.value});
+    };
+    older.onclick = () => show({kind:"page", before});
+    latest.onclick = () => show({kind:"page"});
+    window.addEventListener("pagehide", () => { clear(); csrf = ""; });
+    return {clear, latest: latest.onclick};
+})();

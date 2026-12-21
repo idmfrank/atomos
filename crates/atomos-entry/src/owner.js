@@ -4,6 +4,8 @@ const field = id => document.getElementById(id);
 const secret = field("secret");
 let csrf = "";
 let busy = false;
+let conversation;
+const scope = field("timeline") ? "offline" : "entry";
 
 function display(message, state) {
     field("message").textContent = message;
@@ -15,11 +17,11 @@ function display(message, state) {
 async function exchange(action) {
     if (busy) return;
     busy = true;
-    const headers = {"X-AtomOS-Project": "entry"};
+    const headers = {"X-AtomOS-Project": scope};
     const options = {method: action === "session" ? "GET" : "POST",
         headers, cache: "no-store", credentials: "same-origin", redirect: "error"};
     try {
-        document.querySelectorAll("button").forEach(b => b.disabled = true);
+        document.querySelectorAll("button:not(#chat button)").forEach(b => b.disabled = true);
         if (action === "login") {
             headers["X-AtomOS-User"] = field("account").value;
             headers["Content-Type"] = "application/octet-stream";
@@ -27,6 +29,7 @@ async function exchange(action) {
             secret.value = "";
         }
         if (action === "logout") headers["X-AtomOS-CSRF"] = csrf;
+        conversation?.clear();
         csrf = "";
         const reply = await fetch("/" + action, options);
         if (reply.status === 403) {
@@ -46,7 +49,8 @@ async function exchange(action) {
         if (options.body) options.body.fill(0);
         secret.value = "";
         busy = false;
-        document.querySelectorAll("button").forEach(b => b.disabled = false);
+        document.querySelectorAll("button:not(#chat button)").forEach(b => b.disabled = false);
+        if (csrf && !field("signed").hidden) conversation?.latest();
     }
 }
 

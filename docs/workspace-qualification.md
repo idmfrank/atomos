@@ -1,6 +1,6 @@
 # Workspace qualification
 
-**Release on hold.** The [controlled project journey](integrated-qualification.md#reproduce-the-controlled-trial), the [owner page](linux-cli-deployment.md#owner-page-trial) and the [project worker](project-execution.md) have separate entry points. A successful login does not establish that a browser can submit a project task or obtain a model response.
+**Release on hold.** The [controlled project journey](integrated-qualification.md#reproduce-the-controlled-trial), the [owner page](linux-cli-deployment.md#owner-page-trial) and the [project worker](project-execution.md) have separate entry points. The [offline chat fixture](offline-chat.md) exercises one Git conversation and simulated replies over loopback with synthetic credentials. A successful login does not establish that a browser can submit a project task or obtain a model response.
 
 ## First run
 

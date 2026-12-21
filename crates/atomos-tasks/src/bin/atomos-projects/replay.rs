@@ -662,3 +662,99 @@ pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) 
     commit(tx)?;
     status(db, id, k)
 }
+
+// The web peer can only read one timeline or append a local message.
+// A browser cannot supply a provider, proof, outcome or catalog operation.
+#[cfg(feature = "offline-chat")]
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub(super) enum Chat {
+    Page { before: Option<String> },
+    Send { key: String, text: String },
+}
+
+#[cfg(feature = "offline-chat")]
+pub(super) fn chat(
+    db: &mut Connection,
+    root: &Path,
+    id: &str,
+    name: Value,
+    action: Chat,
+) -> Result<Value> {
+    use super::history::{self, Action as History};
+    check(version(db)? == 2)?;
+    match action {
+        Chat::Page { before } => {
+            let mut page = history::apply(
+                db,
+                root,
+                id,
+                History::Page {
+                    after: None,
+                    before,
+                    query: None,
+                },
+            )?;
+            page["name"] = name;
+            page["live"] = json!(false);
+            Ok(page)
+        }
+        Chat::Send { key: token, text } => {
+            check(text.len() <= 2048)?;
+            let route = if text == "Reply with only the digit for 2 + 3." {
+                Route::Openai
+            } else {
+                Route::Substitute
+            };
+            // Under one catalog lock, check for an existing receipt and validate
+            // any duplicate against the original post. Never resume on redelivery,
+            // even after interruption between the independent durable commits.
+            let seen = history::apply(db, root, id, History::Lookup { key: token.clone() })?;
+            let post = history::apply(
+                db,
+                root,
+                id,
+                History::Post {
+                    key: token.clone(),
+                    text,
+                },
+            )?;
+            if seen["state"] != "missing" {
+                return Ok(json!({"state":"duplicate","live":false}));
+            }
+            // Separate the adapter's token from browser-selected message keys.
+            let k = digest(format!("offline-chat/{id}/{token}").as_bytes())[..32].to_owned();
+            check(lookup(db, id, &k)?.is_none())?;
+            let selection = Selection {
+                key: k.clone(),
+                source: post["target"].as_str().ok_or("cursor")?.into(),
+                revision: 1,
+                route,
+            };
+            let preview = review(db, id, &selection)?;
+            let proof = preview["review"].as_str().ok_or("review")?.to_owned();
+            let mut result = apply(
+                db,
+                root,
+                id,
+                Action::Begin {
+                    selection,
+                    review: proof,
+                    access: Access::Eligible,
+                },
+            )?;
+            if result["state"] == "pending" {
+                result = apply(
+                    db,
+                    root,
+                    id,
+                    Action::Finish {
+                        key: k,
+                        outcome: Outcome::Complete,
+                    },
+                )?;
+            }
+            Ok(json!({"state":result["state"],"live":false}))
+        }
+    }
+}

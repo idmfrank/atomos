@@ -19,6 +19,7 @@ pub(super) struct Request<'a> {
     pub ready: bool,
     pub asset: Option<super::page::Asset>,
     pub length: usize,
+    chat: bool,
     login: bool,
     logout: bool,
     project: Option<&'a str>,
@@ -40,6 +41,8 @@ impl<'a> Request<'a> {
         let mut r = Self::default();
         match bytes.split(|b| *b == b'\r').next() {
             Some(b"GET /ready HTTP/1.1") => r.ready = true,
+            #[cfg(feature = "offline-chat")]
+            Some(b"POST /chat HTTP/1.1") => r.chat = true,
             Some(b"POST /login HTTP/1.1") => r.login = true,
             Some(b"GET /session HTTP/1.1") => (),
             Some(b"POST /logout HTTP/1.1") => r.logout = true,
@@ -75,16 +78,21 @@ impl<'a> Request<'a> {
             return Err(Error::Denied);
         }
         if origin.is_some_and(|v| hostname(v) != Ok(host))
-            || ((r.login || r.logout) && origin.is_none())
+            || ((r.login || r.logout || r.chat) && origin.is_none())
         {
             return Err(Error::Denied);
         }
-        if r.login {
+        if r.login || r.chat {
+            let (limit, mime) = if r.chat {
+                (4096, "application/json")
+            } else {
+                (512, "application/octet-stream")
+            };
             let raw = length.ok_or(Error::Denied)?;
             r.length = raw.parse().map_err(|_| Error::Denied)?;
-            if !(1..=512).contains(&r.length)
+            if !(1..=limit).contains(&r.length)
                 || raw != r.length.to_string()
-                || content_type != Some("application/octet-stream")
+                || content_type != Some(mime)
             {
                 return Err(Error::Denied);
             }
@@ -145,6 +153,8 @@ fn response(code: &str, body: &str, cookie: Option<&str>) -> Zeroizing<Vec<u8>> 
 pub(super) struct Sessions {
     owner: String,
     project: String,
+    #[cfg(feature = "offline-chat")]
+    pub bridge: Option<super::chat::Bridge>,
     current: Option<Session>,
     attempts: VecDeque<Instant>,
     #[cfg(test)]
@@ -152,6 +162,17 @@ pub(super) struct Sessions {
 }
 
 impl Sessions {
+    pub fn chat_enabled(&self) -> bool {
+        #[cfg(feature = "offline-chat")]
+        {
+            self.bridge.is_some()
+        }
+        #[cfg(not(feature = "offline-chat"))]
+        {
+            false
+        }
+    }
+
     pub fn new(owner: &str, project: &str) -> Result<Self, Error> {
         for id in [owner, project] {
             if !(1..=64).contains(&id.len())
@@ -165,6 +186,8 @@ impl Sessions {
         Ok(Self {
             owner: owner.into(),
             project: project.into(),
+            #[cfg(feature = "offline-chat")]
+            bridge: None,
             current: None,
             attempts: VecDeque::new(),
             #[cfg(test)]
@@ -192,13 +215,14 @@ impl Sessions {
     pub async fn handle(
         &mut self,
         req: &Request<'_>,
-        password: &[u8],
+        body: &[u8],
     ) -> Result<Zeroizing<Vec<u8>>, Error> {
         let denied = || response("403 Forbidden", "", None);
         if req.project != Some(self.project.as_str()) {
             return Ok(denied());
         }
         if req.login {
+            let password = body;
             if !self.admit(Instant::now())
                 || req.user != Some(self.owner.as_str())
                 || password.is_empty()
@@ -231,6 +255,22 @@ impl Sessions {
         }
         if !matches(&session.id, req.cookie) {
             return Ok(denied());
+        }
+        #[cfg(feature = "offline-chat")]
+        if req.chat {
+            let Some(bridge) = &self.bridge else {
+                return Ok(denied());
+            };
+            if !matches(&session.csrf, req.csrf) || req.user.is_some() {
+                return Ok(denied());
+            }
+            return Ok(match bridge.request(body).await {
+                Ok(json) => {
+                    session.last = now;
+                    response("200 OK", &json, None)
+                }
+                Err(_) => response("409 Conflict", "", None),
+            });
         }
         if req.logout {
             if !matches(&session.csrf, req.csrf) {

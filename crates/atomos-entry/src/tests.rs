@@ -485,7 +485,10 @@ async fn isolation_peer() {
     use std::{fs, os::unix::fs::PermissionsExt};
 
     let mode = std::env::var("ATOMOS_TEST_ENTRY").unwrap();
-    assert!(matches!(mode.as_str(), "sessions" | "ready"));
+    assert!(
+        matches!(mode.as_str(), "sessions" | "ready")
+            || cfg!(feature = "offline-chat") && mode == "chat"
+    );
     assert_eq!(
         fs::metadata(".").unwrap().permissions().mode() & 0o777,
         0o700
@@ -496,6 +499,13 @@ async fn isolation_peer() {
     entry.lan.ip = Ipv4Addr::LOCALHOST.into();
     if mode == "sessions" {
         entry.enable_owner_sessions("fixture", "alpha").unwrap();
+        entry.sessions.as_mut().unwrap().synthetic = true;
+    }
+    #[cfg(feature = "offline-chat")]
+    if mode == "chat" {
+        let id = std::env::var("ATOMOS_TEST_ID").unwrap();
+        let catalog = std::env::current_dir().unwrap().join("catalog");
+        entry.enable_offline_chat("fixture", &catalog, &id).unwrap();
         entry.sessions.as_mut().unwrap().synthetic = true;
     }
     let port = entry.socket.local_addr().unwrap().port();
@@ -550,4 +560,43 @@ async fn owner_page_is_opt_in_and_separate_from_project_scope() {
     assert!(response.contains("Set-Cookie: __Host-atomos="));
     e.disable_owner_sessions();
     assert_eq!(exchange(&mut e, &c, root).await.0, Err(Error::Denied));
+}
+
+#[cfg(feature = "offline-chat")]
+#[tokio::test]
+async fn valid_owner_page_session_cannot_read_a_project() {
+    let (mut e, c) = sessions();
+    e.enable_owner_page("fixture").unwrap();
+    e.sessions.as_mut().unwrap().synthetic = true;
+    let page = ok(
+        &mut e,
+        &c,
+        "GET / HTTP/1.1\r\nHost: entry.example.invalid\r\n\r\n",
+    )
+    .await;
+    assert!(page.contains("owner access only") && !page.contains("id=\"timeline\""));
+    let reply = ok(&mut e, &c, &LOGIN.replace("alpha", "entry")).await;
+    let (head, csrf) = reply.split_once("\r\n\r\n").unwrap();
+    let cookie = head
+        .split("Set-Cookie: __Host-atomos=")
+        .nth(1)
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap();
+    let request = logout(cookie, csrf)
+        .replace("alpha", "entry")
+        .replace("/logout", "/chat")
+        .replace(
+            "Content-Length: 0\r\n\r\n",
+            "Content-Type: application/json\r\nContent-Length: 15\r\n\r\n{\"kind\":\"page\"}",
+        );
+    forbidden(&mut e, &c, &request).await;
+    for bad in [
+        request.replace("Origin:", "Missing:"),
+        request.replace("Content-Length: 15", "Content-Length: 4097"),
+        request.replace("Cookie:", "X-AtomOS-CSRF: extra\r\nCookie:"),
+    ] {
+        assert_eq!(exchange(&mut e, &c, &bad).await.0, Err(Error::Denied));
+    }
 }

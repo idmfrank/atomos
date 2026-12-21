@@ -1,0 +1,18 @@
+main:has(#signed:not([hidden])) { width: min(94vw, 49rem); padding: 1rem 0 }
+main:has(#signed:not([hidden])) :is(#title, #message, section > .label) { display: none }
+#chat header, #chat .actions, #chat nav { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap }
+#chat header, #chat .actions { justify-content: space-between }
+#chat h2 { margin: .15rem 0; overflow-wrap: anywhere; letter-spacing: -.025em }
+#chat button, #logout { width: auto; margin-top: 0; padding: .55rem .8rem; font-size: .88rem }
+#chat button:not(#send), main:has(#chat) #logout { background: transparent; color: inherit; border: 1px solid #8fa3b280 }
+main:has(#chat) #logout { margin-top: 1.25rem }
+#chat button:disabled { cursor: default }
+#timeline { list-style: none; padding: .25rem; height: clamp(12rem, 38svh, 28rem); overflow-y: auto; border-block: 1px solid #8fa3b246 }
+#timeline li { margin: .8rem 0; padding: .7rem .9rem; width: fit-content; max-width: 92%; border-radius: .9rem; overflow-wrap: anywhere; background: #09aa9117 }
+#timeline .owner { margin-left: auto; background: #398fff1c }
+#timeline .instance { background: transparent; padding-block: 0; font-size: .85rem }
+#timeline .instance div { display: inline; margin-left: .5rem }
+#timeline strong { font-size: .8rem }
+#timeline div { white-space: pre-wrap }
+#draft { resize: vertical; width: 100%; border: 1px solid #8fa3b2; border-radius: .7rem; background: transparent; color: inherit; padding: .7rem; font: inherit }
+#chat #simulation { font-size: .84rem; margin: .4rem 0 .9rem }

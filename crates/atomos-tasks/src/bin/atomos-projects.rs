@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! Explicit, private workspace catalog. No legacy graph, browser or sample worker access.
+//! Explicit, private workspace catalog. No legacy graph or sample worker access.
 use atomos_tools::digest;
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use rustix::fs::{flock, statvfs, FlockOperation};
@@ -111,6 +111,12 @@ enum Request {
     Replay {
         id: String,
         action: replay::Action,
+    },
+    #[cfg(feature = "offline-chat")]
+    #[serde(skip)]
+    Chat {
+        id: String,
+        action: replay::Chat,
     },
     Conversation {
         id: String,
@@ -379,6 +385,12 @@ fn run() -> Result<(Value, usize)> {
     {
         return supervise();
     }
+    #[cfg(feature = "offline-chat")]
+    if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--offline-chat") {
+        let id = env::args().nth(2).ok_or("project")?;
+        let action = serde_json::from_slice(&input::read_frame(LIMIT)?)?;
+        return locked(Request::Chat { id, action }, true);
+    }
     check(env::args_os().len() == 1)?;
     let bytes = input::read_frame(history::FRAME)?;
     let request: Request = serde_json::from_slice(&bytes)?;
@@ -477,6 +489,12 @@ fn locked(request: Request, conversation: bool) -> Result<(Value, usize)> {
         }
         #[cfg(feature = "project-execution")]
         Request::Work {} => Ok(json!(execution::step(&mut db, &root)?)),
+        #[cfg(feature = "offline-chat")]
+        Request::Chat { id, action } => {
+            check(enabled)?;
+            let project = open(&db, &id)?;
+            replay::chat(&mut db, &root, &id, project["name"].clone(), action)
+        }
         Request::Conversation { id, action } => {
             check(enabled)?;
             open(&db, &id)?;

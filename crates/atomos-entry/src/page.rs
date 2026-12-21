@@ -15,8 +15,31 @@ impl Asset {
         })
     }
 
-    pub fn reply(self) -> Zeroizing<Vec<u8>> {
+    pub fn reply(self, chat: bool) -> Zeroizing<Vec<u8>> {
         let (mime, data) = (self.0, self.1);
+        let html;
+        let data = match (chat, mime) {
+            (_, "text/html; charset=utf-8") => {
+                let signed="<p>This session verifies owner access only. Project chat and AI requests are unavailable.</p>";
+                #[cfg(feature = "offline-chat")]
+                let signed = if chat {
+                    include_str!("chat.html")
+                } else {
+                    signed
+                };
+                html = data.replace("<!--signed-->", signed);
+                &html
+            }
+            #[cfg(feature = "offline-chat")]
+            (true, "text/javascript") => {
+                concat!(include_str!("owner.js"), "\n", include_str!("chat.js"))
+            }
+            #[cfg(feature = "offline-chat")]
+            (true, "text/css") => {
+                concat!(include_str!("owner.css"), "\n", include_str!("chat.css"))
+            }
+            _ => data,
+        };
         Zeroizing::new(
             format!(
                 concat!(
