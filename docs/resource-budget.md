@@ -403,6 +403,8 @@ Verify the disabled route, replay and wrong-login denial, review cancellation, o
 
 ## Assisted planning checks
 
+The [project fallback checks](#workspace-work-checks) also exercise the encrypted unknown receipt, local terminal decision and readback with external sockets denied. Check cancellation, stale decisions, concurrent writers, project isolation, a separately approved new task, another interruption and unchanged original usage. Only the disposable fixture may supply an automated challenge answer. The project journal remains bounded at 256 session records within its existing size limit.
+
 Run `python3 -I -B scripts/executor/test_missing_reply.py -v` for local pipe closure, malformed frames, safe diagnostics and the consumed claim. The SDK fixture varies fragmentation while holding answer content fixed. Check 128, 129, 240, 650 and 1,024 events, a terminal marker at the boundary, rejection at 1,025, and independent rejection of a 4,097-byte answer. Run the encrypted [project fallback checks](#workspace-work-checks) to verify readback, unchanged holds and replay denial.
 
 Run `scripts/test-workspace-work.py` in the offline test environment with the reviewed Codex executable selected by `ATOMOS_CODEX_TEST`. The assisted planning fixture uses disposable stores and a local simulated provider. Check the compound expense tracker request, a paraphrase, an expanded clarification, negative cases, restart, reuse and forgetting. Use `node scripts/test-workspace-ui.mjs` for the conversation rendering check. Routine routing starts no additional process.

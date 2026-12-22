@@ -61,3 +61,101 @@ for (const outcome of ['paused', 'unknown', 'missing', 'oversize', 'redacted', '
 }
 assert.equal(sends, 6);
 console.log('PASS stale selection, changed prompt, decline, limits, unknown delivery, replay and browser serial');
+
+// Read back an unconfirmed send from disk. No browser session, provider or
+// credential renewal participates in acknowledging it.
+const {taskRecovery}=await import('../auth/chat-grant.mjs');
+const copyFor=name=>({...account,dir:path.join(path.dirname(dir),name)});
+const pending=copyFor('unknown');
+const fresh={...scope,task:'e'.repeat(64)};
+const receipt=await taskReceipt(pending,scope);
+const journal=path.join(pending.dir,'qualification-session.json');
+const before=fs.readFileSync(journal);
+const status=await taskRecovery(pending,scope);
+assert.equal(status.state,'closed');
+assert.equal(status.recovery,'pending');
+assert.equal(status.authorized_requests,0);
+assert.equal(status.prior_calls,20);
+assert.equal(status.retained_units,1_050_000);
+assert.equal(status.usage,null);
+const owner={idle:()=>true,confirm:r=>r.decision};
+for (const name of ['paused','answered'])
+  await assert.rejects(taskRecovery(copyFor(name),scope,owner),/not_unknown_task/);
+for (const change of [{project:anchor},{serial:1},{prompt:scope.prompt+'x'}])
+  await assert.rejects(taskRecovery(pending,{...scope,...change},owner),/missing_task_receipt/);
+await assert.rejects(taskRecovery(pending,scope,{...owner,idle:()=>false}),/unavailable/);
+let old;
+await assert.rejects(taskRecovery(pending,scope,{...owner,confirm:r=>{old=r.decision;return '';}}),/not_approved/);
+await assert.rejects(taskRecovery(pending,scope,{...owner,confirm:()=>old}),/not_approved/);
+let idle=true;
+await assert.rejects(taskRecovery(pending,scope,{idle:()=>idle,confirm:r=>{
+  idle=false;return r.decision;
+}}),/not_approved/);
+const clock=Date.now;
+try {
+  await assert.rejects(taskRecovery(pending,scope,{...owner,confirm:r=>{
+    Date.now=()=>clock()+121000;
+    return r.decision;
+  }}),/not_approved/);
+} finally {Date.now=clock;}
+assert.deepEqual(fs.readFileSync(journal),before);
+const saved=await taskRecovery(pending,scope,{...owner,confirm:async r=>{
+  assert.equal(r.prior_retained_units,status.prior_retained_units);
+  assert.equal(r.authorized_requests,0);
+  assert.equal(r.live_inference_enabled,false);
+  assert.equal(r.outcome,'unknown');
+  assert.equal(r.project,scope.project);
+  assert.equal(r.task,scope.task);
+  assert.ok(!JSON.stringify(r).includes(scope.prompt));
+  await assert.rejects(taskRecovery(pending,scope,owner),{code:'EEXIST'});
+  return r.decision;
+}});
+assert.deepEqual(saved,{...status,recovery:'acknowledged'});
+assert.deepEqual(await taskRecovery(pending,scope),saved);
+assert.deepEqual(await taskReceipt(pending,scope),receipt);
+assert.notDeepEqual(fs.readFileSync(journal),before);
+await assert.rejects(taskRecovery(pending,scope,owner),/unavailable/);
+await assert.rejects(taskOnce(pending,scope),/already_closed/);
+await assert.rejects(taskOnce(pending,{...fresh,project:anchor}),/unavailable/);
+await assert.rejects(taskOnce({...pending,operation:{...operation,confirm:()=>old}},fresh),/approval_invalid/);
+assert.equal(sends,6);
+const repeated=copyFor('second-unknown');
+fs.cpSync(pending.dir,repeated.dir,{recursive:true});
+const sendFresh=(a,response)=>taskOnce({...a,operation:{...operation,
+  confirm:r=>{
+    assert.equal(r.prior_calls,20);
+    assert.equal(r.prior_retained_units,status.prior_retained_units);
+    assert.equal(r.aggregate_planning_units,status.prior_retained_units+1_050_000);
+    assert.equal(r.max_requests,1);
+    assert.equal(r.task,fresh.task);
+    return r.decision;
+  },
+  send:()=>{sends++;return response;}
+}},fresh);
+assert.equal((await sendFresh(repeated,null)).receipt.outcome,'unknown');
+await assert.rejects(taskOnce(repeated,{...fresh,task:'f'.repeat(64)}),/unavailable/);
+assert.equal((await taskRecovery(repeated,fresh)).recovery,'pending');
+assert.equal((await taskRecovery(repeated,fresh,owner)).prior_retained_units,status.prior_retained_units+1_050_000);
+assert.equal((await sendFresh(pending,answer)).receipt.outcome,'answered');
+assert.equal((await inspectAccount(pending.dir,pass,anchor)).prior_retained_units,status.prior_retained_units+14);
+assert.deepEqual(await taskReceipt(pending,scope),receipt);
+await assert.rejects(taskOnce(pending,scope),/already_closed/);
+await assert.rejects(taskOnce(pending,fresh),/already_closed/);
+assert.equal(sends,8);
+console.log('PASS unknown project usage retained, acknowledgment, separate decision, repeated interruption and no replay');
+
+// Legacy planning attempts used another disclosure format and had no diagnostic.
+// Only the disposable fixture is rewritten. Live send validation stays narrow.
+const {openRead,readExisting,saveChatLedger}=await import('../auth/store.mjs');
+const {seal,unseal}=await import('../auth/vault.mjs');
+const {sessionProposal}=await import('../auth/proposal.mjs');
+const legacy=copyFor('missing');
+const label=readExisting(legacy.dir,pass).profile.host+'/project-session-v1';
+const history=unseal(openRead(path.join(legacy.dir,'qualification-session.json')),pass,label);
+const last=history.records.at(-1);
+const plan={...scope,prompt:'Plan only. Create a local expense tracker.'};
+last.body_sha256=sessionProposal(plan.prompt,[]).body_sha256;
+delete last.diagnostic;
+saveChatLedger(legacy.dir,seal(history,pass,label));
+await assert.rejects(taskOnce(legacy,plan),/invalid_task_scope/);
+assert.equal((await taskRecovery(legacy,plan)).recovery,'pending');

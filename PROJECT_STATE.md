@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Step 38e · Acknowledge unknown project usage
+
+The [private owner review](docs/offline-executor.md#unknown-project-usage) can acknowledge the latest unknown project attempt while retaining its full reservation. The original task remains closed. Only a different task in that project can enter a separate provider review. This adds no browser control, live planner or automatic retry.
+
+Compare the [previous adapter](https://github.com/idmfrank/atomos/commit/5c3d68c2e0d12e4e9640b64bafeb8d46d2934bcf) with the [disposable tests](docs/resource-budget.md#assisted-planning-checks). Installation, an owner decision on actual history and a live planning assessment remain separate.
+
 ## Step 38c · Stream limits and missing replies
 
 The [session adapter](docs/inference-architecture.md#project-session-delivery) accepts up to 1,024 SDK events for free-text replies. The fixed qualification keeps its 128-event limit. The [private project supervisor](docs/offline-executor.md#missing-replies) reports bounded failure details. A missing reply cannot release a reservation, create an answer or trigger a retry.

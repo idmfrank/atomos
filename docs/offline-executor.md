@@ -68,6 +68,18 @@ If the owner sees **No verified reply**, consult the closed project receipt. A f
 
 The private bridge rejects empty, truncated, oversized and malformed replies before streaming anything to the client. A deliberate denial carries no answer or usage. A lost owner response after a claim leaves usage unknown and the job closed to automatic replay. Keep the original holds and reconcile privately. Never send a second request to diagnose the first. Use separate temporary release directories for offline and live policy setup.
 
+### Unknown project usage
+
+When a project turn closes without confirmed usage, compare the saved project outcome with the encrypted account receipt. If they disagree, stop. The local reservation cannot establish how much the provider used.
+
+1. In a network-denied maintenance window, keep live sessions closed and use the reviewed account reader. The trusted launcher supplies the existing account, workspace anchor and exact original selection from the closed claim. It checks the project, task, serial and source independently. Keep the passphrase in the owner process.
+2. Read `taskRecovery(account, selection)` from [the account adapter](../scripts/auth/chat-grant.mjs). The receipt remains closed. Only a pending acknowledgment for the latest unknown project task is eligible. A missing receipt, rate limit, browser interruption or fixed qualification requires separate handling.
+3. For an explicit decision, call [`reviewTaskRecovery(account, selection, idle)`](../scripts/auth/task-recovery.mjs) in the private owner terminal. The launcher must recheck the same closed selection and idle services in its synchronous `idle` callback. Check both the individual hold and total retained units. Enter cancels. The challenge expires in two minutes. If interrupted, read status before doing anything else. Never discard a writer lock or restore a previous ledger to get another attempt.
+4. Confirm `recovery` is `acknowledged`, `outcome` is still `unknown`, totals are unchanged and authorized requests remain zero. This operation cannot renew access, infer capacity or enable chat.
+5. A separately assigned task with a distinct identifier in the same project may enter the normal review. Keep all previous reservations in its displayed totals. Check the current grant, model and included capacity separately and approve the exact new disclosure before it can send. A second unknown result needs its own decision.
+
+The site launcher stays private. Model output, the website and repository scripts cannot select a receipt or answer the challenge.
+
 ### Operator integration
 
 Keep site configuration private. Pin both the installed projects executable and the account reader. Construct `project_task.catalog_channel(binary, catalog, uid, gid, anchor)` using the trusted binding and pass `selection=(control, project, task)` to `owner_service.supervise`. Use the same anchor as the account. Supply the exclusive maintenance context from the owner procedure. It must keep the account unavailable to browser sessions, verify reader compatibility and restore service on exit. No browser or model input may supply host paths or the account binding.
