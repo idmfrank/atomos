@@ -264,3 +264,18 @@ The owner broker SHALL require separate permission for account access and one re
 
 - **WHEN** the next eligible browser session starts after a recorded Codex check
 - **THEN** the session includes the qualification in aggregate usage and preserves the previous browser sequence number
+
+#### Scenario: Rehearse the owner boundary
+
+- **WHEN** the owner runs the service rehearsal
+- **THEN** the isolated client receives the matched answer from a disposable account with simulated transport, the network denial check uses only loopback and the real account is absent from the rehearsal
+
+#### Scenario: Require a separate send decision
+
+- **WHEN** account access is authorized but the send decision is declined, expires or the installed reader or idle condition changes before reservation
+- **THEN** the supervisor withholds the send and no inference reservation is made
+
+#### Scenario: Lose the client after settlement
+
+- **WHEN** the matching result was saved but the client did not acknowledge it
+- **THEN** report incomplete delivery separately from the saved provider outcome and never repeat the request

@@ -4,9 +4,9 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
-## Step 31d · Controlled Codex qualification
+## Step 31e · Owner-supervised Codex qualification
 
-The [one-turn check](docs/offline-executor.md#one-turn-qualification) tests a fixed synthetic prompt through the Codex App Server and the official SDK. Its offline rehearsal uses a disposable history, simulated account renewal and a local provider fixture. The [isolated services](docs/offline-executor.md#isolated-services-and-account-preview) can also show a read-only preview. The owner adapter can reserve one approved call in the existing encrypted journal without advancing the browser message counter. No live launcher, provider approval, deployment or qualification result is implied. An older browser account reader must be updated before a real reservation.
+The [one-turn check](docs/offline-executor.md#one-turn-qualification) tests a fixed synthetic prompt through the Codex App Server and the official SDK. Its offline rehearsal uses a disposable history, simulated account renewal and a local provider fixture. The [isolated services](docs/offline-executor.md#isolated-services-and-account-preview) can also show a read-only preview. The owner adapter can reserve one approved call in the existing encrypted journal without advancing the browser message counter. The [owner supervisor](docs/offline-executor.md#owner-supervisor) rehearses this path with the actual client and a simulated provider. A live run requires a compatible browser reader, an exclusive maintenance window, a private site launcher and separate owner decisions for account access and inference. Deployment and live success need independent evidence.
 
 ## Existing function updates
 

@@ -16,11 +16,12 @@ PREFIX = "/opt/release"
 SCRIPT = PREFIX + "/scripts/executor/service_role.py"
 
 
-def command(role, release, account=None):
-    if role not in (*ROLES, "turn", "status", "preview") or (role in ("status", "preview")) != bool(account):
+def command(role, release, account=None, *, addresses=(), port=0):
+    if role not in (*ROLES, "turn", "status", "preview", "review", "rehearse", "canary") or (
+            role in ("status", "preview", "review", "rehearse")) != bool(account):
         raise ValueError("invalid role")
     props = [
-        "Type=exec", "UMask=0077", "LimitCORE=0", "RuntimeMaxSec=180",
+        "Type=exec", "UMask=0077", "LimitCORE=0", "RuntimeMaxSec=330" if role in ("turn", "review", "rehearse") else "RuntimeMaxSec=180",
         "MemoryMax=768M", "TasksMax=96", "NoNewPrivileges=yes",
         "ProtectSystem=strict", "ProtectHome=tmpfs", "PrivateDevices=yes",
         "PrivateNetwork=yes", "ProtectProc=invisible", "ProtectKernelTunables=yes",
@@ -32,18 +33,33 @@ def command(role, release, account=None):
         "SystemCallArchitectures=native", "KillMode=control-group",
     ]
     args = []
+    script = SCRIPT
     if account:
         uid, vault, anchor = account
         if uid <= 0 or not re.fullmatch("[a-f0-9]{32}", anchor):
             raise ValueError("invalid account")
-        props += ["User=" + str(uid), "BindReadOnlyPaths=" + str(vault) + ":/opt/account"]
+        binding = "BindPaths=" if role in ("review", "rehearse") else "BindReadOnlyPaths="
+        props += ["User=" + str(uid), binding + str(vault) + ":/opt/account"]
         args.append(anchor)
     else:
         props.append("DynamicUser=yes")
+    if role in ("review", "rehearse", "canary"):
+        script = PREFIX + "/scripts/executor/owner_guard.py"
+        if role == "canary":
+            args.append("-")
+        args.append(str(port))
+        props.append("StandardError=null")
+        if role != "rehearse":
+            if not port or not addresses:
+                raise ValueError("missing network policy")
+            props.remove("PrivateNetwork=yes")
+            props += ["IPAddressDeny=any", "IPAddressAllow=" + " ".join(addresses)]
+            for name in ("hosts", "nsswitch.conf"):
+                props.append("BindReadOnlyPaths=" + str(release / name) + ":/etc/" + name)
     return ["/usr/bin/systemd-run", "--quiet", "--collect", "--wait", "--pipe",
             "--unit=atomos-" + role + "-" + secrets.token_hex(5),
             *("--property=" + p for p in props),
-            "/usr/bin/python3", "-I", "-B", SCRIPT, role, *args]
+            "/usr/bin/python3", "-I", "-B", script, role, *args]
 
 
 def line(child, maximum=512):
@@ -147,13 +163,22 @@ def show_preview(result):
         print("Qualification already closed.", result["outcome"], "Do not repeat.")
         return
     terms = result["terms"]
+    if (result.get("state") != "unused" or result.get("capacity") != "unchecked"
+            or result.get("access") not in ("current", "renewal_required", "signed_out")
+            or result.get("last_session") not in ("answered", "unused", "paused", "unknown")):
+        raise RuntimeError("unexpected status")
+    validate_terms(terms)
+    print("PASS unused qualification. Access", result["access"], "last session", result["last_session"])
+    print("Previous calls", terms["prior_calls"], "retained units", terms["prior_retained_units"])
+    show_terms(terms)
+    print("Capacity unchecked. Zero requests authorized. No renewal or inference.")
+
+
+def validate_terms(terms):
     expected = {"model": "gpt-6.3-astra", "stream": True, "store": False,
                 "reasoning": {"effort": "low"},
                 "input": [{"role": "user", "content": "Reply with only the digit for 8 minus 3."}]}
-    if (result.get("state") != "unused" or result.get("capacity") != "unchecked"
-            or result.get("access") not in ("current", "renewal_required", "signed_out")
-            or result.get("last_session") not in ("answered", "unused", "paused", "unknown")
-            or terms["body"] != expected
+    if (terms["body"] != expected
             or terms["method"] != "POST" or terms["destination"] != "https://api.openai.com/v1/responses"
             or terms["max_requests"] != 1 or terms["provider_output_token_cap"] is not None
             or terms["app_credits"] is not False or terms["app_limit_below_100_percent"] is not True
@@ -163,12 +188,12 @@ def show_preview(result):
             or terms["reserved_units"] != 1050000
             or terms["aggregate_planning_units"] != terms["prior_retained_units"] + 1050000):
         raise RuntimeError("unexpected qualification")
-    print("PASS unused qualification. Access", result["access"], "last session", result["last_session"])
-    print("Previous calls", terms["prior_calls"], "retained units", terms["prior_retained_units"])
-    print("One POST to", terms["destination"], json.dumps(expected))
+
+
+def show_terms(terms):
+    print("One POST to", terms["destination"], json.dumps(terms["body"]))
     print("Projected units", terms["aggregate_planning_units"], "including one reservation of 1050000.")
     print("No output cap, history, tools, retries, redirects or paid fallback.")
-    print("Capacity unchecked. Zero requests authorized. No renewal or inference.")
 
 
 def account_status(release, account, *, preview=False):
@@ -208,9 +233,7 @@ def account_status(release, account, *, preview=False):
         print("Included capacity unchecked. Zero requests authorized. Inference disabled.")
 
 
-def run(release, account=None, *, preview=False):
-    def deadline(*_):
-        raise TimeoutError
+def check_release(release):
     if os.geteuid() != 0 or not __debug__ or not sys.flags.isolated:
         raise RuntimeError("isolated system launcher required")
     if not re.fullmatch(r"/run/atomos-[a-z0-9_-]+", str(release)):
@@ -219,6 +242,12 @@ def run(release, account=None, *, preview=False):
         if (path.is_symlink() or path.stat().st_uid or path.stat().st_mode & 0o022
                 or not (path.is_dir() or path.is_file())):
             raise RuntimeError("unsafe service release")
+
+
+def run(release, account=None, *, preview=False):
+    def deadline(*_):
+        raise TimeoutError
+    check_release(release)
     signal.signal(signal.SIGALRM, deadline)
     signal.alarm(180)
     try:

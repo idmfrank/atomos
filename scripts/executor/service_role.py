@@ -54,7 +54,7 @@ def dispatch(role, binary, vault, anchor=None):
         print(run_check(SNAPSHOT), flush=True)
     elif role == "turn":
         import test_offline
-        test_offline.DEADLINE = 150
+        test_offline.DEADLINE = 300
         peer = SimpleNamespace(stdin=sys.stdout, stdout=sys.stdin)
         with tempfile.TemporaryDirectory(dir="/tmp") as temp:
             exercise(Path(temp), binary, peer, single=True)
