@@ -1,6 +1,6 @@
 # Publish verified project branches
 
-An owner can give one project standing permission to publish future **Implement and commit** tasks to one GitHub repository. This is an optional operator setup. Project creation still provisions a private local Git origin. The local worker keeps its network isolation. An independent [publisher](../scripts/executor/github_publish.py) checks one delivery at a time after the browser closes. Neither prompts nor provider responses grant GitHub access.
+An owner can give one project standing permission to publish future branch tasks assigned with **Start work** to one GitHub repository. This is an optional operator setup. Project creation still provisions a private local Git origin. The local worker keeps its network isolation. An independent [publisher](../scripts/executor/github_publish.py) checks one delivery at a time after the browser closes. Neither prompts nor provider responses grant GitHub access.
 
 ## Before linking
 

@@ -1,9 +1,8 @@
 "use strict";
 // All actions use the signed-in project route. Only an explicit proposal send uses the private session.
-function projectWork(request, key, project, refresh, available, planner) {
+function projectWork(request, key, project, refresh, available, resume, reviewPlan) {
     const panel = field("work-panel"), content = field("work-content"), notice = field("work-notice");
-    const plan = field("work-plan"), open = field("work-open"), close = field("work-close");
-    let commits = false;
+    const open = field("work-open"), close = field("work-close");
     let epoch = 0, busy = false, changed = false;
     function node(tag, text) {
         const element = document.createElement(tag);
@@ -16,6 +15,7 @@ function projectWork(request, key, project, refresh, available, planner) {
         if (secondary) b.className = "work-link";
         b.onclick = action;
         parent.append(b);
+        return b;
     }
     function screen(title) {
         content.replaceChildren();
@@ -29,14 +29,14 @@ function projectWork(request, key, project, refresh, available, planner) {
         content.replaceChildren();
         field("work-project").textContent = notice.textContent = "";
         busy = changed = close.disabled = content.inert = false;
-        plan.hidden = open.hidden = true;
+        open.hidden = true;
     }
     close.onclick = () => {
         if (busy) return;
         const reload = changed;
         reset();
         if (reload) return refresh();
-        plan.hidden = open.hidden = false;
+        open.hidden = false;
     };
     panel.oncancel = event => {event.preventDefault(); close.onclick();};
     function start(view) {
@@ -81,161 +81,14 @@ function projectWork(request, key, project, refresh, available, planner) {
             if (generation === epoch) busy = content.inert = close.disabled = false;
         }
     }
-    function edit(record) {
-        screen(record.revision ? "Edit OpenSpec draft · revision " + record.revision : "New OpenSpec draft");
-        content.append(node("p","Use a short lowercase key such as reading-group. Start each field with a letter or number. Use plain English letters, numbers, spaces, commas, periods, apostrophes and hyphens. Up to 160 characters each."));
-        content.append(node("p","For a reusable Python function, choose a rule example below or enter a supported rule. You can edit it before saving."));
-        const fields = {};
-        for (const [name, title] of Object.entries({key:"Capability key",objective:"Objective (local only)",
-            constraint:"Constraint (local only)",requirement:"The project must…",when:"When…",then:"Then…"})) {
-            const label = node("label",title);
-            const input = fields[name] = document.createElement("input");
-            input.maxLength = name === "key" ? 32 : 160;
-            input.autocomplete = "off";
-            input.value = record.draft?.[name] ?? "";
-            label.append(input);
-            content.append(label);
-        }
-        if (!record.revision) {
-            const example = (label,values) => button(label, () => {
-                if (Object.values(fields).some(input=>input.value)) {
-                    notice.textContent="Clear your fields to use an example.";
-                    return;
-                }
-                Object.values(fields).forEach((input,i)=>{input.value=values[i];});
-            }, content, true);
-            example("Number rule example",["score","Calculate a score","Use integers","numbers multiply by 2 then add 1","inputs 0, 3, -1","outputs 1, 7, -1"]);
-            example("Text rule example",["slug","Format a label","Use ASCII text","text lowercase then hyphenate","inputs Blue Sky, North","outputs blue-sky, north"]);
-        }
-        content.append(node("p","Start with numbers or text. Join up to four steps with ‘then’. Numbers support add N, subtract N, multiply by N, at least N, at most N and absolute value. Text supports lowercase, uppercase, trim, collapse spaces, hyphenate and reverse. Use whole numbers from -1000 to 1000 for N. In When, type ‘inputs ’ followed by 2–8 distinct values separated by commas. In Then, type ‘outputs ’ and the matching values."));
-        content.append(node("p","For a ChatGPT proposal, you can also describe a calculation or text transformation in plain English after numbers or text. For example, use numbers square the input with inputs 2, 3, -4 and outputs 4, 9, 16. Include every required behavior in the requirement and examples. Only these fields are shared after review."));
-        button("Save draft", () => {
-            const draft = {};
-            for (const [name,input] of Object.entries(fields)) {
-                const v = input.value.trim();
-                if (name === "key" ? !/^[a-z][a-z0-9-]{0,31}$/.test(v) || v.endsWith("-") || v.includes("--") :
-                    !/^[A-Za-z0-9][A-Za-z0-9 ,.'-]{0,159}$/.test(v) || /www\./i.test(v)) {
-                    notice.textContent = "Check the " + name + " field.";
-                    input.focus();
-                    return;
-                }
-                draft[name] = v;
-            }
-            return run({kind:"save",change:record.change,expected:record.revision,source:record.source,
-                source_revision:record.source_revision,draft}, saved);
-        });
-    }
-    function followUp(event, result) {
-        const {cursor:source, revision:source_revision} = event;
-        const input = document.createElement("textarea");
-        input.rows = 2;
-        input.maxLength = 256;
-        input.setAttribute("aria-label","Planning answer");
-        input.placeholder = {
-            when:"A reader finishes a book",
-            then:"Show the updated reading count",
-            examples:"2 -> 4, 3 -> 9"
-        }[result.field];
-        content.append(node("p", result.question),input,
-            node("p","Your answer and the context above will be saved together as a new project note. To resume, choose Plan from message on the latest note. No AI request or job."));
-        button("Save answer and continue", async () => {
-            const text = input.value.trim();
-            if (!text || !/^[ -~]{1,256}$/.test(text)) {
-                notice.textContent = "Enter one short line of plain English.";
-                return;
-            }
-            let next;
-            await run({kind:"answer",key:key(),source,source_revision,field:result.field,text}, response => {
-                if (response.state === "revise") {
-                    notice.textContent = result.field === "examples" ?
-                        "Check the pairs against the rule. Use 2 to 8 different inputs. Nothing was saved." :
-                        "Use a shorter action or result with plain words and punctuation. Nothing was saved.";
-                    input.focus();
-                    return;
-                }
-                if (!response.cursor || !response.text) throw Error();
-                next = response;
-            });
-            if (next) return fromSource(next);
-        });
-        input.focus();
-    }
-    function fromSource(event) {
-        const {cursor:source, revision:source_revision} = event;
-        const record = {change:key(), revision:0, source, source_revision};
-        return run({kind:"outline",source,source_revision}, result => {
-            if (result.route === "clarify") {
-                screen("One more detail");
-                content.append(planner());
-                const tips = {
-                    behavior:"Describe a single rule, or write a scenario starting with When.",
-                    scenario:"Use one trigger and one result, like “When a report is ready, show the total.”",
-                    format:"Use a short plain English request. Keep each draft field under 160 characters.",
-                    examples:"Include two to eight different inputs and their results, like “Square the input. Examples: 2 -> 4, 3 -> 9”.",
-                    conflict:"Your examples disagree with the rule. Check the inputs, results and order of steps.",
-                    limits:"Use at most four operations and whole-number arguments between -1000 and 1000."
-                };
-                content.append(node("pre",event.text));
-                if (result.field && result.question) {
-                    if (result.reason==="conflict") content.append(node("p",tips.conflict));
-                    followUp(event,result);
-                } else {
-                    content.append(node("p",tips[result.reason] || tips.behavior),
-                        node("p","The original message stays in the conversation. No draft, job or AI request was created."));
-                }
-                button("Refine request", () => localNote(event.text, true));
-                button("Draft manually", () => edit(record),content,true);
-                return;
-            }
-            const routes = {
-                local:"The local worker can implement this rule without Codex.",
-                codex:"Implementation needs a separate Codex review. Nothing has been sent.",
-                specification:"Specification only. The worker cannot implement this kind of task yet."
-            };
-            if (!result.draft || !routes[result.route]) throw Error();
-            screen("Proposed OpenSpec change");
-            content.append(planner(),node("pre",event.text),node("h3",result.draft.key),
-                node("p",routes[result.route]),node("pre",result.tasks),
-                node("p",result.generated ? "Check the suggested examples before saving." : "Check the behavior and expected result before saving."),
-                node("p","Saving a draft does not approve or assign work."));
-            const draft = result.draft;
-            button("Save draft", () => run({kind:"save",change:record.change,expected:0,source,source_revision,draft},saved));
-            button("Edit draft", () => edit({...record,draft}),content,true);
-            button("Refine request", () => localNote(event.text, true),content,true);
-        });
-    }
-    function localNote(initial = "", planning = false) {
-        screen(planning ? "Plan a task" : "Describe the change");
-        content.append(node("p","Save one message in this project. Planning works with live chat off and sends nothing to a provider."));
-        if (planning) content.append(node("p","Describe your project, like “Build a reading tracker”. Answer one question at a time, or start with a rule like “Double the input, then add 1”."));
-        const input = document.createElement("textarea");
-        input.setAttribute("aria-label","Source note");
-        input.value = initial;
-        input.rows = 4;
-        input.maxLength = 2048;
-        content.append(input);
-        button(planning ? "Save request and plan" : "Save note and draft", async () => {
-            const text = input.value.trim();
-            if (!text || new TextEncoder().encode(text).length > 2048) {
-                notice.textContent = "Enter a note of up to 2,048 bytes.";
-                return;
-            }
-            let event;
-            await run({kind:"note",key:key(),text}, result => {event = {...result,text};});
-            if (!event) return;
-            if (planning) return fromSource(event);
-            edit({change:key(),revision:0,source:event.cursor,source_revision:event.revision});
-        });
-        input.focus();
-    }
     function files(result) {
         for (const [name,body] of Object.entries(result.files)) content.append(node("h3",name),node("pre",body));
     }
     function verify(change) {
         return run({kind:"verify",change}, result => {
-            screen("Four files match the saved change");
-            content.append(node("p",result.path + " · Local files only. Implementation tasks remain unverified."));
-            files(result);
+            screen("The saved plan matches the project");
+            content.append(node("p","Local plan verified. Implementation is checked separately."));
+
         });
     }
     function updates(r) {
@@ -253,7 +106,7 @@ function projectWork(request, key, project, refresh, available, planner) {
                     button("Back to functions", () => updates(r),content,true);
                 });
             }
-            button("Back to change", () => saved(r),content,true);
+            button("Back to plan", () => saved(r),content,true);
         });
     }
     function reviewEdit(r,item,ai) {
@@ -280,36 +133,17 @@ function projectWork(request, key, project, refresh, available, planner) {
         });
     }
     function saved(r) {
-        screen("OpenSpec · revision " + r.revision + " · " + r.state);
+        screen("Plan details · version " + r.revision);
         if (!r.draft) return;
-        content.append(node("p","Source " + r.source + " · revision " + r.source_revision));
-        for (const [name, value] of Object.entries(r.draft)) content.append(node("p",name + " · " + value));
+        content.append(node("p",r.draft.objective),node("p",r.draft.requirement),
+            node("p",r.draft.when + " → " + r.draft.then));
         const change = r.change;
         if (r.state === "published") {
             if (r.draft.requirement.startsWith("ensure that when ")) {
-                content.append(node("p","Specification only. The implementation tasks remain open."));
+                content.append(node("p","This plan needs a separate implementation."));
                 button("Verify files", () => verify(change));
                 return;
             }
-            if (commits) button("Implement and commit", () => run({kind:"commit_plan",change}, plan => {
-                if (plan.task) {
-                    screen("Task · " + plan.state);
-                    content.append(node("p",plan.commit ?? "See project chat for activity."));
-                    return;
-                }
-                if (plan.revision !== r.revision) throw Error();
-                screen(plan.github ? "Assign and publish" : "Assign local commit");
-                const destination = plan.github
-                    ? " Publish the verified branch to " + plan.github + " on GitHub."
-                    : " No push.";
-                content.append(node("p","Test " + plan.path + " and commit the function, tests and approved spec on a new local branch." + destination),
-                    node("p",plan.local ? "A local rule is available. No Codex request needed." :
-                        "No matching local rule. The task will wait for a separate Codex review."));
-                button("Assign task", () => run({kind:"commit_assign",change,target:plan.target}, result => {
-                    screen("Task · " + result.state);
-                    content.append(node("p","Follow this task in the project conversation. You can close the browser."));
-                }));
-            }));
             button("Verify files", () => verify(change));
             button("Update existing function", () => updates(r));
             button("Review ChatGPT proposal", () => run({kind:"proposal_preview",change}, plan => {
@@ -331,7 +165,7 @@ function projectWork(request, key, project, refresh, available, planner) {
                 } else {
                     content.append(node("p","Start live chat in this project and reopen this review to send."));
                 }
-                button("Back to change", () => saved(r), content, true);
+                button("Back to plan", () => saved(r), content, true);
             }));
             button("Review implementation", () => run({kind:"plan",change}, plan => {
                 if (plan.task) {
@@ -345,27 +179,14 @@ function projectWork(request, key, project, refresh, available, planner) {
                     node("p","Run " + plan.examples + " approved examples and five boundary tests. On success, add these two Python files under " + plan.path + "/. No overwrite, commit, model call or network access."));
                 files(plan);
                 button("Implement and test", () => run({kind:"implement",change,target:plan.target,epoch:plan.epoch}, status));
-                button("Back to change", () => saved(r), content, true);
+                button("Back to plan", () => saved(r), content, true);
             }));
             return;
         }
-        if (r.state === "pending") return;
-        if (["draft","approved"].includes(r.state)) button("Review files", () => run({kind:"review",change}, review => {
-            if (review.record.revision !== r.revision) throw Error();
-            screen("Review " + review.directory + " · revision " + r.revision);
-            content.append(node("p",review.reference + " · " + review.commit));
-            files(review);
-            content.append(node("p","Queue creation and verification of these files only. No commit, push or implementation."));
-            if (r.state === "draft" || review.approval_current)
-                button(r.state === "draft" ? "Approve and queue" : "Queue approved files",
-                    () => run({kind:"assign",change,target:review.target}, status));
-            button("Back to draft", () => saved(r), content, true);
-        }));
-        button("Edit draft", () => edit(r), content, true);
     }
     function status(job) {
         const edit=job.operation==="edit", proposal=job.operation==="proposal", implementing=edit || proposal || job.operation==="implement";
-        screen((edit ? "Function update" : proposal ? "ChatGPT proposal" : implementing ? "Implementation" : job.operation === "audit_specs" ? "OpenSpec layout" : job.operation === "publish_change" ? "OpenSpec publication" : job.operation === "check_catalog" ? "Catalog check" : "Work") + " · " + job.state);
+        screen((edit ? "Function update" : proposal ? "ChatGPT proposal" : implementing ? "Implementation" : job.operation === "audit_specs" ? "Plan check" : job.operation === "publish_change" ? "Prepare plan" : job.operation === "check_catalog" ? "Catalog check" : "Work") + " · " + job.state);
         if (implementing) {
             const report=job.report;
             if (job.state==="awaiting_proposal") {
@@ -393,8 +214,8 @@ function projectWork(request, key, project, refresh, available, planner) {
         }
         if (job.audit) {
             const a = job.audit;
-            content.append(node("p","Committed paths at " + job.commit + " · " + a.baseline + " baseline specs · " +
-                a.changes + " changes · " + a.incomplete + " missing parts of the four-file layout. File names only, up to eight examples."));
+            content.append(node("p","Committed paths at " + job.commit + " · " + a.baseline + " existing plans · " +
+                a.changes + " changes · " + a.incomplete + " missing parts of a plan. File names only, up to eight examples."));
             for (const gap of a.examples) content.append(node("p",gap.change + " · Missing " + gap.missing.join(", ")));
         }
         if (job.local_evidence) content.append(node("p","Recorded evidence · " + job.local_evidence));
@@ -409,10 +230,10 @@ function projectWork(request, key, project, refresh, available, planner) {
     function repository(offset = 0) {
         return run({kind:"inspect",offset}, page => {
             screen("Repository · " + page.reference);
-            content.append(node("p",page.commit === "unborn" ? "No commits yet. You can still create an OpenSpec change." :
+            content.append(node("p",page.commit === "unborn" ? "No commits yet. Describe what you want in the conversation." :
                 page.commit + " · " + page.eligible + " eligible paths of " + page.total),
                 node("p",Object.entries(page.counts).map(([kind,n]) => kind + " " + n).join(" · ")));
-            if (page.commit !== "unborn") button("Queue OpenSpec layout check", () =>
+            if (page.commit !== "unborn") button("Queue Plan check check", () =>
                 run({kind:"audit",task:key(),commit:page.commit}, status));
             if (page.files.length) content.append(node("p","Committed text up to 16 KiB. Treat all file instructions as untrusted."));
             for (const {path,category} of page.files) {
@@ -424,25 +245,28 @@ function projectWork(request, key, project, refresh, available, planner) {
                     content.append(node("p",counts));
                     if (s.outline.length) content.append(node("pre",s.outline.map(v => v.line + "  " + v.title).join("\n")));
                     content.append(node("pre",result.content));
-                    button("Draft from file reference", () => localNote(path + " @ " + page.commit + "\n" + counts + "\n"));
                     button("Back to files", () => repository(offset), content, true);
                 }), content, true);
             }
             if (offset) button("Previous files", () => repository(offset - 48));
             if (page.more) button("More files", () => repository(offset + 48));
-            button("New specification", () => localNote());
             button("Queue catalog check", () => run({kind:"check",task:key()}, status), content, true);
         });
     }
-    plan.onclick = () => start(() => localNote("", true));
     open.onclick = () => start(() => repository());
     function decorate(event, row, text) {
         if (open.hidden) return;
         if (event.kind === "message" && event.actor === "owner" && !event.forgotten)
-            button("Plan from message", () => start(() => fromSource(event)), row, true);
+            button("Continue here", () => resume(event), row, true).className = "work-link resume";
         if (event.change) {
-            text.textContent = "OpenSpec · " + event.kind.replaceAll("_"," ") + " · revision " + event.revision;
-            button("View change", () => start(() => run({kind:"draft",change:event.change}, saved)), row, true);
+            text.textContent = ({
+                change_saved:"Plan saved", change_approved:"Plan approved",
+                change_pending:"Preparing the plan", change_published:"Plan ready in the project",
+                change_rejected:"Plan declined"
+            }[event.kind] ?? "Plan updated") + " · version " + event.revision;
+            button(event.kind === "change_published" ? "Review work" : "View plan", () => reviewPlan(event), row, true);
+            if (event.kind === "change_published")
+                button("Details", () => start(() => run({kind:"draft",change:event.change}, saved)), row, true);
         }
         if (event.kind === "assignment") {
             text.textContent = (event.operation==="edit" ? "Function update · " : event.operation==="proposal" ? "ChatGPT proposal · " : event.operation==="implement" ? "Implementation · " : "Project work · ") + event.state;
@@ -451,5 +275,5 @@ function projectWork(request, key, project, refresh, available, planner) {
             button("View job", () => start(() => run({kind:"status",task:event.task}, status)), row, true);
         }
     }
-    return {reset,decorate,enable:(enabled,allowed) => {plan.hidden = open.hidden = !enabled; commits = allowed === true;}};
+    return {reset,decorate,enable:enabled => {open.hidden = !enabled;}};
 }

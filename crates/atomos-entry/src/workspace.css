@@ -16,7 +16,7 @@ nav { overflow:auto; min-height:3rem }
 #signed nav button, #signed #new-project { display:block; width:100%; text-align:left; overflow-wrap:anywhere }
 #signed nav button, #logout, #latest, #older, #stop-session, #cancel-live, #dismiss { background:transparent; color:var(--ink) }
 #signed nav button:hover, #signed nav [aria-current=true], #signed button:hover:not(:disabled) { color:var(--accent); background:var(--tint) }
-#signed #new-project, #begin-live, #ask, #create button:first-child { background:var(--accent); color:white }
+#signed #new-project, #local-send, #ask, #create button:first-child { background:var(--accent); color:white }
 #logout { position:absolute; left:1.1rem; bottom:1rem }
 #project-actions { grid-column:1/-1 }
 #project-dialog { width:min(92vw,26rem); color:var(--ink); background:var(--panel); padding:1.25rem; border:1px solid var(--line); border-radius:1rem; overflow-wrap:anywhere }
@@ -56,8 +56,25 @@ li strong { font-size:.8rem; color:var(--accent) }
 .codex div { font-family:monospace; background:var(--panel); padding:.75rem; border-radius:.65rem }
 .answer .speaker { background:#253548 }
 .composer { width:min(92%,46rem); margin:0 auto; padding:.65rem 0 1.25rem; border-top:1px solid var(--line); max-height:65dvh; overflow:auto; overflow-wrap:anywhere }
-#compose { display:grid; grid-template-columns:1fr auto; align-items:end; padding:.65rem; gap:.5rem; border:1px solid var(--line); border-radius:1rem; margin-top:.5rem }
-#compose label { position:absolute; width:1px; height:1px; overflow:hidden }
+#compose { display:grid; grid-template-columns:minmax(0,1fr); align-items:end; padding:.65rem; gap:.5rem; border:1px solid var(--line); border-radius:1rem; margin-top:.5rem }
+#compose label { margin:0 .4rem; color:var(--accent); font-size:.78rem }
+#compose .actions { justify-content:flex-end }
+#signed #begin-live, #signed #new-topic, #signed #ask:not([hidden]):has(+ #local-send:not([hidden])) { color:var(--accent); background:transparent; border:1px solid var(--line) }
+#signed #new-topic { margin-right:auto }
+#timeline .plan { border-left:3px solid var(--accent); background:var(--panel); padding:.9rem 1rem; border-radius:.15rem .85rem .85rem .15rem }
+#timeline .plan p { color:var(--ink) }
+#timeline .plan button { margin:.45rem .45rem 0 0 }
+#timeline .plan h3 { margin:.25rem 0; font-size:1rem }
+#timeline .plan details { margin:.5rem 0 }
+#timeline .plan summary { cursor:pointer; color:var(--accent) }
+#timeline .plan p, #timeline .plan h3 { white-space:pre-wrap }
+@media (hover:hover) {
+  #timeline .mine:not(:hover):not(:focus-within) .work-link.resume { opacity:0 }
+}
+#timeline .plan ol { padding-left:1.4rem }
+#timeline .plan li { margin:.2rem 0 }
+#timeline .work-link { padding:.22rem .5rem }
+#compose:focus-within { border-color:var(--accent) }
 textarea { background:transparent; border:none; font:inherit; color:inherit; width:100%; resize:vertical; padding:.45rem; max-height:25dvh }
 #included { width:auto }
 #unlock-form label, #create label { margin:.6rem 0 .3rem }
@@ -77,5 +94,5 @@ textarea { background:transparent; border:none; font:inherit; color:inherit; wid
 }
 @media (prefers-color-scheme:dark) {
   #signed { --line:#35485e; --panel:#182d43; --ink:#edf6ff; --accent:#62dfc6; --tint:#153c40 }
-  #signed #new-project, #begin-live, #ask, #create button:first-child { color:#092d31 }
+  #signed #new-project, #local-send, #ask, #create button:first-child { color:#092d31 }
 }

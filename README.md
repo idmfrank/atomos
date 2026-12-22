@@ -4,7 +4,7 @@
 
 [How it works](#how-it-works) · [Try it offline](#try-it-offline) · [Current scope](PROJECT_STATE.md) · [Roadmap](docs/agent-roadmap.md) · [Architecture](docs/architecture.md)
 
-[![Illustrated walkthrough of a scoring rule, from a project conversation through OpenSpec review and testing to a Git branch.](assets/how-it-works.svg)](assets/atomos.mp4)
+[![Illustrated walkthrough of a scoring rule, from a project conversation through plan review and testing to a Git branch.](assets/how-it-works.svg)](assets/atomos.mp4)
 
 [Watch the 30-second walkthrough](assets/atomos.mp4?raw=true) · [Read the example](#how-it-works)
 
@@ -12,7 +12,7 @@ The silent illustration uses a fictional project and an already connected reposi
 
 ## How it works
 
-Imagine a game needs a new scoring rule. In a work-enabled project, leave live chat off and choose **Plan a task**.
+Imagine a game needs a new scoring rule. In a work-enabled project, leave live chat off and type in the conversation. Press Enter to send locally.
 
 > **You** · Build a score calculator.
 >
@@ -21,11 +21,11 @@ Imagine a game needs a new scoring rule. In a work-enabled project, leave live c
 > **You** · Double the input, then add one.
 
 1. **Check the plan.** The planner suggests a whole-number rule with examples. For inputs -10, 0 and 10 the results should be -19, 1 and 21. Disagree with a result? Correct the examples or refine the request before saving.
-2. **Review the specification.** Choose **Save draft**, then **Review files**. Check the proposal, design, tasks and specification under `openspec/changes/`. **Approve and queue** requests creation and verification of those local files. Implementation is a separate decision.
-3. **Assign the work.** Once the files are verified, reopen the change and choose **Implement and commit**. Check the target repository and choose **Assign task**. For this rule, the worker can generate a Python function and test it locally without a model. The job continues if you close the tab.
-4. **Return to the conversation.** Check the test outcome and branch commit. If a publisher was already enabled for this project, it can publish the verified task branch and show a GitHub link. Review the diff there. The publisher does not merge into the default branch.
+2. **Save the plan.** Choose **Save plan** and read the behavior and tests in the conversation. Choose **Approve plan** to prepare it in the project. You can reopen it from **View plan**.
+3. **Start work.** When the plan is ready, choose **Review work**. Check whether the branch stays local or goes to the linked GitHub repository. Choose **Start work** once. You can close the browser.
+4. **Check the result.** Return to the project. The conversation shows the tests and commit. For a linked project, follow the verified GitHub link to inspect the changes. The publisher leaves the default branch alone.
 
-For a broader goal, try “Build a reading tracker”. Answer the questions about a trigger and a visible result. For example, when a reader finishes a book, show the updated count. Use **Plan from message** on a saved answer to resume, or on the original goal to plan a second behavior. Each answer is a separate owner note that can repeat earlier context. Each behavior has its own draft and implementation and test tasks.
+For a broader goal, try “Build a reading tracker”. Answer what happens and what you want to see. For example, when a reader finishes a book, show the updated count. The planner can describe and save this behavior. It cannot yet build a complete reading app. Use **New request** to switch topics or **Continue here** to revisit a message.
 
 [Planning guide](docs/workspace-work.md#plan-a-task) · [Supported rules and regression checks](docs/workspace-work.md#implement-a-rule) · [Publication policy](docs/github-publication.md)
 
@@ -34,7 +34,7 @@ For a broader goal, try “Build a reading tracker”. Answer the questions abou
 | Component | Responsibility |
 | --- | --- |
 | [Browser workspace](docs/project-workspace.md) | Sign in with the configured Linux account, switch projects, follow the activity log, inspect committed files and review changes. The browser remembers your last project. Work-enabled installations support Trash and Restore. |
-| [Local planner and worker](docs/workspace-work.md) | Ask for missing details, render an OpenSpec draft, test supported rules and commit on a separate branch. Supported updates to existing functions include regression checks and rollback. |
+| [Local planner and worker](docs/workspace-work.md) | Ask for missing details, suggest a plan, test supported rules and commit on a separate branch. Supported updates to existing functions include regression checks and rollback. |
 | [Codex](docs/offline-executor.md#one-project-task) | An eligible transformation beyond the local compiler can wait for a separately authorized proposal. The worker checks the response against the approved rule and examples. A model reply alone is unverified. |
 | [Optional ChatGPT session](docs/offline-chat.md#browser-session-controls) | Review and start a bounded session before sending. A send can include up to two recent live exchanges. ChatGPT has no direct tool access. Stopping the session is separate from closing the tab. |
 | [GitHub publisher](docs/github-publication.md) | An operator connects a selected repository through a private GitHub App. The isolated publisher checks the binding, base and tested commit before creating a task branch. Publication starts disabled. |

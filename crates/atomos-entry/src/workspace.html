@@ -2,7 +2,7 @@
   <aside aria-label="Project sidebar">
     <img src="/atomos.svg" alt="AtomOS" width="136" height="34">
     <h2>Projects</h2>
-    <nav id="projects" aria-label="Git projects"></nav>
+    <nav id="projects" aria-label="Projects"></nav>
     <button type="button" id="new-project">＋ New project</button>
     <form id="create" hidden autocomplete="off">
       <label for="name">Project name</label>
@@ -27,15 +27,15 @@
     </div>
   </dialog>
   <dialog id="work-panel" aria-labelledby="work-project">
-    <div class="actions"><span class="label">Project work</span><button id="work-close" type="button">Close</button></div>
+    <div class="actions"><span class="label">Details</span><button id="work-close" type="button">Close</button></div>
     <h2 id="work-project"></h2>
     <p>Planning stays local. Review any sharing or publishing before assignment. Queued jobs can finish after you leave.</p>
     <p id="work-notice" role="status"></p>
     <div id="work-content"></div>
   </dialog>
   <div class="thread">
-    <header><div><span class="label">Git project</span><h2 id="project">Opening…</h2></div>
-      <div class="actions"><button type="button" id="work-plan" hidden>Plan a task</button><button type="button" id="work-open" hidden>Project work</button><button type="button" id="older" hidden>Earlier</button><button type="button" id="latest">Latest</button></div>
+    <header><div><span class="label">Project</span><h2 id="project">Opening…</h2></div>
+      <div class="actions"><button type="button" id="work-open" hidden>Files</button><button type="button" id="older" hidden>Earlier</button><button type="button" id="latest">Latest</button></div>
     </header>
     <ol id="timeline" aria-label="Saved conversation"></ol>
     <div class="composer">
@@ -43,9 +43,13 @@
       <div class="actions"><p role="status" id="session-note"></p><button type="button" id="stop-session" hidden>Stop live chat</button></div>
       <!--unlock-->
       <form id="compose" hidden>
-        <label for="draft">Message ChatGPT</label>
+        <label for="draft" id="compose-label">Project message</label>
         <textarea id="draft" rows="2" maxlength="2048" placeholder="Write a message…" required></textarea>
-        <button id="ask" disabled>Send</button>
+        <div class="actions">
+          <button type="button" id="new-topic" hidden>New request</button>
+          <button type="button" id="ask" hidden disabled>Send to ChatGPT</button>
+          <button type="submit" id="local-send" hidden>Send</button>
+        </div>
       </form>
     </div>
   </div>

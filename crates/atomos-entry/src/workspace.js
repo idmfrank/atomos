@@ -51,7 +51,212 @@ conversation = (() => {
             return false;
         }
         return true;
-    }, planner);
+    }, resume, reviewPlan);
+
+    const send = field("local-send"), topic = field("new-topic"), label = field("compose-label");
+    let local = false, follow, card, commits = false;
+    function composer(answer) {
+        follow = answer;
+        topic.hidden = !answer;
+        send.hidden = !local;
+        send.textContent = answer ? "Reply" : "Send";
+        ask.hidden = ask.disabled || !!answer;
+        label.textContent = local ? (answer ? "Reply to " : "Message ") + instanceName() + " · local" : "Message ChatGPT";
+        draft.placeholder = answer ? "Your answer…" : local ? "What would you like to build or change?" : "Write a message…";
+    }
+    topic.onclick = () => {
+        if (draft.value) {
+            notice.textContent = "Clear your answer before starting another request.";
+            return;
+        }
+        composer();
+        notice.textContent = "Starting a new request. Your earlier answers are still here.";
+        draft.focus();
+    };
+    function part(parent, tag, text) {
+        const item = document.createElement(tag);
+        item.textContent = text;
+        parent.append(item);
+        return item;
+    }
+    function reply() {
+        if (card) {
+            for (const item of card.children) if (item.tagName === "BUTTON") item.hidden = true;
+        }
+        card = document.createElement("li");
+        card.className = "plan";
+        card.setAttribute("aria-live","polite");
+        card.append(planner());
+        list.append(card);
+        return card;
+    }
+    function choice(box, title, act, secondary = false) {
+        const btn = part(box,"button",title);
+        btn.type = "button";
+        btn.hidden = false;
+        if (secondary) btn.className = "work-link";
+        btn.onclick = () => {
+            if (box === card && !btn.hidden) return act();
+        };
+    }
+    function describe(box, d) {
+        const scenario = d.requirement.startsWith("ensure that when ");
+        part(box,"h3",scenario ? d.objective : d.requirement.replace(/^(numbers|text) /,""));
+        if (!scenario && !d.objective.startsWith("Implement ")) part(box,"p",d.objective);
+        if (scenario) {
+            part(box,"p","When " + d.when + ", " + d.then);
+        } else {
+            part(box,"p",d.when + " → " + d.then);
+        }
+        part(box,"p",d.constraint);
+        const tasks = part(box,"ol","");
+        part(tasks,"li",scenario ? "Add the requested behavior." : "Implement the rule.");
+        part(tasks,"li",scenario ? "Test the result when the event occurs." : "Test the examples above.");
+    }
+    function question(plan) {
+        const tips = {
+            conflict:"Your examples disagree with the rule. ",
+            limits:"Try up to four steps, with numbers between −1000 and 1000.",
+            format:"Try one short line in plain English. For example, “Build a reading tracker”.",
+            scenario:"Describe one event and result. For example, “When a report is ready, show the total.”",
+            examples:"Give two different inputs and expected results, such as 2 -> 4, 3 -> 9."
+        };
+        return (plan.reason === "conflict" ? tips.conflict : "") +
+            (plan.question || tips[plan.reason] || "What is one thing the project should do?");
+    }
+    function proposal(event, plan) {
+        const box = reply();
+        const source = {source:event.cursor,source_revision:event.revision};
+        if (plan.route === "clarify") {
+            part(box,"p",question(plan));
+            composer(plan.field ? {...source,field:plan.field} : undefined);
+            return;
+        }
+        composer();
+        const routes = {
+            local:"I can test and implement this rule locally.",
+            specification:"I can prepare this plan. I can’t build this feature yet.",
+            codex:"Implementation needs a separate Codex review. Nothing has been shared."
+        };
+        if (!plan.draft || !routes[plan.route]) throw Error();
+        describe(box,plan.draft);
+        part(box,"p",routes[plan.route] + (plan.generated ? " Check the suggested examples." : ""));
+        const change = key();
+        choice(box,"Save plan",() => localAction({kind:"save",change,expected:0,...source,draft:plan.draft}));
+        choice(box,"Rephrase",() => {
+            if (!draft.value) {
+                draft.value = event.text;
+                draft.focus();
+            }
+        },true);
+    }
+
+    // These actions never include the session grant. All work decisions use
+    // a fresh, server-pinned target. A lost write is never replayed here.
+    async function localAction(action, renderResult) {
+        if (!local || pending || busy || !csrf || !create.hidden || manage.open ||
+            !field("unlock-form").hidden || field("work-panel").open) return;
+        const posting = action.kind === "answer" || action.kind === "note";
+        if (!posting && draft.value) {
+            notice.textContent = "Finish your message first.";
+            return;
+        }
+        const id = selected, epoch = generation;
+        pending = field("chat").inert = true;
+        clearTimeout(poll);
+        notice.textContent = "Checking the project…";
+        let refresh = false;
+        try {
+            const call = async a => {
+                const r = await request({kind:"work",project:id,action:a},csrf);
+                if (epoch !== generation || selected !== id || r.project !== id || !r.result) throw Error();
+                return r.result;
+            };
+            const result = await call(action);
+            notice.textContent = "";
+            if (result.state === "revise" || result.state === "capacity") {
+                notice.textContent = result.state === "capacity" ? "No space for another message. Nothing was saved." :
+                    action.field === "examples" ? "Check the examples against the rule. Use 2 to 8 different inputs." :
+                    "Try one short answer in plain English. Nothing was saved.";
+                return;
+            }
+            if (renderResult) {
+                await renderResult(result,call);
+                list.scrollTop = list.scrollHeight;
+            } else {
+                if (posting && !result.cursor) throw Error();
+                if (posting) draft.value = "";
+                refresh = true;
+            }
+        } catch {
+            if (epoch !== generation) return;
+            notice.textContent = renderResult ? "I couldn’t confirm this plan. Check Latest for changes." :
+                "Result uncertain. Check Latest before trying again. Nothing was retried.";
+            if (!renderResult) {
+                card = undefined;
+                if (posting) draft.value = "";
+                local = false;
+                compose.hidden = true;
+            }
+        } finally {
+            if (epoch === generation) pending = field("chat").inert = false;
+        }
+        if (refresh) {
+            await show(id);
+            // Only open the review that this tab just saved. No approval here.
+            if (action.kind === "save" && id === selected && local && !pending)
+                return reviewPlan({change:action.change});
+        }
+    }
+    function resume(event) {
+        return localAction({kind:"outline",source:event.cursor,source_revision:event.revision},
+            plan => {
+                compose.hidden = false;
+                proposal(event,plan);
+                draft.focus();
+            });
+    }
+    function reviewPlan(event) {
+        const change = event.change;
+        return localAction({kind:"draft",change},async (record,call) => {
+            if (!record.draft || record.change !== change) throw Error();
+            const version = record.revision;
+            const ready = record.state === "published";
+            const preparing = ["draft","approved"].includes(record.state);
+            const build = ready && commits && !record.draft.requirement.startsWith("ensure that when ");
+            const review = preparing ? await call({kind:"review",change}) : undefined;
+            const job = build ? await call({kind:"commit_plan",change}) : undefined;
+            if (review && (review.record.change !== change || review.record.revision !== version ||
+                review.record.state !== record.state || !review.target)) throw Error();
+            if (job && !job.task && (job.revision !== version || !job.target)) throw Error();
+            composer();
+            const box = reply();
+            part(box,"p","Current plan · version " + version);
+            describe(box,review?.record.draft ?? record.draft);
+            if (review) {
+                part(box,"p","Prepare this plan in the project. This step doesn’t build code or publish to GitHub.");
+                const details = part(box,"details","");
+                part(details,"summary","What will be saved");
+                part(details,"p",review.reference + " · " + review.commit);
+                part(details,"p","Requirement · " + review.record.draft.requirement);
+                part(details,"p","Example · " + review.record.draft.when + " → " + review.record.draft.then);
+                part(details,"p","The proposal, design, acceptance check and tasks will be saved locally. A later branch can share the requirement and examples.");
+                if (record.state === "draft" || review.approval_current)
+                    choice(box,"Approve plan",() => localAction({kind:"assign",change,target:review.target}));
+                else part(box,"p","The earlier approval no longer matches. Review a new plan.");
+            } else if (job?.task) {
+                part(box,"p","Work already assigned · " + job.state);
+            } else if (job) {
+                part(box,"p",job.local ? "I’ll test this rule locally and commit it on a new branch if it passes." :
+                    "I’ll queue this for a separate Codex review. A tested result can be committed on a new branch.");
+                part(box,"p",job.github ? "Publish the verified branch to " + job.github + " on GitHub." : "The branch will stay local.");
+                choice(box,"Start work",() => localAction({kind:"commit_assign",change,target:job.target}));
+            } else {
+                part(box,"p",ready ? "Plan prepared. Building it requires separate work." : "Plan status · " + record.state);
+            }
+        });
+    }
+
 
     const manage = field("project-dialog"), confirm = field("confirm-name"), remove = field("confirm-delete");
     const del = field("delete-project"), trash = field("trash"), bin = field("trash-list");
@@ -117,6 +322,9 @@ conversation = (() => {
         field("project-actions").hidden = del.hidden = trash.hidden = true;
         del.onclick = trash.onclick = null;
         work.reset();
+        card = follow = undefined;
+        local = commits = false;
+        ask.hidden = send.hidden = topic.hidden = true;
         clearTimeout(poll);
         controls.reset();
         grant = before = undefined;
@@ -186,6 +394,10 @@ conversation = (() => {
         row.append(author,text);
         work.decorate(event, row, text);
         list.append(row);
+        if (event.planning?.route === "clarify" && !event.forgotten) {
+            const prompt = reply();
+            part(prompt,"p",question(event.planning));
+        }
     }
 
     const preference = "atomos.workspace.lastProject";
@@ -228,15 +440,25 @@ conversation = (() => {
         before = page.events[0]?.cursor;
         earlier.hidden = !page.more;
         const events = page.events.filter(e => e.kind !== "project_created");
-        work.enable(page.work_enabled && !["queued","sending"].includes(s.phase), page.commit_enabled);
-        events.forEach(render);
-        if (!events.length) notice.textContent = page.work_enabled ? "Choose Project work to inspect files or draft a specification, or start live chat." : "Your Git project is ready. Start live chat to begin.";
-        list.scrollTop = list.scrollHeight;
         grant = s.grant;
         const waiting = ["queued","sending"].includes(s.phase);
         const ready = s.phase === "ready" && !!grant && !s.stopped;
         stop.hidden = !grant || s.stopped || !(ready || waiting);
-        compose.hidden = ask.disabled = !ready || older;
+        local = !!page.work_enabled && !waiting;
+        commits = page.commit_enabled === true;
+        work.enable(local);
+        events.forEach(render);
+        if (!events.length) {
+            if (local) part(reply(),"p","What would you like to build? Describe one change and I’ll help plan it here.");
+            else notice.textContent = "Your Git project is ready. Start live chat to begin.";
+        }
+        ask.disabled = !ready || older;
+        compose.hidden = older || (!local && ask.disabled);
+        const last = events.at(-1);
+        const plan = local && !older && last?.kind === "message" && last.actor === "owner" && !last.forgotten && last.planning;
+        composer(plan?.field ? {source:last.cursor,source_revision:last.revision,field:plan.field} : undefined);
+        if (plan?.draft) proposal(last,plan);
+        list.scrollTop = list.scrollHeight;
         const other = active && active.id !== selected;
         controls.show(!older && !other && ["closed","expired","paused"].includes(s.phase));
         const labels = {closed:"Live chat is off.",expired:"Session expired.",
@@ -248,12 +470,12 @@ conversation = (() => {
                 " · Includes up to two recent chats. Code proposals stay separate." :
                 labels[s.phase] ?? "Live chat unavailable.";
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
-        if ((waiting || page.commit_pending) && !older && reads > 0 && !draft.value && !field("work-panel").open)
+        if ((waiting || page.work_pending || page.commit_pending) && !older && reads > 0 && !draft.value && !field("work-panel").open)
             poll = setTimeout(() => {
                 if (!draft.value && !field("work-panel").open && field("unlock-form").hidden &&
                     !manage.open && create.hidden) return show(selected, null, reads-1);
             }, 1500);
-        if (waiting && !reads) notice.textContent = "Choose Latest to check progress. Do not resend.";
+        if ((waiting || page.work_pending || page.commit_pending) && !reads) notice.textContent = "Choose Latest to check progress. Do not resend.";
     }
 
     async function show(chosen, action, reads = 35) {
@@ -347,7 +569,19 @@ conversation = (() => {
     };
     compose.onsubmit = event => {
         event.preventDefault();
-        if (compose.hidden || ask.disabled || !grant) return;
+        if (compose.hidden) return;
+        if (!local) return ask.onclick();
+        const text = draft.value.trim();
+        const action = follow ? {kind:"answer",key:key(),...follow,text} : {kind:"note",key:key(),text};
+        const bytes = s => new TextEncoder().encode(s).length;
+        if (!text || bytes(text) > (follow ? 256 : 2048) || bytes(JSON.stringify(action)) > 3950) {
+            notice.textContent = follow ? "Write a short answer of up to 256 bytes." : "Write a message of up to 2,048 bytes.";
+            return;
+        }
+        return localAction(action);
+    };
+    ask.onclick = () => {
+        if (compose.hidden || ask.hidden || ask.disabled || !grant || follow || !field("unlock-form").hidden) return;
         const action = {kind:"ask",key:key(),grant,text:draft.value};
         const bytes = s => new TextEncoder().encode(s).length;
         if (!draft.value.trim() || bytes(draft.value)>2048 || bytes(JSON.stringify(action))>3950) {
@@ -375,7 +609,13 @@ conversation = (() => {
         }
         return show(selected,{kind:"page",before});
     };
-    latest.onclick = () => { if (field("unlock-form").hidden) return show(selected); };
+    latest.onclick = () => {
+        if (draft.value) {
+            notice.textContent = "Finish your message before refreshing.";
+            return;
+        }
+        if (field("unlock-form").hidden) return show(selected);
+    };
     window.addEventListener("pagehide", () => {clear(); csrf = "";});
     return {clear,latest:() => show(selected)};
 })();

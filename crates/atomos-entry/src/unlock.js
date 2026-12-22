@@ -87,7 +87,7 @@ function sessionControls(project = () => "") {
         panel.hidden = form.hidden = false;
         begin.hidden = true;
         if (project()) {
-            field("share-note").textContent="Send shares your message and up to two earlier chat exchanges. A reviewed code proposal uses one send with just the displayed prompt and can add or update tested functions locally. No files, tools, automatic retry or paid fallback. Any signed-in owner tab can send. Use Stop live chat to end access.";
+            field("share-note").textContent="Send to ChatGPT shares your message and up to two earlier chat exchanges. A reviewed code proposal uses one send with just the displayed prompt and can add or update tested functions locally. No files, tools, automatic retry or paid fallback. Any signed-in owner tab can send. Use Stop live chat to end access.";
         }
         secret.focus();
     };

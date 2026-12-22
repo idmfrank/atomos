@@ -403,6 +403,9 @@ Verify the disabled route, replay and wrong-login denial, review cancellation, o
 
 ## Workspace work checks
 
+The interface fixture uses the shipped scripts and synthetic page data. Exercise the local composer during an active simulated session, restore an unanswered question, reject wrong examples, distinguish local and external sends, and double-click assignment. The disposable HTTPS project-thread test starts from a goal, restarts, answers with a rule, checks the plan and its tasks, prepares it, assigns a branch, verifies the commit and checks the history for provider activity. Neither fixture replaces checking the installed interface in a browser.
+
+
 Run the workspace suite with disposable data. The dialogue test checks reconnect, intervening messages, idempotent delivery, revision and project isolation, forgotten sources, the review checklist and zero assignment. The UI fixture exercises a follow-up and a blank answer. Catalog tests check separate behaviors from one goal, rule selection, missing examples and correcting contradictions. Limit the saved planning snapshot to 512 ASCII bytes and each reply to 256 bytes. No model or additional process is needed for planning.
 
 For [request planning](workspace-work.md#plan-a-task), run the catalog tests with `cargo test --offline --locked -p atomos-tasks --features workspace-work --bin atomos-projects` and the workspace and [publisher fixtures](#github-publication-checks). Check mixed operations, conflicts, scope and revision, clarification, suggested examples, the saved checklist and the separate Codex wait. The planner handles one message up to 512 ASCII bytes, at most four local steps and two to eight examples. It starts no subprocess and needs no credentials. The browser saves a new project message before requesting a preview. Reuse a saved message to avoid duplicate notes.

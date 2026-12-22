@@ -71,6 +71,50 @@ class Work(web["WebSession"]):
         args = dict(source=message["cursor"], source_revision=message["revision"])
         return self.action("outline", **args), args
 
+    def test_project_thread(self):
+        # Start in a real disposable HTTPS project and finish on a local branch.
+        self.commit_control("enable")
+        goal = self.action("note", key=token(900), text="Build a score calculator")
+        question = self.page()["events"][-1]
+        self.assertEqual(question["planning"]["field"], "when")
+        self.assertEqual(question["cursor"], goal["cursor"])
+        self.stop(self.proc)
+        self.start()
+        self.login()
+        self.assertEqual(self.page()["events"][-1], question)
+        args = dict(key=token(901), source=question["cursor"], source_revision=1,
+                    field="when", text="Double the input, then add 1")
+        answer = self.action("answer", **args)
+        self.assertEqual(answer, self.action("answer", **args))
+        page = self.page()
+        self.assertFalse(page["work_pending"])
+        self.assertEqual(page["chat_session"]["phase"], "closed")
+        self.assertEqual(len(page["events"]), 3)
+        plan = page["events"][-1]["planning"]
+        self.assertEqual(plan["route"], "local")
+        self.assertEqual(plan["draft"]["then"], "outputs -19, 1, 21")
+        change = token(902)
+        self.action("save", change=change, expected=0, source=answer["cursor"],
+                    source_revision=answer["revision"], draft=plan["draft"])
+        review = self.action("review", change=change)
+        self.assertEqual(review["files"]["tasks.md"], plan["tasks"])
+        self.assertFalse(self.page()["work_pending"])
+        self.action("assign", change=change, target=review["target"])
+        self.assertTrue(self.page()["work_pending"])
+        self.drain()
+        self.start()
+        self.login()
+        self.assertFalse(self.page()["work_pending"])
+        self.assertTrue(self.action("commit_plan", change=change)["local"])
+        task = self.commit_queue(change)
+        self.commit_drain()
+        receipt = self.action("commit_plan", change=change)
+        self.assertEqual(receipt["state"], "committed")
+        self.assertEqual(self.git("rev-parse", "atomos-"+task).strip(), receipt["commit"])
+        events = self.page()["events"]
+        self.assertTrue(any("8 tests passed" in e.get("text", "") for e in events))
+        self.assertFalse(any(e["actor"] in ("provider", "codex", "codex_live") for e in events))
+
     def test_planning_dialogue(self):
         goal = "Build a private reading tracker"
         result, original = self.outline(goal, 740)
@@ -112,6 +156,7 @@ class Work(web["WebSession"]):
         self.assertFalse(any(e["actor"] in ["codex","provider"] for e in events))
         self.command(op="conversation", id=self.child, action=dict(
             kind="forget", key=token(745), target=first["cursor"], revision=1))
+        self.assertNotIn("planning", self.page()["events"][2])
         self.action("answer",409,key=token(746),field="then",text="Another answer",**ref(first))
         self.assertEqual(self.action("outline",**ref(last)),result)
 
@@ -935,7 +980,7 @@ class Combo(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_planning_dialogue"), Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_project_thread"), Work("test_planning_dialogue"), Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":
