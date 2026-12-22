@@ -6,6 +6,8 @@ Use the target Linux environment. Determine filesystem, usable/free space and op
 
 Run the [local Codex check](offline-executor.md#run-locally) for broker or execution-boundary changes. Keep a private connection trace and check failure paths as well as success. Also run the disposable [account history test and system-service rehearsal](offline-executor.md#isolated-services-and-account-preview) for service changes. Separate process tests, service validation and owner verification in the evidence. This check has no hosted workflow, live request or persistent service.
 
+For the [one-turn qualification](offline-executor.md#one-turn-qualification), run the pinned SDK, verifier and disposable history together. Test one client turn, changed prompts, denied approvals, usage limits, replay protection and a subsequent simulated browser message. Use the focused account and session regressions. Do not make a provider call for validation.
+
 ## MVP defaults and gates
 
 [The MVP contract](mvp-contract.md#initial-bounds-and-service-behavior) defines initial task/action/input/output/queue bounds, mandatory storage caps and resource calibration before activation. These are proposed defaults, not measurements or deployed limits. Test task quality with 20 frozen assisted trials (at least 18 correct, zero unsafe/false completion), cancellation over 30 load trials, and a 24-hour device soak. Existing fixtures cover only subsets of A01–A13.

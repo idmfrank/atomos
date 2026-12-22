@@ -50,6 +50,37 @@ node --no-warnings scripts/executor/account.test.mjs
 
 Keep separate evidence for the process relay, system service checks and actual owner inspection. Unit validation alone does not establish runtime confinement. The original standalone app-server test still has only the port restriction described above.
 
-## Before real work
+## One-turn qualification
 
-Keep the browser worker unchanged. A future live broker needs a dedicated outbound path restricted to the approved provider, a reviewed disclosure policy and a transport compatible with the [plan limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). Bind multi-request admission to the existing durable owner history and reconcile uncertain delivery without replay. Review and approve a bounded synthetic live check separately. Repository checkout, general build authority, GitHub publication, automatic quota recovery and chat-driven task scheduling remain separate work.
+The [owner adapter](../scripts/executor/qualification.mjs) accepts a single first-turn request from a freshly isolated app server. It checks the final user message, model and transport settings. It builds the provider request from constants. Extra client messages, tools, paths, cache keys, developer instructions and local identifiers stay on the host. This qualifies one fixed text exchange. General Codex tool execution and arbitrary user prompts remain outside the check.
+
+| Field | Reviewed value |
+| --- | --- |
+| Destination | One POST to `https://api.openai.com/v1/responses` |
+| User message | `Reply with only the digit for 8 minus 3.` |
+| Model and options | `gpt-6.3-astra`, low reasoning, streaming on, storage off |
+| Success | The SDK and verifier accept a complete answer with reported usage, settlement succeeds and Codex returns exactly `5` |
+| Limits | 30 seconds for inference, 256 KiB response, one request, no retry, redirect, tools or paid fallback |
+| Accounting | Reserve 1,050,000 planning units. There is no provider output cap. Known usage replaces the hold. |
+
+The existing HTTPS adapter pins the destination and HTTP method, validates the exact serialized body and sends only its approved headers. The app server receives a short-lived loopback capability. Only the trusted account process handles provider credentials. The return bridge constructs a local stream from the accepted constant and usage. It never forwards raw provider events or arbitrary provider text.
+
+### Offline validation
+
+Use the [pinned SDK](owner-auth.md#sdk-setup-for-qualification), the reviewed release verifier and the trusted native app server. Set `ATOMOS_QUALIFICATION_DECODER` to the absolute path of the release verifier. Run without elevated privileges.
+
+```sh
+python3 -I -B scripts/executor/test_qualification.py /path/to/reviewed/codex
+```
+
+The test makes a fresh encrypted history. It denies outbound sockets to the account process and replaces both auth and HTTPS transports. It checks expiry and renewal, model discovery, consent, refusal, a limit, interruption, mismatch, a successful SDK response, persisted status, replay denial and the next simulated browser send. The real app server uses a temporary loopback responder. A separate system-service rehearsal uses private network namespaces. Keep traces private.
+
+### Owner review and recovery
+
+1. Use the reviewed service controller with `preview=True` for the additional isolated synthetic turn and optional read-only account preview. Keep browser chat off. The projection is an upper planning bound. A saved grant may require renewal. A preview cannot determine remaining subscription capacity.
+2. Before live use, verify the merged code, the deployed account reader and the private service launcher. A tagged qualification record contributes to totals but consumes no browser serial. An older reader counts every record as a browser message and can refuse a subsequent session. Upgrade the reader first. Keep the history and workspace together during recovery.
+3. A trusted owner launcher must exclude concurrent sessions, establish the installed reader version, enforce the outbound destination boundary, isolate the Codex client and verify owner eligibility. Do not accept these assertions from Codex. This change supplies the adapter and offline checks. It does not ship a live start command.
+4. Only after explicit owner permission may the account process renew if needed and check the model catalog. The owner must separately attest to included capacity in every applicable window, the same personal account, a capped app below 100%, credits disabled, a single sender, and acceptance of the displayed aggregate holds and uncapped output. Review the exact request and time-limited decision before sending. A stale or declined decision cannot create an inference reservation.
+5. The shared journal seals an unknown-use record before sending. A limit pauses. Ambiguous delivery keeps the reservation. Mismatched output is withheld, even with reported usage. Inspect saved status after interruption and never resend the check. A missing client acknowledgement after settlement must be investigated separately from provider completion.
+
+No project disclosure, repository change, automatic resumption or general live session follows this qualification.

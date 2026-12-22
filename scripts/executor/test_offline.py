@@ -133,7 +133,8 @@ def terminal(text, usage, count):
     yield dict(type="response.output_item.done", output_index=0, item=message)
     tokens = dict(input_tokens=usage["input"], output_tokens=usage["output"],
                   total_tokens=usage["input"] + usage["output"],
-                  input_tokens_details={"cached_tokens": 0}, output_tokens_details={"reasoning_tokens": 0})
+                  input_tokens_details={"cached_tokens": usage.get("cached", 0)},
+                  output_tokens_details={"reasoning_tokens": usage.get("reasoning", 0)})
     yield dict(type="response.completed",
                response=dict(start, status="completed", output=[message], usage=tokens))
 
@@ -161,6 +162,9 @@ class Bridge(http.server.BaseHTTPRequestHandler):
         raw = self.rfile.read(int(length))
         if len(raw) != int(length) or s.capability.encode() in raw:
             return self.send_error(400)
+        if s.single and s.attempted:
+            return self.send_error(403)
+        s.attempted = True
         body = json.loads(raw)
         s.account.stdin.write(json.dumps(dict(id=f"request_{len(s.ledger)}", body=body)) + "\n")
         s.account.stdin.flush()
@@ -246,7 +250,7 @@ class Client:
                 return
 
 
-def exercise(root, binary, peer_account=None, check=run_check):
+def exercise(root, binary, peer_account=None, check=run_check, *, single=False):
     folder = root / "client"
     folder.mkdir()
     (folder / ".codex").mkdir()
@@ -260,6 +264,7 @@ def exercise(root, binary, peer_account=None, check=run_check):
         port = server.server_port
         server.capability = secrets.token_hex(32)
         server.account, server.ledger = broker, []
+        server.single, server.attempted = single, False
         process = stack.enter_context(launch(binary, folder, port, server.capability))
         stack.callback(process.stdin.close)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -277,6 +282,11 @@ def exercise(root, binary, peer_account=None, check=run_check):
         info = client.rpc("thread/start", model=MODEL, cwd=str(folder), approvalPolicy="never",
                           sandbox="read-only", modelProvider="openai_chatgpt_plan")
         tid = info["thread"]["id"]
+        if single:
+            client.turn(tid, "Reply with only the digit for 8 minus 3.")
+            if client.answers != ["5"] or server.ledger != ["matched"]:
+                raise RuntimeError("qualification did not match")
+            return
         client.turn(tid, "Which approved fixture check?")
         assert client.answers == ["PACKING"]
         # Host policy selects a fixed snapshot. No command comes from the model.

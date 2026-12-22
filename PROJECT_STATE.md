@@ -4,9 +4,9 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
-## Step 31c · Isolated services and read-only account integration
+## Step 31d · Controlled Codex qualification
 
-The [offline service check](docs/offline-executor.md#isolated-services-and-account-preview) separates the Codex client, simulated broker and fixed test into transient services with distinct users and private network namespaces. After they exit, a separate account process can inspect the existing encrypted registration and session history on a read-only mount. The broker projects one reservation without authorizing it. No plan refresh, live provider transport, automatic resumption, project disclosure or repository mutation is enabled. Installation evidence and owner inspection remain private.
+The [one-turn check](docs/offline-executor.md#one-turn-qualification) tests a fixed synthetic prompt through the Codex App Server and the official SDK. Its offline rehearsal uses a disposable history, simulated account renewal and a local provider fixture. The [isolated services](docs/offline-executor.md#isolated-services-and-account-preview) can also show a read-only preview. The owner adapter can reserve one approved call in the existing encrypted journal without advancing the browser message counter. No live launcher, provider approval, deployment or qualification result is implied. An older browser account reader must be updated before a real reservation.
 
 ## Existing function updates
 

@@ -8,6 +8,10 @@ Current boundaries and target controls, not production security certification. [
 
 Treat model text as data. The [offline check](offline-executor.md#isolation-and-limits) keeps test code out of the account and app-server processes. A separate network-denied process owns a disposable profile. The app server runs with a temporary capability and a port restriction. This does not enforce the destination IP or protect against a hostile process under the same user. Keep owner data out of the standalone test. The [service run](offline-executor.md#isolated-services-and-account-preview) additionally checks distinct namespaces and service identities. The trusted local launcher and owner account remain privileged. Only the separate status unit receives a read-only mount and a passphrase after simulation. Its output cannot authorize a send or guarantee that the history remains current. Only the limited interpreter accepts copied Python source.
 
+### Codex qualification
+
+An app-server request may contain host paths, tool declarations and identifiers. [Rebuild the fixed disclosure](offline-executor.md#one-turn-qualification) from local constants. Admit one exact synthetic prompt, drop all other context and return only a matched constant after settlement. Keep provider credentials confined to the owner process. The reviewed launcher must verify the reader version and prevent simultaneous browser sessions. A simulated transport or a local preview grants no authority. A crash after the durable intent leaves a hold. Never remove a journal, lock or marker to retry.
+
 ## Readiness boundary
 
 The [entry library](linux-cli-deployment.md#isolated-readiness) checks the certificate chain against caller-supplied trust, server name and clock before binding and again for allowed peers. It requires a matching key and TLS 1.3. It checks the socket peer before TLS, ignores forwarded identity and requires the configured SNI and HTTP Host. An Origin header, if supplied, must match. Other requests receive no application data. Eligible peers can check readiness. Login is disabled until separately configured. No project data is exposed.

@@ -6,7 +6,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {openRead,readExisting,saveChatLedger,withStore} from './store.mjs';
 import {seal,unseal} from './vault.mjs';
 import {catalogAllowed,require} from './protocol.mjs';
-import {sessionProposal} from './proposal.mjs';
+import {browserProposal,sessionProposal} from './proposal.mjs';
 import {accountSnapshot,browserResult,readBaseline,sessionBaseline,sessionIdentity,sessionSnapshot} from './qualification.mjs';
 
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -25,6 +25,7 @@ function ledger(dir,pass,store,base,project) {
     ? unseal(openRead(file),pass,aad) : {binding,records:[]};
   require(data.binding===binding && Array.isArray(data.records) &&
     data.records.length<=maxRecords,'session_history_conflict');
+  require(data.records.filter(row=>row.purpose===codexPolicy).length<=1,'duplicate_qualification');
   const save=(beforeCommit=()=>{})=>{
     const sealed=seal(data,pass,aad);
     beforeCommit();
@@ -32,6 +33,11 @@ function ledger(dir,pass,store,base,project) {
   };
   return {data,save};
 }
+
+// A qualification consumes account capacity but does not claim a browser message.
+const codexPolicy='codex-one-turn-v1';
+const codexRow=data=>data.records.find(row=>row.purpose===codexPolicy);
+const browserSerial=data=>data.records.length-(codexRow(data)?1:0);
 
 function summary(base,data) {
   const retained=data.records.reduce((n,r)=>n+(r.units??base.reservation),base.units);
@@ -61,7 +67,7 @@ export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}
     require(state.approval===base.approval,'different_project');
     if (!operation) return {...totals,project_state:state.phase,remaining_records:maxRecords-data.records.length};
     require(['unused','answered','paused'].includes(totals.state) &&
-      data.records.length===state.serial && ['closed','expired','paused'].includes(state.phase),
+      browserSerial(data)===state.serial && ['closed','expired','paused'].includes(state.phase),
       'session_active_or_unreconciled');
     require(operation.includedOnly===true && store.profile.status==='active','check_included_plan');
     const count=Math.min(limit,maxRecords-data.records.length);
@@ -89,7 +95,7 @@ export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}
     save();
     const opened=rpc({kind:'open',grant,approval:base.approval,expires:review.expires,limit:count,serial:state.serial});
     require(opened.phase==='ready' && opened.grant===grant,'session_unavailable');
-    return {grant,review,start,history};
+    return {grant,review,start,history,initialSerial:state.serial};
   });
   if (!operation) return preview;
 
@@ -112,11 +118,11 @@ export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}
     const context=isolated?[]:pairs;
     const {proposal,body_sha256}=sessionProposal(text,context);
     require(proposal.destination===review.destination && proposal.body.model===review.model &&
-      draft.remaining===review.new_calls-sent && serial+base.calls===review.prior_calls+sent &&
+      draft.remaining===review.new_calls-sent && serial===preview.initialSerial+sent &&
       draft.expires===review.expires && draft.approval===base.approval,'session_conflict');
     return locked(async(store,data,save)=>{
       const p=store.profile;
-      require(data.grant===grant && data.records.length===serial && p.status==='active' &&
+      require(data.grant===grant && browserSerial(data)===serial && p.status==='active' &&
         known+base.reservation<=review.new_calls*base.reservation,'session_conflict');
       if (!active() || hash(inspect())!==hash(draft)) return 'closed';
       if (sent===0 || p.expires_at<=now()+165) {
@@ -183,6 +189,21 @@ export async function inspectAccount(dir,pass,anchor) {
   require(fs.lstatSync(path.join(dir,'qualification-session.json'),{throwIfNoEntry:false}),
     'existing_session_journal_required');
   const {data}=ledger(dir,pass,store,base,anchor);
+  validateRecords(data,base);
+  const totals=summary(base,data);
+  require(before===accountSnapshot(dir),'account_changed');
+  let access='signed_out';
+  if (store.profile.status==='active') {
+    try { catalogAllowed(store.profile); access='current'; }
+    catch { access='renewal_required'; }
+  }
+  const prior=codexRow(data);
+  return {...(prior?{codex:codexStatus(prior,base)}:{}),access,prior_calls:totals.prior_calls,prior_retained_units:totals.prior_retained_units,
+    prior_provider_usage:'unknown',last_session:totals.state,capacity:'unchecked',
+    authorized_requests:0,live_inference_enabled:false};
+}
+
+function validateRecords(data,base) {
   const ids=new Set();
   for (const row of data.records) {
     require(typeof row.id==='string' && !ids.has(row.id) &&
@@ -195,14 +216,82 @@ export async function inspectAccount(dir,pass,anchor) {
         row.units===u.input+u.output,'invalid_session_usage');
     } else require(row.units===undefined,'invalid_hold');
   }
-  const totals=summary(base,data);
-  require(before===accountSnapshot(dir),'account_changed');
-  let access='signed_out';
-  if (store.profile.status==='active') {
-    try { catalogAllowed(store.profile); access='current'; }
-    catch { access='renewal_required'; }
-  }
-  return {access,prior_calls:totals.prior_calls,prior_retained_units:totals.prior_retained_units,
-    prior_provider_usage:'unknown',last_session:totals.state,capacity:'unchecked',
-    authorized_requests:0,live_inference_enabled:false};
+}
+
+export const codexPrompt='Reply with only the digit for 8 minus 3.';
+
+function codexStatus(row,base) {
+  return {state:'closed',outcome:row.state==='answered'?(row.matched?'matched':'mismatch'):row.state,
+    usage:row.usage??null,retained_units:row.units??base.reservation,authorized_requests:0};
+}
+
+function codexTerms(calls,units,reservation) {
+  const {proposal,body_sha256}=browserProposal(codexPrompt);
+  return {policy:codexPolicy,method:proposal.method,destination:proposal.destination,
+    body:proposal.body,body_sha256,expected_text:'5',route:proposal.route,
+    max_requests:1,tools:0,retries:0,redirects:0,deadline_ms:proposal.deadline_ms,
+    response_byte_limit:proposal.response_byte_limit,provider_output_token_cap:null,
+    prior_calls:calls,prior_retained_units:units,prior_provider_usage:'unknown',
+    aggregate_calls:calls+1,reserved_units:reservation,aggregate_planning_units:units+reservation,
+    incremental_spend:0,app_credits:false,app_limit_below_100_percent:true};
+}
+
+export async function codexPreview(dir,pass,anchor) {
+  const s=await inspectAccount(dir,pass,anchor);
+  if (s.codex) return s.codex;
+  return {state:'unused',authorized_requests:0,access:s.access,capacity:'unchecked',
+    last_session:s.last_session,terms:codexTerms(s.prior_calls,s.prior_retained_units,1_050_000)};
+}
+
+// Trusted owner process only. The transport is fixed by the caller, never by
+// app-server data. Auth and inference require separate owner decisions.
+export async function codexOnce({dir,pass,anchor,operation}) {
+  require(/^[a-f0-9]{32}$/.test(anchor) && operation?.includedOnly===true &&
+    operation.allowAuth===true,'explicit_qualification_required');
+  return withStore(dir,pass,async store=>{
+    const base=await readBaseline(dir,pass,store);
+    const file=path.join(dir,'qualification-session.json');
+    const original=hash(openRead(file));
+    const {data,save}=ledger(dir,pass,store,base,anchor);
+    validateRecords(data,base);
+    require(!codexRow(data) && data.records.length<maxRecords,'qualification_closed_or_full');
+    const totals=summary(base,data);
+    require(['answered','unused'].includes(totals.state) && store.profile.status==='active' &&
+      operation.idle(),'account_unavailable');
+    const terms=codexTerms(totals.prior_calls,totals.prior_retained_units,base.reservation);
+    const profile=await operation.prepare(store,terms.body.model);
+    require(profile===store.profile && sessionIdentity(profile)===base.identity &&
+      !store.pendingRegistration,'account_changed');
+    catalogAllowed(profile);
+    const credentials=hash(openRead(path.join(dir,'profile.json')));
+    const start=performance.now(), issued=now(), id=randomUUID();
+    const review={...terms,expires:issued+120,nonce:id};
+    const decision=hash([data.binding,original,review]);
+    const approved=await operation.confirm(structuredClone({...review,decision}));
+    function current() {
+      require(approved===decision && now()>=issued && now()<review.expires &&
+        performance.now()-start<120000 && profile.expires_at>now()+35 &&
+        operation.idle() && sessionSnapshot(dir)===base.chain &&
+        hash(openRead(path.join(dir,'profile.json')))===credentials,'approval_invalid_or_expired');
+    }
+    current();
+    const row={purpose:codexPolicy,id,grant:decision,body_sha256:terms.body_sha256,state:'unknown'};
+    data.records.push(row);
+    delete data.grant;
+    save(()=>{
+      current();
+      require(hash(openRead(file))===original,'history_changed');
+    });
+    current();
+    let reply;
+    try { reply=await operation.send(profile.access_token,id,codexPrompt); }
+    catch { /* Keep the durable hold after any possible delivery. */ }
+    const result=browserResult(reply);
+    if (result.outcome==='answered' && result.completion_confirmed && reply?.answer) {
+      Object.assign(row,{state:'answered',matched:reply.answer.text===terms.expected_text,
+        units:result.retained_units,usage:result.usage,response:result.response_id_sha256});
+    } else if (paused(reply,result)) row.state='paused';
+    save();
+    return codexStatus(row,base);
+  },{existing:true});
 }
