@@ -1,8 +1,10 @@
 # AtomOS current engineering state
 
-## Step 36 · Conversational project planning
+## Step 37 · One conversation per project
 
-[Plan a task](docs/workspace-work.md#plan-a-task) supports a local dialogue about one behavior at a time. Start from a project goal, answer questions about a trigger and expected result or supply a rule and examples. Reopen a saved answer in the same project. Review the resulting OpenSpec change and checklist before saving. General features remain specifications. A supported rule runs locally after assignment. Only an eligible rule beyond the compiler can wait for separate Codex review. No planning inference, service activation or data migration is included. See [offline checks](docs/resource-budget.md#workspace-work-checks).
+The [project conversation](docs/project-workspace.md) accepts local requests and answers with live chat off. The planner reconstructs questions for saved local turns and offers plan review, separate work assignment and results in the timeline. The owner can ask ChatGPT explicitly in an authorized session. The worker still supports bounded rules, with broader features limited to planning. No change to external authority or production status.
+
+Compare the [planning baseline](https://github.com/idmfrank/atomos/commit/f6913aa97f9d687a14080424a3df4a1e4edfa0d6) with the [workspace checks](docs/resource-budget.md#workspace-work-checks). Install the entry and project programs as a pair after review. A source merge does not establish deployment, browser acceptance or release readiness.
 
 ## Step 34 · Verified GitHub publication
 

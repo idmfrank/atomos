@@ -138,3 +138,9 @@ The preview is transient. Saving uses the existing source-linked change record. 
 ## Hosted branch publication
 
 An operator-only channel stores the [GitHub policy](github-publication.md) and the project revision in the catalog. A commit assignment includes the policy digest. The transactional queue exposes one scoped job over an isolated local socket. An unprivileged, project-specific publisher reconstructs the exact commit in disposable Git storage. Only the separate issuer reads the private GitHub App signing key. It checks installation permissions and returns a single-repository token over a private socket. The local worker and catalog have no GitHub credentials or hosted network access. Failures are separate from local test and commit outcomes.
+
+### Project conversation
+
+In a work-enabled project the same composer submits a local note or a source-bound answer. An explicit provider action has its own grant check. The first local turn adds a small planning index to the catalog in the message transaction. It stores only project and position, with at most one row per original message. Existing catalogs need no backfill. The workspace rebuilds questions from unchanged indexed messages, under the existing page size limit. These are current local suggestions, not stored provider replies. The latest turn can restore the composer. Older notes require deliberate selection. Corrections and withdrawal invalidate automatic continuation. The original message and each accepted answer remain separate records.
+
+The browser presents the plan as behavior and tests. The server retains the internal document format, checks the selected version and repository target, and keeps preparation separate from assigning verified branch work. A read or reload cannot dispatch work. The browser checks pending local work for a bounded period and suspends refresh during editing. The owner can return with **Latest**.

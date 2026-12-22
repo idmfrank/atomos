@@ -238,9 +238,7 @@ pub(super) fn apply(
     match action {
         Action::Inspect { offset } => inspect::read(&checkout, offset, None),
         Action::Read { commit, path } => inspect::read(&checkout, 0, Some((commit, path))),
-        Action::Note { key, text } => {
-            history::apply(db, root, id, history::Action::Post { key, text })
-        }
+        Action::Note { key, text } => post_turn(db, root, id, key, text),
         Action::Outline {
             source,
             source_revision,
@@ -259,15 +257,7 @@ pub(super) fn apply(
             let Some(note) = implementation::planning::answer(&original, &field, &text) else {
                 return Ok(json!({"state":"revise"}));
             };
-            let mut receipt = history::apply(
-                db,
-                root,
-                id,
-                history::Action::Post {
-                    key,
-                    text: note.clone(),
-                },
-            )?;
+            let mut receipt = post_turn(db, root, id, key, note.clone())?;
             receipt["text"] = json!(note);
             Ok(receipt)
         }
@@ -415,4 +405,79 @@ fn owner_note(
             && event["revision"] == source_revision,
     )?;
     Ok(event["text"].as_str().ok_or("withdrawn")?.to_owned())
+}
+
+// Keep only provenance. No copy of owner text, generated questions or provider
+// traffic. Old catalogs remain readable until the first local planning turn.
+fn post_turn(
+    db: &mut Connection,
+    root: &Path,
+    id: &str,
+    key: String,
+    text: String,
+) -> Result<Value> {
+    let head = db.query_row(
+        "SELECT max(position) FROM history WHERE project=?",
+        [id],
+        |r| r.get(0),
+    )?;
+    history::write(
+        db,
+        root,
+        id,
+        head,
+        history::Action::Post { key, text },
+        |tx, pos| {
+            tx.execute_batch(
+                "CREATE TABLE IF NOT EXISTS planning_turn(
+            project TEXT NOT NULL, position INTEGER NOT NULL,
+            PRIMARY KEY(project,position),
+            FOREIGN KEY(project,position) REFERENCES message_event(project,position)
+        ) STRICT;",
+            )?;
+            tx.execute(
+                "INSERT INTO planning_turn(project,position) VALUES(?,?)",
+                params![id, pos],
+            )?;
+            Ok(())
+        },
+    )
+}
+
+pub(super) fn thread(db: &Connection, id: &str, action: history::Action) -> Result<Value> {
+    let head = db.query_row(
+        "SELECT max(position) FROM history WHERE project=?",
+        [id],
+        |r| r.get(0),
+    )?;
+    let turns = workspace::exists(db, "planning_turn")?;
+    let mut page = history::page(db, id, head, action, |pos, event| {
+        if turns
+            && event["kind"] == "message"
+            && event["revision"] == 1
+            && db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM planning_turn WHERE project=? AND position=?)",
+                params![id, pos],
+                |r| r.get::<_, bool>(0),
+            )?
+        {
+            if let Some(text) = event["text"].as_str() {
+                // Reconstruct local prompts from the exact source. Never infer
+                // an answer, approval or send from adjacent history.
+                let mut plan = implementation::planning::preview(text);
+                if pos != head && plan["route"] != "clarify" {
+                    plan = json!({"route":plan["route"]});
+                }
+                event["planning"] = plan;
+            }
+        }
+        Ok(())
+    })?;
+    page["work_pending"] = json!(db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM assignment JOIN workspace_job USING(project,token)
+         WHERE project=? AND state IN ('queued','running'))",
+        [id],
+        |r| r.get::<_, bool>(0)
+    )?);
+    Ok(page)
 }

@@ -380,3 +380,21 @@ The workspace SHALL ask for missing planning details locally and bind each accep
 #### Scenario: Limited implementation support
 - **WHEN** the owner provides a supported transformation or a broader scenario
 - **THEN** deterministic rules prefer local execution, unknown behavior stays specification-only and a Codex candidate requires examples and separate implementation authority
+
+### Requirement: Plan and start work from one project conversation
+The workspace SHALL keep project requests, local questions, plan review and execution receipts in the same conversation. The ordinary workflow SHALL NOT require specification syntax, file editing or a provider session.
+
+#### Scenario: Answer locally and resume
+- **WHEN** the owner submits a local request and reloads the project while a question is outstanding
+- **THEN** the latest local planning turn restores that question and binds the answer to its project, source and revision
+- **AND** corrected, withdrawn, unrelated and provider messages cannot become automatic planning prompts
+
+#### Scenario: Use a live session without accidental disclosure
+- **WHEN** a work-enabled project has an active chat grant and the owner presses Enter in the project composer
+- **THEN** the request or answer stays local and consumes no send
+- **AND** ordinary provider chat requires the explicit provider button
+
+#### Scenario: Review and run a rule
+- **WHEN** the owner saves a proposed rule and approves the current plan
+- **THEN** the worker prepares only the reviewed plan
+- **AND** a separate assignment shows the local or linked destination before the worker can test and commit the rule, with results available after reconnecting

@@ -22,6 +22,16 @@ const projects=[{name:"First",id:a,phase:"closed"}];
 const messages=[], control=[];
 let grant, blocked=false, mismatch=false, workEnabled=false, record;
 let published=false;
+const turns=[];
+const sample={route:"local",generated:true,draft:{key:"sample",objective:"Implement numbers add 3",
+    requirement:"numbers add 3",when:"inputs 1, 2",then:"outputs 4, 5",constraint:"Use whole numbers"}};
+const question={route:"clarify",reason:"behavior",field:"when",question:"What starts it?"};
+function turn(cursor,text,planning) {
+    const event={kind:"message",actor:"owner",cursor,revision:1,text,planning};
+    turns.push(event);
+    return event;
+}
+
 const jobs=[], removed=[], moves=[];
 const storage=new Map();
 const preference="atomos.workspace.lastProject";
@@ -56,19 +66,26 @@ async function fetch(path, options) {
     if(request.kind==="work") {
         assert.equal(project,b);
         jobs.push(action);
-        if(action.kind==="save") record={...action,revision:1,state:"draft"};
+        if(action.kind==="note" || action.kind==="answer") {
+            if(action.kind==="answer" && action.text==="invalid")
+                return Response.json({live:false,project,result:{state:"revise"}});
+            const result=action.kind==="note"?turn("source",action.text,action.text==="unclear"?question:sample):
+                turn("next","Goal: Reading tracker\nWhen: A book is finished",
+                    {route:"clarify",field:"then",question:"What should happen?"});
+            return Response.json({live:false,project,result});
+        }
+        if(action.kind==="save") {
+            record={...action,revision:1,state:"draft"};
+            turns.push({kind:"change_saved",actor:"owner",revision:1,change:action.change});
+        }
         const result={
             inspect:{reference:"main",commit:"123",eligible:1,total:1,counts:{Source:1},files:[{path:"demo.js",category:"Source"}]},
             read:{commit:"123",path:"demo.js",content:"<img src=x>",summary:{lines:1,outline:[],requirements:0,scenarios:0,unchecked:0}},
-            note:{cursor:"source",revision:1}, save:record,
-            answer:{cursor:"next",revision:1,text:"Goal: Reading tracker\nWhen: A book is finished"},
-            outline:action.source==="next" ? {route:"clarify",field:"then",question:"What should happen?"} :
-                jobs.at(-2)?.text==="unclear" ? {route:"clarify",reason:"behavior",field:"when",question:"What starts it?"} :
-                {route:"local",draft:{key:"sample",requirement:"numbers add 3"},tasks:"- [ ] Test add 3",generated:true}, review:{record,target:"pin",files:{"tasks.md":"- [ ] Check"}},
+            save:record,outline:sample,review:{record,target:"pin",files:{"tasks.md":"- [ ] Check"}},
             assign:{state:"queued",operation:"publish_change",task:"job"},status:{state:"completed",change:record?.change},
             commit_plan:{revision:1,target:"approved",path:"rule_score",local:true,github:"example/assembly"},
             commit_assign:{state:"queued",task:"t"},
-            draft:{...record,state:"published"},plan:{target:"rule",epoch:2,revision:1,path:"rule_score",examples:2,
+            draft:published?{...record,state:"published"}:record,plan:{target:"rule",epoch:2,revision:1,path:"rule_score",examples:2,
                 files:{"__init__.py":"def apply(value):","tests.py":"<unsafe>"}},
             edit_sources:{sources:[{path:"rule_score",previous:"first",tests:7}]},
             edit_preview:{target:"pin2",epoch:4,path:"rule_score",revision:1,before:"prior code",examples:2,boundary:5,regression:7,
@@ -97,10 +114,10 @@ async function fetch(path, options) {
         if(blocked) throw Error("lost receipt");
     }
     if(action.kind==="stop_session") p.phase="closed";
-    return Response.json({live:false,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
+    return Response.json({live:false,more:!action.before,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
         {kind:"message",cursor:"existing",revision:2,actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"},{kind:"commit_activity",actor:"codex_live",task:"abc12346",text:"<result>"},
         ...["instance","codex_live"].map(actor=>({kind:"commit_activity",actor,task:"a".repeat(64),
-            text:"Verified GitHub branch atomos-"+"a".repeat(64)+". https://github.com/example/assembly/commit/"+"b".repeat(40)}))] : [])],
+            text:"Verified GitHub branch atomos-"+"a".repeat(64)+". https://github.com/example/assembly/commit/"+"b".repeat(40)}))] : project===b?turns:[])],
         chat_session:{grant,phase:p.phase,remaining:2,expires:2000000000}});
 }
 const context={document,window,fetch,crypto:webcrypto,TextEncoder,setTimeout(){},clearTimeout(){}};
@@ -209,25 +226,30 @@ const click=label=>items().find(item=>item.textContent===label).onclick();
 await e["work-open"].onclick();
 await click("demo.js · Source");
 assert.ok(items().some(item=>item.textContent==="<img src=x>"));
-click("Draft from file reference");
-await click("Save note and draft");
-assert.equal(jobs[2].text.includes("demo.js @ 123"),true);
-assert.equal(jobs[2].text.includes("<img"),false);
-click("Save draft");
-assert.equal(jobs.length,3);
-for(const item of items()) if(item.children.length) item.children[0].value="sample";
-await click("Save draft");
-assert.equal(jobs[3].source,"source");
-await click("Review files");
-assert.ok(items().some(item=>item.textContent==="- [ ] Check"));
-await Promise.all([click("Approve and queue"),click("Approve and queue")]);
-assert.equal(jobs[5].target,"pin");
-await click("Refresh status");
-await click("Verify files");
-assert.deepEqual(jobs.map(j=>j.kind),["inspect","read","note","save","review","assign","status","verify"]);
 await e["work-close"].onclick();
 assert.equal(items().length,0);
 assert.equal(e["work-panel"].open,false);
+const last=()=>e.timeline.children.at(-1);
+const choice=(title,row=last())=>row.children.find(i=>i.textContent===title);
+const post=async value=>{e.draft.value=value;await e.compose.onsubmit(event);};
+assert.equal(e.compose.hidden,false);
+await post("Add 3");
+assert.equal(jobs[2].text,"Add 3");
+assert.equal(jobs[2].kind,"note");
+assert.equal(e["work-panel"].open,false);
+assert.ok(last().children.some(i=>i.textContent?.includes("suggested examples")));
+await choice("Save plan").onclick();
+assert.equal(jobs[3].source,"source");
+assert.equal(jobs[3].draft.requirement,"numbers add 3");
+assert.ok(choice("Approve plan"));
+await e.latest.onclick();
+await choice("View plan").onclick();
+assert.ok(last().children.some(i=>i.children.some(c=>c.textContent==="Requirement · numbers add 3")));
+const approve=choice("Approve plan");
+await Promise.all([approve.onclick(),approve.onclick()]);
+assert.equal(jobs.at(-1).target,"pin");
+assert.deepEqual(jobs.map(j=>j.kind),["inspect","read","note","save","draft","review","draft","review","assign"]);
+turns.length=0;
 published=true;
 window.location = {hostname:"example.test"};
 await reconnect("Second");
@@ -241,15 +263,15 @@ assert.equal(e.timeline.children[4].children[0].children[1],"Codex · unverified
 assert.equal(e.timeline.children[5].children[1].children[0].href,"https://github.com/example/assembly/commit/"+"b".repeat(40));
 assert.equal(e.timeline.children[6].children[1].children.length,0);
 assert.equal(e.timeline.children[4].children[1].textContent,"<result>");
-await e.timeline.children[2].children[2].onclick();
-await click("Implement and commit");
-assert.ok(items().some(v=>v.textContent?.includes("example/assembly")));
-assert.ok(items().some(v=>v.textContent?.includes("No Codex request needed")));
-await click("Assign task");
+await choice("Review work",e.timeline.children[2]).onclick();
+assert.ok(last().children.some(v=>v.textContent?.includes("example/assembly")));
+assert.ok(last().children.some(v=>v.textContent?.includes("locally")));
+const start=choice("Start work");
+await Promise.all([start.onclick(),start.onclick()]);
+assert.equal(jobs.filter(j=>j.kind==="commit_assign").length,1);
 assert.deepEqual({...jobs.at(-1)},{kind:"commit_assign",change:record.change,target:"approved"});
-await e["work-close"].onclick();
 await reconnect("Second");
-await e.timeline.children[2].children[2].onclick();
+await choice("Details",e.timeline.children[2]).onclick();
 await click("Review implementation");
 assert.ok(items().some(item=>item.textContent==="<unsafe>"));
 await Promise.all([click("Implement and test"),click("Implement and test")]);
@@ -261,7 +283,7 @@ await click("Verify implementation");
 assert.ok(items().some(item=>item.textContent==="exact files"));
 await e["work-close"].onclick();
 await reconnect("Second");
-await e.timeline.children[2].children[2].onclick();
+await choice("Details",e.timeline.children[2]).onclick();
 await click("Review ChatGPT proposal");
 assert.ok(items().some(item=>item.textContent==="<prompt>"));
 assert.equal(jobs.filter(j=>j.kind==="propose").length,0);
@@ -275,7 +297,7 @@ assert.ok(items().some(item=>item.textContent==="checked source"));
 await e["work-close"].onclick();
 for (const ai of [false,true]) {
     await reconnect("Second");
-    await e.timeline.children[2].children[2].onclick();
+    await choice("Details",e.timeline.children[2]).onclick();
     await click("Update existing function");
     click("rule_score · 7 tests");
     await click(ai?"Preview ChatGPT edit":"Preview local edit");
@@ -296,49 +318,58 @@ for (const ai of [false,true]) {
     await e["work-close"].onclick();
 }
 published=false;
-assert.equal(e["work-plan"].hidden,false);
-const ownerRow = e.timeline.children[0], answerRow = e.timeline.children[1];
-const findPlan = row=>row.children.find(item=>item.textContent==="Plan from message");
-assert.equal(findPlan(answerRow),undefined);
-await findPlan(ownerRow).onclick();
+assert.doesNotMatch(file("workspace.html")+file("work.js")+file("workspace.js"),/openspec|Plan a task/i);
+const ownerRow=e.timeline.children[0], answerRow=e.timeline.children[1];
+assert.equal(choice("Continue here",answerRow),undefined);
+await choice("Continue here",ownerRow).onclick();
 assert.deepEqual({...jobs.at(-1)},{kind:"outline",source:"existing",source_revision:2});
-await e["work-close"].onclick();
-const firstTurn = jobs.length;
-e["work-plan"].onclick();
-items().find(el=>el.rows===4).value="unclear";
-await click("Save request and plan");
-assert.ok(items().some(el=>el.textContent==="What starts it?"));
-const reply = items().find(el=>el["aria-label"]==="Planning answer");
-reply.value=" ";
-await click("Save answer and continue");
-assert.equal(jobs.at(-1).kind,"outline");
-reply.value="A book is finished";
-await click("Save answer and continue");
-assert.equal(jobs.at(-2).field,"when");
-assert.equal(jobs.at(-2).source,"source");
-assert.equal(jobs.at(-1).source,"next");
-assert.ok(items().some(el=>el.textContent==="What should happen?"));
-assert.deepEqual(jobs.slice(firstTurn).map(j=>j.kind),["note","outline","answer","outline"]);
-await e["work-close"].onclick();
-const planned = jobs.length;
-e["work-plan"].onclick();
-items().find(el=>el.rows===4).value="unclear";
-await click("Save request and plan");
-assert.ok(items().some(el=>el.textContent==="One more detail"));
-click("Refine request");
-const request=items().find(el=>el.rows===4);
-assert.equal(request.value,"unclear");
-request.value="Add 3";
-await click("Save request and plan");
-assert.ok(items().some(item=>item.textContent==="- [ ] Test add 3"));
-await tick();
-assert.ok(items().some(item=>item.children[1]==="Example" && item.children[0].children[0].src==="/instance-icon"));
-assert.ok(items().some(item=>item.textContent?.includes("without Codex")));
-await click("Save draft");
-assert.equal(jobs.at(-1).draft.requirement,"numbers add 3");
+assert.equal(e["work-panel"].open,false);
+await e.older.onclick();
+assert.equal(e.compose.hidden,true);
+await choice("Continue here",e.timeline.children[0]).onclick();
+assert.equal(e.compose.hidden,false);
+assert.equal(e.ask.hidden,true);
+assert.equal(jobs.at(-1).source,"existing");
+await e.latest.onclick();
+const firstTurn=jobs.length;
+await post("unclear");
+assert.ok(choice("What starts it?"));
+await post(" ");
+assert.equal(jobs.at(-1).kind,"note");
+await post("invalid");
+assert.match(e.notice.textContent,/Nothing was saved/);
+assert.equal(e.draft.value,"invalid");
+await post("A book is finished");
+assert.equal(jobs.at(-1).field,"when");
 assert.equal(jobs.at(-1).source,"source");
-assert.deepEqual(jobs.slice(planned).map(j=>j.kind),["note","outline","note","outline","save"]);
-await e["work-close"].onclick();
+assert.ok(choice("What should happen?"));
+assert.deepEqual(jobs.slice(firstTurn).map(j=>j.kind),["note","answer","answer"]);
+await reconnect("Second");
+assert.ok(choice("What should happen?"));
+assert.equal(e["local-send"].textContent,"Reply");
+assert.equal(last().children[0].children[0].children[0].src,"/instance-icon");
+projects[1].phase="ready";
+await e.latest.onclick();
+assert.equal(e.ask.hidden,true);
+e["new-topic"].onclick();
+assert.equal(e.ask.hidden,false);
+await post("Add 3");
+assert.equal(jobs.at(-1).kind,"note");
+assert.equal(messages.length,2);
+assert.equal(e["work-panel"].open,false);
+choice("Rephrase").onclick();
+assert.equal(e.draft.value,"Add 3");
+e.draft.value="";
+e.projects.children[0].onclick();
+await tick();
+assert.equal(e.project.textContent,"First");
+assert.equal(e["local-send"].textContent,"Send");
+assert.equal(e.ask.hidden,true);
+projects[1].phase="closed";
+e.projects.children[1].onclick();
+await tick();
+assert.equal(e.project.textContent,"Second");
+assert.equal(e["work-panel"].open,false);
 e["delete-project"].onclick();
 e["confirm-name"].value="First";
 e["confirm-name"].oninput();
@@ -365,6 +396,15 @@ mismatch=true;
 await e["work-open"].onclick();
 assert.equal(items().length,0);
 assert.equal(messages.length,2);
+mismatch=false;
+blocked=false;
+projects[1].phase="ready";
+await e.latest.onclick();
+e.draft.value="Explicit synthetic chat";
+await e.ask.onclick();
+assert.equal(messages.length,3);
+assert.equal(messages.at(-1).action.kind,"ask");
+assert.equal(messages.at(-1).action.text,"Explicit synthetic chat");
 await e.logout.onclick();
 assert.equal(e["work-panel"].open,false);
 assert.equal(e.projects.children.length,0);

@@ -210,18 +210,23 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
             let verified = open(db, &project)?;
             match action {
                 replay::Chat::Page { before } => {
-                    let mut page = history::apply(
-                        db,
-                        root,
-                        &project,
-                        history::Action::Page {
-                            before,
-                            after: None,
-                            query: None,
-                        },
-                    )?;
+                    let read = history::Action::Page {
+                        before,
+                        after: None,
+                        query: None,
+                    };
                     #[cfg(feature = "workspace-work")]
-                    if super::work::enabled(db, anchor)? {
+                    let enabled = super::work::enabled(db, anchor)?;
+                    #[cfg(feature = "workspace-work")]
+                    let mut page = if enabled {
+                        super::work::thread(db, &project, read)?
+                    } else {
+                        history::apply(db, root, &project, read)?
+                    };
+                    #[cfg(not(feature = "workspace-work"))]
+                    let mut page = history::apply(db, root, &project, read)?;
+                    #[cfg(feature = "workspace-work")]
+                    if enabled {
                         page["work_enabled"] = json!(true);
                         if exists(&db, "commit_job")? {
                             page["commit_enabled"] = json!(true);

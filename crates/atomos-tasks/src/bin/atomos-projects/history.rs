@@ -301,7 +301,13 @@ pub(super) fn write(
 
 // Render original messages at their stable positions. Later corrections and
 // tombstones are navigation events, never a second copy of the text.
-fn page(db: &Connection, id: &str, head: i64, action: Action) -> Result<Value> {
+pub(super) fn page(
+    db: &Connection,
+    id: &str,
+    head: i64,
+    action: Action,
+    annotate: impl Fn(i64, &mut Value) -> Result<()>,
+) -> Result<Value> {
     let mut lo = 0;
     let mut hi = head;
     let mut forward = false;
@@ -410,6 +416,8 @@ fn page(db: &Connection, id: &str, head: i64, action: Action) -> Result<Value> {
             }
             _ => return Err("invalid event".into()),
         }
+        // Count any workspace presentation data against the same page limit.
+        annotate(pos, &mut event)?;
         let bytes = serde_json::to_vec(&event)?.len() + 1;
         if events.len() == 50 || bytes > remaining {
             more = true;
@@ -475,7 +483,7 @@ pub(super) fn apply(db: &mut Connection, root: &Path, id: &str, action: Action) 
             Ok(json!({"project":id,"through":cursor(id,old.max(pos)),"unread":head-old.max(pos)}))
         }
         Action::Page { .. } | Action::Entry { .. } | Action::Resume { .. } => {
-            page(db, id, head, action)
+            page(db, id, head, action, |_, _| Ok(()))
         }
         _ => write(db, root, id, head, action, |_, _| Ok(())),
     }

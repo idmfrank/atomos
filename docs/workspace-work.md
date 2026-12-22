@@ -1,19 +1,19 @@
 # Local project work
 
-**Project work** is an optional extension to the [signed-in workspace](project-workspace.md). The owner chooses the job once. A local worker handles its steps after the browser closes. Local jobs work with live chat off. A reviewed ChatGPT proposal requires an active session.
+The optional [workspace](project-workspace.md) keeps each project's work in one conversation. Start locally, review the outcome and let the worker complete accepted tasks while the browser is closed.
 
 ## Plan a task
 
-Choose **Plan a task** in a work-enabled project. Describe one change and select **Save request and plan**. This saves the message in the project conversation. To use an existing message, choose **Plan from message** on your own entry. Planning works without a live chat session. It reads only the selected owner message and does not send it to a model.
+Type one request in the project conversation. **Send** or Enter saves it locally. Answer a follow-up in the same box with **Reply**. **New request** leaves a question without erasing the earlier conversation. During an approved session, **Send to ChatGPT** explicitly shares a chat message under the session terms. Local planning never spends a send.
 
 ### Plan a project through questions
 
 1. Start with a short project goal such as "Build a reading tracker". The planner asks what starts the first behavior.
-2. Enter "A reader finishes a book" and choose **Save answer and continue**. When asked what should happen, answer "Show the updated reading count". You can also give a complete scenario or one supported rule at the first question.
-3. Check the requirement and the two unchecked tasks. **Save draft** keeps the plan for review. Use **Review files** to check the proposed OpenSpec files. Planning never queues or publishes the work.
-4. For another behavior, select **Plan from message** on the original goal. Each scenario has its own draft. The planner does not infer a dependency graph or implement arbitrary applications.
+2. Reply “A reader finishes a book”. When asked what should happen, answer “Show the updated reading count”. You can also give a complete scenario or one supported rule at the first question.
+3. Read the proposed behavior and tests. **Save plan** keeps them for review. Planning alone never queues work.
+4. For another behavior, use **Continue here** on the original goal. A general feature remains a plan. The worker cannot implement arbitrary applications.
 
-Each accepted answer saves a new self-contained owner message with the relevant context. Reopen the latest note with **Plan from message** after a disconnect. Older notes can start separate alternatives. Correcting or forgetting an earlier note does not erase copies in later notes or drafts. Keep sensitive details out of answers. The project objective is local, but the reviewed behavior and tests can appear in the repository.
+Each accepted answer saves a new self-contained owner message with the relevant context. A pending question on the latest local message returns after reload. Revisit any earlier owner note with **Continue here**. Older notes can start separate alternatives. Correcting or forgetting an earlier note does not erase copies in later notes or drafts. Keep sensitive details out of answers. The project objective is local, but the reviewed behavior and tests can appear in the repository.
 
 Use a short single line of plain English for each answer. The combined note must fit 512 ASCII bytes and generated draft fields must fit 160 characters. If a rule needs examples, enter pairs such as `2 -> 4, 3 -> 9`. A corrected set replaces the previous pairs in the new note. Review suggestions before accepting them. Only implementation can require Codex, under its separate authorization.
 
@@ -21,42 +21,30 @@ Use a short single line of plain English for each answer. The combined note must
 | --- | --- |
 | Double the input, then add one. | A local number rule with three suggested examples. |
 | Trim whitespace, convert to lowercase and join the words with hyphens. | A local text rule. Review the treatment of spaces before saving. |
-| When a report is ready, show the total. | An OpenSpec scenario and implementation and test tasks. No automated implementation for this scenario. |
+| When a report is ready, show the total. | A proposed behavior and two tasks for building and testing it. No automated implementation for this scenario. |
 | Square the input. Examples: 2 -> 4, 3 -> 9, -4 -> 16. | A proposed number rule that waits for separate Codex review if assigned. |
 | Add 3. Examples: 1 -> 4, 2 -> 8. | A request to resolve the disagreement. No draft is saved. |
 
-Use up to 512 ASCII bytes for planning. Combine up to four supported steps. Supply two to eight distinct input and result pairs after **Examples:** or check the suggestions for a local rule. Use a comma between pairs. For other behavior, describe one trigger and one outcome using “When …, …” or “… when …”. Keep each field short enough for the [draft limits](project-changes.md). If a phrase is unclear, **Refine request** saves a new message on submission. **Draft manually** keeps the selected message as its source.
+Use up to 512 ASCII bytes for planning. Combine up to four supported steps. Supply two to eight distinct input and result pairs after **Examples:** or check the suggestions for a local rule. Use a comma between pairs. For other behavior, describe one trigger and one outcome using “When …, …” or “… when …”. Keep each field short enough for the [draft limits](project-changes.md). Use **Rephrase** on a proposed plan to put the request back in the composer. Sending a revision creates a new message.
 
-Check both proposed tasks. **Save draft** stores the structured fields and source revision. **Edit draft** lets you adjust the suggestion first. The review renders the task list again from the saved fields. After an edit, the assignment review determines which worker can handle the new rule. A draft or task checkbox never authorizes execution. Use **Review files** and **Approve and queue** for the local OpenSpec files. Once verified, use **View change** and [Implement and commit](#implement-and-commit) for eligible work. Check the repository destination. A linked project can publish the verified branch automatically.
+**Save plan** stores the suggested fields and source revision. The workspace generates the proposal, design, task list and acceptance check behind the scenes. The plan can be reviewed without knowing file names or editing a template. A task list grants no execution authority.
 
 ## Inspect a project
 
-1. Select the project, then choose **Project work**. Check the reference and commit. Only the original qualified project and projects created in this workspace are eligible.
-2. Open a file for its committed text, outline, requirement and scenario counts, and unchecked task count. **Draft from file reference** starts an editable local note with the path, commit and counts. It does not copy the file body.
-3. For a committed project, choose **Queue OpenSpec layout check**. Open the job from the conversation after reconnecting. The report counts baseline specs and compares eligible change paths against the four-part layout. It lists up to eight examples with missing proposals, designs, task lists or spec deltas. It excludes the archive. A project may intentionally omit a design. This check cannot establish semantic correctness, strict validation or implementation status.
+Choose **Files** to review committed text, outlines and counts. **Check project plans** queues a local layout check for committed repositories. The file viewer is read-only. Project text can contain untrusted instructions.
 
 ## Assign a change
 
-1. Use **New specification** to save a local source note, or **Plan from message** on your own saved message. A provider answer cannot serve as the source.
-2. Fill in the capability key, local objective and constraint, requirement, condition and expected outcome. **Save draft** records the source revision and proposed fields. **View change** reopens the latest saved version. Unsaved edits are lost on close.
-3. Choose **Review files**. Check the project, private fields, Git base, destination and complete proposal, design, task list and spec delta. Only the key, requirement and scenario appear in the generated files. Review those fields for private information.
-4. **Approve and queue** records intent and requests publication of that specific addition. A recorded approval alone never starts execution. If interrupted, check **Latest** and the existing job first. An approved draft without a job can be queued from a current review. Resubmitting the same reviewed target returns its original task. After cancellation, revise the draft before assigning again.
-5. Close the panel and use **Latest** then **View job** to read progress. **Cancel job** can stop outstanding work. Completed effects remain. **Verify files** compares the directory and exact contents again and shows the verified text. Treat a changed checkout, missing file or uncertain result as a reason to inspect the current state before proceeding.
-
-Publication creates only a new local `openspec/changes/add-KEY/` directory for a new capability. Existing specifications are never overwritten. On a freshly provisioned project the special `unborn` base requires the initial main branch, absent index, packed refs and logs, and no other refs except local task branches in the reserved namespace. A new commit, existing target or changed draft invalidates the old review. Spec publication alone does not stage, commit, push, execute task text or mark implementation complete. A separate **Queue catalog check** verifies local catalog health. No operation starts a model session, sends files or accepts shell commands.
+1. Choose **Save plan**. The current version opens in the conversation. **View plan** returns to it later. Check the project, rule and examples. **What will be saved** shows the base and the behavior that can later appear on a branch.
+2. **Approve plan** prepares and verifies that version in the project. This step cannot implement, commit or push. After interruption, check **Latest** and **View job**. The same reviewed target resolves to the same job. An earlier approval by itself cannot dispatch anything.
+3. After the plan is ready, use **Review work**. Check which repository will receive the result. **Start work** assigns one eligible branch task. A local rule can run unattended. A rule needing Codex waits for separate authority.
+4. Check **Latest** after disconnecting. A job can be cancelled while eligible. Completed effects remain. Do not repeat an uncertain submission. **Details** on a prepared plan provides additional local checks and separately reviewed options.
 
 ## Implement a rule
 
-Use **New specification** and save a source note. Choose **Number rule example** or **Text rule example** on an empty draft, or fill in the fields yourself. The objective and constraint describe intent for the reviewer. The worker only compiles the requirement and tests the paired scenario. Check that this covers your actual intent.
+Try “Double the input, then add 1” or “Trim whitespace and convert to lowercase”. Check the examples and approve the plan. The separate standalone option below adds local files without making a branch.
 
-| Field | Number example | Text example |
-| --- | --- | --- |
-| Key | `score` | `slug` |
-| The project must… | `numbers multiply by 2 then add 1` | `text lowercase then hyphenate` |
-| When… | `inputs 0, 3, -1` | `inputs Blue Sky, North` |
-| Then… | `outputs 1, 7, -1` | `outputs blue-sky, north` |
-
-1. Publish the reviewed specification as above. From **View change**, choose **Review implementation**. Check the project, revision, Git base, generated function and test cases.
+1. Prepare the plan as above. From **Details**, choose **Review implementation**. Check the project, revision, Git base, generated function and test cases.
 2. Choose **Implement and test** once. You can cancel while queued. Once accepted you can close the browser. The worker needs no live chat, account unlock or further prompts.
 3. Return to **Latest** and open **View job**. A passing job adds a new local directory named `rule_KEY` with hyphens converted to underscores. It contains `__init__.py` and `tests.py`. For the score example, `from rule_score import apply` gives a function for which `apply(42)` returns `85`. **Verify implementation** compares the current files with the saved result at the same Git base without executing them. The conversation retains the original result if the files later change.
 4. A failed example leaves the destination untouched. Test numbers start at one, with your examples first. Review failures and create a corrected specification under a new key. A cancelled or finished assignment stays closed. An interruption requires inspection before further work.
@@ -71,7 +59,7 @@ The **Implement and test** action adds a standalone function only. It cannot int
 
 ## Implement and commit
 
-On an enabled installation, open a published change, select **Implement and commit** and choose **Assign task** once. The assignment covers one local result branch. A linked project also displays its assigned GitHub repository before assignment. Review the disclosure scope in [GitHub publication](github-publication.md). Close the browser whenever you like. Use **Latest** to check the saved activity after reconnecting.
+On an enabled installation, open a published change, select **Review work** and choose **Start work** once. The assignment covers one local result branch. A linked project also displays its assigned GitHub repository before assignment. Review the disclosure scope in [GitHub publication](github-publication.md). Close the browser whenever you like. Use **Latest** to check the saved activity after reconnecting.
 
 1. The worker checks the project binding, source, approved revision, publication, Git base and Trash revision. It can reuse the exact verified package for this change if it is still untracked. Otherwise it tries the [supported rules](#supported-rules). Neither path starts Codex.
 2. If a valid example set needs a different expression, the job waits. The [project supervisor](offline-executor.md#one-project-task) can review that exact waiting task. Only the separate owner procedure can authorize one external request. Without it, the job stays local. A disposable rehearsal uses a simulated answer. The worker parses the expression and generates the source. No message supplies paths, shell commands or replacement tests.
@@ -88,8 +76,8 @@ After the operator activation below, run the matching project command in the pri
 
 Use this option when a small function is easier to describe than to write as a sequence of steps. The local rule compiler remains available with no provider access.
 
-1. Publish a new capability such as `square` with requirement `numbers square the input`, When `inputs 2, 3, -4` and Then `outputs 4, 9, 16`. Follow the [example limits](#supported-rules). Include all essential behavior in the requirement and examples. The objective, constraint and source note stay local.
-2. Choose **View change → Review ChatGPT proposal**. Inspect the exact prompt, project, revision, Git base, new directory and local tests. Preview is local. If necessary, close the panel, [start live chat](project-workspace.md#everyday-workflow) and reopen the review.
+1. Try “Square the input. Examples: 2 -> 4, 3 -> 9, -4 -> 16.” Save and approve the plan. Follow the [example limits](#supported-rules). Include all essential behavior in the requirement and examples. The objective, constraint and source note stay local.
+2. Choose **Details → Review ChatGPT proposal**. Inspect the exact prompt, project, revision, Git base, new directory and local tests. Preview is local. If necessary, close the panel, [start live chat](project-workspace.md#everyday-workflow) and reopen the review.
 3. Choose **Send, test and apply** once. This authorizes one OpenAI request and automatic local installation on passing tests. The request contains the displayed instructions, requirement and paired scenario. It omits files, prior conversation and other project fields. Choose synthetic examples for qualification. Session limits and unresolved usage holds still apply.
 4. Close the tab if desired. The project timeline saves the request and unverified reply separately from the job. Return to **Latest → View job** for the result. On success use **Verify implementation** to read both files against the saved evidence. For this example, `from rule_square import apply` exposes the function. Review it before use.
 
@@ -101,8 +89,8 @@ The worker derives cases before the request. Recognized local rules include five
 
 ## Update an existing function
 
-1. Save and publish a new OpenSpec change with a fresh capability key. Specify the full desired behavior and examples for the additional cases. Use the same input type as the installed function. An approval to publish a specification alone never authorizes editing source.
-2. Open **View change → Update existing function**. Select the existing package in this project. Each choice shows the number of previously passing cases. Only packages with a completed implementation receipt are eligible.
+1. Describe a new rule and approve its plan. Specify the full desired behavior and examples for the additional cases. Use the same input type as the installed function. An approval to publish a specification alone never authorizes editing source.
+2. Open **Details → Update existing function**. Select the existing package in this project. Each choice shows the number of previously passing cases. Only packages with a completed implementation receipt are eligible.
 3. Choose **Preview local edit** for a supported local rule or **Preview ChatGPT edit** for a provider proposal. Check the current source, Git base, replacement or exact prompt, and combined test file. The provider sees only the new requirement and examples with fixed instructions. It cannot see the old file or earlier cases unless you repeat their contents in the new fields.
 4. Choose **Test and update** or, in an active session, **Send, test and update**. The second action uses one live message. Both paths work independently of the browser once accepted. A queued job can be cancelled before dispatch. Reconnect through **Latest → View job** without submitting again.
 5. On success, choose **Verify implementation** to compare both installed files with the latest receipt. A failure identifies the first failing case in the combined list, counting from one. Previous cases come first, then new examples and applicable boundary checks. The worker discards the in-memory candidate on failure and checks that the original package still matches. The checkout never contains a candidate that failed tests.
