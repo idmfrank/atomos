@@ -575,7 +575,10 @@ export function browserResult(reply) {
 }
 
 export async function browserCheck(dir,pass,project,operation=null) {
-  return withStore(dir,pass,async store=>{
+  return withStore(dir,pass,store=>browserState(dir,pass,store,project,operation),{existing:true});
+}
+
+async function browserState(dir,pass,store,project,operation) {
     const p=store.profile,prior=p.continuity;
     require(prior?.records===3 && prior.retained_planning_units===3072 &&
       prior.provider_usage==='unknown' && !store.pendingRegistration,'returning_account_required');
@@ -633,7 +636,6 @@ export async function browserCheck(dir,pass,project,operation=null) {
           require(done.state===(result.completion_confirmed?'answered':'interrupted'),'check_saved_status');
         }}});
     return {...result,...usageState(result)};
-  },{existing:true});
 }
 
 // Pin the same closed account chain and exact project approval before allowing
@@ -645,18 +647,31 @@ export function sessionSnapshot(dir) {
 export async function sessionBaseline(dir,pass) {
   const chain=sessionSnapshot(dir);
   const previous=await browserCheck(dir,pass,()=>({state:'empty'}));
+  return withStore(dir,pass,store=>baseline(dir,pass,chain,previous,store),{existing:true});
+}
+
+function baseline(dir,pass,chain,previous,store) {
   require(previous.state==='closed' && previous.outcome==='answered' &&
     previous.completion_confirmed && previous.usage_status==='reported','confirmed_browser_answer_required');
-  return withStore(dir,pass,async store=>{
-    const p=store.profile;
-    const log=journal(dir,pass,p.host,browserPrefix);
-    const intent=log.read('intent');
-    require(chain===sessionSnapshot(dir) && intent?.review===hash(log.read('review')) &&
-      !store.pendingRegistration,'journal_conflict');
-    return {chain,approval:intent.review,identity:sessionIdentity(p),
-      calls:previous.prior_records+1,units:previous.prior_retained_units+previous.retained_units,
-      reservation,input:initialLimits.max_input,output:initialLimits.max_output_including_reasoning};
-  },{existing:true});
+  const p=store.profile;
+  const log=journal(dir,pass,p.host,browserPrefix);
+  const intent=log.read('intent');
+  require(chain===sessionSnapshot(dir) && intent?.review===hash(log.read('review')) &&
+    !store.pendingRegistration,'journal_conflict');
+  return {chain,approval:intent.review,identity:sessionIdentity(p),
+    calls:previous.prior_records+1,units:previous.prior_retained_units+previous.retained_units,
+    reservation,input:initialLimits.max_input,output:initialLimits.max_output_including_reasoning};
+}
+
+export function accountSnapshot(dir) {
+  require(!fs.lstatSync(path.join(dir,'writer.lock'),{throwIfNoEntry:false}),'account_busy');
+  return snapshot(dir,'',completionFiles);
+}
+
+export async function readBaseline(dir,pass,store) {
+  const chain=sessionSnapshot(dir);
+  const previous=await browserState(dir,pass,store,()=>({state:'empty'}),null);
+  return baseline(dir,pass,chain,previous,store);
 }
 
 export function sessionIdentity(p) {

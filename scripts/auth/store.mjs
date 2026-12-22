@@ -61,6 +61,28 @@ export function installReturning(dir, pass, client, subject, usage) {
   }
 }
 
+function readProfile(dir,pass,hp,pp) {
+  const {host,returning}=openRead(hp);require(validHost(host),'invalid_host');
+  let profile=exists(pp)?unseal(openRead(pp),pass,host):null;
+  if(returning!==undefined||profile?.continuity!==undefined)
+    require(returning===true&&retainedUsage(profile?.continuity),'continuity_required');
+  if(profile)require(profile.version===1&&profile.host===host&&clientId(profile.client_id)&&opaque(profile.subject,1024)&&['active','signed_out','pending'].includes(profile.status)&&Array.isArray(profile.scopes),'invalid_profile');
+  if(profile?.status==='active')require(planGranted(profile)&&opaque(profile.access_token,65536)&&opaque(profile.refresh_token,65536)&&opaque(profile.id_token,65536)&&opaque(profile.nonce,128)&&Number.isSafeInteger(profile.expires_at),'invalid_active_profile');
+  const pending=path.join(dir,'registration-pending.json');
+  return {host,returning,profile,pending};
+}
+
+// For an existing read-only mount. No lock creation, initialization or save method.
+export function readExisting(dir,pass) {
+  require(process.platform==='linux' && path.isAbsolute(dir) && fs.realpathSync(dir)===dir,
+    'canonical_linux_directory_required');
+  privateDir(dir);
+  require(Buffer.isBuffer(pass) && pass.length>=20 && pass.length<=1024,'vault_passphrase_required');
+  const {profile,pending}=readProfile(dir,pass,path.join(dir,'host.json'),path.join(dir,'profile.json'));
+  require(profile && !exists(pending),'existing_registration_required');
+  return {profile,pendingRegistration:false};
+}
+
 export function withStore(dir,pass,action,{existing=false}={}){ // synchronous acquisition, async lifetime
   require(process.platform==='linux'&&path.isAbsolute(dir)&&fs.realpathSync(dir)===dir,'canonical_linux_directory_required');
   privateDir(dir);
@@ -77,13 +99,7 @@ export function withStore(dir,pass,action,{existing=false}={}){ // synchronous a
         require(fs.readdirSync(dir).every(name=>name==='writer.lock'),'host_missing');
         atomic(dir,'host.json',{host:hostId()});
       }
-      const {host,returning}=openRead(hp);require(validHost(host),'invalid_host');
-      let profile=exists(pp)?unseal(openRead(pp),pass,host):null;
-      if(returning!==undefined||profile?.continuity!==undefined)
-        require(returning===true&&retainedUsage(profile?.continuity),'continuity_required');
-      if(profile)require(profile.version===1&&profile.host===host&&clientId(profile.client_id)&&opaque(profile.subject,1024)&&['active','signed_out','pending'].includes(profile.status)&&Array.isArray(profile.scopes),'invalid_profile');
-      if(profile?.status==='active')require(planGranted(profile)&&opaque(profile.access_token,65536)&&opaque(profile.refresh_token,65536)&&opaque(profile.id_token,65536)&&opaque(profile.nonce,128)&&Number.isSafeInteger(profile.expires_at),'invalid_active_profile');
-      const pending=path.join(dir,'registration-pending.json');
+      let {host,returning,profile,pending}=readProfile(dir,pass,hp,pp);
       const store={
         host,
         get profile(){return profile;},

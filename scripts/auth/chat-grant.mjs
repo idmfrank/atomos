@@ -3,11 +3,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {openRead,saveChatLedger,withStore} from './store.mjs';
+import {openRead,readExisting,saveChatLedger,withStore} from './store.mjs';
 import {seal,unseal} from './vault.mjs';
 import {catalogAllowed,require} from './protocol.mjs';
 import {sessionProposal} from './proposal.mjs';
-import {browserResult,sessionBaseline,sessionIdentity,sessionSnapshot} from './qualification.mjs';
+import {accountSnapshot,browserResult,readBaseline,sessionBaseline,sessionIdentity,sessionSnapshot} from './qualification.mjs';
 
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const policy='project-session-v1';
@@ -171,4 +171,38 @@ export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}
     try { return await step(); }
     finally { busy=false; }
   }};
+}
+
+// Offline account bridge. Requires the established workspace journal even if it
+// is empty. Never substitute a new account or infer remaining plan capacity.
+export async function inspectAccount(dir,pass,anchor) {
+  require(/^[a-f0-9]{32}$/.test(anchor),'invalid_anchor');
+  const before=accountSnapshot(dir);
+  const store=readExisting(dir,pass);
+  const base=await readBaseline(dir,pass,store);
+  require(fs.lstatSync(path.join(dir,'qualification-session.json'),{throwIfNoEntry:false}),
+    'existing_session_journal_required');
+  const {data}=ledger(dir,pass,store,base,anchor);
+  const ids=new Set();
+  for (const row of data.records) {
+    require(typeof row.id==='string' && !ids.has(row.id) &&
+      ['answered','paused','unknown'].includes(row.state),'invalid_session_record');
+    ids.add(row.id);
+    if (row.state==='answered') {
+      const u=row.usage;
+      require(Number.isSafeInteger(u?.input) && u.input>=0 && u.input<=base.input &&
+        Number.isSafeInteger(u.output) && u.output>0 && u.output<=base.output &&
+        row.units===u.input+u.output,'invalid_session_usage');
+    } else require(row.units===undefined,'invalid_hold');
+  }
+  const totals=summary(base,data);
+  require(before===accountSnapshot(dir),'account_changed');
+  let access='signed_out';
+  if (store.profile.status==='active') {
+    try { catalogAllowed(store.profile); access='current'; }
+    catch { access='renewal_required'; }
+  }
+  return {access,prior_calls:totals.prior_calls,prior_retained_units:totals.prior_retained_units,
+    prior_provider_usage:'unknown',last_session:totals.state,capacity:'unchecked',
+    authorized_requests:0,live_inference_enabled:false};
 }

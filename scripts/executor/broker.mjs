@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { inspectAccount } from '../auth/chat-grant.mjs';
 import { catalogAllowed } from '../auth/protocol.mjs';
 
 export const MODEL = 'gpt-6.3-astra';
@@ -14,6 +15,16 @@ const localTools = new Set(['function', 'custom', 'namespace']);
 const keys = new Set(['model', 'instructions', 'input', 'tools', 'tool_choice',
   'parallel_tool_calls', 'reasoning', 'store', 'stream', 'include', 'prompt_cache_key',
   'text', 'client_metadata']);
+
+// Owner integration ends at a zero-authority preview. Never open a second
+// writable ledger against the same account or reuse the transfer-era totals.
+export async function accountPreview(dir, pass, anchor) {
+  const status = await inspectAccount(dir, pass, anchor);
+  const total = status.prior_retained_units + RESERVE;
+  if (!integer(total) || status.authorized_requests !== 0 || status.live_inference_enabled !== false)
+    throw Error('invalid preview');
+  return { ...status, model: MODEL, reserved_per_request: RESERVE, projected_units_for_one: total };
+}
 
 function valid(body) {
   if (body?.model !== MODEL || body.stream !== true || body.store !== false ||

@@ -1,6 +1,6 @@
 # Offline Codex execution boundary
 
-This development check follows an approved task from a trusted supervisor through two simulated model calls and a local test. It uses the official [Codex App Server](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server) over standard input and output. A synthetic provider stands in for the personal plan. There is no live transport, owner account parameter, browser route, persistent listener or installation step.
+This development check follows an approved task from a trusted supervisor through two simulated model calls and a local test. It uses the official [Codex App Server](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server) over standard input and output. A synthetic provider stands in for the personal plan. The [optional service check](#isolated-services-and-account-preview) adds a separate read-only inspection of an existing account after simulation. Neither path includes a live provider transport, browser route, persistent listener or installation step.
 
 ## How the boundary works
 
@@ -32,6 +32,24 @@ timeout 60s python3 -I -B scripts/executor/test_offline.py /path/to/reviewed/cod
 
 Expect four passing groups covering isolation and failures, disposable account and budget, interruption and restart, and the two-turn exchange. For independent network evidence, run the same command under a private connection trace and confirm every IP connection uses a single loopback endpoint. Keep traces and measurements private. Do not add this check to hosted workflows.
 
+## Isolated services and account preview
+
+The [service controller](../scripts/executor/services.py) runs one offline rehearsal. A trusted operator stages a reviewed root-owned release in a fresh private runtime directory, verifies its hashes and calls `run(release)`. To add the owner check, the operator supplies the existing numeric owner ID, canonical private vault path and original workspace anchor from the installed service. Keep all bindings, checksums and launchers local. Use an interactive owner terminal with live chat stopped. Never accept those bindings from the application, a model or a project.
+
+- Start three transient system services through [systemd-run](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html). Check the service users and network namespaces are distinct and the code mount is read-only. [PrivateNetwork](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#PrivateNetwork=) leaves only a private loopback interface in each unit. A missing check stops the run. There is no fallback to a shared user or network.
+- The app server uses its own temporary responder. The controller relays exactly two bounded request and response pairs over pipes to the simulated broker. A separate service can run the one fixed check between them. No relay output selects a command, account or path.
+- Wait for the three services to exit. Only then start a network-isolated status service under the existing vault owner. Bind just the account directory read-only. The owner enters the vault passphrase privately. The controller passes it through a dedicated pipe. No Codex process, test interpreter or simulation receives it. The status process denies new sockets and restricts accessible files before reading input.
+- [Account inspection](../scripts/auth/chat-grant.mjs) reuses the existing registration, qualification receipts and encrypted session journal. It checks the original project binding and compares snapshots including the profile and session file. A writer lock, missing journal, inconsistent records or a changed snapshot stops the check. It creates no lock, copy, registration, reservation or grant. A read-only snapshot is point-in-time evidence. It cannot authorize a later send.
+- Report stored access freshness, prior calls, retained units, last session state and the projected total for one request. Preserve unknown usage and paused states. A renewal requirement is an offline finding. Do not refresh, unlock a chat, retry or clear a hold during this procedure. Plan tier, active subscription, model access and remaining included capacity cannot be verified offline.
+
+The isolated account test uses a disposable profile and simulated receipts. Run it with outbound networking denied.
+
+```sh
+node --no-warnings scripts/executor/account.test.mjs
+```
+
+Keep separate evidence for the process relay, system service checks and actual owner inspection. Unit validation alone does not establish runtime confinement. The original standalone app-server test still has only the port restriction described above.
+
 ## Before real work
 
-Keep the browser worker unchanged. Require an independently isolated service identity, enforceable destination restrictions, a reviewed disclosure policy for actual Codex requests and a transport compatible with the [plan limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). Bind multi-request admission to the existing durable owner history and reconcile uncertain delivery without replay. Review and approve a bounded synthetic live check separately. Repository checkout, general build authority, GitHub publication, automatic quota recovery and chat-driven task scheduling remain separate work.
+Keep the browser worker unchanged. A future live broker needs a dedicated outbound path restricted to the approved provider, a reviewed disclosure policy and a transport compatible with the [plan limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). Bind multi-request admission to the existing durable owner history and reconcile uncertain delivery without replay. Review and approve a bounded synthetic live check separately. Repository checkout, general build authority, GitHub publication, automatic quota recovery and chat-driven task scheduling remain separate work.

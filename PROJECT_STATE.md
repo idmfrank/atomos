@@ -4,9 +4,9 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
-## Step 31b · Offline broker and isolated checks
+## Step 31c · Isolated services and read-only account integration
 
-The [Codex execution check](docs/offline-executor.md) connects a real app-server process to a simulated provider. A separate broker owns a disposable encrypted profile and records a reservation before every request. A restricted interpreter runs one fixed test on copied source. Limit responses, missing usage and interruption block further sends. The development check has no live transport, deployment changes or Git authority. The existing workspace still uses its own provider and worker.
+The [offline service check](docs/offline-executor.md#isolated-services-and-account-preview) separates the Codex client, simulated broker and fixed test into transient services with distinct users and private network namespaces. After they exit, a separate account process can inspect the existing encrypted registration and session history on a read-only mount. The broker projects one reservation without authorizing it. No plan refresh, live provider transport, automatic resumption, project disclosure or repository mutation is enabled. Installation evidence and owner inspection remain private.
 
 ## Existing function updates
 
