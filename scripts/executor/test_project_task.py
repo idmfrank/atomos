@@ -63,6 +63,53 @@ def pair(folder, binary, control, scope, approve):
         return result
 
 
+def terminal_recovery(folder):
+    """Use a local terminal with the disposable missing-reply fixture."""
+    import pty
+    import re
+    import select
+    import time
+
+    script = """
+import assert from 'node:assert/strict';
+import {pass} from './session-fixture.mjs';
+import {reviewTaskRecovery} from './task-recovery.mjs';
+import {taskRecovery} from './chat-grant.mjs';
+const account={dir:process.argv[1],pass,anchor:'a'.repeat(32)};
+const scope={project:'c'.repeat(32),task:'d'.repeat(64),serial:0,
+             prompt:'Plan only. Create a local expense tracker.'};
+const result=await reviewTaskRecovery(account,scope,()=>true);
+assert.equal(result.recovery,'acknowledged');
+assert.equal(result.authorized_requests,0);
+assert.equal(result.outcome,'unknown');
+assert.equal(result.retained_units,1050000);
+assert.deepEqual(await taskRecovery(account,scope),result);
+"""
+    root = folder.parents[1]
+    master, slave = pty.openpty()
+    with ExitStack() as stack:
+        stack.callback(os.close, master)
+        stack.callback(os.close, slave)
+        child = stack.enter_context(sp.Popen(
+            ["/usr/bin/node", "--input-type=module", "-e", script, root / "missing"],
+            cwd=folder.parent / "auth", preexec_fn=no_network, env={"HOME": str(root), "PATH": "/usr/bin:/bin"},
+            stdout=sp.DEVNULL, stderr=slave, stdin=slave))
+        stack.callback(child.kill)
+        limit = time.monotonic() + 240
+        output = b""
+        while b"Enter cancels." not in output:
+            if child.poll() is not None or len(output) > 4096 or time.monotonic() > limit:
+                raise RuntimeError("missing disposable review")
+            if select.select([master], [], [], 1)[0]:
+                output += os.read(master, 4096)
+        assert b"Zero requests authorized" in output and b"1050000" in output
+        assert b"expense tracker" not in output and b"disposable sdk" not in output
+        challenge, = re.findall(rb"ACKNOWLEDGE [a-f0-9]{16}", output)
+        os.write(master, challenge + b"\n")
+        assert child.wait(timeout=180) == 0
+    print("PASS offline terminal acknowledgment of a legacy planning receipt", flush=True)
+
+
 def integration(binary, folder):
     work = runpy.run_path(str(HERE.parent / "test-workspace-work.py"))["Work"]
 
@@ -123,5 +170,6 @@ if __name__ == "__main__":
             sp.run(["/usr/bin/node", folder / "project-task.test.mjs", root / "account"],
                    preexec_fn=no_network, check=True, env={"PATH": "/usr/bin:/bin", "HOME": tmp},
                    timeout=840)
+            terminal_recovery(folder)
             integration(path, folder)
         print("PASS local bypass, decline, single SDK turn, receipt, usage, tests and Git")

@@ -28,6 +28,7 @@ function ledger(dir,pass,store,base,project) {
   require(data.binding===binding && Array.isArray(data.records) &&
     data.records.length<=maxRecords,'session_history_conflict');
   require(data.records.filter(row=>row.purpose===codexPolicy).length<=1,'duplicate_qualification');
+  validateRecoveries(data);
   const save=(beforeCommit=()=>{})=>{
     const sealed=seal(data,pass,aad);
     beforeCommit();
@@ -276,6 +277,89 @@ function taskStatus(row,base) {
     retained_units:row.units??base.reservation,authorized_requests:0};
 }
 
+// An acknowledgment is evidence that the owner accepts the full hold. It is
+// separate from the immutable attempt and is never an inference grant.
+const recoveryPolicy='project-unknown-usage-v1';
+const receiptKey=(data,index)=>hash([recoveryPolicy,data.binding,index,data.records[index]]);
+function validateRecoveries(data) {
+  if (data.recoveries===undefined) return;
+  require(Array.isArray(data.recoveries) && data.recoveries.length<=data.records.length,'invalid_recovery');
+  let last=-1;
+  for (const ack of data.recoveries) {
+    const row=data.records[ack?.index];
+    require(ack && Number.isInteger(ack.index) && ack.index>last &&
+      row?.purpose===taskPolicy && row.state==='unknown' && row.units===undefined && row.usage===undefined &&
+      ack.receipt===receiptKey(data,ack.index) && Number.isSafeInteger(ack.at) && ack.at>0 &&
+      [ack.decision,ack.project].every(v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v)),
+      'invalid_recovery');
+    last=ack.index;
+  }
+}
+
+function acknowledged(data,scope,index) {
+  return data.recoveries?.some(a=>a.index===index && a.project===hash(scope.project))===true;
+}
+
+// Check the original body by digest, including historical planning receipts.
+// This does not expand checkScope or authorize a new kind of outbound prompt.
+function recoveryStatus(data,base,scope) {
+  validateRecords(data,base);
+  const key=scopeKey(scope);
+  const index=data.records.findIndex(r=>r.purpose===taskPolicy && r.scope===key);
+  const row=data.records[index];
+  require(row && !data.records.slice(index+1).some(r=>r.purpose===taskPolicy && r.scope===key) &&
+    row.body_sha256===sessionProposal(scope.prompt,[]).body_sha256 &&
+    scope.serial===browserSerial({records:data.records.slice(0,index)}),'missing_task_receipt');
+  require(row.state==='unknown' && row.usage===undefined,'not_unknown_task');
+  const accepted=acknowledged(data,scope,index);
+  const newest=index===data.records.length-1;
+  return {policy:recoveryPolicy,project:scope.project,task:scope.task,serial:scope.serial,
+    ...taskStatus(row,base),recovery:accepted?'acknowledged':newest?'pending':'superseded',
+    prior_calls:base.calls+data.records.length,prior_retained_units:summary(base,data).prior_retained_units,
+    prior_provider_usage:'unknown',live_inference_enabled:false};
+}
+
+export async function taskRecovery({dir,pass,anchor},selection,operation) {
+  const scope=Object.freeze({...selection});
+  require(typeof anchor==='string' && /^[a-f0-9]{32}$/.test(anchor) &&
+    typeof scope.project==='string' && /^[a-f0-9]{32}$/.test(scope.project) &&
+    typeof scope.task==='string' && /^[a-f0-9]{64}$/.test(scope.task) &&
+    Number.isSafeInteger(scope.serial) && typeof scope.prompt==='string','invalid_task_scope');
+  if (!operation) {
+    const before=accountSnapshot(dir);
+    const store=readExisting(dir,pass);
+    const base=await readBaseline(dir,pass,store);
+    const status=recoveryStatus(ledger(dir,pass,store,base,anchor).data,base,scope);
+    require(before===accountSnapshot(dir),'account_changed');
+    return status;
+  }
+  return withStore(dir,pass,async store=>{
+    const base=await readBaseline(dir,pass,store);
+    const fingerprint=()=>hash(['profile.json','qualification-session.json'].map(n=>openRead(path.join(dir,n))));
+    const original=fingerprint();
+    const {data,save}=ledger(dir,pass,store,base,anchor);
+    const status=recoveryStatus(data,base,scope);
+    require(status.recovery==='pending' && !data.grant && data.records.length<maxRecords &&
+      operation.idle()===true,'recovery_unavailable');
+    const index=data.records.length-1, receipt=receiptKey(data,index);
+    const issued=now(), start=performance.now();
+    const review={...status,nonce:randomUUID(),expires:issued+120};
+    const decision=hash([original,receipt,review]);
+    const accepted=await operation.confirm(structuredClone({...review,decision}));
+    function current() {
+      require(accepted===decision && now()>=issued && now()<review.expires &&
+        performance.now()-start<120000 && operation.idle()===true && !store.pendingRegistration &&
+        sessionSnapshot(dir)===base.chain && fingerprint()===original,'recovery_not_approved');
+    }
+    current();
+    (data.recoveries??=[]).push({index,receipt,decision,project:hash(scope.project),at:now()});
+    save(current);
+    const saved=ledger(dir,pass,store,base,anchor).data;
+    require(hash(saved)===hash(data),'check_recovery_status');
+    return recoveryStatus(saved,base,scope);
+  },{existing:true});
+}
+
 export async function taskReceipt({dir,pass,anchor},scope) {
   const {body_sha256}=checkScope(scope);
   const store=readExisting(dir,pass);
@@ -310,7 +394,10 @@ async function sendOnce({dir,pass,anchor,operation},scope) {
     }
     require((scope || !qualification) && data.records.length<maxRecords,'qualification_closed_or_full');
     const totals=summary(base,data);
-    require(['answered','unused'].includes(totals.state) && store.profile.status==='active' &&
+    // Never reopen the old scope. A fresh project task still needs the normal
+    // account preflight, disclosure, separate decision and durable reservation.
+    const recovered=scope && totals.state==='unknown' && acknowledged(data,scope,data.records.length-1);
+    require((['answered','unused'].includes(totals.state) || recovered) && store.profile.status==='active' &&
       operation.idle(),'account_unavailable');
     const terms=codexTerms(totals.prior_calls,totals.prior_retained_units,base.reservation,scope);
     const profile=await operation.prepare(store,terms.body.model);

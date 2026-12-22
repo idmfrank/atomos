@@ -219,6 +219,12 @@ The [owner process](owner-auth.md#project-chat-session) verifies the previous co
 
 The catalog claims one selected revision and advances a serial. The encrypted account ledger records an unknown intent before the single provider call. Only a confirmed answer with reported usage replaces that reservation with counts. Settle the ledger before committing the project reply. A crash across stores can leave evidence requiring reconciliation. Refuse to resume a sending or interrupted turn, inconsistent serials or unresolved delivery. No timer initiates a new request.
 
+### Project usage acknowledgment
+
+[Local recovery](offline-executor.md#unknown-project-usage) stores a separate acknowledgment inside the encrypted session journal under the existing writer lock. It binds the project, original record position and contents, account history, nonce and expiry. The original row remains unchanged. Acknowledgments add no calls, units or browser serials. Reopening the reader checks the binding before using the decision. Only the last row can affect eligibility. A new durable intent supersedes that eligibility even if the response is lost.
+
+The send path still rejects every previously consumed project and task pair. Its fresh review binds the updated journal and includes the unresolved hold. The recovery decision cannot approve the send. Browser sessions and fixed qualifications keep their existing rules.
+
 ## Browser approval
 
 The optional [owner service](owner-auth.md#browser-session-service) runs the same session loop as the terminal. The authenticated HTTPS handler forwards bounded binary requests over a private Unix socket. The broker checks a project, independent login binding and per-review identifier before returning a summary or accepting its exact decision digest. Checking history, refreshing the page and granting a session cannot dispatch a provider message. Only the existing project send path can select a post. A stopped, expired or interrupted grant cannot restart on a timer.

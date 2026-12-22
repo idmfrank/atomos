@@ -402,6 +402,27 @@ The workspace SHALL ask for missing planning details locally and bind each accep
 - **WHEN** the owner provides a supported transformation or a broader scenario
 - **THEN** deterministic rules prefer local execution, unknown behavior stays specification-only and a Codex candidate requires examples and separate implementation authority
 
+### Requirement: Acknowledge an unknown project usage without reopening the task
+
+The account adapter SHALL retain the full reservation and closed receipt for an unknown project attempt. Only an explicit local owner decision bound to the latest record and unchanged account history MAY allow review of a different task in the same project.
+
+#### Scenario: Acknowledge under isolation
+
+- **WHEN** the owner accepts a current offline review for the latest unknown project task
+- **THEN** the encrypted journal records a separate acknowledgment and preserves the receipt, call count, browser serial and total retained units
+- **AND** reopening the journal shows zero authorized requests and the previous task remains closed
+
+#### Scenario: Refuse an invalid decision
+
+- **WHEN** the review is declined, expired, repeated or bound to a different project, selection or history
+- **THEN** no new acknowledgment or provider authority is created
+
+#### Scenario: Review a fresh task
+
+- **WHEN** a new task in the acknowledged project reaches the normal provider review
+- **THEN** it requires its own decision and reservation including all prior holds
+- **AND** a later unknown result blocks further attempts until separately acknowledged
+
 ### Requirement: Route a compound request for assisted planning
 
 The workspace SHALL keep supported rules and answerable short goals local, preserve the complete request when referring a compound goal, and authorize zero provider requests from routing alone.

@@ -208,6 +208,10 @@ Treat the entire owner message as data. The catalog rejects the wrong project, r
 
 Check all visible requirements and examples for sensitive content. They may appear in approved files and subsequently in a published branch. A derived capability name may include words from the scenario. Review the complete files even when the original note stays local. Suggested examples come from the same semantics as the compiler and cannot establish owner intent independently.
 
+### Unknown project receipts
+
+Keep [usage acknowledgment](offline-executor.md#unknown-project-usage) in the trusted maintenance process with network access denied. Reject stale selections, changed encrypted history, simultaneous writers and expired decisions. Acknowledgment preserves the full hold and proves no provider outcome. The trusted operator must fence competing processes and protect against rollback of the entire store. An encrypted journal alone cannot detect wholesale replacement with an older consistent copy.
+
 ## GitHub delivery
 
 The [publisher boundary](github-publication.md) trusts the operator, installed catalog, issuer, publisher and protected destination policy. Compromise of the app signing key affects all selected repositories. Limit the installation and protect the key separately. A compromised publisher could misuse its short-lived Contents write token within its repository. Enforce GitHub branch rules independently and review workflows triggered by branch creation. The issuer verifies the selected installation and repository identity before delivery. Visibility, settings and branch state can still change between checks and a push. Pause delivery before administrative changes.
