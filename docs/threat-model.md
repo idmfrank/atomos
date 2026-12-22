@@ -198,6 +198,8 @@ A [reviewed proposal](workspace-work.md#review-a-chatgpt-proposal) permits discl
 
 ## Request planning
 
+A project failure can retain an allowlisted category and a bounded SDK event count in the encrypted ledger. Keep raw exceptions, malformed pipe contents, text fragments and identifiers out of diagnostics. A closed pipe supplies no proof of provider failure or zero cost. Deny the isolated client without forwarding settlement details. Preserve the claim and the account hold until independently reconciled.
+
 The offline planning adapter treats both owner text and Codex output as data. Permit only the selected message in the rehearsal prompt. Reject unknown fields, invalid dependencies, missing source text, mismatched projects, stale selections and repeated writes. Render proposal fields as text under a simulated identity. Even well-formed tasks can misrepresent intent. Never derive execution, disclosure or verification authority from them.
 
 Treat saved planning context as owner text even when it resembles a planner response. The catalog checks project membership, authorship, current revision and pending question before saving a follow-up. A new note can copy earlier context. Forgetting a source does not retract independent copies. Review generated fields separately from the private objective. Reject mismatched examples and malformed answers without an automatic provider fallback.

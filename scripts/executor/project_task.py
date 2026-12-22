@@ -55,6 +55,33 @@ def decision(review):
     return input("Within two minutes type " + phrase + " to send once. Enter declines. ") == phrase
 
 
+def report_failure(receipt):
+    # The owner sees fixed labels only. Never echo provider output or exceptions.
+    detail = receipt.get("diagnostic")
+    if not isinstance(detail, dict):
+        return
+    reason = detail.get("reason")
+    if reason not in ("event_limit", "stream_limit", "missing_response", "transport", "timeout",
+                      "media", "body", "rate_limited", "authorization", "provider_failure", "http",
+                      "unsupported", "unavailable", "sdk_stream", "framing", "event_json", "usage",
+                      "invalid_stream", "completion", "sequence", "text_conflict", "output", "identity",
+                      "policy", "trailing_data", "verifier_rejected", "verifier_unavailable",
+                      "verifier_output", "sdk_disagreement", "adapter", "metadata_count",
+                      "metadata_position", "metadata_type", "metadata_restricted"):
+        reason = "unconfirmed"
+    count = detail.get("events_seen")
+    print("No verified reply.", reason, "SDK events seen",
+          count if type(count) is int and 0 <= count <= 1025 else "unknown", flush=True)
+
+
+def deny(client):
+    # No answer or receipt crosses the pipe. Losing the peer must not disturb settlement.
+    try:
+        svc.write(client, b'{"state":"denied"}\n')
+    except (OSError, ValueError):
+        pass
+
+
 def exchange(child, client, secret, idle, approve, control, scope, *, simulated):
     """Keep the App Server request and the trusted disclosure on separate channels."""
     key = dict(project=scope["project"], task=scope["task"])
@@ -77,7 +104,26 @@ def exchange(child, client, secret, idle, approve, control, scope, *, simulated)
     bound = dict(**key, serial=scope["serial"], simulated=simulated)
     try:
         for _ in range(12):
-            event = json.loads(svc.line(child, 32768))
+            try:
+                event = json.loads(svc.line(child, 32768))
+                if not isinstance(event, dict) or not event:
+                    raise ValueError
+                if "project" in event:
+                    result = event["project"]
+                    if (not isinstance(result, dict) or "text" not in result
+                            or not isinstance(result.get("receipt"), dict)
+                            or not {"state", "authorized_requests", "outcome", "usage"} <= result["receipt"].keys()):
+                        raise ValueError
+            except (RuntimeError, ValueError, OSError, RecursionError):
+                deny(client)
+                if not claimed:
+                    raise RuntimeError("owner response unavailable") from None
+                # There is no settlement proof. Never manufacture a successful receipt.
+                print("No usable owner response. Usage unknown. Do not retry.", flush=True)
+                if not idle() or control(dict(kind="recheck", **bound)) != scope:
+                    raise RuntimeError("changed after claim") from None
+                claimed = False  # Attempt the final write once, even on a lost acknowledgement.
+                return control(dict(kind="settle", **key, simulated=simulated, outcome="unknown"))["state"]
             if event == {"idle": True}:
                 current = (control(dict(kind="recheck", **bound)) if claimed
                            else preview(control, **key))
@@ -97,6 +143,7 @@ def exchange(child, client, secret, idle, approve, control, scope, *, simulated)
                     raise RuntimeError("different disclosure")
                 if not approve(terms):
                     child.stdin.close()
+                    deny(client)
                     return "declined"
                 if not idle() or time.time() >= terms["expires"]:
                     raise RuntimeError("approval expired")
@@ -116,9 +163,10 @@ def exchange(child, client, secret, idle, approve, control, scope, *, simulated)
                 raise RuntimeError("unsettled")
             settlement = dict(kind="settle", **key, simulated=simulated, outcome=outcome)
             if outcome == "answered":
-                if (not 0 < len(text.encode()) <= 4096 or type(usage["input"]) is not int
-                        or type(usage["output"]) is not int
-                        or usage["input"] + usage["output"] != receipt["retained_units"]):
+                if (not isinstance(text, str) or not 0 < len(text.encode()) <= 4096
+                        or not isinstance(usage, dict) or type(usage.get("input")) is not int
+                        or type(usage.get("output")) is not int or usage["input"] < 0 or usage["output"] <= 0
+                        or usage["input"] + usage["output"] != receipt.get("retained_units")):
                     raise RuntimeError("invalid settlement")
                 envelope = dict(state="ready", ledger="settled", text=text, usage=usage)
                 svc.write(client, json.dumps(envelope).encode() + b"\n")
@@ -127,8 +175,12 @@ def exchange(child, client, secret, idle, approve, control, scope, *, simulated)
                 settlement.update(text=text, input=usage["input"], output=usage["output"])
             elif outcome not in ("paused", "unknown") or usage is not None or text is not None:
                 raise RuntimeError("unknown result")
+            else:
+                deny(client)
+                report_failure(receipt)
             if not idle() or control(dict(kind="recheck", **bound)) != scope:
                 raise RuntimeError("changed after settlement")
+            claimed = False
             return control(settlement)["state"]
         raise RuntimeError("too many owner events")
     except BaseException:

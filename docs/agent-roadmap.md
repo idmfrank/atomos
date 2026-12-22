@@ -59,6 +59,8 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
+**Step 38c · [Handle fragmented and missing replies](offline-executor.md#missing-replies).** Qualify free-text streams at the event boundary and preserve usage on failure. Review any future live planning turn separately after the offline checks. Never reuse a closed decision.
+
 **Step 38 · [Route requests and rehearse Codex planning](workspace-work.md#assisted-planning).** Keep clear rules local. Preserve compound goals for assistance and test a single structured proposal in isolation. Before any live trial, review the selected text, account limits and disclosure policy. Qualify plan quality separately before connecting review to durable project tasks.
 
 **Step 37 · [One conversation per project](project-workspace.md).** Describe a goal, answer the local planner, check the behavior, approve a plan and follow an assigned task without filling out a specification. Keep live sharing explicit and preserve the repository boundary.

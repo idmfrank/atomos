@@ -9,6 +9,8 @@ import {catalogAllowed,require} from './protocol.mjs';
 import {browserProposal,sessionProposal} from './proposal.mjs';
 import {accountSnapshot,browserResult,readBaseline,sessionBaseline,sessionIdentity,sessionSnapshot} from './qualification.mjs';
 
+import {safeDiagnostic,SESSION_EVENT_LIMIT} from './provider-failure.mjs';
+
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const policy='project-session-v1';
 const maxRecords=256;
@@ -259,8 +261,18 @@ export async function codexPreview(dir,pass,anchor) {
 // app-server data. Auth and inference require separate owner decisions.
 export function codexOnce(account) { return sendOnce(account,null); }
 
+// Persist only fixed categories and bounded counts. Unknown remains a full hold.
+const failures=new Set(['transport','timeout','authorization','rate_limited','unsupported',
+  'unavailable','http','media','invalid_stream','provider_failure','missing_response','unconfirmed']);
+function taskDiagnostic(reason,count) {
+  return {reason:safeDiagnostic(reason) ?? (failures.has(reason)?reason:'unconfirmed'),
+    events_seen:Number.isSafeInteger(count) && count>=0 && count<=SESSION_EVENT_LIMIT+1 ? count : null};
+}
+
 function taskStatus(row,base) {
+  const d=row.diagnostic;
   return {state:'closed',outcome:row.state,usage:row.usage??null,
+    ...(d && row.state!=='answered' ? {diagnostic:taskDiagnostic(d.reason,d.events_seen)} : {}),
     retained_units:row.units??base.reservation,authorized_requests:0};
 }
 
@@ -327,12 +339,19 @@ async function sendOnce({dir,pass,anchor,operation},scope) {
     current();
     let reply;
     try { reply=await operation.send(profile.access_token,id,scope?scope.prompt:codexPrompt); }
-    catch { /* Keep the durable hold after any possible delivery. */ }
+    catch { reply={outcome:'transport'}; } // Never retain the exception or retry.
     const result=browserResult(reply);
     if (result.outcome==='answered' && result.completion_confirmed && reply?.answer) {
       Object.assign(row,{state:'answered',...(scope?{}:{matched:reply.answer.text===terms.expected_text}),
         units:result.retained_units,usage:result.usage,response:result.response_id_sha256});
-    } else if (paused(reply,result)) row.state='paused';
+    } else {
+      if (paused(reply,result)) row.state='paused';
+      if (scope) {
+        const reason=!reply ? 'missing_response' : row.state==='paused' ? 'rate_limited'
+          : result.provider_failure ? 'provider_failure' : result.sdk_diagnostic ?? result.outcome;
+        row.diagnostic=taskDiagnostic(reason,reply?.events_seen);
+      }
+    }
     save();
     if (scope) return {receipt:taskStatus(row,base),text:row.state==='answered'?reply.answer.text:null};
     return codexStatus(row,base);

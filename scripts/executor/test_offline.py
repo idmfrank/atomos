@@ -139,6 +139,28 @@ def terminal(text, usage, count):
                response=dict(start, status="completed", output=[message], usage=tokens))
 
 
+def read_reply(pipe):
+    """A private, newline-delimited result. A closed pipe is never an answer."""
+    line = pipe.readline(32769)
+    if not isinstance(line, str) or not line or len(line) > 32768 or not line.endswith("\n"):
+        return None
+    try:
+        reply = json.loads(line)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(reply, dict) or "state" not in reply:
+        return None
+    if reply["state"] != "ready":
+        return {"state": "denied"}
+    usage, text = reply.get("usage"), reply.get("text")
+    if (not isinstance(text, str) or not 0 < len(text.encode()) <= 4096
+            or not isinstance(usage, dict) or not reply.get("ledger")
+            or any(type(usage.get(k)) is not int or usage[k] < 0 for k in ("input", "output"))
+            or any(type(usage.get(k, 0)) is not int or usage.get(k, 0) < 0 for k in ("cached", "reasoning"))):
+        return None
+    return reply
+
+
 class Bridge(http.server.BaseHTTPRequestHandler):
     """Only the temporary loopback capability reaches this synthetic responder."""
 
@@ -150,6 +172,13 @@ class Bridge(http.server.BaseHTTPRequestHandler):
         self.connection.settimeout(3)
 
     def do_POST(self):
+        try:
+            self.respond()
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            # The isolated client can disappear during shutdown. Never resend.
+            self.close_connection = True
+
+    def respond(self):
         s = self.server
         if (self.path != "/v1/responses" or self.headers.get("originator") != "AtomOS"
                 or len(self.headers.get_all("Authorization", [])) != 1
@@ -166,12 +195,17 @@ class Bridge(http.server.BaseHTTPRequestHandler):
             return self.send_error(403)
         s.attempted = True
         body = json.loads(raw)
-        s.account.stdin.write(json.dumps(dict(id=f"request_{len(s.ledger)}", body=body)) + "\n")
-        s.account.stdin.flush()
-        result = json.loads(s.account.stdout.readline())
-        s.ledger.append(result["ledger"])
+        try:
+            s.account.stdin.write(json.dumps(dict(id=f"request_{len(s.ledger)}", body=body)) + "\n")
+            s.account.stdin.flush()
+            result = read_reply(s.account.stdout)
+        except (OSError, ValueError):
+            result = None
+        if result is None:
+            return self.send_error(502, "No usable broker response")
         if result["state"] != "ready":
             return self.send_error(403)
+        s.ledger.append(result["ledger"])
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()

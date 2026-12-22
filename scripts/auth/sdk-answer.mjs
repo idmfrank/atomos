@@ -2,11 +2,12 @@
 // (duplicate keys, named event mismatches and data after [DONE]) before settlement.
 import {isDeepStrictEqual} from 'node:util';
 import {strictJson} from './strict-json.mjs';
-import {answerCheck as check} from './provider-failure.mjs';
+import {answerCheck as check,FIXED_EVENT_LIMIT,SESSION_EVENT_LIMIT} from './provider-failure.mjs';
 
 const empty = a => Array.isArray(a) && !a.length;
 
-export function checkWire(bytes,events) {
+export function checkWire(bytes,events,session=false) {
+  const limit=session ? SESSION_EVENT_LIMIT : FIXED_EVENT_LIMIT;
   let wire;
   try {wire=new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/\r\n?/g,'\n');}
   catch {check(false,'framing');}
@@ -29,9 +30,10 @@ export function checkWire(bytes,events) {
       }
     }
     if (!data.length) {check(name===undefined,'framing'); continue;}
-    check(count<128,'stream_limit');
     const raw=data.join('\n');
     if (raw==='[DONE]') {check(name===undefined,'framing'); ended=true; continue;}
+    // [DONE] is framing and consumes no SDK event slot.
+    check(count<limit,session ? 'event_limit' : 'stream_limit');
     let event;
     try {event=strictJson(raw);} catch {check(false,'event_json');}
     check(typeof event?.type==='string' && (name===undefined || name===event.type),'framing');

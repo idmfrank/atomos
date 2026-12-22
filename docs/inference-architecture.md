@@ -213,6 +213,8 @@ The official SDK sends a single text input with no previous response, tools or s
 
 ## Project session delivery
 
+The free-text SDK reader and independent wire check share a 1,024-event ceiling for browser and project replies. Comments and the final `[DONE]` marker consume no event slots. Count the first event beyond the limit and reject the stream without retaining it as an answer. A count of 1,025 means at least that many events were seen. The 256 KiB wire limit, 32 KiB frame limit, 4 KiB text limit, four supplemental events, 30-second deadline and full completion and usage checks still apply. The fixed probe and replay limits are separate.
+
 The [owner process](owner-auth.md#project-chat-session) verifies the previous confirmed browser receipt and binds a new decision to the project, account, encrypted history, model, allowance and expiry. It keeps two complete live pairs in memory. Every explicit send builds a new request through the same pinned SDK and response checks. Simulation, the original one-use reply, other sessions, files and tools supply no context.
 
 The catalog claims one selected revision and advances a serial. The encrypted account ledger records an unknown intent before the single provider call. Only a confirmed answer with reported usage replaces that reservation with counts. Settle the ledger before committing the project reply. A crash across stores can leave evidence requiring reconciliation. Refuse to resume a sending or interrupted turn, inconsistent serials or unresolved delivery. No timer initiates a new request.
