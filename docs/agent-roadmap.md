@@ -59,6 +59,8 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
+**Step 34 · [Project GitHub publisher](github-publication.md).** Check multiple unattended deliveries under one private GitHub App binding with disposable Git fixtures. Check assignment scope, stale jobs, conflicting branches, lost replies, restart and conversation receipts. Qualify the isolated publisher and an owner-selected remote separately before enabling the timer. Repository onboarding and base synchronization remain separate work.
+
 **Step 33 · [Scoped Codex fallback](offline-executor.md#one-project-task).** Verify a supported local rule bypasses inference, then rehearse one reviewed prompt for a waiting task. Check the saved usage, provider attribution, generated tests and local branch. Exercise refusal, stale scope, limits and uncertain delivery offline.
 
 **Next · Rehearse the merged release under service isolation.** Verify the installed account reader and catalog on a stopped backup. Rehearse the private launcher with a disposable account and a synthetic project. Keep the real account locked until a separate owner decision. Check a single selected task before considering wider automation.

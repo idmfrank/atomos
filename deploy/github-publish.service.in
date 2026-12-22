@@ -1,0 +1,28 @@
+[Unit]
+Description=Create one verified project branch on GitHub
+Requires=atomos-github-@PROJECT@.socket atomos-issuer-@PROJECT@.socket
+After=atomos-github-@PROJECT@.socket atomos-issuer-@PROJECT@.socket network-online.target
+
+[Service]
+Type=oneshot
+User=@PUBLISHER@
+ExecStart=/usr/bin/python3 -I -B @SCRIPT@ once @POLICY@
+RuntimeDirectory=atomos-publish-@PROJECT@
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=@CATALOG@
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+TimeoutStartSec=240
+TasksMax=32
+MemoryMax=256M
+LimitCORE=0
+LimitFSIZE=64M

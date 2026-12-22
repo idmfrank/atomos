@@ -414,6 +414,14 @@ fn create(
 
 fn run() -> Result<(Value, usize)> {
     #[cfg(feature = "workspace-work")]
+    if matches!(env::args().nth(1).as_deref(), Some("--publication-control" | "--publication-admin")) {
+        let args: Vec<_> = env::args().collect();
+        let admin = args[1] == "--publication-admin";
+        check(args.len() == if admin { 3 } else { 4 })?;
+        let result = work::implementation::commit::github::control(&args[2], args.get(3))?;
+        return Ok((result, history::PAGE_BYTES));
+    }
+    #[cfg(feature = "workspace-work")]
     if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--commit-control") {
         let anchor = env::args().nth(2).ok_or("anchor")?;
         return Ok((work::implementation::commit::control(&anchor)?, 8192));

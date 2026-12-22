@@ -15,6 +15,9 @@ use std::{
 #[path = "commit_git.rs"]
 mod git;
 
+#[path = "github.rs"]
+pub(crate) mod github;
+
 const SCHEMA:&str="
 CREATE TABLE IF NOT EXISTS commit_job(
  task TEXT PRIMARY KEY,project TEXT NOT NULL REFERENCES project(id),change_key TEXT NOT NULL,
@@ -144,8 +147,13 @@ pub(crate) fn assign(
 ) -> Result<Value> {
     check(workspace::exists(db, "commit_job")?)?;
     let j = resolve(db, root, anchor, id, change)?;
+    let destination = github::destination(db, id)?;
+    let approval = match &destination {
+        Some(binding) => digest(&serde_json::to_vec(&("publish-v1", &j.task, binding))?),
+        None => j.task.clone(),
+    };
     if let Some(t) = target {
-        check(t == j.task)?;
+        check(t == approval)?;
     }
     if let Some((state, oid)) = db
         .query_row(
@@ -160,7 +168,7 @@ pub(crate) fn assign(
     preflight(&j)?;
     if target.is_none() {
         return Ok(
-            json!({"target":j.task,"path":j.plan.package,"revision":j.plan.revision,
+            json!({"target":approval,"github":destination.map(|d|d.0),"path":j.plan.package,"revision":j.plan.revision,
             "base":j.plan.base.1,"local":j.local,"branch":format!("atomos-{}",j.task)}),
         );
     }
@@ -175,6 +183,11 @@ pub(crate) fn assign(
         "INSERT INTO commit_job(task,project,change_key,state,created) VALUES(?,?,?,'queued',?)",
         params![j.task, id, change, now()?],
     )?;
+    if let Some((repo, policy)) = destination {
+        tx.execute("INSERT INTO github_delivery VALUES(?,?,?,'assigned')",
+            params![j.task, id, policy])?;
+        log(&tx, id, &j.task, "instance", &format!("GitHub destination for verified work: {repo}."))?;
+    }
     log(
         &tx,
         id,
@@ -290,7 +303,10 @@ pub(crate) fn step(db: &mut Connection, root: &Path, anchor: &str) -> Result<boo
             "UPDATE commit_job SET state='committed',oid=? WHERE task=?",
             params![oid, task],
         )?;
-        log(&tx,&id,&task,"instance",&format!("Committed the specification, function and tests on atomos-{task}.\nCommit {oid}\n{count} tests passed. No push."))?;
+        let delivery = if github::enqueue(&tx, &id, &task)? {
+            "Queued for GitHub publication."
+        } else { "No push." };
+        log(&tx,&id,&task,"instance",&format!("Committed the specification, function and tests on atomos-{task}.\nCommit {oid}\n{count} tests passed. {delivery}"))?;
         history::commit(tx)
     })();
     if published {

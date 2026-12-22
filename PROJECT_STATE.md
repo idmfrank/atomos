@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Step 34 · Verified GitHub publication
+
+The [optional publisher](docs/github-publication.md) binds a selected repository to one project for future assignments. A separate GitHub App issuer supplies a short-lived token restricted to that repository. No per-push approval is needed. The browser shows the GitHub destination. An isolated service can create the tested task branch and report a verified commit link in the conversation. The local worker still runs without network access. [Local checks](docs/resource-budget.md#github-publication-checks) use disposable repositories. Live GitHub access, deployment and hosted branch verification require separate evidence.
+
 **AtomOS provides project continuity and a verified sample worker for one Linux owner.** An authorized session can reopen [project records](docs/project-memory.md) and inspect unfinished work without a running service. The separate [sample workspace](docs/ssh-workspace.md) can recover evidence for an accepted check without repeating it. This page describes source capabilities. See the [proposed next step](docs/agent-roadmap.md#immediate-next-step) for the next implementation increment.
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
@@ -12,7 +16,7 @@ This is an opt-in integration. Installation requires a matching catalog, journal
 
 ## Approved implementation and local Git commits
 
-The [opt-in worker](docs/workspace-work.md#implement-and-commit) can test and commit one approved Python rule package and its OpenSpec files on a new branch in the assigned repository. The existing checkout and index stay in place. The project conversation distinguishes owner, instance and simulated Codex activity. Missing local rules wait for an adapter. [Offline coverage](docs/resource-budget.md#workspace-work-checks) runs the official app server against a simulated response. The one-turn qualification grants no access to project content. Remote publication and arbitrary builds remain outside this path.
+The [opt-in worker](docs/workspace-work.md#implement-and-commit) can test and commit one approved Python rule package and its OpenSpec files on a new branch in the assigned repository. The existing checkout and index stay in place. The project conversation distinguishes owner, instance and simulated Codex activity. Missing local rules wait for an adapter. [Offline coverage](docs/resource-budget.md#workspace-work-checks) runs the official app server against a simulated response. The one-turn qualification grants no access to project content. The worker delegates optional GitHub publication to the separate publisher. Arbitrary builds remain outside this path.
 
 ## Owner-supervised Codex qualification
 
