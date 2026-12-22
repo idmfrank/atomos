@@ -17,7 +17,7 @@ SCRIPT = PREFIX + "/scripts/executor/service_role.py"
 
 
 def command(role, release, account=None):
-    if role not in (*ROLES, "status") or (role == "status") != bool(account):
+    if role not in (*ROLES, "turn", "status", "preview") or (role in ("status", "preview")) != bool(account):
         raise ValueError("invalid role")
     props = [
         "Type=exec", "UMask=0077", "LimitCORE=0", "RuntimeMaxSec=180",
@@ -120,11 +120,62 @@ def rehearsal(release):
         relay(*(s[0] for s in services))
 
 
-def account_status(release, account):
+def check_turn(client):
+    # Synthetic service wiring only. The SDK and shared ledger are exercised
+    # separately by test_qualification.py under an outbound socket denial.
+    request = json.loads(line(client, 262144))
+    body = request["body"]
+    last = body["input"][-1]
+    if (request["id"] != "request_0" or body["model"] != "gpt-6.3-astra"
+            or body["store"] is not False or body["stream"] is not True
+            or last["role"] != "user" or last["type"] != "message"
+            or len(last["content"]) != 1 or last["content"][0]["type"] != "input_text"
+            or last["content"][0]["text"] != "Reply with only the digit for 8 minus 3."):
+        raise RuntimeError("unexpected synthetic turn")
+    result = dict(state="ready", ledger="matched", text="5", usage=dict(input=20, output=4))
+    write(client, json.dumps(result).encode() + b"\n")
+    expect(client, b"matched\n")
+    finish(client)
+
+
+def show_preview(result):
+    if result.get("authorized_requests") != 0:
+        raise RuntimeError("invalid authority")
+    if result.get("state") == "closed":
+        if result.get("outcome") not in ("matched", "mismatch", "paused", "unknown"):
+            raise RuntimeError("invalid outcome")
+        print("Qualification already closed.", result["outcome"], "Do not repeat.")
+        return
+    terms = result["terms"]
+    expected = {"model": "gpt-6.3-astra", "stream": True, "store": False,
+                "reasoning": {"effort": "low"},
+                "input": [{"role": "user", "content": "Reply with only the digit for 8 minus 3."}]}
+    if (result.get("state") != "unused" or result.get("capacity") != "unchecked"
+            or result.get("access") not in ("current", "renewal_required", "signed_out")
+            or result.get("last_session") not in ("answered", "unused", "paused", "unknown")
+            or terms["body"] != expected
+            or terms["method"] != "POST" or terms["destination"] != "https://api.openai.com/v1/responses"
+            or terms["max_requests"] != 1 or terms["provider_output_token_cap"] is not None
+            or terms["app_credits"] is not False or terms["app_limit_below_100_percent"] is not True
+            or any(terms[k] != 0 for k in ("tools", "redirects", "retries", "incremental_spend"))
+            or any(type(terms[k]) is not int or terms[k] < 0 for k in ("prior_calls", "prior_retained_units"))
+            or terms["aggregate_calls"] != terms["prior_calls"] + 1
+            or terms["reserved_units"] != 1050000
+            or terms["aggregate_planning_units"] != terms["prior_retained_units"] + 1050000):
+        raise RuntimeError("unexpected qualification")
+    print("PASS unused qualification. Access", result["access"], "last session", result["last_session"])
+    print("Previous calls", terms["prior_calls"], "retained units", terms["prior_retained_units"])
+    print("One POST to", terms["destination"], json.dumps(expected))
+    print("Projected units", terms["aggregate_planning_units"], "including one reservation of 1050000.")
+    print("No output cap, history, tools, retries, redirects or paid fallback.")
+    print("Capacity unchecked. Zero requests authorized. No renewal or inference.")
+
+
+def account_status(release, account, *, preview=False):
     # Start only after the three synthetic processes have exited. The status
     # process has no transport and never shares pipes with the client.
     with ExitStack() as stack:
-        child, _, _ = launch(stack, "status", release, account)
+        child, _, _ = launch(stack, "preview" if preview else "status", release, account)
         if not sys.stdin.isatty() or not sys.stderr.isatty():
             raise RuntimeError("interactive terminal required")
         with warnings.catch_warnings():
@@ -137,8 +188,10 @@ def account_status(release, account):
             child.stdin.close()
         finally:
             secret[:] = bytes(len(secret))
-        result = json.loads(line(child))
+        result = json.loads(line(child, 4096 if preview else 512))
         finish(child)
+        if preview:
+            return show_preview(result)
         if (result.get("model") != "gpt-6.3-astra" or result.get("reserved_per_request") != 1050000
                 or result.get("access") not in ("current", "renewal_required", "signed_out")
                 or result.get("last_session") not in ("unused", "answered", "paused", "unknown")
@@ -155,7 +208,7 @@ def account_status(release, account):
         print("Included capacity unchecked. Zero requests authorized. Inference disabled.")
 
 
-def run(release, account=None):
+def run(release, account=None, *, preview=False):
     def deadline(*_):
         raise TimeoutError
     if os.geteuid() != 0 or not __debug__ or not sys.flags.isolated:
@@ -172,8 +225,13 @@ def run(release, account=None):
         rehearsal(release)
         print("PASS separate service users, private networks, simulated Codex turns and restricted check.",
               flush=True)
+        if preview:
+            with ExitStack() as stack:
+                client, _, _ = launch(stack, "turn", release)
+                check_turn(client)
+            print("PASS single simulated Codex turn. No owner information used.", flush=True)
         if account:
             signal.alarm(180)
-            account_status(release, account)
+            account_status(release, account, preview=preview)
     finally:
         signal.alarm(0)

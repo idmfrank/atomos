@@ -20,7 +20,7 @@ def check_service(role, vault):
         raise RuntimeError
     if not os.statvfs(HERE).f_flag & os.ST_RDONLY:
         raise RuntimeError
-    if role == "status":
+    if role in ("status", "preview"):
         if not vault.is_dir() or not os.statvfs(vault).f_flag & os.ST_RDONLY:
             raise RuntimeError
     elif vault.exists():
@@ -34,7 +34,7 @@ def node(entry, *args):
 
 
 def dispatch(role, binary, vault, anchor=None):
-    if role == "status":
+    if role in ("status", "preview"):
         paths = [("/usr", READ), ("/usr/bin/node", 5), ("/lib64/ld-linux-x86-64.so.2", 5),
                  (HERE.parent, READ),
                  (vault, READ), ("/dev/null", 6)]
@@ -43,7 +43,7 @@ def dispatch(role, binary, vault, anchor=None):
                 paths.append((path, 4))
         restrict(paths)
         offline_account()
-        node("account-status.mjs", str(vault), anchor)
+        node("account-status.mjs", str(vault), anchor, *(["--codex-preview"] if role == "preview" else []))
     if role == "broker":
         offline_account()
         node("fixture.mjs", "stdio")
@@ -52,6 +52,13 @@ def dispatch(role, binary, vault, anchor=None):
         if sys.stdin.readline(16) != "check\n":
             raise RuntimeError
         print(run_check(SNAPSHOT), flush=True)
+    elif role == "turn":
+        import test_offline
+        test_offline.DEADLINE = 150
+        peer = SimpleNamespace(stdin=sys.stdout, stdout=sys.stdin)
+        with tempfile.TemporaryDirectory(dir="/tmp") as temp:
+            exercise(Path(temp), binary, peer, single=True)
+        print("matched", flush=True)
     elif role == "client":
         def remote_check(snapshot):
             if snapshot is not SNAPSHOT:

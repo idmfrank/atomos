@@ -240,3 +240,27 @@ The offline service controller SHALL verify distinct transient service identitie
 
 - **WHEN** the anchor differs, the session journal is missing, a writer holds the account or a snapshot changes during inspection
 - **THEN** inspection fails without changing the account or replacing any previous usage record
+
+### Requirement: Qualify a single Codex turn within the existing account budget
+
+The owner broker SHALL require separate permission for account access and one reviewed synthetic inference. It SHALL reject client-selected disclosure, reserve once before dispatch and account for the attempt independently of the browser message serial.
+
+#### Scenario: Preview without authorization
+
+- **WHEN** the owner inspects an unused qualification on a read-only mount
+- **THEN** the preview identifies the exact fixed request, prior holds and maximum aggregate reservation with no renewal, inference or authority granted
+
+#### Scenario: Minimize disclosure
+
+- **WHEN** the isolated app server requests the single expected synthetic turn
+- **THEN** the broker builds only the approved text request from constants, omits host context and tools, rejects a different prompt and releases only the exact verified answer after settlement
+
+#### Scenario: Close the decision after possible dispatch
+
+- **WHEN** a limit, mismatch, missing receipt or successful response follows the reservation
+- **THEN** the original decision remains consumed, unknown usage retains the full hold and a limit pauses delivery without retry or paid fallback
+
+#### Scenario: Preserve browser continuity
+
+- **WHEN** the next eligible browser session starts after a recorded Codex check
+- **THEN** the session includes the qualification in aggregate usage and preserves the previous browser sequence number

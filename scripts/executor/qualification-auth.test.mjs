@@ -1,0 +1,73 @@
+// Exercise the real renewal, catalog and SDK code with both network boundaries
+// replaced. The parent also denies socket creation in the kernel.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import https from 'node:https';
+import { EventEmitter } from 'node:events';
+import { syncBuiltinESMExports } from 'node:module';
+import { DISCOVERY, ENDPOINTS, MODEL_CATALOG } from '../auth/protocol.mjs';
+import { withStore } from '../auth/store.mjs';
+import { ownerTurn } from './qualification.mjs';
+
+export async function renewOffline({ account, target, request, stream, expected }) {
+  fs.cpSync(account.dir, target, { recursive: true });
+  const test = { ...account, dir: target };
+  await withStore(target, test.pass, s => s.save({ ...s.profile, expires_at: 1 }));
+  const prior = { fetch: globalThis.fetch, request: https.request, log: console.log };
+  const steps = [];
+  try {
+    console.log = () => {};
+    globalThis.fetch = async (url, options) => {
+      assert.equal(options.redirect, 'error');
+      steps.push(url);
+      if (url === DISCOVERY) {
+        assert.equal(options.method, 'GET');
+        return Response.json({ ...ENDPOINTS, code_challenge_methods_supported: ['S256'],
+          id_token_signing_alg_values_supported: ['RS256'], token_endpoint_auth_methods_supported: ['none'] });
+      }
+      if (url === ENDPOINTS.token_endpoint) {
+        assert.equal(options.method, 'POST');
+        assert.equal(options.body.get('grant_type'), 'refresh_token');
+        return Response.json({ token_type: 'Bearer', access_token: 'fixture-renewed',
+          refresh_token: 'fixture-refresh', expires_in: 3600 });
+      }
+      assert.equal(url, MODEL_CATALOG);
+      assert.equal(options.method, 'GET');
+      assert.equal(options.headers.authorization, 'Bearer fixture-renewed');
+      return Response.json({ models: [{ slug: expected.model, display_name: 'Fixture', visibility: 'list' }] });
+    };
+    https.request = (url, options, respond) => {
+      const req = new EventEmitter();
+      req.end = wire => {
+        steps.push(url);
+        assert.equal(options.method, 'POST');
+        assert.equal(wire, JSON.stringify(expected));
+        assert.equal(options.headers.authorization, 'Bearer fixture-renewed');
+        assert.equal(options.agent, false);
+        assert.equal(options.rejectUnauthorized, true);
+        assert.equal(options.minVersion, 'TLSv1.2');
+        respond({ statusCode: 200, headersDistinct: {}, rawTrailers: [], complete: true,
+          destroy() {}, async *[Symbol.asyncIterator]() { yield Buffer.from(stream); } });
+      };
+      return req;
+    };
+    syncBuiltinESMExports();
+    const owner = { readerUpdated: true, includedOnly: true, allowAuth: true, idle: () => true,
+      confirm: review => {
+        steps.push('review');
+        assert.deepEqual(review.body, expected);
+        return review.decision;
+      } };
+    const { receipt } = await ownerTurn(request, test, owner);
+    assert.equal(receipt.outcome, 'matched');
+    assert.deepEqual(steps, [DISCOVERY, ENDPOINTS.token_endpoint, MODEL_CATALOG,
+      'review', 'https://api.openai.com/v1/responses']);
+    await assert.rejects(ownerTurn(request, test, owner), /closed/);
+    assert.equal(steps.length, 5);
+  } finally {
+    globalThis.fetch = prior.fetch;
+    https.request = prior.request;
+    console.log = prior.log;
+    syncBuiltinESMExports();
+  }
+}
