@@ -4,6 +4,10 @@ Current boundaries and target controls, not production security certification. [
 
 [The MVP contract](mvp-contract.md) defines approved task scope, bound external approval, privileged confinement, protected recovery and acceptance gates. No standing external grant is activated by writing it.
 
+## Offline Codex boundary
+
+Treat model text as data. The [offline check](offline-executor.md#isolation-and-limits) keeps test code out of the account and app-server processes. A separate network-denied process owns a disposable profile. The app server runs with a temporary capability and a port restriction. This does not enforce the destination IP or protect against a hostile process under the same user. Keep owner data out of this check. Only the limited interpreter accepts copied Python source.
+
 ## Readiness boundary
 
 The [entry library](linux-cli-deployment.md#isolated-readiness) checks the certificate chain against caller-supplied trust, server name and clock before binding and again for allowed peers. It requires a matching key and TLS 1.3. It checks the socket peer before TLS, ignores forwarded identity and requires the configured SNI and HTTP Host. An Origin header, if supplied, must match. Other requests receive no application data. Eligible peers can check readiness. Login is disabled until separately configured. No project data is exposed.
