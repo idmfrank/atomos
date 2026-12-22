@@ -364,3 +364,19 @@ The workspace SHALL derive a reviewable draft and task checklist locally from a 
 #### Scenario: Separate Codex decision
 - **WHEN** a recognized transformation with sufficient examples requires Codex and the owner subsequently assigns that approved implementation
 - **THEN** the worker waits for separate authority before sharing a prompt
+
+### Requirement: Resume local clarification from an owner answer
+The workspace SHALL ask for missing planning details locally and bind each accepted answer to a current owner selection. It SHALL preserve a reviewable owner note without granting execution or model access.
+
+#### Scenario: Resume a project goal
+- **WHEN** the owner answers a trigger question and reopens the resulting message after reconnecting
+- **THEN** the planner asks for the observable result without relying on adjacent messages
+- **AND** a complete scenario produces an OpenSpec draft and unchecked implementation and test tasks
+
+#### Scenario: Answer conflicts with scope or examples
+- **WHEN** the source is stale, withdrawn or belongs to another project, or an answer conflicts with the local rule
+- **THEN** the workspace saves no answer and starts no external request or job
+
+#### Scenario: Limited implementation support
+- **WHEN** the owner provides a supported transformation or a broader scenario
+- **THEN** deterministic rules prefer local execution, unknown behavior stays specification-only and a Codex candidate requires examples and separate implementation authority

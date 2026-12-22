@@ -1,8 +1,8 @@
 # AtomOS current engineering state
 
-## Step 35 · Plan from an owner request
+## Step 36 · Conversational project planning
 
-[Plan a task](docs/workspace-work.md#plan-a-task) takes one new or selected owner message. The catalog suggests an OpenSpec draft and two unchecked tasks locally. Review the examples, save the draft and approve the files before assigning any implementation. A bounded rule can run locally. A supported calculation or text operation outside the compiler can wait for separate Codex review. Other scenarios are specifications only. Unclear requests stay in the conversation for clarification. No automatic model planning, remote authorization, migration or activation is included. See the [offline checks](docs/resource-budget.md#workspace-work-checks).
+[Plan a task](docs/workspace-work.md#plan-a-task) supports a local dialogue about one behavior at a time. Start from a project goal, answer questions about a trigger and expected result or supply a rule and examples. Reopen a saved answer in the same project. Review the resulting OpenSpec change and checklist before saving. General features remain specifications. A supported rule runs locally after assignment. Only an eligible rule beyond the compiler can wait for separate Codex review. No planning inference, service activation or data migration is included. See [offline checks](docs/resource-budget.md#workspace-work-checks).
 
 ## Step 34 · Verified GitHub publication
 

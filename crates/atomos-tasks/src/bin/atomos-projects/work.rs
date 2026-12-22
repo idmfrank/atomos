@@ -114,6 +114,13 @@ pub(super) enum Action {
         key: String,
         text: String,
     },
+    Answer {
+        key: String,
+        source: String,
+        source_revision: i64,
+        field: String,
+        text: String,
+    },
     Outline {
         source: String,
         source_revision: i64,
@@ -238,24 +245,31 @@ pub(super) fn apply(
             source,
             source_revision,
         } => {
-            let page = history::apply(
+            let text = owner_note(db, root, id, source, source_revision)?;
+            Ok(implementation::planning::preview(&text))
+        }
+        Action::Answer {
+            key,
+            source,
+            source_revision,
+            field,
+            text,
+        } => {
+            let original = owner_note(db, root, id, source, source_revision)?;
+            let Some(note) = implementation::planning::answer(&original, &field, &text) else {
+                return Ok(json!({"state":"revise"}));
+            };
+            let mut receipt = history::apply(
                 db,
                 root,
                 id,
-                history::Action::Entry {
-                    cursor: source.clone(),
+                history::Action::Post {
+                    key,
+                    text: note.clone(),
                 },
             )?;
-            let event = &page["events"][0];
-            check(
-                event["cursor"] == source
-                    && event["kind"] == "message"
-                    && event["actor"] == "owner"
-                    && event["revision"] == source_revision,
-            )?;
-            Ok(implementation::planning::preview(
-                event["text"].as_str().ok_or("withdrawn")?,
-            ))
+            receipt["text"] = json!(note);
+            Ok(receipt)
         }
         Action::Save {
             change,
@@ -376,4 +390,29 @@ pub(super) fn apply(
         }
         _ => Err("operation".into()),
     }
+}
+
+fn owner_note(
+    db: &mut Connection,
+    root: &Path,
+    id: &str,
+    source: String,
+    source_revision: i64,
+) -> Result<String> {
+    let page = history::apply(
+        db,
+        root,
+        id,
+        history::Action::Entry {
+            cursor: source.clone(),
+        },
+    )?;
+    let event = &page["events"][0];
+    check(
+        event["cursor"] == source
+            && event["kind"] == "message"
+            && event["actor"] == "owner"
+            && event["revision"] == source_revision,
+    )?;
+    Ok(event["text"].as_str().ok_or("withdrawn")?.to_owned())
 }

@@ -6,6 +6,17 @@
 
 Choose **Plan a task** in a work-enabled project. Describe one change and select **Save request and plan**. This saves the message in the project conversation. To use an existing message, choose **Plan from message** on your own entry. Planning works without a live chat session. It reads only the selected owner message and does not send it to a model.
 
+### Plan a project through questions
+
+1. Start with a short project goal such as "Build a reading tracker". The planner asks what starts the first behavior.
+2. Enter "A reader finishes a book" and choose **Save answer and continue**. When asked what should happen, answer "Show the updated reading count". You can also give a complete scenario or one supported rule at the first question.
+3. Check the requirement and the two unchecked tasks. **Save draft** keeps the plan for review. Use **Review files** to check the proposed OpenSpec files. Planning never queues or publishes the work.
+4. For another behavior, select **Plan from message** on the original goal. Each scenario has its own draft. The planner does not infer a dependency graph or implement arbitrary applications.
+
+Each accepted answer saves a new self-contained owner message with the relevant context. Reopen the latest note with **Plan from message** after a disconnect. Older notes can start separate alternatives. Correcting or forgetting an earlier note does not erase copies in later notes or drafts. Keep sensitive details out of answers. The project objective is local, but the reviewed behavior and tests can appear in the repository.
+
+Use a short single line of plain English for each answer. The combined note must fit 512 ASCII bytes and generated draft fields must fit 160 characters. If a rule needs examples, enter pairs such as `2 -> 4, 3 -> 9`. A corrected set replaces the previous pairs in the new note. Review suggestions before accepting them. Only implementation can require Codex, under its separate authorization.
+
 | Example request | What to expect |
 | --- | --- |
 | Double the input, then add one. | A local number rule with three suggested examples. |

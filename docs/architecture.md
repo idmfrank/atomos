@@ -129,6 +129,8 @@ The [proposal path](workspace-work.md#review-a-chatgpt-proposal) uses the same e
 
 ## Planning from conversation
 
+A local answer reopens the explicitly selected owner note under the catalog lock. The server regenerates the pending question and accepts only an answer for that field. An accepted answer appends a bounded owner note using the ordinary message token and receipt. This snapshot includes its own goal and behavior or rule. A later outline uses only that note, even if intervening chat arrives. No client can supply a routing decision or a prior transcript as trusted context. The structured draft records the final note and revision. Each scenario can be independently reviewed.
+
 The workspace outline operation reads one current owner message by project cursor and revision. A deterministic parser proposes a typed draft. The OpenSpec renderer produces the same implementation and test checklist used in file review. The local rule compiler checks support and its boundary logic supplies example values. Supplied pairs must agree with a supported rule. Other recognized expressions require examples before they can be proposed for Codex. A general trigger and outcome can be documented without an execution route.
 
 The preview is transient. Saving uses the existing source-linked change record. The catalog derives work from the reviewed revision and current repository state at assignment. The route displayed in a preview never travels as execution authority. There is no planning daemon, model, new store or background scan.

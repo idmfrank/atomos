@@ -198,6 +198,8 @@ A [reviewed proposal](workspace-work.md#review-a-chatgpt-proposal) permits discl
 
 ## Request planning
 
+Treat saved planning context as owner text even when it resembles a planner response. The catalog checks project membership, authorship, current revision and pending question before saving a follow-up. A new note can copy earlier context. Forgetting a source does not retract independent copies. Review generated fields separately from the private objective. Reject mismatched examples and malformed answers without an automatic provider fallback.
+
 Treat the entire owner message as data. The catalog rejects the wrong project, revision, actor or withdrawn text. Only an explicit selection can start a preview. The parser cannot execute text, read repository files, claim a task or call a provider. Ambiguous rules require clarification. Model candidates wait for the existing separate review after assignment. A scenario can describe an external action without authorizing it.
 
 Check all visible requirements and examples for sensitive content. They may appear in approved files and subsequently in a published branch. A derived capability name may include words from the scenario. Review the complete files even when the original note stays local. Suggested examples come from the same semantics as the compiler and cannot establish owner intent independently.

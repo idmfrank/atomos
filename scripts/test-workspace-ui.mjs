@@ -61,7 +61,9 @@ async function fetch(path, options) {
             inspect:{reference:"main",commit:"123",eligible:1,total:1,counts:{Source:1},files:[{path:"demo.js",category:"Source"}]},
             read:{commit:"123",path:"demo.js",content:"<img src=x>",summary:{lines:1,outline:[],requirements:0,scenarios:0,unchecked:0}},
             note:{cursor:"source",revision:1}, save:record,
-            outline:jobs.at(-2)?.text==="unclear" ? {route:"clarify",reason:"behavior"} :
+            answer:{cursor:"next",revision:1,text:"Goal: Reading tracker\nWhen: A book is finished"},
+            outline:action.source==="next" ? {route:"clarify",field:"then",question:"What should happen?"} :
+                jobs.at(-2)?.text==="unclear" ? {route:"clarify",reason:"behavior",field:"when",question:"What starts it?"} :
                 {route:"local",draft:{key:"sample",requirement:"numbers add 3"},tasks:"- [ ] Test add 3",generated:true}, review:{record,target:"pin",files:{"tasks.md":"- [ ] Check"}},
             assign:{state:"queued",operation:"publish_change",task:"job"},status:{state:"completed",change:record?.change},
             commit_plan:{revision:1,target:"approved",path:"rule_score",local:true,github:"example/assembly"},
@@ -300,6 +302,23 @@ const findPlan = row=>row.children.find(item=>item.textContent==="Plan from mess
 assert.equal(findPlan(answerRow),undefined);
 await findPlan(ownerRow).onclick();
 assert.deepEqual({...jobs.at(-1)},{kind:"outline",source:"existing",source_revision:2});
+await e["work-close"].onclick();
+const firstTurn = jobs.length;
+e["work-plan"].onclick();
+items().find(el=>el.rows===4).value="unclear";
+await click("Save request and plan");
+assert.ok(items().some(el=>el.textContent==="What starts it?"));
+const reply = items().find(el=>el["aria-label"]==="Planning answer");
+reply.value=" ";
+await click("Save answer and continue");
+assert.equal(jobs.at(-1).kind,"outline");
+reply.value="A book is finished";
+await click("Save answer and continue");
+assert.equal(jobs.at(-2).field,"when");
+assert.equal(jobs.at(-2).source,"source");
+assert.equal(jobs.at(-1).source,"next");
+assert.ok(items().some(el=>el.textContent==="What should happen?"));
+assert.deepEqual(jobs.slice(firstTurn).map(j=>j.kind),["note","outline","answer","outline"]);
 await e["work-close"].onclick();
 const planned = jobs.length;
 e["work-plan"].onclick();
