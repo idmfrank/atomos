@@ -1,6 +1,8 @@
 """Fixed roles for the offline system-service rehearsal."""
 
 import os
+import json
+import hashlib
 import socket
 import sys
 import tempfile
@@ -52,6 +54,14 @@ def dispatch(role, binary, vault, anchor=None):
         if sys.stdin.readline(16) != "check\n":
             raise RuntimeError
         print(run_check(SNAPSHOT), flush=True)
+    elif role == "project-client":
+        import test_offline
+        test_offline.DEADLINE = 300
+        prompt = json.loads(sys.stdin.readline(8192))
+        peer = SimpleNamespace(stdin=sys.stdout, stdout=sys.stdin)
+        with tempfile.TemporaryDirectory(dir="/tmp") as temp:
+            answer = exercise(Path(temp), binary, peer, single=True, project_prompt=prompt)
+        print(hashlib.sha256(answer.encode()).hexdigest(), flush=True)
     elif role == "turn":
         import test_offline
         test_offline.DEADLINE = 300

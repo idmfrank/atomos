@@ -17,6 +17,7 @@ from getpass import GetPassWarning, getpass
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import services as svc
+import project_task
 
 
 def policy(release, live):
@@ -123,12 +124,16 @@ def deliver(receipt, client):
     return True
 
 
-def supervise(release, account, *, fixture=False, maintenance=None):
+def supervise(release, account, *, fixture=False, maintenance=None, selection=None):
     """Site integration supplies a trusted maintenance context yielding an idle/reader check."""
     svc.check_release(release)
     uid, vault, anchor = account
     if not vault.is_absolute() or vault.resolve() != vault or vault.stat().st_uid != uid:
         raise RuntimeError("invalid binding")
+    scope = None
+    if selection is not None:
+        control, project, task = selection
+        scope = project_task.preview(control, project, task)
     if fixture:
         if vault.parent.parent != release.parent or vault.parent.stat().st_uid != 0 or vault.parent.stat().st_mode & 0o077 or anchor != "a" * 32 or maintenance is not None:
             raise RuntimeError("private disposable account required")
@@ -150,6 +155,8 @@ def supervise(release, account, *, fixture=False, maintenance=None):
             idle = (lambda: True) if fixture else stack.enter_context(maintenance())
             if not idle():
                 raise RuntimeError("workspace unavailable")
+            if scope and project_task.preview(control, project, task) != scope:
+                raise RuntimeError("selection changed")
             addresses = policy(release, not fixture)
             listener = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
             listener.bind(("127.0.0.1", 0))
@@ -160,12 +167,23 @@ def supervise(release, account, *, fixture=False, maintenance=None):
                 svc.expect(probe, b"blocked\n")
                 svc.finish(probe)
                 print("PASS local network denial check.", flush=True)
-            child = launch(stack, release, "rehearse" if fixture else "review", account,
+            role = ("rehearse" if fixture else "review") if not scope else ("project-test" if fixture else "project")
+            child = launch(stack, release, role, account,
                            addresses, 0 if fixture else port)
             svc.expect(child, ("confined %d\n" % uid).encode())
-            client, other, _ = svc.launch(stack, "turn", release)
+            client, other, _ = svc.launch(stack, "project-client" if scope else "turn", release)
             if other == uid:
                 raise RuntimeError("shared identity")
+            if scope:
+                if fixture:
+                    secret = bytearray(b"disposable sdk policy passphrase")
+                else:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("error", GetPassWarning)
+                        secret = bytearray(getpass("AtomOS vault passphrase: "), "utf8")
+                approve = (lambda t: t["prior_calls"] == 19) if fixture else project_task.decision
+                return project_task.exchange(child, client, secret, idle, approve, control,
+                                             scope, simulated=fixture)
             if fixture:
                 return exchange(child, client, bytearray(b"disposable sdk policy passphrase"),
                                 idle, lambda terms: terms["prior_calls"] == 18)

@@ -17,6 +17,8 @@ SCRIPT = PREFIX + "/scripts/executor/service_role.py"
 
 
 def command(role, release, account=None, *, addresses=(), port=0):
+    entry = role
+    role = {"project": "review", "project-test": "rehearse", "project-client": "turn"}.get(role, role)
     if role not in (*ROLES, "turn", "status", "preview", "review", "rehearse", "canary") or (
             role in ("status", "preview", "review", "rehearse")) != bool(account):
         raise ValueError("invalid role")
@@ -59,7 +61,7 @@ def command(role, release, account=None, *, addresses=(), port=0):
     return ["/usr/bin/systemd-run", "--quiet", "--collect", "--wait", "--pipe",
             "--unit=atomos-" + role + "-" + secrets.token_hex(5),
             *("--property=" + p for p in props),
-            "/usr/bin/python3", "-I", "-B", script, role, *args]
+            "/usr/bin/python3", "-I", "-B", script, entry, *args]
 
 
 def line(child, maximum=512):
@@ -174,10 +176,10 @@ def show_preview(result):
     print("Capacity unchecked. Zero requests authorized. No renewal or inference.")
 
 
-def validate_terms(terms):
+def validate_terms(terms, *, prompt="Reply with only the digit for 8 minus 3."):
     expected = {"model": "gpt-6.3-astra", "stream": True, "store": False,
                 "reasoning": {"effort": "low"},
-                "input": [{"role": "user", "content": "Reply with only the digit for 8 minus 3."}]}
+                "input": [{"role": "user", "content": prompt}]}
     if (terms["body"] != expected
             or terms["method"] != "POST" or terms["destination"] != "https://api.openai.com/v1/responses"
             or terms["max_requests"] != 1 or terms["provider_output_token_cap"] is not None

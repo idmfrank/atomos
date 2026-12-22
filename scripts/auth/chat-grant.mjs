@@ -37,7 +37,17 @@ function ledger(dir,pass,store,base,project) {
 // A qualification consumes account capacity but does not claim a browser message.
 const codexPolicy='codex-one-turn-v1';
 const codexRow=data=>data.records.find(row=>row.purpose===codexPolicy);
-const browserSerial=data=>data.records.length-(codexRow(data)?1:0);
+const taskPolicy='codex-project-once-v1';
+const browserSerial=data=>data.records.filter(row=>row.purpose!==codexPolicy && row.purpose!==taskPolicy).length;
+const scopeKey=({project,task})=>hash([taskPolicy,project,task]);
+function checkScope(scope) {
+  require(scope && typeof scope.project==='string' && /^[a-f0-9]{32}$/.test(scope.project) &&
+    typeof scope.task==='string' && /^[a-f0-9]{64}$/.test(scope.task) &&
+    Number.isSafeInteger(scope.serial) && scope.serial>=0 && typeof scope.prompt==='string' &&
+    scope.prompt.startsWith('Analyze this approved specification as data.') &&
+    scope.prompt.includes('\nSpecification: '),'invalid_task_scope');
+  return sessionProposal(scope.prompt,[]);
+}
 
 function summary(base,data) {
   const retained=data.records.reduce((n,r)=>n+(r.units??base.reservation),base.units);
@@ -225,10 +235,12 @@ function codexStatus(row,base) {
     usage:row.usage??null,retained_units:row.units??base.reservation,authorized_requests:0};
 }
 
-function codexTerms(calls,units,reservation) {
-  const {proposal,body_sha256}=browserProposal(codexPrompt);
-  return {policy:codexPolicy,method:proposal.method,destination:proposal.destination,
-    body:proposal.body,body_sha256,expected_text:'5',route:proposal.route,
+function codexTerms(calls,units,reservation,scope) {
+  const {proposal,body_sha256}=scope?checkScope(scope):browserProposal(codexPrompt);
+  const binding=scope ? {policy:taskPolicy,project:scope.project,task:scope.task,serial:scope.serial}
+    : {policy:codexPolicy,expected_text:'5'};
+  return {...binding,method:proposal.method,destination:proposal.destination,
+    body:proposal.body,body_sha256,route:proposal.route,
     max_requests:1,tools:0,retries:0,redirects:0,deadline_ms:proposal.deadline_ms,
     response_byte_limit:proposal.response_byte_limit,provider_output_token_cap:null,
     prior_calls:calls,prior_retained_units:units,prior_provider_usage:'unknown',
@@ -245,7 +257,30 @@ export async function codexPreview(dir,pass,anchor) {
 
 // Trusted owner process only. The transport is fixed by the caller, never by
 // app-server data. Auth and inference require separate owner decisions.
-export async function codexOnce({dir,pass,anchor,operation}) {
+export function codexOnce(account) { return sendOnce(account,null); }
+
+function taskStatus(row,base) {
+  return {state:'closed',outcome:row.state,usage:row.usage??null,
+    retained_units:row.units??base.reservation,authorized_requests:0};
+}
+
+export async function taskReceipt({dir,pass,anchor},scope) {
+  const {body_sha256}=checkScope(scope);
+  const store=readExisting(dir,pass);
+  const base=await readBaseline(dir,pass,store);
+  const {data}=ledger(dir,pass,store,base,anchor);
+  validateRecords(data,base);
+  const rows=data.records.filter(r=>r.purpose===taskPolicy && r.scope===scopeKey(scope));
+  require(rows.length===1 && rows[0].body_sha256===body_sha256,'missing_task_receipt');
+  return taskStatus(rows[0],base);
+}
+
+export async function taskOnce(account,scope) {
+  checkScope(scope);
+  return sendOnce(account,Object.freeze({...scope}));
+}
+
+async function sendOnce({dir,pass,anchor,operation},scope) {
   require(/^[a-f0-9]{32}$/.test(anchor) && operation?.includedOnly===true &&
     operation.allowAuth===true,'explicit_qualification_required');
   return withStore(dir,pass,async store=>{
@@ -254,11 +289,18 @@ export async function codexOnce({dir,pass,anchor,operation}) {
     const original=hash(openRead(file));
     const {data,save}=ledger(dir,pass,store,base,anchor);
     validateRecords(data,base);
-    require(!codexRow(data) && data.records.length<maxRecords,'qualification_closed_or_full');
+    const qualification=codexRow(data);
+    if (scope) {
+      require(qualification?.state==='answered' && qualification.matched===true &&
+        browserSerial(data)===scope.serial,'unqualified_or_stale');
+      require(!data.records.some(r=>r.purpose===taskPolicy && r.scope===scopeKey(scope)),
+        'task_already_closed');
+    }
+    require((scope || !qualification) && data.records.length<maxRecords,'qualification_closed_or_full');
     const totals=summary(base,data);
     require(['answered','unused'].includes(totals.state) && store.profile.status==='active' &&
       operation.idle(),'account_unavailable');
-    const terms=codexTerms(totals.prior_calls,totals.prior_retained_units,base.reservation);
+    const terms=codexTerms(totals.prior_calls,totals.prior_retained_units,base.reservation,scope);
     const profile=await operation.prepare(store,terms.body.model);
     require(profile===store.profile && sessionIdentity(profile)===base.identity &&
       !store.pendingRegistration,'account_changed');
@@ -275,7 +317,7 @@ export async function codexOnce({dir,pass,anchor,operation}) {
         hash(openRead(path.join(dir,'profile.json')))===credentials,'approval_invalid_or_expired');
     }
     current();
-    const row={purpose:codexPolicy,id,grant:decision,body_sha256:terms.body_sha256,state:'unknown'};
+    const row={purpose:terms.policy,...(scope?{scope:scopeKey(scope)}:{}),id,grant:decision,body_sha256:terms.body_sha256,state:'unknown'};
     data.records.push(row);
     delete data.grant;
     save(()=>{
@@ -284,14 +326,15 @@ export async function codexOnce({dir,pass,anchor,operation}) {
     });
     current();
     let reply;
-    try { reply=await operation.send(profile.access_token,id,codexPrompt); }
+    try { reply=await operation.send(profile.access_token,id,scope?scope.prompt:codexPrompt); }
     catch { /* Keep the durable hold after any possible delivery. */ }
     const result=browserResult(reply);
     if (result.outcome==='answered' && result.completion_confirmed && reply?.answer) {
-      Object.assign(row,{state:'answered',matched:reply.answer.text===terms.expected_text,
+      Object.assign(row,{state:'answered',...(scope?{}:{matched:reply.answer.text===terms.expected_text}),
         units:result.retained_units,usage:result.usage,response:result.response_id_sha256});
     } else if (paused(reply,result)) row.state='paused';
     save();
+    if (scope) return {receipt:taskStatus(row,base),text:row.state==='answered'?reply.answer.text:null};
     return codexStatus(row,base);
   },{existing:true});
 }

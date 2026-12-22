@@ -166,6 +166,41 @@ class Work(web["WebSession"]):
         self.assertEqual(self.action("commit_plan",change=score)["commit"],oid.strip())
         self.assertEqual(self.git("rev-list","--count","--all").strip(),"1")
 
+    def test_project_disclosure(self):
+        square, stale, limit = self.publish_rules(self.square, ("stale",)+self.square[1:],
+                                                  ("limit",)+self.square[1:])
+        self.commit_control("enable")
+        task, drift, pause = [self.commit_queue(change) for change in (square, stale, limit)]
+        self.commit_drain()
+        key = dict(project=self.child, task=task)
+        review = self.commit_control("disclosure", **key)
+        self.assertEqual(review["serial"], 0)
+        self.assertNotIn(str(self.checkout), review["prompt"])
+        self.assertNotIn(self.child, review["prompt"])
+        self.action("disclosure", 409, task=task)
+        (self.checkout/"openspec/changes/add-stale/tasks.md").write_text("changed")
+        self.commit_control("disclosure", False, project=self.child, task=drift)
+        bound = dict(**key, serial=0, simulated=False)
+        self.assertEqual(self.commit_control("authorize", **bound), review)
+        self.assertEqual(self.commit_control("recheck", **bound), review)
+        self.commit_control("claim", False, **key)
+        self.commit_control("answer", False, **key, text="simulated")
+        self.commit_control("authorize", False, **bound)
+        self.commit_control("settle", False, **key, simulated=True, outcome="unknown")
+        self.commit_control("settle", False, **key, simulated=False, outcome="answered",
+                            input=15, output=0, text="bad")
+        self.commit_control("settle", **key, simulated=False, outcome="answered",
+                            input=15, output=9, text='{"analysis":"Invalid candidate","expression":"open()"}')
+        self.commit_control("authorize",project=self.child, task=pause, serial=0, simulated=False)
+        self.commit_control("settle", project=self.child, task=pause, simulated=False, outcome="paused")
+        self.commit_control("disclosure", False, project=self.child, task=pause)
+        self.commit_drain()
+        self.assertEqual(self.action("commit_plan", change=limit)["state"], "paused")
+        self.assertEqual(self.action("commit_plan", change=square)["state"], "blocked")
+        self.assertFalse(self.git("branch","--list","atomos-*").strip())
+        self.assertTrue(any(e.get("actor")=="codex_live" and "open()" in e["text"]
+                            for e in self.page()["events"]))
+
     def test_commit_reuse(self):
         score, = self.publish_rules(self.score)
         self.assertEqual(self.http("/owner-icon")[0],403)
@@ -808,7 +843,7 @@ class Combo(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":

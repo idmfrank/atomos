@@ -4,9 +4,15 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
-## Step 32 · Approved implementation and local Git commits
+## Step 33 · One Codex turn for a waiting task
 
-The [opt-in worker](docs/workspace-work.md#implement-and-commit) can test and commit one approved Python rule package and its OpenSpec files on a new branch in the assigned repository. The existing checkout and index stay in place. The project conversation distinguishes owner, instance and simulated Codex activity. Missing local rules wait for an adapter. [Offline coverage](docs/resource-budget.md#workspace-work-checks) runs the official app server against a simulated response. The one-turn qualification grants no access to project content. Live project inference, remote publication and arbitrary builds remain outside this path.
+The [project supervisor](docs/offline-executor.md#one-project-task) supports one owner-reviewed request for an assigned rule that has no local implementation. The private account process rebuilds the approved prompt, checks the prior qualification and shared usage history, and records a reservation before transmission. Codex receives no credentials or repository access. The project log distinguishes an unverified proposal from a simulation. The local worker controls validation, testing and commit publication.
+
+This is an opt-in integration. Installation requires a matching catalog, journal reader, protected service launcher and separate owner authorization. No deployment or live result follows from the offline tests.
+
+## Approved implementation and local Git commits
+
+The [opt-in worker](docs/workspace-work.md#implement-and-commit) can test and commit one approved Python rule package and its OpenSpec files on a new branch in the assigned repository. The existing checkout and index stay in place. The project conversation distinguishes owner, instance and simulated Codex activity. Missing local rules wait for an adapter. [Offline coverage](docs/resource-budget.md#workspace-work-checks) runs the official app server against a simulated response. The one-turn qualification grants no access to project content. Remote publication and arbitrary builds remain outside this path.
 
 ## Owner-supervised Codex qualification
 

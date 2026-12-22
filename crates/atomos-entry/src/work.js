@@ -215,7 +215,7 @@ function projectWork(request, key, project, refresh, available) {
                 screen("Assign local commit");
                 content.append(node("p","Test " + plan.path + " and commit the function, tests and approved spec on a new local branch. No push."),
                     node("p",plan.local ? "A local rule is available. No Codex request needed." :
-                        "No matching local rule. Wait for Codex. Live provider access is off."));
+                        "No matching local rule. The task will wait for a separate Codex review. Assigning alone sends nothing."));
                 button("Assign task", () => run({kind:"commit_assign",change,target:plan.target}, result => {
                     screen("Task · " + result.state);
                     content.append(node("p","Follow this task in the project conversation. You can close the browser."));

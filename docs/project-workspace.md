@@ -14,7 +14,7 @@ When enabled, **Project work** opens the [local repository and OpenSpec controls
 
 ## Conversation attribution
 
-Your messages use the configured Linux owner's AccountsService PNG when available, with a generic fallback. The signed-in workspace requests the icon from the same origin. The server uses the authenticated account and never accepts a file path. The instance has an atom icon and uses the site's short host label for display. ChatGPT and Codex have distinct marks and visible labels. Simulated Codex responses explicitly say so. These labels convey attribution, not evidence of successful execution.
+Your messages use the configured Linux owner's AccountsService PNG when available, with a generic fallback. The signed-in workspace requests the icon from the same origin. The server uses the authenticated account and never accepts a file path. The instance has an atom icon and uses the site's short host label for display. ChatGPT and Codex have distinct marks and visible labels. A returned project proposal is labeled **Codex · unverified**. The separate **Codex · offline simulation** label identifies rehearsal data. The instance reports the test and commit result independently. These labels convey attribution, not evidence of successful execution.
 
 [Implementation activity](workspace-work.md#implement-and-commit) appears in the project timeline with a task identifier. The saved prompt and reply are plain text. Intermediate credentials, session secrets, private service bindings and hidden model reasoning do not belong in chat.
 
