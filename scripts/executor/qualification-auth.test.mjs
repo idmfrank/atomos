@@ -45,6 +45,22 @@ export async function simulate(account, attempt) {
   });
 }
 
+export async function simulateTask(account, scope, execute) {
+  const expected = { model: 'gpt-6.3-astra', input: [{ role: 'user', content: scope.prompt }],
+    reasoning: { effort: 'low' }, store: false, stream: true };
+  const answer = JSON.stringify({ analysis: 'Multiply by itself', expression: 'value * value' });
+  const stream = fs.readFileSync(new URL('../../crates/atomos-provider/fixtures/qualification.sse',
+    import.meta.url), 'utf8').trimEnd().replaceAll('"5"', JSON.stringify(answer)) + '\n\n';
+  return mocked(account, expected, stream, async steps => {
+    const result = await execute();
+    assert.equal(result.receipt.outcome, 'answered');
+    assert.equal(result.text, answer);
+    assert.deepEqual(steps, [DISCOVERY, ENDPOINTS.token_endpoint, MODEL_CATALOG,
+      'https://api.openai.com/v1/responses']);
+    return result;
+  });
+}
+
 async function mocked(test, expected, stream, work) {
   await withStore(test.dir, test.pass, s => s.save({ ...s.profile, expires_at: 1 }));
   const prior = { fetch: globalThis.fetch, request: https.request, log: console.log };

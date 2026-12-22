@@ -82,6 +82,9 @@ fn move_project(
     let revision = trash_revision(db, id)?;
     check(revision == expected && (revision % 2 == 1) == restore)?;
     check(dialog::describe(db, id)?["phase"] == "closed")?;
+    if exists(db, "commit_job")? {
+        check(!db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('sending','rehearsing','interrupted'))",[id],|r|r.get::<_,bool>(0))?)?;
+    }
     check(db.query_row(
         "SELECT NOT EXISTS(SELECT 1 FROM assignment WHERE project=? AND
         state IN ('awaiting_proposal','queued','running','approved','waiting_approval','interrupted'))",
@@ -219,7 +222,7 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
                         page["work_enabled"] = json!(true);
                         if exists(&db, "commit_job")? {
                             page["commit_enabled"] = json!(true);
-                            page["commit_pending"]=json!(db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('queued','candidate','publishing','claimed'))",[&project],|r|r.get::<_,bool>(0))?);
+                            page["commit_pending"]=json!(db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('queued','candidate','publishing','claimed','sending','rehearsing'))",[&project],|r|r.get::<_,bool>(0))?);
                         }
                     }
                     page["name"] = verified["name"].clone();
@@ -302,6 +305,9 @@ fn owner(
         check(request.context_digest.as_ref() == Some(&stamp))?;
     }
     if let Owner::Open { .. } = request.action {
+        if exists(db, "commit_job")? {
+            check(!db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE state IN ('sending','rehearsing','interrupted'))",[],|r|r.get::<_,bool>(0))?)?;
+        }
         if exists(db, "chat_grant")? {
             check(db.query_row("SELECT NOT EXISTS(SELECT 1 FROM chat_grant WHERE project<>? AND
               (phase IN ('sending','interrupted') OR (phase IN ('ready','queued') AND expires>CAST(strftime('%s','now') AS INTEGER))))",[id],|r|r.get(0))?)?;

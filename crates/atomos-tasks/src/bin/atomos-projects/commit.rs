@@ -320,11 +320,65 @@ pub(crate) fn step(db: &mut Connection, root: &Path, anchor: &str) -> Result<boo
     Ok(true)
 }
 
+// Re-derive every disclosure from immutable approved inputs while holding the catalog lock.
+fn disclosure(
+    db: &Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    task: &str,
+    state: &str,
+) -> Result<Value> {
+    let (change, prompt): (String, String) = db.query_row(
+        "SELECT change_key,prompt FROM commit_job WHERE project=? AND task=? AND state=?",
+        params![id, task, state],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let job = resolve(db, root, anchor, id, &change)?;
+    check(!job.local && job.task == task && job.prompt == prompt)?;
+    preflight(&job)?;
+    check(!db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE task<>? AND state IN ('sending','rehearsing','interrupted'))",[task],|r|r.get::<_,bool>(0))?)?;
+    let serial: i64 = if workspace::exists(db, "chat_grant")? {
+        check(!db.query_row("SELECT EXISTS(SELECT 1 FROM chat_grant WHERE phase NOT IN ('closed','expired','paused'))",[],|r|r.get::<_,bool>(0))?)?;
+        db.query_row("SELECT coalesce(sum(serial),0) FROM chat_grant", [], |r| {
+            r.get(0)
+        })?
+    } else {
+        0
+    };
+    Ok(json!({"project":id,"task":task,"prompt":prompt,"serial":serial}))
+}
+
 // Local operator channel only. The browser cannot manufacture replies.
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Action {
     Enable {},
+    Disclosure {
+        project: String,
+        task: String,
+    },
+    Authorize {
+        project: String,
+        task: String,
+        serial: i64,
+        simulated: bool,
+    },
+    Recheck {
+        project: String,
+        task: String,
+        serial: i64,
+        simulated: bool,
+    },
+    Settle {
+        project: String,
+        task: String,
+        simulated: bool,
+        outcome: String,
+        text: Option<String>,
+        input: Option<u64>,
+        output: Option<u64>,
+    },
     Next {},
     Tool {
         project: String,
@@ -359,6 +413,82 @@ pub(crate) fn control(anchor: &str) -> Result<Value> {
             tx.execute_batch(SCHEMA)?;
             history::commit(tx)?;
             return Ok(json!({"state":"enabled"}));
+        }
+        Action::Disclosure { project, task } => {
+            return disclosure(&db, &root, anchor, &project, &task, "waiting")
+        }
+        Action::Authorize {
+            ref project,
+            ref task,
+            serial,
+            simulated,
+        }
+        | Action::Recheck {
+            ref project,
+            ref task,
+            serial,
+            simulated,
+        } => {
+            let claimed = if simulated { "rehearsing" } else { "sending" };
+            let claim = matches!(action, Action::Authorize { .. });
+            let preview = disclosure(
+                &db,
+                &root,
+                anchor,
+                project,
+                task,
+                if claim { "waiting" } else { claimed },
+            )?;
+            check(preview["serial"] == serial)?;
+            if claim {
+                let label = if simulated {
+                    "offline simulation"
+                } else {
+                    "approved personal plan"
+                };
+                record(
+                    &mut db,
+                    project,
+                    task,
+                    claimed,
+                    &format!(
+                        "Codex request · {label} · turn/start\n{}",
+                        preview["prompt"].as_str().ok_or("prompt")?
+                    ),
+                )?;
+            }
+            return Ok(preview);
+        }
+        Action::Settle {
+            project,
+            task,
+            simulated,
+            outcome,
+            text,
+            input,
+            output,
+        } => {
+            let status = if simulated { "rehearsing" } else { "sending" };
+            let tx = db.transaction()?;
+            let (next,message)=match (outcome.as_str(),text,input,output) {
+                ("answered",Some(raw),Some(i),Some(o)) if !raw.trim().is_empty() && raw.len()<=4096 && i<=922000 && (1..=128000).contains(&o) => {
+                    log(&tx,&project,&task,if simulated {"codex"} else {"codex_live"},&raw)?;
+                    tx.execute("UPDATE commit_job SET answer=? WHERE task=? AND project=?",params![raw,task,project])?;
+                    ("candidate",format!("Codex returned an unverified proposal. {i} input and {o} output tokens. Checking the expression and approved examples."))
+                }
+                ("paused",None,None,None)=>("paused","Usage limit reached. Task paused. No automatic resend.".into()),
+                ("unknown",None,None,None)=>("interrupted","Delivery or settlement uncertain. Check the saved receipt. No automatic resend.".into()),
+                _=>return Err("invalid settlement".into())
+            };
+            check(
+                tx.execute(
+                    "UPDATE commit_job SET state=? WHERE project=? AND task=? AND state=?",
+                    params![next, project, task, status],
+                )? == 1,
+            )?;
+            log(&tx, &project, &task, "instance", &message)?;
+            history::commit(tx)?;
+            return Ok(json!({"state":next}));
         }
         Action::Next {} => {
             let pending=db.query_row("SELECT project,task FROM commit_job WHERE state IN ('waiting','tool_missing') ORDER BY rowid LIMIT 1",[],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).optional()?;

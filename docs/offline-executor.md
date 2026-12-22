@@ -52,6 +52,22 @@ node --no-warnings scripts/executor/account.test.mjs
 
 Keep separate evidence for the process relay, system service checks and actual owner inspection. Unit validation alone does not establish runtime confinement. The original standalone app-server test still has only the port restriction described above.
 
+## One project task
+
+A waiting rule can receive one Codex proposal through the [private supervisor](../scripts/executor/owner_service.py). Assigning a task in the workspace alone never spends usage. A local implementation or reusable result takes priority.
+
+1. Select the project and full task digest in the private host launcher. The [catalog channel](../scripts/executor/project_task.py) reads the approved prompt from a waiting job. The catalog checks the project binding, published revision, Git base, local alternatives, destination and browser serial. A stale or locally solvable selection stops before authentication.
+2. After a separate account decision, the supervisor excludes competing sessions and starts the protected account process and isolated Codex client. The account must have a successful fixed qualification and a compatible journal. Confirm included capacity in each applicable window and for the app, app cap below 100%, app credits off and a single sender. The broker cannot measure remaining subscription capacity.
+3. Review the exact prompt, selected task, model, destination, prior holds, aggregate limits and uncapped output. The request contains one prompt with the rule, examples and expression grammar. No source files, private notes, chat context, local identifiers or tools are forwarded. Declining leaves the task waiting. A review expires after two minutes.
+4. On approval the supervisor claims that exact task and rechecks it before sending. A durable reservation precedes the single SDK request. There are no retries, redirects or paid fallback. The broker reads the settlement back before the client acknowledges the answer. Project calls count toward the same usage history without advancing browser serials. Keep the updated reader installed after the first project record.
+5. The local worker validates the returned expression and runs the approved tests. Only passing changes can create a local result branch. A usage limit pauses the task. Unknown delivery retains the reservation. A missing acknowledgement, interrupted claim or changed selection requires reconciliation. Never send a second request to check the first one.
+
+### Operator integration
+
+Keep site configuration private. Pin both the installed projects executable and the account reader. Construct `project_task.catalog_channel(binary, catalog, uid, gid, anchor)` using the trusted binding and pass `selection=(control, project, task)` to `owner_service.supervise`. Use the same anchor as the account. Supply the exclusive maintenance context from the owner procedure. It must keep the account unavailable to browser sessions, verify reader compatibility and restore service on exit. No browser or model input may supply host paths or the account binding.
+
+Run `python3 -I -B scripts/executor/test_project_task.py /path/to/reviewed/codex` with the [workspace test environment](resource-budget.md#workspace-work-checks). The disposable account process cannot create network sockets. The official app server talks only to the loopback bridge. Verify the local bypass, decline, scoped approval, mock SDK stream, persisted usage, client acknowledgement, tests and Git result. A second rehearsal under the protected service identities is required before activation.
+
 ## Project implementation rehearsal
 
 The [offline adapter](../scripts/executor/offline_commit.py) asks the private catalog for an eligible waiting task. An idle queue does not even initialize the client. The adapter verifies the tool, claims the prompt once and starts a fresh official app server with only an isolated scratch directory. Its loopback responder validates the final user input and returns a synthetic expression. The worker separately validates the answer, generates code and tests, then commits only passing results. Duplicate claims and replies fail. An interrupted claim requires inspection. No existing account grant, project checkout or credential reaches the client.

@@ -120,7 +120,7 @@ conversation = (() => {
         const row = document.createElement("li"), author = document.createElement("strong");
         const text = document.createElement("div");
         const live = event.kind === "browser_answer";
-        const owner = event.actor === "owner", codex = event.actor === "codex";
+        const owner = event.actor === "owner", codex = event.actor === "codex" || event.actor === "codex_live";
         const host = window.location?.hostname?.split(".")[0] ?? "";
         const instance = /^[a-z][a-z0-9-]{0,31}$/i.test(host) && host !== "localhost"
             ? host[0].toUpperCase() + host.slice(1) : "AtomOS";
@@ -136,7 +136,7 @@ conversation = (() => {
             photo.src = "/owner-icon";
             icon.append(photo);
         }
-        author.append(icon, owner ? "You" : codex ? "Codex · offline simulation" :
+        author.append(icon, owner ? "You" : event.actor === "codex_live" ? "Codex · unverified" : codex ? "Codex · offline simulation" :
             live ? "ChatGPT · unverified" : event.actor === "provider" ? "Simulation" : instance);
         if (event.kind === "commit_activity") {
             const job = document.createElement("small");

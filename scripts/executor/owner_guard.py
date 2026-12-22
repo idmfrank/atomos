@@ -11,8 +11,8 @@ from isolation import READ, PROCESS_DENY, filter_calls, restrict
 
 
 def enter(folder, vault, anchor, mode):
-    live = mode == "review"
-    if not live and mode != "rehearse":
+    live = mode in ("review", "project")
+    if not live and mode not in ("rehearse", "project-test"):
         raise ValueError
     auth = folder.parent / "auth"
     paths = [("/usr", READ), ("/usr/bin/node", 5), ("/lib64/ld-linux-x86-64.so.2", 5),
@@ -42,10 +42,10 @@ def main(mode, anchor, port):
     if os.getuid() == 0 or not __debug__ or not sys.flags.isolated or not (
             os.statvfs(HERE).f_flag & os.ST_RDONLY) or (mode != "canary" and vault.stat().st_uid != os.getuid()):
         raise RuntimeError
-    if mode == "rehearse":
+    if mode in ("rehearse", "project-test"):
         if {name for _, name in socket.if_nameindex()} != {"lo"} or port != "0":
             raise RuntimeError
-    elif mode in ("review", "canary"):
+    elif mode in ("review", "project", "canary"):
         # A listening local canary must time out under the unit's IP deny rule.
         # Refusal is inconclusive. Fail closed on a missing listener or filter.
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:

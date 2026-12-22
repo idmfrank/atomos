@@ -14,6 +14,10 @@ The approved draft alone cannot authorize a commit. Bind the explicit assignment
 
 Serve account images only to the current authenticated workspace session. Use a regular, single-link, root-owned PNG in the OS icon directory with bounded size and dimensions. Never allow an image path from a request, cache a response across sign-outs or embed a private icon in the release.
 
+### Project disclosure
+
+A local commit assignment grants no network access. Use the [private supervisor](offline-executor.md#one-project-task) with a trusted, fixed account and catalog binding. The review covers the full application prompt and one destination. Treat the draft and the reply as data. Discard client-supplied context, instructions, headers and tools. Block concurrent live chat, project removal during delivery, stale selections, reused tasks and ambiguous receipts. Keep credentials and raw provider traffic out of the project log. The returned expression must pass the same restricted grammar and tests as a local candidate.
+
 ### Codex qualification
 
 An app-server request may contain host paths, tool declarations and identifiers. [Rebuild the fixed disclosure](offline-executor.md#one-turn-qualification) from local constants. Admit one exact synthetic prompt, drop all other context and return only a matched constant after settlement. Keep provider credentials confined to the owner process. The reviewed launcher must verify the reader version and prevent simultaneous browser sessions. A simulated transport or a local preview grants no authority. A crash after the durable intent leaves a hold. Never remove a journal, lock or marker to retry.

@@ -250,7 +250,7 @@ class Client:
                 return
 
 
-def exercise(root, binary, peer_account=None, check=run_check, *, single=False):
+def exercise(root, binary, peer_account=None, check=run_check, *, single=False, project_prompt=None):
     folder = root / "client"
     folder.mkdir()
     (folder / ".codex").mkdir()
@@ -282,6 +282,13 @@ def exercise(root, binary, peer_account=None, check=run_check, *, single=False):
         info = client.rpc("thread/start", model=MODEL, cwd=str(folder), approvalPolicy="never",
                           sandbox="read-only", modelProvider="openai_chatgpt_plan")
         tid = info["thread"]["id"]
+        if project_prompt is not None:
+            if not single or not 0 < len(project_prompt.encode()) <= 2048:
+                raise ValueError("invalid project turn")
+            client.turn(tid, project_prompt)
+            if len(client.answers) != 1 or server.ledger != ["settled"]:
+                raise RuntimeError("expected a single settled response")
+            return client.answers[0]
         if single:
             client.turn(tid, "Reply with only the digit for 8 minus 3.")
             if client.answers != ["5"] or server.ledger != ["matched"]:

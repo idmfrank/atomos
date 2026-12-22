@@ -59,9 +59,9 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
-**Step 32 · Verify [autonomous local commits](workspace-work.md#implement-and-commit).** Assign one published specification. Check local reuse, bounded code generation, an offline Codex turn, test failure, scoped Git publication, conversation evidence and recovery.
+**Step 33 · [Scoped Codex fallback](offline-executor.md#one-project-task).** Verify a supported local rule bypasses inference, then rehearse one reviewed prompt for a waiting task. Check the saved usage, provider attribution, generated tests and local branch. Exercise refusal, stale scope, limits and uncertain delivery offline.
 
-**Next · Rehearse the deployment and check the browser.** Verify the installed reader and stopped restore, owner icon, attribution, new assignment and local result branch. Keep provider access off. The next provider decision must bind the project, approved disclosure, task, account and usage allowance. A synthetic qualification cannot authorize it.
+**Next · Rehearse the merged release under service isolation.** Verify the installed account reader and catalog on a stopped backup. Rehearse the private launcher with a disposable account and a synthetic project. Keep the real account locked until a separate owner decision. Check a single selected task before considering wider automation.
 
 **MVP direction.** Connect each project to a selected GitHub repository. Turn conversation into OpenSpec changes and durable tasks. Let the worker test a candidate, publish authorized commits and link results in the conversation. Keep the interface focused on decisions and progress. Pause on usage limits and resume only with fresh evidence and valid authority. The offline check grants none of these permissions.
 

@@ -91,7 +91,7 @@ async function fetch(path, options) {
     }
     if(action.kind==="stop_session") p.phase="closed";
     return Response.json({live:false,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
-        {actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"}] : [])],
+        {actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"},{kind:"commit_activity",actor:"codex_live",task:"abc12346",text:"<result>"}] : [])],
         chat_session:{grant,phase:p.phase,remaining:2,expires:2000000000}});
 }
 const context={document,window,fetch,crypto:webcrypto,TextEncoder,setTimeout(){},clearTimeout(){}};
@@ -226,6 +226,8 @@ assert.equal(e.timeline.children[0].children[0].children[0].children[0].src,"/ow
 assert.equal(e.timeline.children[2].children[0].children[1],"Example");
 assert.equal(e.timeline.children[3].children[0].children[1],"Codex · offline simulation");
 assert.equal(e.timeline.children[3].children[1].textContent,"<test>");
+assert.equal(e.timeline.children[4].children[0].children[1],"Codex · unverified");
+assert.equal(e.timeline.children[4].children[1].textContent,"<result>");
 await e.timeline.children[2].children[2].onclick();
 await click("Implement and commit");
 assert.ok(items().some(v=>v.textContent?.includes("No Codex request needed")));

@@ -308,3 +308,22 @@ The instance SHALL bind a separate owner assignment to the current approved revi
 
 - **WHEN** the owner reopens the conversation
 - **THEN** it shows the task actions, application prompt, Codex reply, tests and result when present, distinguishes simulations and renders separate owner, instance and provider icons with a private account image fallback
+
+### Requirement: Send one approved project prompt only when needed
+
+The supervisor SHALL bind a waiting assignment, approved disclosure, project, account and usage history to one expiring decision and withhold repository access from Codex.
+
+#### Scenario: Local work or declined review
+
+- **WHEN** the worker can solve a task locally or its external review is declined
+- **THEN** no inference request occurs and no new usage reservation is consumed
+
+#### Scenario: Accept a project answer once
+
+- **WHEN** the selected task remains current and the owner approves its exact prompt
+- **THEN** the broker reserves usage before one request, verifies saved settlement and client acknowledgement, and returns one unverified proposal for local validation and testing
+
+#### Scenario: Protect the project after interruption
+
+- **WHEN** the scope changes, usage is limited or delivery becomes uncertain
+- **THEN** the worker withholds publication, preserves unresolved usage and never automatically retries the request
