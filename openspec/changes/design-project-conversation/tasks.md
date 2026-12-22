@@ -34,6 +34,7 @@ These work items describe the proposed capability. Completing the design does no
 - [x] 3.1a Exercise the [owner completion check](../../../docs/owner-auth.md#plan-completion-check) with synthetic history, an expiring grant, stream metadata, missing request evidence and interruption.
 - [ ] 3.1.1 Before live access, verify independent identity, allowance and settlement evidence, actual provider compatibility and confinement. Obtain separate approval for any live qualification.
 - [x] 3.2 [Round-trip an add-only change](../../../docs/project-changes.md) in a disposable repository. Reject stale bases, private fields and unsupported changes. Verify the four files separately from execution.
+- [x] 3.2a [Plan from one owner message](../../../docs/workspace-work.md#plan-a-task) and check clarification, revision binding, exact review tasks, local assignment, isolated delivery and the separate Codex wait offline.
 - [ ] 3.2.1 Before hosted publication, qualify remote identity, outbound content, branch rules, recovery after an ambiguous write and independent task evidence.
 - [x] 3.3 [Exercise assigned local work](../../../docs/project-execution.md) without a submitting client. Check zero routine prompts, a single simulated outside request, revocation, expiry, cancellation, restart, changed inputs and independent progress.
 - [x] 3.3.1 Exercise [finite catalog checks](../../../docs/project-schedules.md) under disposable supervision with duplicate delivery, cancellation, missed windows, worker restarts and clock boundaries.

@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Step 35 · Plan from an owner request
+
+[Plan a task](docs/workspace-work.md#plan-a-task) takes one new or selected owner message. The catalog suggests an OpenSpec draft and two unchecked tasks locally. Review the examples, save the draft and approve the files before assigning any implementation. A bounded rule can run locally. A supported calculation or text operation outside the compiler can wait for separate Codex review. Other scenarios are specifications only. Unclear requests stay in the conversation for clarification. No automatic model planning, remote authorization, migration or activation is included. See the [offline checks](docs/resource-budget.md#workspace-work-checks).
+
 ## Step 34 · Verified GitHub publication
 
 The [optional publisher](docs/github-publication.md) binds a selected repository to one project for future assignments. A separate GitHub App issuer supplies a short-lived token restricted to that repository. No per-push approval is needed. The browser shows the GitHub destination. An isolated service can create the tested task branch and report a verified commit link in the conversation. The local worker still runs without network access. [Local checks](docs/resource-budget.md#github-publication-checks) use disposable repositories. Live GitHub access, deployment and hosted branch verification require separate evidence.
@@ -80,7 +84,7 @@ The [workspace release contract](docs/workspace-release.md) defines unattended o
 
 ## Project and instance identity
 
-The [README](README.md) includes the project mark and a captioned 30-second sample workflow. The optional [instance avatar renderer](docs/instance-avatars.md) produces a standalone local card from an owner-selected portrait and display profile. Profiles remain outside source control, project memory and worker configuration.
+The [README](README.md) includes the project mark and a captioned 30-second sample workflow. The optional [instance avatar renderer](docs/instance-avatars.md) produces a standalone local card from an owner-selected portrait and display profile. The signed-in workspace can display separate private instance and Codex icons alongside the OS account picture. Local planning uses the instance portrait. Profiles remain outside source control, project memory and worker configuration.
 
 ## Specification foundation
 

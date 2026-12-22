@@ -127,6 +127,12 @@ The [proposal path](workspace-work.md#review-a-chatgpt-proposal) uses the same e
 
 [Existing function updates](workspace-work.md#update-an-existing-function) select a prior successful assignment in the same project. The review binds its receipt, package identity, Git base, new approval, implementation mode and combined suite. The worker extracts literal cases from the verified previous suite, regenerates the test harness and tests only freshly constructed code outside the checkout. The original directory remains the rollback copy until all tests pass. A durable checkpoint precedes an atomic directory exchange. The worker recognizes a completed exchange by the tested directory identity and file hashes. A restart can reconcile the result without another model request or test run.
 
+## Planning from conversation
+
+The workspace outline operation reads one current owner message by project cursor and revision. A deterministic parser proposes a typed draft. The OpenSpec renderer produces the same implementation and test checklist used in file review. The local rule compiler checks support and its boundary logic supplies example values. Supplied pairs must agree with a supported rule. Other recognized expressions require examples before they can be proposed for Codex. A general trigger and outcome can be documented without an execution route.
+
+The preview is transient. Saving uses the existing source-linked change record. The catalog derives work from the reviewed revision and current repository state at assignment. The route displayed in a preview never travels as execution authority. There is no planning daemon, model, new store or background scan.
+
 ## Hosted branch publication
 
 An operator-only channel stores the [GitHub policy](github-publication.md) and the project revision in the catalog. A commit assignment includes the policy digest. The transactional queue exposes one scoped job over an isolated local socket. An unprivileged, project-specific publisher reconstructs the exact commit in disposable Git storage. Only the separate issuer reads the private GitHub App signing key. It checks installation permissions and returns a single-repository token over a private socket. The local worker and catalog have no GitHub credentials or hosted network access. Failures are separate from local test and commit outcomes.

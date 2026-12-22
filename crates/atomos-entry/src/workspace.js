@@ -9,13 +9,49 @@ conversation = (() => {
     const key = () => crypto.randomUUID().replaceAll("-", "");
     let selected, grant, before, poll, expiry, createKey, generation = 0, pending = false;
 
+    // Fetch each fixed same-origin image once per sign-in, even during polling.
+    const portraits = new Map();
+    function instanceName() {
+        const host = window.location?.hostname?.split(".")[0] ?? "";
+        return /^[a-z][a-z0-9-]{0,31}$/i.test(host) && host !== "localhost"
+            ? host[0].toUpperCase() + host.slice(1) : "AtomOS";
+    }
+    function speaker(role, label) {
+        const author = document.createElement("strong"), icon = document.createElement("span");
+        icon.className = "speaker";
+        icon.setAttribute("aria-hidden","true");
+        icon.textContent = role === "owner" ? "●" : role === "codex" ? ">_" :
+            role === "instance" ? instanceName()[0] : "✳";
+        author.append(icon,label);
+        const path = {owner:"/owner-icon",instance:"/instance-icon",codex:"/codex-icon"}[role];
+        if (!path) return author;
+        if (!portraits.has(path)) {
+            const image = document.createElement("img");
+            image.src = path;
+            portraits.set(path,image.decode().then(() => image).catch(() => null));
+        }
+        const pendingImage = portraits.get(path);
+        pendingImage.then(image => {
+            if (!image || portraits.get(path) !== pendingImage) return;
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 96;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return;
+            const size = Math.min(image.naturalWidth, image.naturalHeight);
+            ctx.drawImage(image, (image.naturalWidth-size)/2, (image.naturalHeight-size)/2, size, size, 0, 0, 96, 96);
+            icon.textContent = "";
+            icon.append(canvas);
+        });
+        return author;
+    }
+    const planner = () => speaker("instance",instanceName());
     const work = projectWork(request, key, () => selected, () => show(selected), () => {
         if (pending || busy || !create.hidden || !field("unlock-form").hidden || draft.value) {
             notice.textContent = "Finish your review, project form or message before opening project work.";
             return false;
         }
         return true;
-    });
+    }, planner);
 
     const manage = field("project-dialog"), confirm = field("confirm-name"), remove = field("confirm-delete");
     const del = field("delete-project"), trash = field("trash"), bin = field("trash-list");
@@ -90,6 +126,7 @@ conversation = (() => {
         field("project").textContent = "Opening…";
     }
     function clear() {
+        portraits.clear();
         generation++;
         resetThread();
         clearTimeout(expiry);
@@ -117,27 +154,14 @@ conversation = (() => {
     }
 
     function render(event) {
-        const row = document.createElement("li"), author = document.createElement("strong");
+        const row = document.createElement("li");
         const text = document.createElement("div");
         const live = event.kind === "browser_answer";
         const owner = event.actor === "owner", codex = event.actor === "codex" || event.actor === "codex_live";
-        const host = window.location?.hostname?.split(".")[0] ?? "";
-        const instance = /^[a-z][a-z0-9-]{0,31}$/i.test(host) && host !== "localhost"
-            ? host[0].toUpperCase() + host.slice(1) : "AtomOS";
         row.className = owner ? "mine" : codex ? "codex" : live ? "answer" : "activity";
-        const icon = document.createElement("span");
-        icon.className = "speaker";
-        icon.setAttribute("aria-hidden","true");
-        icon.textContent = owner ? "●" : codex ? ">_" : live ? "✳" : "⚛";
-        if (owner) {
-            const photo = document.createElement("img");
-            photo.alt = "";
-            photo.onerror = () => photo.remove();
-            photo.src = "/owner-icon";
-            icon.append(photo);
-        }
-        author.append(icon, owner ? "You" : event.actor === "codex_live" ? "Codex · unverified" : codex ? "Codex · offline simulation" :
-            live ? "ChatGPT · unverified" : event.actor === "provider" ? "Simulation" : instance);
+        const role = owner ? "owner" : codex ? "codex" : live || event.actor === "provider" ? "provider" : "instance";
+        const author = speaker(role, owner ? "You" : event.actor === "codex_live" ? "Codex · unverified" : codex ? "Codex · offline simulation" :
+            live ? "ChatGPT · unverified" : event.actor === "provider" ? "Simulation" : instanceName());
         if (event.kind === "commit_activity") {
             const job = document.createElement("small");
             job.textContent = "Task " + event.task.slice(0,8);

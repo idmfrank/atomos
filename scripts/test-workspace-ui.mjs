@@ -4,8 +4,11 @@ import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 import {webcrypto} from "node:crypto";
 
+const icons=[];
 function el() {
-    return {children:[],value:"",hidden:true,showModal(){this.open=true;},close(){this.open=false;},focus(){},addEventListener(name,fn){this[name]=fn;},
+    return {naturalWidth:96,naturalHeight:96,decode(){icons.push(this.src);return Promise.resolve();},
+        getContext(){return {drawImage:image=>{this.src=image.src;}};},
+        children:[],value:"",hidden:true,showModal(){this.open=true;},close(){this.open=false;},focus(){},addEventListener(name,fn){this[name]=fn;},
         append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},
         setAttribute(name,val){this[name]=val;},set innerHTML(_){throw Error("unsafe content");}};
 }
@@ -57,7 +60,9 @@ async function fetch(path, options) {
         const result={
             inspect:{reference:"main",commit:"123",eligible:1,total:1,counts:{Source:1},files:[{path:"demo.js",category:"Source"}]},
             read:{commit:"123",path:"demo.js",content:"<img src=x>",summary:{lines:1,outline:[],requirements:0,scenarios:0,unchecked:0}},
-            note:{cursor:"source",revision:1}, save:record, review:{record,target:"pin",files:{"tasks.md":"- [ ] Check"}},
+            note:{cursor:"source",revision:1}, save:record,
+            outline:jobs.at(-2)?.text==="unclear" ? {route:"clarify",reason:"behavior"} :
+                {route:"local",draft:{key:"sample",requirement:"numbers add 3"},tasks:"- [ ] Test add 3",generated:true}, review:{record,target:"pin",files:{"tasks.md":"- [ ] Check"}},
             assign:{state:"queued",operation:"publish_change",task:"job"},status:{state:"completed",change:record?.change},
             commit_plan:{revision:1,target:"approved",path:"rule_score",local:true,github:"example/assembly"},
             commit_assign:{state:"queued",task:"t"},
@@ -91,7 +96,7 @@ async function fetch(path, options) {
     }
     if(action.kind==="stop_session") p.phase="closed";
     return Response.json({live:false,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
-        {actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"},{kind:"commit_activity",actor:"codex_live",task:"abc12346",text:"<result>"},
+        {kind:"message",cursor:"existing",revision:2,actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"},{kind:"commit_activity",actor:"codex_live",task:"abc12346",text:"<result>"},
         ...["instance","codex_live"].map(actor=>({kind:"commit_activity",actor,task:"a".repeat(64),
             text:"Verified GitHub branch atomos-"+"a".repeat(64)+". https://github.com/example/assembly/commit/"+"b".repeat(40)}))] : [])],
         chat_session:{grant,phase:p.phase,remaining:2,expires:2000000000}});
@@ -224,7 +229,9 @@ assert.equal(e["work-panel"].open,false);
 published=true;
 window.location = {hostname:"example.test"};
 await reconnect("Second");
-assert.equal(e.timeline.children[0].children[0].children[0].children[0].src,"/owner-icon");
+const portrait = i=>e.timeline.children[i].children[0].children[0].children[0]?.src;
+assert.deepEqual([0,1,2,3,4,5,6].map(portrait),["/owner-icon",undefined,"/instance-icon","/codex-icon","/codex-icon","/instance-icon","/codex-icon"]);
+assert.deepEqual(icons.slice(-3),["/owner-icon","/instance-icon","/codex-icon"]);
 assert.equal(e.timeline.children[2].children[0].children[1],"Example");
 assert.equal(e.timeline.children[3].children[0].children[1],"Codex · offline simulation");
 assert.equal(e.timeline.children[3].children[1].textContent,"<test>");
@@ -287,6 +294,32 @@ for (const ai of [false,true]) {
     await e["work-close"].onclick();
 }
 published=false;
+assert.equal(e["work-plan"].hidden,false);
+const ownerRow = e.timeline.children[0], answerRow = e.timeline.children[1];
+const findPlan = row=>row.children.find(item=>item.textContent==="Plan from message");
+assert.equal(findPlan(answerRow),undefined);
+await findPlan(ownerRow).onclick();
+assert.deepEqual({...jobs.at(-1)},{kind:"outline",source:"existing",source_revision:2});
+await e["work-close"].onclick();
+const planned = jobs.length;
+e["work-plan"].onclick();
+items().find(el=>el.rows===4).value="unclear";
+await click("Save request and plan");
+assert.ok(items().some(el=>el.textContent==="One more detail"));
+click("Refine request");
+const request=items().find(el=>el.rows===4);
+assert.equal(request.value,"unclear");
+request.value="Add 3";
+await click("Save request and plan");
+assert.ok(items().some(item=>item.textContent==="- [ ] Test add 3"));
+await tick();
+assert.ok(items().some(item=>item.children[1]==="Example" && item.children[0].children[0].src==="/instance-icon"));
+assert.ok(items().some(item=>item.textContent?.includes("without Codex")));
+await click("Save draft");
+assert.equal(jobs.at(-1).draft.requirement,"numbers add 3");
+assert.equal(jobs.at(-1).source,"source");
+assert.deepEqual(jobs.slice(planned).map(j=>j.kind),["note","outline","note","outline","save"]);
+await e["work-close"].onclick();
 e["delete-project"].onclick();
 e["confirm-name"].value="First";
 e["confirm-name"].oninput();

@@ -14,12 +14,20 @@ const WINDOW: Duration = Duration::from_secs(60);
 const COOKIE: &str = "__Host-atomos";
 const HELPER: &str = "/usr/libexec/atomos-entry-pam";
 
+#[cfg_attr(not(feature = "browser-session"), allow(dead_code))]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Icon {
+    Owner,
+    Instance,
+    Codex,
+}
+
 #[derive(Default)]
 pub(super) struct Request<'a> {
     pub ready: bool,
     pub asset: Option<super::page::Asset>,
     pub length: usize,
-    avatar: bool,
+    avatar: Option<Icon>,
     chat: bool,
     control: bool,
     login: bool,
@@ -49,7 +57,11 @@ impl<'a> Request<'a> {
             Some(b"POST /chat-session HTTP/1.1") => r.control = true,
             Some(b"POST /login HTTP/1.1") => r.login = true,
             #[cfg(feature = "browser-session")]
-            Some(b"GET /owner-icon HTTP/1.1") => r.avatar = true,
+            Some(b"GET /owner-icon HTTP/1.1") => r.avatar = Some(Icon::Owner),
+            #[cfg(feature = "browser-session")]
+            Some(b"GET /instance-icon HTTP/1.1") => r.avatar = Some(Icon::Instance),
+            #[cfg(feature = "browser-session")]
+            Some(b"GET /codex-icon HTTP/1.1") => r.avatar = Some(Icon::Codex),
             Some(b"GET /session HTTP/1.1") => (),
             Some(b"POST /logout HTTP/1.1") => r.logout = true,
             Some(line) => r.asset = Some(super::page::Asset::parse(line)?),
@@ -160,15 +172,24 @@ fn response(code: &str, body: &str, cookie: Option<&str>) -> Zeroizing<Vec<u8>> 
     out
 }
 
-// Use only the configured login's root-managed AccountsService PNG. The
+// Use only fixed root-managed files for the three roles. The
 // authenticated browser never supplies a path or account selector.
 #[cfg(feature = "browser-session")]
-fn account_icon(owner: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
+fn workspace_icon(icon: Icon, owner: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
     use std::{io::Read, os::unix::fs::MetadataExt, path::Path};
     if owner.starts_with('.') || owner.contains('/') {
         return Err(Error::Denied);
     }
-    let dir = Path::new("/var/lib/AccountsService/icons");
+    let (directory, name, limit) = match icon {
+        Icon::Owner => ("/var/lib/AccountsService/icons", owner, 524288),
+        Icon::Instance => (
+            "/usr/local/share/atomos/icons",
+            "instance.png",
+            3 * 1024 * 1024,
+        ),
+        Icon::Codex => ("/usr/local/share/atomos/icons", "codex.png", 524288),
+    };
+    let dir = Path::new(directory);
     for p in dir.ancestors() {
         let m = p.symlink_metadata().map_err(|_| Error::Denied)?;
         if !m.is_dir()
@@ -179,13 +200,13 @@ fn account_icon(owner: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
             return Err(Error::Denied);
         }
     }
-    let path = dir.join(owner);
+    let path = dir.join(name);
     let meta = path.symlink_metadata().map_err(|_| Error::Denied)?;
     if !meta.is_file()
         || meta.uid() != 0
         || meta.mode() & 0o022 != 0
         || meta.nlink() != 1
-        || meta.len() > 524288
+        || meta.len() > limit
     {
         return Err(Error::Denied);
     }
@@ -195,7 +216,7 @@ fn account_icon(owner: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
     if opened.dev() != meta.dev() || opened.ino() != meta.ino() {
         return Err(Error::Denied);
     }
-    file.take(524289)
+    file.take(limit + 1)
         .read_to_end(&mut data)
         .map_err(|_| Error::Denied)?;
     if data.len() as u64 != meta.len()
@@ -288,7 +309,7 @@ impl Sessions {
         body: &[u8],
     ) -> Result<Zeroizing<Vec<u8>>, Error> {
         let denied = || response("403 Forbidden", "", None);
-        if !req.avatar && req.project != Some(self.project.as_str()) {
+        if req.avatar.is_none() && req.project != Some(self.project.as_str()) {
             return Ok(denied());
         }
         if req.login {
@@ -329,11 +350,15 @@ impl Sessions {
             return Ok(denied());
         }
         #[cfg(feature = "browser-session")]
-        if req.avatar {
+        if let Some(icon) = req.avatar {
             if !self.bridge.as_ref().is_some_and(|b| b.workspace) {
                 return Ok(denied());
             }
-            return Ok(account_icon(&self.owner).unwrap_or_else(|_| denied()));
+            #[cfg(test)]
+            if self.synthetic {
+                return Ok(denied());
+            }
+            return Ok(workspace_icon(icon, &self.owner).unwrap_or_else(|_| denied()));
         }
         #[cfg(feature = "browser-session")]
         if req.control {
@@ -399,6 +424,34 @@ async fn pam(owner: &str, password: &[u8]) -> std::io::Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "browser-session")]
+    #[tokio::test]
+    async fn private_icon_routes_are_fixed_and_require_a_session() {
+        let mut sessions = Sessions::new("owner", "project").unwrap();
+        for (path, expected) in [
+            ("owner-icon", Icon::Owner),
+            ("instance-icon", Icon::Instance),
+            ("codex-icon", Icon::Codex),
+        ] {
+            let wire = format!("GET /{path} HTTP/1.1\r\nHost: entry.example.invalid\r\n\r\n");
+            let req = Request::parse(wire.as_bytes(), "entry.example.invalid").unwrap();
+            assert!(req.avatar == Some(expected));
+            assert!(sessions
+                .handle(&req, b"")
+                .await
+                .unwrap()
+                .starts_with(b"HTTP/1.1 403"));
+        }
+        for path in [
+            "instance-icon?name=owner",
+            "codex-icon/extra",
+            "owner-icon/../file",
+        ] {
+            let wire = format!("GET /{path} HTTP/1.1\r\nHost: entry.example.invalid\r\n\r\n");
+            assert!(Request::parse(wire.as_bytes(), "entry.example.invalid").is_err());
+        }
+    }
 
     #[test]
     fn login_window_is_bounded_even_at_the_boundary() {

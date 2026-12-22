@@ -1,8 +1,8 @@
 "use strict";
 // All actions use the signed-in project route. Only an explicit proposal send uses the private session.
-function projectWork(request, key, project, refresh, available) {
+function projectWork(request, key, project, refresh, available, planner) {
     const panel = field("work-panel"), content = field("work-content"), notice = field("work-notice");
-    const open = field("work-open"), close = field("work-close");
+    const plan = field("work-plan"), open = field("work-open"), close = field("work-close");
     let commits = false;
     let epoch = 0, busy = false, changed = false;
     function node(tag, text) {
@@ -29,14 +29,14 @@ function projectWork(request, key, project, refresh, available) {
         content.replaceChildren();
         field("work-project").textContent = notice.textContent = "";
         busy = changed = close.disabled = content.inert = false;
-        open.hidden = true;
+        plan.hidden = open.hidden = true;
     }
     close.onclick = () => {
         if (busy) return;
         const reload = changed;
         reset();
         if (reload) return refresh();
-        open.hidden = false;
+        plan.hidden = open.hidden = false;
     };
     panel.oncancel = event => {event.preventDefault(); close.onclick();};
     function start(view) {
@@ -126,24 +126,64 @@ function projectWork(request, key, project, refresh, available) {
         });
     }
     function fromSource(event) {
-        edit({change:key(),revision:0,source:event.cursor,source_revision:event.revision});
+        const {cursor:source, revision:source_revision} = event;
+        const record = {change:key(), revision:0, source, source_revision};
+        return run({kind:"outline",source,source_revision}, result => {
+            if (result.route === "clarify") {
+                screen("One more detail");
+                content.append(planner());
+                const tips = {
+                    behavior:"Describe a single rule, or write a scenario starting with When.",
+                    scenario:"Use one trigger and one result, like “When a report is ready, show the total.”",
+                    format:"Use a short plain English request. Keep each draft field under 160 characters.",
+                    examples:"Include two to eight different inputs and their results, like “Square the input. Examples: 2 -> 4, 3 -> 9”.",
+                    conflict:"Your examples disagree with the rule. Check the inputs, results and order of steps.",
+                    limits:"Use at most four operations and whole-number arguments between -1000 and 1000."
+                };
+                content.append(node("p",tips[result.reason] || tips.behavior),
+                    node("p","The original message stays in the conversation. No draft, job or AI request was created."));
+                button("Refine request", () => localNote(event.text, true));
+                button("Draft manually", () => edit(record),content,true);
+                return;
+            }
+            const routes = {
+                local:"The local worker can implement this rule without Codex.",
+                codex:"Implementation needs a separate Codex review. Nothing has been sent.",
+                specification:"Specification only. The worker cannot implement this kind of task yet."
+            };
+            if (!result.draft || !routes[result.route]) throw Error();
+            screen("Proposed OpenSpec change");
+            content.append(planner(),node("p",event.text),node("h3",result.draft.key),
+                node("p",routes[result.route]),node("pre",result.tasks),
+                node("p",result.generated ? "Check the suggested examples before saving." : "Check the behavior and expected result before saving."),
+                node("p","Saving a draft does not approve or assign work."));
+            const draft = result.draft;
+            button("Save draft", () => run({kind:"save",change:record.change,expected:0,source,source_revision,draft},saved));
+            button("Edit draft", () => edit({...record,draft}),content,true);
+            button("Refine request", () => localNote(event.text, true),content,true);
+        });
     }
-    function localNote(initial = "") {
-        screen("Describe the change");
-        content.append(node("p","Save a local project note as the source for your specification. Only the text below will be saved in the conversation."));
+    function localNote(initial = "", planning = false) {
+        screen(planning ? "Plan a task" : "Describe the change");
+        content.append(node("p","Save one message in this project. Planning works with live chat off and sends nothing to a provider."));
+        if (planning) content.append(node("p","Try “Double the input, then add 1” or “Trim whitespace and convert to lowercase”. For other work, describe the outcome like “When a report is ready, show the total.”"));
         const input = document.createElement("textarea");
         input.setAttribute("aria-label","Source note");
         input.value = initial;
         input.rows = 4;
         input.maxLength = 2048;
         content.append(input);
-        button("Save note and draft", () => {
+        button(planning ? "Save request and plan" : "Save note and draft", async () => {
             const text = input.value.trim();
             if (!text || new TextEncoder().encode(text).length > 2048) {
                 notice.textContent = "Enter a note of up to 2,048 bytes.";
                 return;
             }
-            return run({kind:"note",key:key(),text}, fromSource);
+            let event;
+            await run({kind:"note",key:key(),text}, result => {event = {...result,text};});
+            if (!event) return;
+            if (planning) return fromSource(event);
+            edit({change:key(),revision:0,source:event.cursor,source_revision:event.revision});
         });
         input.focus();
     }
@@ -205,6 +245,11 @@ function projectWork(request, key, project, refresh, available) {
         for (const [name, value] of Object.entries(r.draft)) content.append(node("p",name + " · " + value));
         const change = r.change;
         if (r.state === "published") {
+            if (r.draft.requirement.startsWith("ensure that when ")) {
+                content.append(node("p","Specification only. The implementation tasks remain open."));
+                button("Verify files", () => verify(change));
+                return;
+            }
             if (commits) button("Implement and commit", () => run({kind:"commit_plan",change}, plan => {
                 if (plan.task) {
                     screen("Task · " + plan.state);
@@ -348,11 +393,12 @@ function projectWork(request, key, project, refresh, available) {
             button("Queue catalog check", () => run({kind:"check",task:key()}, status), content, true);
         });
     }
+    plan.onclick = () => start(() => localNote("", true));
     open.onclick = () => start(() => repository());
     function decorate(event, row, text) {
         if (open.hidden) return;
         if (event.kind === "message" && event.actor === "owner" && !event.forgotten)
-            button("Draft spec", () => start(() => fromSource(event)), row, true);
+            button("Plan from message", () => start(() => fromSource(event)), row, true);
         if (event.change) {
             text.textContent = "OpenSpec · " + event.kind.replaceAll("_"," ") + " · revision " + event.revision;
             button("View change", () => start(() => run({kind:"draft",change:event.change}, saved)), row, true);
@@ -364,5 +410,5 @@ function projectWork(request, key, project, refresh, available) {
             button("View job", () => start(() => run({kind:"status",task:event.task}, status)), row, true);
         }
     }
-    return {reset,decorate,enable:(enabled,allowed) => {open.hidden = !enabled; commits = allowed === true;}};
+    return {reset,decorate,enable:(enabled,allowed) => {plan.hidden = open.hidden = !enabled; commits = allowed === true;}};
 }

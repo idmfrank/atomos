@@ -13,6 +13,8 @@ use std::{
 pub(crate) mod commit;
 #[path = "edit.rs"]
 pub(crate) mod edit;
+#[path = "planning.rs"]
+pub(crate) mod planning;
 #[path = "proposal.rs"]
 pub(crate) mod proposal;
 #[path = "rules.rs"]
