@@ -2,6 +2,10 @@
 
 Use the target Linux environment. Determine filesystem, usable/free space and operational headroom privately before quotas/model selection; public docs must not identify deployment hardware or capacity. [State](../PROJECT_STATE.md) | [Roadmap](agent-roadmap.md).
 
+## Offline execution check
+
+Run the [local Codex check](offline-executor.md#run-locally) for broker or execution-boundary changes. Keep a private connection trace and check failure paths as well as success. This check has no hosted workflow, live request or persistent service.
+
 ## MVP defaults and gates
 
 [The MVP contract](mvp-contract.md#initial-bounds-and-service-behavior) defines initial task/action/input/output/queue bounds, mandatory storage caps and resource calibration before activation. These are proposed defaults, not measurements or deployed limits. Test task quality with 20 frozen assisted trials (at least 18 correct, zero unsafe/false completion), cancellation over 30 load trials, and a 24-hour device soak. Existing fixtures cover only subsets of A01–A13.

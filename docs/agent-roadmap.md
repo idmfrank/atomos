@@ -59,9 +59,11 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
-**Step 29 · Qualify existing function updates.** Review the [edit boundary](workspace-work.md#edit-boundary-and-recovery) and [offline checks](resource-budget.md#workspace-work-checks). Deploy matching binaries after review. Verify a passing edit and a deliberately incompatible one through the browser. Confirm both original files survive the failure and check the saved job after reconnecting.
+**Step 31b · Review the offline execution boundary.** The [broker and isolated test](offline-executor.md) exercise multi-request admission, process interruption and restricted Python execution with synthetic data. Keep the existing workspace separate.
 
-**Next · Broaden source support.** Select an additional source format and define independent tests and a safe edit boundary before running wider project checks.
+**Next · Qualify the service boundary offline.** Separate the service identities, enforce destinations, connect the durable accounting policy and review exactly what a real request could disclose. A live check needs its own owner decision.
+
+**MVP direction.** Connect each project to a selected GitHub repository. Turn conversation into OpenSpec changes and durable tasks. Let the worker test a candidate, publish authorized commits and link results in the conversation. Keep the interface focused on decisions and progress. Pause on usage limits and resume only with fresh evidence and valid authority. The offline check grants none of these permissions.
 
 ## Delivery checks
 

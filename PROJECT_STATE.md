@@ -4,7 +4,11 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
-## Step 29 · Existing function updates
+## Step 31b · Offline broker and isolated checks
+
+The [Codex execution check](docs/offline-executor.md) connects a real app-server process to a simulated provider. A separate broker owns a disposable encrypted profile and records a reservation before every request. A restricted interpreter runs one fixed test on copied source. Limit responses, missing usage and interruption block further sends. The development check has no live transport, deployment changes or Git authority. The existing workspace still uses its own provider and worker.
+
+## Existing function updates
 
 The [update workflow](docs/workspace-work.md#update-an-existing-function) targets one previously installed Python package in the selected project, including a tracked package. Publish a new requirement and select the original function. Review a local replacement or a single isolated ChatGPT request. The worker tests the candidate against the prior cases and the new specification. A failed case discards the candidate with both original files intact. A passing update replaces source and tests together. No schema change, commit, push or automatic provider request.
 

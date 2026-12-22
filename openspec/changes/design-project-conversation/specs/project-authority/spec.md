@@ -202,3 +202,22 @@ The workspace SHALL bind a reviewed update to a published change, the latest suc
 
 - **WHEN** the worker restarts after exchanging the package but before recording completion
 - **THEN** it checks the tested identity and hashes, reconciles only matching files and avoids a second exchange, model request or test run
+
+### Requirement: Separate offline inference accounting from project checks
+
+The offline executor SHALL keep account material out of the app server and project check, reserve each simulated request durably and run only the host-selected synthetic check under mandatory restrictions.
+
+#### Scenario: Bound each request
+
+- **WHEN** a second request arrives for the selected task
+- **THEN** the broker checks the current lease, profile, remaining call count and retained usage before admitting it and refuses a duplicate or competing send
+
+#### Scenario: Interrupt a request
+
+- **WHEN** the broker exits with a reservation pending or receives a limit response
+- **THEN** restart preserves the hold and blocks further delivery without replay
+
+#### Scenario: Run a restricted test
+
+- **WHEN** the host selects the approved check
+- **THEN** the test receives copied files without a checkout, account, network, write or subprocess authority and fails closed if restrictions are unavailable
