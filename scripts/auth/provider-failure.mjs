@@ -14,7 +14,9 @@ const params = new Set(['model','input','reasoning','reasoning.effort','stream',
   'service_tier','tools','max_output_tokens']);
 
 // Never project an exception's message, name, stack or provider-supplied code.
-const diagnostics=new Set(['framing','event_json','trailing_data','stream_limit','sequence',
+export const SESSION_EVENT_LIMIT=1024;
+export const FIXED_EVENT_LIMIT=128;
+const diagnostics=new Set(['event_limit','framing','event_json','trailing_data','stream_limit','sequence',
   // Preserve 'metadata' verbatim on previously sealed receipts.
   'metadata','metadata_position','metadata_count','metadata_type','metadata_restricted','metadata_fields',
   // Read-only compatibility with receipts from the earlier attribute checks.

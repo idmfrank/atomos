@@ -14,7 +14,7 @@ import {preview} from './proposal.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'atomos-sdk-'));
-let provider,network=0;
+let provider,sessionProvider,network=0;
 const forbid=()=>{network++;throw Error('outbound transport forbidden');};
 test.before(async t=>{
   t.mock.method(net.Socket.prototype,'connect',forbid);
@@ -23,7 +23,7 @@ test.before(async t=>{
     fs.copyFileSync(path.join(here,n),path.join(tmp,n));
   fs.symlinkSync(path.join(here,'node_modules'),path.join(tmp,'node_modules'),'dir');
   fs.copyFileSync(process.env.ATOMOS_QUALIFICATION_DECODER,path.join(tmp,'qualification-decode'));
-  ({provider}=await import(pathToFileURL(path.join(tmp,'openai-provider.mjs'))));
+  ({provider,sessionProvider}=await import(pathToFileURL(path.join(tmp,'openai-provider.mjs'))));
 });
 test.after(()=>{
   fs.rmSync(tmp,{recursive:true,force:true});
@@ -62,6 +62,48 @@ async function run(body,{status=200,headers={},complete=true,trailers=[],profile
   assert.doesNotMatch(JSON.stringify(result),/private_detail|disposable-access|resp_test|req_fixture|msg_test|15720439/);
   return result;
 }
+
+test('session streaming is bounded by events and bytes independently',async()=>{
+  const text='x'.repeat(1100);
+  const split=total=>{
+    const items=JSON.parse(JSON.stringify(frames).replaceAll('"5"',JSON.stringify(text)));
+    const n=total-items.length+1;
+    items.splice(4,1,...Array.from({length:n},(_,i)=>({...frames[4],
+      delta:text.slice(Math.floor(text.length*i/n),Math.floor(text.length*(i+1)/n))})));
+    return render(items);
+  };
+  async function receive(body) {
+    let calls=0;
+    const send=sessionProvider('Plan a small project.',[],async()=>{
+      calls++;
+      return {statusCode:200,headersDistinct:{},rawTrailers:[],complete:true,destroy(){},
+        async *[Symbol.asyncIterator](){yield Buffer.from(body);}};
+    });
+    const result=await send(token,id);
+    assert.equal(calls,1);
+    return result;
+  }
+  for (const n of [128,129,240,650,1024]) {
+    const r=await receive(split(n)+'data: [DONE]\n\n');
+    assert.equal(r.outcome,'answered');
+    assert.equal(r.answer.text,text);
+    assert.equal(r.usage.input+r.usage.output,47);
+  }
+  const over=await receive(split(1025));
+  assert.equal(over.outcome,'invalid_stream');
+  assert.equal(over.sdk_diagnostic,'event_limit');
+  assert.equal(over.events_seen,1025);
+  assert.equal(over.usage,undefined);
+  assert.equal(over.answer,undefined);
+  assert.equal((await run(split(129))).sdk_diagnostic,'stream_limit');
+  const large=await receive(good.replaceAll('"5"',JSON.stringify('x'.repeat(4097))));
+  assert.equal(large.sdk_diagnostic,'stream_limit');
+  assert.equal(large.events_seen,frames.length);
+  assert.equal(large.answer,undefined);
+  const missing=await receive('');
+  assert.equal(missing.events_seen,0);
+  assert.equal(missing.answer,undefined);
+});
 
 test('SDK handles the fixed response with and without HTTP correlation',async()=>{
   const ok=await run(good+'data: [DONE]\n\n',{headers:{'x-request-id':['req_fixture'],'content-type':['text/event-stream']}});

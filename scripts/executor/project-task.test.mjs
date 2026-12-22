@@ -21,17 +21,24 @@ await assert.rejects(taskOnce(account, { ...scope, serial: 1 }), /stale/);
 await assert.rejects(taskOnce({ ...account, operation: { ...operation, confirm: () => 'no' } }, scope),
   /approval_invalid/);
 assert.equal(sends, 0);
-for (const outcome of ['paused', 'unknown', 'answered']) {
+for (const outcome of ['paused', 'unknown', 'missing', 'oversize', 'redacted', 'answered']) {
   const copy = path.join(path.dirname(dir), outcome);
   fs.cpSync(dir, copy, {recursive:true});
   const test = { ...account, dir: copy, operation: { ...operation, send: (_token, _id, text) => {
     assert.equal(text, scope.prompt);
     sends++;
     if (outcome === 'unknown') throw Error('ambiguous');
+    if (outcome === 'missing') return;
+    if (outcome === 'oversize') return {outcome:'invalid_stream',sdk_diagnostic:'event_limit',events_seen:1025};
+    if (outcome === 'redacted') return {outcome:'invalid_stream',sdk_diagnostic:'secret',events_seen:1026};
     return outcome === 'paused' ? { outcome: 'rate_limited', media_diagnostic: { http_status: 429 } } : answer;
   } } };
   const result = await taskOnce(test, scope);
-  assert.equal(result.receipt.outcome, outcome);
+  const reasons={paused:'rate_limited',unknown:'transport',missing:'missing_response',
+    oversize:'event_limit',redacted:'invalid_stream'};
+  assert.equal(result.receipt.outcome, ['answered','paused'].includes(outcome)?outcome:'unknown');
+  assert.deepEqual(result.receipt.diagnostic,outcome==='answered'?undefined:
+    {reason:reasons[outcome],events_seen:outcome==='oversize'?1025:null});
   assert.equal(result.receipt.retained_units, outcome === 'answered' ? 14 : 1050000);
   assert.deepEqual(await taskReceipt(test, scope), result.receipt);
   await assert.rejects(taskOnce(test, scope), /already_closed/);
@@ -52,5 +59,5 @@ for (const outcome of ['paused', 'unknown', 'answered']) {
       operation:{ includedOnly:true, stopped:()=>false, confirm:r=>r.grant } });
   }
 }
-assert.equal(sends, 3);
+assert.equal(sends, 6);
 console.log('PASS stale selection, changed prompt, decline, limits, unknown delivery, replay and browser serial');

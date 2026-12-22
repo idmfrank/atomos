@@ -7,7 +7,7 @@ import {preview,browserProposal,sessionProposal} from './proposal.mjs';
 import {require} from './protocol.mjs';
 import {checkWire,sdkAnswer,observeSDK} from './sdk-answer.mjs';
 import {boundedBody,readResponse,verifyAnswer,verifyBody} from './qualification-http.mjs';
-import {AnswerError,safeFailure} from './provider-failure.mjs';
+import {AnswerError,safeFailure,SESSION_EVENT_LIMIT,FIXED_EVENT_LIMIT} from './provider-failure.mjs';
 
 const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
@@ -55,6 +55,8 @@ function adapter(profile,transport,diagnostics,proposal,browser) {
     let sent=false, status, data, firstFailure, completed, result={outcome:'transport'};
     const plan=profile==='plan';
     const events=[];
+    const limit=browser ? SESSION_EVENT_LIMIT : FIXED_EVENT_LIMIT;
+    let seen=0;
     let sdkError=false;
     const client=new OpenAI({
       apiKey:token,baseURL:'https://api.openai.com/v1',maxRetries:0,
@@ -89,7 +91,7 @@ function adapter(profile,transport,diagnostics,proposal,browser) {
       const options={signal,headers:{'X-Client-Request-Id':id}};
       // One call for every profile. Let the SDK decode the unmodified SSE.
       for await (const event of await client.responses.create(body,options)) {
-        if (events.length>=128 || signal.aborted) throw Error('stream_limit');
+        if (++seen>limit || signal.aborted) throw Error('stream_limit');
         events.push(event);
         if (['error','response.failed','response.incomplete'].includes(event?.type)) {
           firstFailure=eventFailure(event,status);
@@ -110,7 +112,7 @@ function adapter(profile,transport,diagnostics,proposal,browser) {
         sdkError ? 'sdk_error' : observeSDK(events,proposal.expected_text);
       try {
         if (!data) throw new AnswerError('body');
-        const failed=checkWire(data,events);
+        const failed=checkWire(data,events,browser);
         if (failed) firstFailure=eventFailure(failed,status);
         if (!firstFailure) {
           if (sdkError) throw new AnswerError('sdk_stream');
@@ -142,7 +144,9 @@ function adapter(profile,transport,diagnostics,proposal,browser) {
     if (data && result.media_diagnostic && result.outcome!=='invalid_stream')
       result.media_diagnostic.inspection='decoded';
     if (signal.aborted || performance.now()>=deadline)
-      return {outcome:'timeout',reference_sha256:result.reference_sha256};
+      return {outcome:'timeout',reference_sha256:result.reference_sha256,...(browser?{events_seen:seen}:{})};
+    // Count the first rejected event. This is a lower bound on a stopped stream.
+    if (browser && result.outcome!=='answered') result.events_seen=seen;
     if (firstFailure) result.provider_failure=firstFailure;
     return result;
   };

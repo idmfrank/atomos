@@ -328,6 +328,27 @@ The supervisor SHALL bind a waiting assignment, approved disclosure, project, ac
 - **WHEN** the scope changes, usage is limited or delivery becomes uncertain
 - **THEN** the worker withholds publication, preserves unresolved usage and never automatically retries the request
 
+### Requirement: Bound session streams and handle absent replies
+
+The session adapter SHALL apply the same 1,024-event limit to SDK and wire evidence, preserve byte and time constraints, and never accept a missing response as completion.
+
+#### Scenario: Fragment a valid proposal
+
+- **WHEN** identical verified text arrives in up to 1,024 data events followed by the end marker
+- **THEN** the result and usage are independent of the number of fragments
+
+#### Scenario: Exceed the event limit
+
+- **WHEN** the first excess event reaches the project adapter
+- **THEN** it withholds the answer and retains the reservation with a bounded reason and count
+- **AND** it excludes raw event data and exception text from the diagnostic
+
+#### Scenario: Lose a claimed reply
+
+- **WHEN** the private reply pipe closes or returns malformed data after a project claim
+- **THEN** the client receives no fabricated completion and no automatic retry occurs
+- **AND** missing settlement evidence leaves usage unknown
+
 ### Requirement: Publish verified GitHub task branches
 
 The workspace SHALL bind a future assignment to a single owner-selected repository and disclose its destination. Only successful local commits with current verification and an active policy MAY be published. The publisher MUST restrict creation to the exact task branch and verify its remote object before reporting success.

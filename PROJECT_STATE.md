@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Step 38c · Stream limits and missing replies
+
+The [session adapter](docs/inference-architecture.md#project-session-delivery) accepts up to 1,024 SDK events for free-text replies. The fixed qualification keeps its 128-event limit. The [private project supervisor](docs/offline-executor.md#missing-replies) reports bounded failure details. A missing reply cannot release a reservation, create an answer or trigger a retry.
+
+Compare the [routing baseline](https://github.com/idmfrank/atomos/commit/a0aca444d3689556d46054ea93e2e3d1e6a44065) with the [offline checks](docs/resource-budget.md#assisted-planning-checks). The previous limit can reject a valid response because of fragmentation alone. Existing unknown outcomes remain unresolved. This source change grants no live planning access and does not establish deployment or live plan quality.
+
 ## Step 38 · Request routing and offline Codex planning
 
 The workspace recognizes compound requests that previously led to an unanswerable prompt. Supported rules, short goals and conflicting examples keep the local path. A referral saves the original message and explains that assistance is unavailable. Only the [offline rehearsal](docs/workspace-work.md#assisted-planning) can supply a simulated proposal. The conversation shows assumptions, decisions, ordered tasks and checks. No live planning, task assignment or new execution authority.

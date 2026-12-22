@@ -62,6 +62,12 @@ A waiting rule can receive one Codex proposal through the [private supervisor](.
 4. On approval the supervisor claims that exact task and rechecks it before sending. A durable reservation precedes the single SDK request. There are no retries, redirects or paid fallback. The broker reads the settlement back before the client acknowledges the answer. Project calls count toward the same usage history without advancing browser serials. Keep the updated reader installed after the first project record.
 5. The local worker validates the returned expression and runs the approved tests. Only passing changes can create a local result branch. A usage limit pauses the task. Unknown delivery retains the reservation. A missing acknowledgement, interrupted claim or changed selection requires reconciliation. Never send a second request to check the first one.
 
+### Missing replies
+
+If the owner sees **No verified reply**, consult the closed project receipt. A fixed reason and the number of SDK events observed may be available. `event_limit` means the session exceeded 1,024 data events. `stream_limit` can indicate a size limit. A missing count is unknown. Older receipts have no such field. No stored category proves how much usage was consumed.
+
+The private bridge rejects empty, truncated, oversized and malformed replies before streaming anything to the client. A deliberate denial carries no answer or usage. A lost owner response after a claim leaves usage unknown and the job closed to automatic replay. Keep the original holds and reconcile privately. Never send a second request to diagnose the first. Use separate temporary release directories for offline and live policy setup.
+
 ### Operator integration
 
 Keep site configuration private. Pin both the installed projects executable and the account reader. Construct `project_task.catalog_channel(binary, catalog, uid, gid, anchor)` using the trusted binding and pass `selection=(control, project, task)` to `owner_service.supervise`. Use the same anchor as the account. Supply the exclusive maintenance context from the owner procedure. It must keep the account unavailable to browser sessions, verify reader compatibility and restore service on exit. No browser or model input may supply host paths or the account binding.
