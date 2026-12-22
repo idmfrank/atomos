@@ -10,6 +10,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
+#[path = "assisted.rs"]
+pub(super) mod assisted;
 #[path = "implementation.rs"]
 pub(super) mod implementation;
 #[path = "inspect.rs"]
@@ -243,8 +245,8 @@ pub(super) fn apply(
             source,
             source_revision,
         } => {
-            let text = owner_note(db, root, id, source, source_revision)?;
-            Ok(implementation::planning::preview(&text))
+            let text = owner_note(db, root, id, source.clone(), source_revision)?;
+            assisted::outline(db, id, &source, source_revision, &text)
         }
         Action::Answer {
             key,
@@ -464,7 +466,7 @@ pub(super) fn thread(db: &Connection, id: &str, action: history::Action) -> Resu
             if let Some(text) = event["text"].as_str() {
                 // Reconstruct local prompts from the exact source. Never infer
                 // an answer, approval or send from adjacent history.
-                let mut plan = implementation::planning::preview(text);
+                let mut plan = assisted::outline(db, id, &history::cursor(id, pos), 1, text)?;
                 if pos != head && plan["route"] != "clarify" {
                     plan = json!({"route":plan["route"]});
                 }

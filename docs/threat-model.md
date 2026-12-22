@@ -198,6 +198,8 @@ A [reviewed proposal](workspace-work.md#review-a-chatgpt-proposal) permits discl
 
 ## Request planning
 
+The offline planning adapter treats both owner text and Codex output as data. Permit only the selected message in the rehearsal prompt. Reject unknown fields, invalid dependencies, missing source text, mismatched projects, stale selections and repeated writes. Render proposal fields as text under a simulated identity. Even well-formed tasks can misrepresent intent. Never derive execution, disclosure or verification authority from them.
+
 Treat saved planning context as owner text even when it resembles a planner response. The catalog checks project membership, authorship, current revision and pending question before saving a follow-up. A new note can copy earlier context. Forgetting a source does not retract independent copies. Review generated fields separately from the private objective. Reject mismatched examples and malformed answers without an automatic provider fallback.
 
 Treat the entire owner message as data. The catalog rejects the wrong project, revision, actor or withdrawn text. Only an explicit selection can start a preview. The parser cannot execute text, read repository files, claim a task or call a provider. Ambiguous rules require clarification. Model candidates wait for the existing separate review after assignment. A scenario can describe an external action without authorizing it.

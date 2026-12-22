@@ -79,14 +79,14 @@ conversation = (() => {
         parent.append(item);
         return item;
     }
-    function reply() {
+    function reply(author = planner()) {
         if (card) {
             for (const item of card.children) if (item.tagName === "BUTTON") item.hidden = true;
         }
         card = document.createElement("li");
         card.className = "plan";
         card.setAttribute("aria-live","polite");
-        card.append(planner());
+        card.append(author);
         list.append(card);
         return card;
     }
@@ -124,7 +124,31 @@ conversation = (() => {
         return (plan.reason === "conflict" ? tips.conflict : "") +
             (plan.question || tips[plan.reason] || "What is one thing the project should do?");
     }
+    function assisted(plan) {
+        if (plan.state !== "simulated") {
+            const box = reply();
+            part(box,"p","I saved your full request. It needs Codex planning, which is off in this build. Nothing was shared or started.");
+            return;
+        }
+        const box = reply(speaker("codex","Codex · simulated plan"));
+        const p = plan.proposal;
+        part(box,"h3",p.objective);
+        part(box,"p","Offline preview using a sample response. No work has started.");
+        for (const assumption of p.assumptions) part(box,"p","Assumption · " + assumption);
+        const tasks = part(box,"ol","");
+        for (const task of p.tasks) {
+            const item = part(tasks,"li",task.action);
+            part(item,"p","Check · " + task.check);
+            if (task.after.length) part(item,"p","After task " + task.after.join(", "));
+        }
+        for (const q of p.questions) part(box,"p","Decision needed · " + q);
+    }
     function proposal(event, plan) {
+        if (plan.route === "assisted") {
+            composer();
+            assisted(plan);
+            return;
+        }
         const box = reply();
         const source = {source:event.cursor,source_revision:event.revision};
         if (plan.route === "clarify") {
@@ -209,10 +233,21 @@ conversation = (() => {
         }
     }
     function resume(event) {
+        // Reopen the existing question or referral without appending a duplicate.
+        if (card?.sourceCursor === event.cursor && !draft.value && !busy && !pending) {
+            if (event.planning?.field && !follow) {
+                composer({source:event.cursor,source_revision:event.revision,field:event.planning.field});
+                notice.textContent = "";
+            }
+            card.scrollIntoView({block:"nearest"});
+            draft.focus();
+            return;
+        }
         return localAction({kind:"outline",source:event.cursor,source_revision:event.revision},
             plan => {
                 compose.hidden = false;
                 proposal(event,plan);
+                card.sourceCursor = event.cursor;
                 draft.focus();
             });
     }
@@ -457,7 +492,11 @@ conversation = (() => {
         const last = events.at(-1);
         const plan = local && !older && last?.kind === "message" && last.actor === "owner" && !last.forgotten && last.planning;
         composer(plan?.field ? {source:last.cursor,source_revision:last.revision,field:plan.field} : undefined);
-        if (plan?.draft) proposal(last,plan);
+        if (plan?.route === "clarify" && card) card.sourceCursor = last.cursor;
+        if (plan?.draft || plan?.route === "assisted") {
+            proposal(last,plan);
+            card.sourceCursor = last.cursor;
+        }
         list.scrollTop = list.scrollHeight;
         const other = active && active.id !== selected;
         controls.show(!older && !other && ["closed","expired","paused"].includes(s.phase));

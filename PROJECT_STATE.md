@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Step 38 · Request routing and offline Codex planning
+
+The workspace recognizes compound requests that previously led to an unanswerable prompt. Supported rules, short goals and conflicting examples keep the local path. A referral saves the original message and explains that assistance is unavailable. Only the [offline rehearsal](docs/workspace-work.md#assisted-planning) can supply a simulated proposal. The conversation shows assumptions, decisions, ordered tasks and checks. No live planning, task assignment or new execution authority.
+
+Compare the [conversation baseline](https://github.com/idmfrank/atomos/commit/1ab4e5a70bcd7b4bf6dfa489e7c5364b50b5f8c6) against the [workspace fixtures](docs/resource-budget.md#workspace-work-checks). Review the entry and project programs together. The simulated expense tracker tests transport, validation and recovery. Live plan quality and general application delivery remain unqualified.
+
 ## Step 37 · One conversation per project
 
 The [project conversation](docs/project-workspace.md) accepts local requests and answers with live chat off. The planner reconstructs questions for saved local turns and offers plan review, separate work assignment and results in the timeline. The owner can ask ChatGPT explicitly in an authorized session. The worker still supports bounded rules, with broader features limited to planning. No change to external authority or production status.

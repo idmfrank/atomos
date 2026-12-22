@@ -381,6 +381,27 @@ The workspace SHALL ask for missing planning details locally and bind each accep
 - **WHEN** the owner provides a supported transformation or a broader scenario
 - **THEN** deterministic rules prefer local execution, unknown behavior stays specification-only and a Codex candidate requires examples and separate implementation authority
 
+### Requirement: Route a compound request for assisted planning
+
+The workspace SHALL keep supported rules and answerable short goals local, preserve the complete request when referring a compound goal, and authorize zero provider requests from routing alone.
+
+#### Scenario: Preserve a feature list
+
+- **WHEN** the owner requests an expense tracker with recording, categories, monthly summaries, local storage and automated tests with live chat off
+- **THEN** the conversation retains the full request and explains that assistance is needed
+- **AND** no goal is reduced to a single rule or queued as work
+
+#### Scenario: Rehearse a single selected plan
+
+- **WHEN** the private offline adapter selects the latest owner planning turn and receives a valid simulated response through Codex App Server
+- **THEN** the conversation labels the proposal as simulated and shows its tasks, checks, dependencies, assumptions and questions
+- **AND** reopening the selection reuses the proposal without another exchange, assignment or repository write
+
+#### Scenario: Reject an invalid or stale result
+
+- **WHEN** a result omits source text, adds authority fields, references a future dependency or targets a changed selection
+- **THEN** the catalog refuses the result and grants no authority
+
 ### Requirement: Plan and start work from one project conversation
 The workspace SHALL keep project requests, local questions, plan review and execution receipts in the same conversation. The ordinary workflow SHALL NOT require specification syntax, file editing or a provider session.
 

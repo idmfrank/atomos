@@ -15,7 +15,7 @@ Type one request in the project conversation. **Send** or Enter saves it locally
 
 Each accepted answer saves a new self-contained owner message with the relevant context. A pending question on the latest local message returns after reload. Revisit any earlier owner note with **Continue here**. Older notes can start separate alternatives. Correcting or forgetting an earlier note does not erase copies in later notes or drafts. Keep sensitive details out of answers. The project objective is local, but the reviewed behavior and tests can appear in the repository.
 
-Use a short single line of plain English for each answer. The combined note must fit 512 ASCII bytes and generated draft fields must fit 160 characters. If a rule needs examples, enter pairs such as `2 -> 4, 3 -> 9`. A corrected set replaces the previous pairs in the new note. Review suggestions before accepting them. Only implementation can require Codex, under its separate authorization.
+Use a short single line of plain English for each answer. The combined note must fit 512 ASCII bytes and generated draft fields must fit 160 characters. If a rule needs examples, enter pairs such as `2 -> 4, 3 -> 9`. A corrected set replaces the previous pairs in the new note. Review suggestions before accepting them. Codex implementation keeps its separate authorization.
 
 | Example request | What to expect |
 | --- | --- |
@@ -25,9 +25,15 @@ Use a short single line of plain English for each answer. The combined note must
 | Square the input. Examples: 2 -> 4, 3 -> 9, -4 -> 16. | A proposed number rule that waits for separate Codex review if assigned. |
 | Add 3. Examples: 1 -> 4, 2 -> 8. | A request to resolve the disagreement. No draft is saved. |
 
-Use up to 512 ASCII bytes for planning. Combine up to four supported steps. Supply two to eight distinct input and result pairs after **Examples:** or check the suggestions for a local rule. Use a comma between pairs. For other behavior, describe one trigger and one outcome using “When …, …” or “… when …”. Keep each field short enough for the [draft limits](project-changes.md). Use **Rephrase** on a proposed plan to put the request back in the composer. Sending a revision creates a new message.
+Use up to 512 ASCII bytes for a local rule or scenario. Combine up to four supported steps. Supply two to eight distinct input and result pairs after **Examples:** or check the suggestions for a local rule. Use a comma between pairs. For other behavior, describe one trigger and one outcome using “When …, …” or “… when …”. Keep each field short enough for the [draft limits](project-changes.md). Use **Rephrase** on a proposed plan to put the request back in the composer. Sending a revision creates a new message.
 
 **Save plan** stores the suggested fields and source revision. The workspace generates the proposal, design, task list and acceptance check behind the scenes. The plan can be reviewed without knowing file names or editing a template. A task list grants no execution authority.
+
+## Assisted planning
+
+A short goal such as “Build a reading tracker” gets a local question. A request for a tracker with recording, categories, monthly reports, local storage and tests needs a broader plan. Leave live chat off and send it normally. The conversation keeps the full request and indicates when Codex planning is off. Continuing the message cannot send it externally. The router uses wording and length as clues and can miss unusual phrasing.
+
+In a disposable project the private rehearsal can present a **Codex · simulated plan**. Read the objective, assumptions, decisions and proposed tasks in the conversation. Each task has a check and can depend on earlier tasks. Reopening the same selection reuses the saved result. The preview offers no approval or execution button. It cannot write project files, assign work or publish a branch. An authorized live chat remains a separate action.
 
 ## Inspect a project
 

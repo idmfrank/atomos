@@ -10,6 +10,8 @@
 
 The silent illustration uses a fictional project and an already connected repository. The browser workspace is an opt-in build under development. Supported number and text rules can go all the way to a tested branch. Broader features can be planned and reviewed, but the worker cannot yet build an arbitrary application.
 
+When a request describes several features, the workspace can flag that it needs [Codex planning](docs/workspace-work.md#assisted-planning) and keep the full message. Live planning is off. The offline test uses a simulated reply to check how a proposal would appear and survive a restart.
+
 ## How it works
 
 Imagine a game needs a new scoring rule. In a work-enabled project, leave live chat off and type in the conversation. Press Enter to send locally.

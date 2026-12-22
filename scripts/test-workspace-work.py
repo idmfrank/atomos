@@ -71,6 +71,107 @@ class Work(web["WebSession"]):
         args = dict(source=message["cursor"], source_revision=message["revision"])
         return self.action("outline", **args), args
 
+    def test_assisted_plan(self):
+        import hashlib, os, sys
+        sys.path.insert(0, str(here/"executor"))
+        from offline_commit import rehearse_plan
+        from tool_cache import Tool
+        binary = Path(os.environ["ATOMOS_CODEX_TEST"])
+        pin = Tool("codex", hashlib.sha256(binary.read_bytes()).hexdigest(), binary.stat().st_size)
+        cache = self.base/"planner-tools"
+        cache.mkdir(mode=0o700)
+
+        def private(selection, ok=True, **extra):
+            p = subprocess.run([self.projects_binary(), "--planning-rehearsal", self.project],
+                               cwd=self.root, env={}, text=True, capture_output=True, timeout=10,
+                               input=json.dumps(dict(selection, **extra)))
+            self.assertEqual(p.returncode == 0, ok, p.stderr)
+            return json.loads(p.stdout) if ok else None
+
+        self.action("note", key=token(950), text="Unrelated private text")
+        _, local = self.outline("Double the input", 951)
+        private(dict(local,project=self.child),False)
+        self.assertFalse(list(cache.iterdir()))
+        request = "Build a personal expense tracker that lets me record expenses, categorize them, and generate monthly spending summaries. Store the data locally and include automated tests."
+        result, ref = self.outline(request, 952)
+        self.assertEqual(result, dict(route="assisted",state="needs_planner",authorized_requests=0))
+        self.assertEqual(self.page()["events"][-1]["planning"],result)
+        selected = dict(ref,project=self.child)
+        preview = private(selected)
+        self.assertEqual(preview["authorized_requests"],0)
+        self.assertEqual(json.loads(preview["prompt"].splitlines()[-1]), {"request":request})
+        for excluded in ["Unrelated private text", self.child, self.project, str(self.root)]:
+            self.assertNotIn(excluded, preview["prompt"])
+        private(dict(selected,project=self.project),False)
+        private(dict(selected,source_revision=2),False)
+        self.action("planning_rehearsal",409,**ref)
+        def task(source, action, check, *after):
+            return dict(source=source, action=action, check=check, after=list(after))
+        plan = dict(objective="Track personal expenses by category and month.",
+                    assumptions=["One owner"],questions=["Which currency should totals use?"],
+                    tasks=[
+                        task("Build a personal expense tracker that lets me record expenses,",
+                             "Record dated expenses in minor units","12.34 and 0.66 total exactly 13.00"),
+                        task("categorize them,","Assign a category","Changing category preserves the total",1),
+                        task("and generate monthly spending summaries.","Summarize each month and category",
+                             "January totals 20.00 and excludes February expenses",1,2),
+                        task("Store the data locally","Persist expenses locally","Records survive reopening",1),
+                        task("and include automated tests.","Automate regression tests",
+                             "Tests catch a broken month filter",3,4)])
+        # Reject a stale binding, omitted outcome, forged authority and model-supplied tools.
+        def finish(candidate, binding=preview["binding"]):
+            private(selected, False, completion=dict(binding=binding,response=json.dumps(candidate)))
+        finish(plan, "0"*64)
+        finish(dict(plan,tasks=plan["tasks"][:-1]))
+        finish(dict(plan,approved=True))
+        finish(dict(plan,tools=["run"]))
+        self.assertEqual(private(selected),preview)
+        args=(self.root,self.projects_binary(),self.project,selected,cache,pin)
+        result=rehearse_plan(*args,json.dumps(plan),package=binary)
+        self.assertEqual(result,dict(route="assisted",state="simulated",verified=False,
+                                     authorized_requests=0,proposal=plan))
+        finish(plan)
+        self.stop(self.proc)
+        self.start()
+        self.login()
+        page=self.page()
+        self.assertEqual(page["events"][-1]["planning"],result)
+        self.assertEqual(self.action("outline",**ref),result)
+        self.assertEqual(rehearse_plan(*args,"invalid"),result)
+        self.assertFalse(page["work_pending"])
+        self.assertEqual(page["chat_session"]["phase"],"closed")
+        self.assertFalse(list(self.checkout.glob("openspec/*")))
+        self.command(op="conversation",id=self.child,action=dict(kind="forget",
+                     key=token(953),target=ref["source"],revision=1))
+        self.assertNotIn("planning", self.page()["events"][-2])
+        private(selected,False)
+        self.action("outline",409,**ref)
+        alt, second = self.outline("Create a budget log with local storage, categories, monthly totals and automated tests.",954)
+        self.assertEqual(alt["state"],"needs_planner")
+        other=dict(second, project=self.child)
+        self.assertNotEqual(private(other)["binding"],preview["binding"])
+        # Independently exercise a second phrasing. No expense-specific code in the router.
+        alternate=dict(plan,tasks=[
+            task("Create a budget log","Record a payment","A payment appears"),
+            task("with local storage,","Save to disk","Payments survive restart",1),
+            task("categories,","Categorize payments","Totals match category",1),
+            task("monthly totals","Group by month","Two months stay separate",1,3),
+            task("and automated tests.","Add tests","Incorrect totals fail",2,3,4)])
+        second_result = rehearse_plan(self.root,self.projects_binary(),self.project,other,
+                                      cache,pin,json.dumps(alternate))
+        self.assertEqual(second_result["proposal"],alternate)
+        self.assertEqual(self.page()["events"][-1]["planning"],second_result)
+        self.action("note",key=token(955),text="A newer request")
+        private(other,False)
+        # A complex clarification must preserve the original goal and answer.
+        _, original = self.outline("Build a release formatter.",956)
+        detail="Trim extra spaces, lowercase the project name and join the words with a single hyphen."
+        self.action("answer",key=token(957),field="when",text=detail,**original)
+        turn=self.page()["events"][-1]
+        self.assertEqual(turn["text"],"Build a release formatter.\n"+detail)
+        self.assertEqual(turn["planning"]["state"],"needs_planner")
+        self.assertFalse(self.page()["work_pending"])
+
     def test_project_thread(self):
         # Start in a real disposable HTTPS project and finish on a local branch.
         self.commit_control("enable")
@@ -980,7 +1081,7 @@ class Combo(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_project_thread"), Work("test_planning_dialogue"), Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_assisted_plan"), Work("test_project_thread"), Work("test_planning_dialogue"), Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":
