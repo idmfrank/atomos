@@ -348,3 +348,19 @@ The workspace SHALL bind a future assignment to a single owner-selected reposito
 #### Scenario: Uncertain push or conflicting branch
 - **WHEN** the publisher loses a response or another writer creates the target
 - **THEN** it reads the remote branch without resending the push and never replaces a divergent result
+
+### Requirement: Plan work from one selected owner request
+The workspace SHALL derive a reviewable draft and task checklist locally from a supported owner message. Previewing a request SHALL NOT grant execution, publication or provider access.
+
+#### Scenario: Known transformation
+- **WHEN** the owner selects a current message with a supported rule
+- **THEN** the workspace proposes a requirement, acceptance examples and implementation and test tasks that can be saved for review without inference
+
+#### Scenario: Clarification or planning only
+- **WHEN** a local rule conflicts with supplied examples or contains an unsupported clause
+- **THEN** the workspace asks for clarification without assigning work or sending any message
+- **AND** a general trigger and outcome can be recorded as a specification without automatic implementation
+
+#### Scenario: Separate Codex decision
+- **WHEN** a recognized transformation with sufficient examples requires Codex and the owner subsequently assigns that approved implementation
+- **THEN** the worker waits for separate authority before sharing a prompt

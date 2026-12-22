@@ -114,6 +114,10 @@ pub(super) enum Action {
         key: String,
         text: String,
     },
+    Outline {
+        source: String,
+        source_revision: i64,
+    },
     Save {
         change: String,
         expected: i64,
@@ -229,6 +233,29 @@ pub(super) fn apply(
         Action::Read { commit, path } => inspect::read(&checkout, 0, Some((commit, path))),
         Action::Note { key, text } => {
             history::apply(db, root, id, history::Action::Post { key, text })
+        }
+        Action::Outline {
+            source,
+            source_revision,
+        } => {
+            let page = history::apply(
+                db,
+                root,
+                id,
+                history::Action::Entry {
+                    cursor: source.clone(),
+                },
+            )?;
+            let event = &page["events"][0];
+            check(
+                event["cursor"] == source
+                    && event["kind"] == "message"
+                    && event["actor"] == "owner"
+                    && event["revision"] == source_revision,
+            )?;
+            Ok(implementation::planning::preview(
+                event["text"].as_str().ok_or("withdrawn")?,
+            ))
         }
         Action::Save {
             change,

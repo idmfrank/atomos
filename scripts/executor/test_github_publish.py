@@ -69,6 +69,35 @@ class Publication(Work):
         self.assertEqual(self.next()["task"], task)
         return "atomos-" + task
 
+    def test_publish_planned_rule(self):
+        self.seed()
+        self.link()
+        outline, args = self.outline("Please double the input, then add 1.", 710)
+        self.assertEqual(outline["route"], "local")
+        self.assertTrue(outline["generated"])
+        draft = outline["draft"]
+        self.assertEqual(draft["requirement"], "numbers multiply by 2 then add 1")
+        self.assertEqual(draft["then"], "outputs -19, 1, 21")
+        change = "b" * 32
+        self.action("save", change=change, expected=0, draft=draft, **args)
+        review = self.action("review", change=change)
+        self.assertEqual(review["files"]["tasks.md"], outline["tasks"])
+        self.assertEqual(len(review["files"]), 4)
+        self.action("assign", change=change, target=review["target"])
+        self.commit_drain()
+        self.assertEqual(self.next(), {"state":"idle"})
+        self.assertTrue(self.action("commit_plan",change=change)["local"])
+        task = self.commit_queue(change)
+        self.commit_drain()
+        self.assertEqual(self.deliver(), "published")
+        ref = "atomos-" + task
+        self.assertEqual(self.remote_oid(ref), self.git("rev-parse",ref))
+        self.assertEqual(self.remote_oid("main"),self.config["base"])
+        self.assertEqual(self.next(), {"state":"idle"})
+        events = [e for e in self.page()["events"] if e.get("task")==task]
+        self.assertTrue(any("8 tests passed" in e["text"] for e in events))
+        self.assertFalse(any(e["actor"]=="codex" for e in events))
+
     def test_publish_exact(self):
         self.seed()
         self.link()

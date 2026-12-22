@@ -12,7 +12,7 @@ Treat model text as data. The [offline check](offline-executor.md#isolation-and-
 
 The approved draft alone cannot authorize a commit. Bind the explicit assignment to one active project and Git base. Accept only canonical functions and host-derived tests. Ignore hooks and ambient Git settings. Isolate the index and create a new branch with a base check. Never stage the checkout or follow an existing branch. Use a trusted, exclusively administered local repository. Concurrent hostile writes by the same OS user remain outside the isolation model. Only the trusted host selects tool sources and checksums. Protect the local conversation as it contains the application prompt and model reply.
 
-Serve account images only to the current authenticated workspace session. Use a regular, single-link, root-owned PNG in the OS icon directory with bounded size and dimensions. Never allow an image path from a request, cache a response across sign-outs or embed a private icon in the release.
+Serve [workspace icons](instance-avatars.md#workspace-icons) only to the current authenticated workspace session. Select the configured OS account image or a fixed instance or Codex file. Require regular, single-link, root-owned PNG files with bounded size and dimensions. Never allow an image path from a request, cache a response across sign-outs or embed a private icon in the release.
 
 ### Project disclosure
 
@@ -195,6 +195,12 @@ Only the operator can opt in a qualified anchor. Recheck membership and Git bind
 A [reviewed proposal](workspace-work.md#review-a-chatgpt-proposal) permits disclosure of the displayed specification fields. Keep secrets out of them. Reject a missing isolated claim, stale approval, project or base mismatch, withdrawn text, unexpected answer shape and unrecognized operations. The explanation stays inert. Rust reconstructs the expression from allowed operations and parsed literals. Never execute raw model text. Tests are derived locally before dispatch. A function may satisfy examples while violating the intended behavior on other inputs. Treat installation and fitness for use as separate decisions.
 
 [Existing function edits](workspace-work.md#edit-boundary-and-recovery) require an explicit target selected from completed project jobs. The worker limits changes to a private two-file package and validates the previous receipt, directory, files, index and Git base. Never import checkout code or accept repository test commands. Earlier expectations remain mandatory, including for model proposals. A test failure preserves the live directory. Storage errors, concurrent writers and uncertain exchanges require reconciliation. The directory lock coordinates AtomOS processes only. Protect the checkout from other writers and preserve private recovery data.
+
+## Request planning
+
+Treat the entire owner message as data. The catalog rejects the wrong project, revision, actor or withdrawn text. Only an explicit selection can start a preview. The parser cannot execute text, read repository files, claim a task or call a provider. Ambiguous rules require clarification. Model candidates wait for the existing separate review after assignment. A scenario can describe an external action without authorizing it.
+
+Check all visible requirements and examples for sensitive content. They may appear in approved files and subsequently in a published branch. A derived capability name may include words from the scenario. Review the complete files even when the original note stays local. Suggested examples come from the same semantics as the compiler and cannot establish owner intent independently.
 
 ## GitHub delivery
 

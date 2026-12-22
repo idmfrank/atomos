@@ -2,6 +2,22 @@
 
 **Project work** is an optional extension to the [signed-in workspace](project-workspace.md). The owner chooses the job once. A local worker handles its steps after the browser closes. Local jobs work with live chat off. A reviewed ChatGPT proposal requires an active session.
 
+## Plan a task
+
+Choose **Plan a task** in a work-enabled project. Describe one change and select **Save request and plan**. This saves the message in the project conversation. To use an existing message, choose **Plan from message** on your own entry. Planning works without a live chat session. It reads only the selected owner message and does not send it to a model.
+
+| Example request | What to expect |
+| --- | --- |
+| Double the input, then add one. | A local number rule with three suggested examples. |
+| Trim whitespace, convert to lowercase and join the words with hyphens. | A local text rule. Review the treatment of spaces before saving. |
+| When a report is ready, show the total. | An OpenSpec scenario and implementation and test tasks. No automated implementation for this scenario. |
+| Square the input. Examples: 2 -> 4, 3 -> 9, -4 -> 16. | A proposed number rule that waits for separate Codex review if assigned. |
+| Add 3. Examples: 1 -> 4, 2 -> 8. | A request to resolve the disagreement. No draft is saved. |
+
+Use up to 512 ASCII bytes for planning. Combine up to four supported steps. Supply two to eight distinct input and result pairs after **Examples:** or check the suggestions for a local rule. Use a comma between pairs. For other behavior, describe one trigger and one outcome using “When …, …” or “… when …”. Keep each field short enough for the [draft limits](project-changes.md). If a phrase is unclear, **Refine request** saves a new message on submission. **Draft manually** keeps the selected message as its source.
+
+Check both proposed tasks. **Save draft** stores the structured fields and source revision. **Edit draft** lets you adjust the suggestion first. The review renders the task list again from the saved fields. After an edit, the assignment review determines which worker can handle the new rule. A draft or task checkbox never authorizes execution. Use **Review files** and **Approve and queue** for the local OpenSpec files. Once verified, use **View change** and [Implement and commit](#implement-and-commit) for eligible work. Check the repository destination. A linked project can publish the verified branch automatically.
+
 ## Inspect a project
 
 1. Select the project, then choose **Project work**. Check the reference and commit. Only the original qualified project and projects created in this workspace are eligible.
@@ -10,7 +26,7 @@
 
 ## Assign a change
 
-1. Use **New specification** to save a local source note, or **Draft spec** on your own saved message. A provider answer cannot serve as the source.
+1. Use **New specification** to save a local source note, or **Plan from message** on your own saved message. A provider answer cannot serve as the source.
 2. Fill in the capability key, local objective and constraint, requirement, condition and expected outcome. **Save draft** records the source revision and proposed fields. **View change** reopens the latest saved version. Unsaved edits are lost on close.
 3. Choose **Review files**. Check the project, private fields, Git base, destination and complete proposal, design, task list and spec delta. Only the key, requirement and scenario appear in the generated files. Review those fields for private information.
 4. **Approve and queue** records intent and requests publication of that specific addition. A recorded approval alone never starts execution. If interrupted, check **Latest** and the existing job first. An approved draft without a job can be queued from a current review. Resubmitting the same reviewed target returns its original task. After cancellation, revise the draft before assigning again.

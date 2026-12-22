@@ -182,6 +182,13 @@ class WebSession(base["fixtures"]["Browser"]):
         self.assertEqual(len(chat(child)["events"]), 1)
         self.assertEqual(len(chat(self.project)["events"]), 3)
         self.control(b"z"*32+b"f"*32+b"status", 409)
+        for endpoint in ("/owner-icon", "/instance-icon", "/codex-icon"):
+            self.assertEqual(self.http(endpoint, Cookie="")[:2], (403, ""))
+        # Give the first session the same bounded HTTPS peer as later sessions.
+        # Setup already used part of its 48 requests before any status polls.
+        self.stop(self.proc)
+        self.start()
+        self.login()
         for iteration, (target, number) in enumerate([(self.project, 1), (child, 1), (self.project, 2)]):
             ref = token(iteration+1).encode()
             def control(body):

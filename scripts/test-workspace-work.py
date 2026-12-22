@@ -66,6 +66,54 @@ class Work(web["WebSession"]):
         self.start()
         self.login()
 
+    def outline(self, text, number):
+        message = self.action("note", key=token(number), text=text)
+        args = dict(source=message["cursor"], source_revision=message["revision"])
+        return self.action("outline", **args), args
+
+    def test_outline(self):
+        result, args = self.outline("When a report is ready, show the total.", 701)
+        self.assertEqual(result["route"], "specification")
+        self.assertEqual(result["draft"]["when"], "a report is ready")
+        self.assertEqual(result["draft"]["then"], "show the total")
+        self.action("outline", 409, self.project, **args)
+        self.action("outline", 409, **dict(args, source_revision=2))
+        self.action("outline", 409, **dict(args, source=self.page()["events"][0]["cursor"]))
+        again = self.action("outline", **args)
+        self.assertEqual(again, result)
+        self.assertEqual(len(self.page()["events"]), 2)
+        self.assertFalse(list(self.checkout.glob("openspec/*")))
+        self.command(op="conversation", id=self.child, action=dict(
+            kind="correct", key=token(706), target=args["source"], revision=1, text="Add 2"))
+        self.action("outline",409,**args)
+        self.action("save",409,change=token(707),expected=0,draft=result["draft"],**args)
+        self.assertEqual(self.action("outline", source=args["source"], source_revision=2)["route"],"local")
+        self.command(op="conversation", id=self.child, action=dict(
+            kind="forget", key=token(708), target=args["source"], revision=2))
+        self.action("outline",409,source=args["source"],source_revision=3)
+        ambiguous, _ = self.outline("Do something useful", 702)
+        self.assertEqual(ambiguous, {"route":"clarify", "reason":"behavior"})
+        text, _ = self.outline("Trim whitespace and convert to lowercase", 703)
+        self.assertEqual(text["route"], "local")
+        self.assertEqual(text["draft"]["requirement"], "text trim then lowercase")
+        self.assertEqual(text["draft"]["then"], "outputs blue  sky, north, mix 12")
+        fallback, args = self.outline("Square the input. Examples: 2 -> 4, 3 -> 9, -4 -> 16.", 704)
+        self.assertEqual(fallback["route"], "codex")
+        self.assertEqual(fallback["draft"]["requirement"], "numbers square the input")
+        self.assertEqual(len(self.page()["events"]), 7)
+        change = token(705)
+        self.action("save", change=change, expected=0, draft=fallback["draft"], **args)
+        self.action("commit_plan",409,change=change)
+        review = self.action("review", change=change)
+        self.action("assign", change=change, target=review["target"])
+        self.commit_drain()
+        self.commit_control("enable")
+        self.assertFalse(self.action("commit_plan",change=change)["local"])
+        self.commit_queue(change)
+        self.commit_drain()
+        self.assertEqual(self.action("commit_plan",change=change)["state"], "waiting")
+        self.assertFalse(any(e["actor"]=="codex" for e in self.page()["events"]))
+
     def test_local_commit(self):
         score, wrong = self.publish_rules(self.score, ("wrong", "numbers add 2", "1, 2", "3, 5"))
         self.action("commit_plan",409,change=score)
@@ -843,7 +891,7 @@ class Combo(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":

@@ -29,13 +29,13 @@
   <dialog id="work-panel" aria-labelledby="work-project">
     <div class="actions"><span class="label">Project work</span><button id="work-close" type="button">Close</button></div>
     <h2 id="work-project"></h2>
-    <p>Work runs locally. Only a reviewed ChatGPT send shares a prompt. Queued jobs continue when you close this view.</p>
+    <p>Planning stays local. Review any sharing or publishing before assignment. Queued jobs can finish after you leave.</p>
     <p id="work-notice" role="status"></p>
     <div id="work-content"></div>
   </dialog>
   <div class="thread">
     <header><div><span class="label">Git project</span><h2 id="project">Opening…</h2></div>
-      <div class="actions"><button type="button" id="work-open" hidden>Project work</button><button type="button" id="older" hidden>Earlier</button><button type="button" id="latest">Latest</button></div>
+      <div class="actions"><button type="button" id="work-plan" hidden>Plan a task</button><button type="button" id="work-open" hidden>Project work</button><button type="button" id="older" hidden>Earlier</button><button type="button" id="latest">Latest</button></div>
     </header>
     <ol id="timeline" aria-label="Saved conversation"></ol>
     <div class="composer">

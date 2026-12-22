@@ -6,6 +6,20 @@ The [AtomOS logo](../assets/atomos.svg) identifies the project. An instance can 
 
 The card remains visual. It has no session key, connection status or authority. A personal logo can be used as the single PNG instead of a portrait. The [read adapter](instance-interaction.md) supports a separate optional display hint. It does not send the personality line, load this card as a prompt or add fields to version 1. Never use appearance to identify the source of a result.
 
+## Workspace icons
+
+The signed-in project conversation uses three separate local sources. The AtomOS logo remains in the sidebar. No profile or card is sent to a model.
+
+| Identity | PNG source | Maximum file size |
+| --- | --- | --- |
+| Signed-in owner | The configured Linux account in AccountsService | 512 KiB |
+| Instance activity and planning | `/usr/local/share/atomos/icons/instance.png` | 3 MiB |
+| Codex and its labeled offline simulation | `/usr/local/share/atomos/icons/codex.png` | 512 KiB |
+
+Use trusted square PNGs up to 2,048 pixels per side. Keep all icons out of Git, project files and release bundles. Install separate regular files owned by root, readable by the entry service, with one link and no group or other write access. Keep parent directories root-controlled. A missing or rejected image leaves a text fallback. The standalone card has separate limits.
+
+After installation, check all three routes without a session for denial. Sign in and compare a saved owner message, local activity and an existing Codex result. No model call is needed. Check the labels when an icon is unavailable. Signing out clears in-memory images.
+
 ## Create a private card
 
 1. Make an owner-only directory outside the repository, releases and task stores. Use a separate directory per instance.

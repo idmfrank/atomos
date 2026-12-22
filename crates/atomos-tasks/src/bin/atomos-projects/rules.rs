@@ -36,7 +36,7 @@ fn examples(s: &str, prefix: &str, numeric: bool) -> Result<Vec<Value>> {
 
 // Use a separate Rust oracle for additional boundary tests. Owner-supplied
 // expectations stay independent, including when they contradict the rule.
-fn numbers(rule: &str, cases: &mut [i64]) -> Result<String> {
+pub(super) fn numbers(rule: &str, cases: &mut [i64]) -> Result<String> {
     if rule == "absolute value" {
         for v in cases {
             *v = v.abs();
@@ -67,7 +67,7 @@ fn numbers(rule: &str, cases: &mut [i64]) -> Result<String> {
     Ok(source)
 }
 
-fn strings(rule: &str, cases: &mut [String]) -> Result<String> {
+pub(super) fn strings(rule: &str, cases: &mut [String]) -> Result<String> {
     let (code, transform): (&str, fn(&str) -> String) = match rule {
         "lowercase" => ("value.lower()", str::to_ascii_lowercase),
         "uppercase" => ("value.upper()", str::to_ascii_uppercase),
