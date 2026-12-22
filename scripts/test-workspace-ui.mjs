@@ -59,7 +59,7 @@ async function fetch(path, options) {
             read:{commit:"123",path:"demo.js",content:"<img src=x>",summary:{lines:1,outline:[],requirements:0,scenarios:0,unchecked:0}},
             note:{cursor:"source",revision:1}, save:record, review:{record,target:"pin",files:{"tasks.md":"- [ ] Check"}},
             assign:{state:"queued",operation:"publish_change",task:"job"},status:{state:"completed",change:record?.change},
-            commit_plan:{revision:1,target:"approved",path:"rule_score",local:true},
+            commit_plan:{revision:1,target:"approved",path:"rule_score",local:true,github:"example/assembly"},
             commit_assign:{state:"queued",task:"t"},
             draft:{...record,state:"published"},plan:{target:"rule",epoch:2,revision:1,path:"rule_score",examples:2,
                 files:{"__init__.py":"def apply(value):","tests.py":"<unsafe>"}},
@@ -91,7 +91,9 @@ async function fetch(path, options) {
     }
     if(action.kind==="stop_session") p.phase="closed";
     return Response.json({live:false,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
-        {actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"},{kind:"commit_activity",actor:"codex_live",task:"abc12346",text:"<result>"}] : [])],
+        {actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"},{kind:"commit_activity",actor:"codex_live",task:"abc12346",text:"<result>"},
+        ...["instance","codex_live"].map(actor=>({kind:"commit_activity",actor,task:"a".repeat(64),
+            text:"Verified GitHub branch atomos-"+"a".repeat(64)+". https://github.com/example/assembly/commit/"+"b".repeat(40)}))] : [])],
         chat_session:{grant,phase:p.phase,remaining:2,expires:2000000000}});
 }
 const context={document,window,fetch,crypto:webcrypto,TextEncoder,setTimeout(){},clearTimeout(){}};
@@ -227,9 +229,12 @@ assert.equal(e.timeline.children[2].children[0].children[1],"Example");
 assert.equal(e.timeline.children[3].children[0].children[1],"Codex · offline simulation");
 assert.equal(e.timeline.children[3].children[1].textContent,"<test>");
 assert.equal(e.timeline.children[4].children[0].children[1],"Codex · unverified");
+assert.equal(e.timeline.children[5].children[1].children[0].href,"https://github.com/example/assembly/commit/"+"b".repeat(40));
+assert.equal(e.timeline.children[6].children[1].children.length,0);
 assert.equal(e.timeline.children[4].children[1].textContent,"<result>");
 await e.timeline.children[2].children[2].onclick();
 await click("Implement and commit");
+assert.ok(items().some(v=>v.textContent?.includes("example/assembly")));
 assert.ok(items().some(v=>v.textContent?.includes("No Codex request needed")));
 await click("Assign task");
 assert.deepEqual({...jobs.at(-1)},{kind:"commit_assign",change:record.change,target:"approved"});

@@ -1,0 +1,14 @@
+[Unit]
+Description=Private token channel for one project publisher
+
+[Socket]
+ListenStream=/run/atomos-github-@PROJECT@/issuer.sock
+SocketUser=@PUBLISHER@
+SocketMode=0600
+DirectoryMode=0755
+Accept=yes
+MaxConnections=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

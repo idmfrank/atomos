@@ -1,0 +1,27 @@
+[Unit]
+Description=Read or settle one project publication
+
+[Service]
+User=@OWNER@
+WorkingDirectory=@CATALOG@
+ExecStart=@BINARY@ --publication-control @ANCHOR@ @PROJECT@
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+UMask=0077
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=@CATALOG@
+ProtectHome=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+LimitCORE=0
+RuntimeMaxSec=15
+TasksMax=12
+MemoryMax=128M

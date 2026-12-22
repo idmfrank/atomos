@@ -1,0 +1,26 @@
+[Unit]
+Description=Issue a single repository GitHub App token
+
+[Service]
+User=@ISSUER@
+ExecStart=/usr/bin/python3 -I -B @SCRIPT@ issue @POLICY@
+LoadCredential=signing-key:@KEY@
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+UMask=0077
+PrivateTmp=yes
+ProtectSystem=strict
+InaccessiblePaths=@CATALOG@
+ProtectHome=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictSUIDSGID=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+LimitCORE=0
+RuntimeMaxSec=40
+TasksMax=12
+MemoryMax=128M

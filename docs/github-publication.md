@@ -1,0 +1,55 @@
+# Publish verified project branches
+
+An owner can give one project standing permission to publish future **Implement and commit** tasks to one GitHub repository. This is an optional operator setup. Project creation still provisions a private local Git origin. The local worker keeps its network isolation. An independent [publisher](../scripts/executor/github_publish.py) checks one delivery at a time after the browser closes. Neither prompts nor provider responses grant GitHub access.
+
+## Before linking
+
+- Review the destination, repository visibility, branch rules and workflows triggered by pushes, including any secrets those workflows can access. Use a dedicated private repository for initial verification. The grant discloses the four approved OpenSpec files, the generated Python function, its tests and Git metadata. Examples can contain private data. The worker does not export messages, local uncommitted files or provider credentials.
+- Start from a local project whose current Git base is already the exact default commit on GitHub. A new project with no parent may instead target a completely empty repository with the explicit `empty` policy. Its first task branch may become the default. Subsequent deliveries require a matching base. Importing an unrelated history, rebasing branches, changing the default branch, merging, pushing tags and synchronizing a changed checkout are outside this release.
+- Register a **private GitHub App** for the owning account. Disable webhooks. Grant repository Contents read and write plus the required Metadata read. Grant no other permissions. Install with **Only select repositories**. Add projects to this installation as needed. Confirm the app ID, installation ID, repository ID, canonical owner/name and visibility independently in GitHub. The private app setting is an operator check. The issuer rejects all-repository installations, suspended installations, unexpected permissions and repository mismatches.
+- Keep the app signing key in a protected administrator-only file outside the catalog, release and repositories. Only the isolated issuer receives that key through systemd. It requests a [short-lived installation token](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) for exactly one numeric repository ID. Before releasing it the issuer checks the accessible repository list, ID, owner/name, visibility and availability. Git uses a private temporary HTTPS configuration scoped to that repository. Neither users nor workers need a personal access token, an account SSH key or an interactive login for each push.
+
+## Private configuration
+
+This version uses an operator setup. The browser shows a linked destination but has no installation or repository picker. Provision a root-owned JSON policy at an absolute path under protected parent directories. Limit read access to the operator, catalog owner, issuer and publisher. Replace the sample identifiers and use the exact case of the GitHub name.
+
+```json
+{
+  "project": "<32 lowercase hex project id>",
+  "repository": "example/assembly",
+  "repository_id": 30,
+  "visibility": "private",
+  "app_id": 10,
+  "installation_id": 20,
+  "base": "<40 lowercase hex shared base commit or empty>"
+}
+```
+
+1. Test a stopped recovery copy. Use matching web and catalog builds with `browser-session` and `workspace-work`. Enable local commits first. Install the reviewed script and programs under administrator control. Use separate unprivileged publisher and issuer identities for each project. Keep the catalog, account and other projects inaccessible to both. Install Python 3.11 or newer, Git, OpenSSL and system CA certificates.
+2. Render the following units. Replace PROJECT and each matching placeholder with the reviewed project ID, workspace anchor, accounts, absolute release paths, catalog, policy and signing key path. Use paths without spaces or unit specifiers. Keep both private sockets exclusive to the project publisher. Verify unit syntax, filesystem restrictions and socket access on an isolated installation. Limit network access to necessary DNS and HTTPS for the GitHub API on the issuer and GitHub Git transport on the publisher. Merging enables no units.
+
+| Templates | Installed names |
+| --- | --- |
+| [Catalog socket](../deploy/github-catalog.socket.in) and [service](../deploy/github-catalog@.service.in) | `atomos-github-PROJECT.socket` and `atomos-github-PROJECT@.service` |
+| [Issuer socket](../deploy/github-issuer.socket.in) and [service](../deploy/github-issuer@.service.in) | `atomos-issuer-PROJECT.socket` and `atomos-issuer-PROJECT@.service` |
+| [Publisher](../deploy/github-publish.service.in) and [timer](../deploy/github-publish.timer.in) | `atomos-publish-PROJECT.service` and `atomos-publish-PROJECT.timer` |
+
+3. As the catalog owner in its private directory, review the exact policy and authorize future publication once. The first command emits a control frame without opening the key or contacting GitHub. The second stores the binding in the guarded catalog. No browser route accepts this control frame.
+
+```sh
+python3 -I -B "$PUBLISHER_SCRIPT" link "$POLICY" |
+  "$PROJECTS_BINARY" --publication-admin "$ANCHOR"
+```
+
+4. Only after authorization, start both sockets and the timer. The first run checks after 30 seconds, then every two minutes after completion. Without eligible work the publisher requests no token and opens no network connection. Routine deliveries require no further approval, provider session or open browser. Confirm the destination on **Assign and publish**. A changed policy invalidates an outstanding preview. Unlinked projects remain local. Existing assignments, failed tests and simulated Codex turns never enter the publishing queue.
+5. The conversation reports a local commit separately from remote verification. **View verified commit on GitHub** appears only after exact branch readback. This is a delivery receipt at that moment. It does not certify later branch contents or hosted test results.
+
+## Recovery and revocation
+
+The catalog records the policy at assignment and queues a delivery in the transaction that saves the successful commit. It rechecks the assigned checkout, task, published revision, generated content and exact local branch before permitting the write. Only six approved files can enter a new temporary Git repository. If a parent is required, the publisher fetches only the pinned default tip with depth one. It reconstructs the Git commit and compares its ID with the local receipt. No project Git configuration, hooks, source checkout or arbitrary refspec is used for transport.
+
+The publisher claims one delivery before a single creation attempt. An empty expected old value in the [Git lease](https://git-scm.com/docs/git-push) requires the task branch to be absent at update time. A matching branch needs no push. A conflicting branch stays intact. After a lost response or process restart, a sending task permits readback only. Unavailable readback leaves it pending. A missing branch after a claim, conflict or failed preflight requires operator review. There is no automatic resend. Never delete a conflicting remote branch or reset the journal to retry. Verify the repository, ref and commit independently before approving new work.
+
+To unlink, stop the timer, allow in-flight work to finish and reconcile any pending claim first. Repeat the control pipeline with `revoke` in place of `link`, then retire both sockets and remove this repository from the GitHub App installation. Unsent assignments are cancelled for publication only. A restored project needs a fresh binding. Stop publication before changing the installation, visibility, base, name or ownership. For suspected compromise, suspend access on GitHub immediately and rotate the signing key. No local work or GitHub branch is erased.
+
+Run [offline checks](resource-budget.md#github-publication-checks) before deployment. A local Git fixture cannot establish GitHub authentication, repository rules or real network reachability.

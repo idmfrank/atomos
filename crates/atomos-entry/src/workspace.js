@@ -147,6 +147,18 @@ conversation = (() => {
         text.textContent = event.forgotten ? "Message removed" : event.text ??
             ({corrected:"Message corrected",forgotten:"Message removed",
                 replay_started:"Simulation started",replay_queued:"Simulation queued"}[event.kind] ?? "Project activity");
+        if (event.kind === "commit_activity" && event.actor === "instance" && !event.forgotten) {
+            const match = /^Verified GitHub branch atomos-([a-f0-9]{64})\. (https:\/\/github\.com\/[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+\/commit\/[a-f0-9]{40})$/.exec(event.text);
+            if (match && match[1] === event.task) {
+                const link = document.createElement("a");
+                link.href = match[2];
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                link.textContent = "View verified commit on GitHub";
+                text.textContent = "";
+                text.append(link);
+            }
+        }
         row.append(author,text);
         work.decorate(event, row, text);
         list.append(row);

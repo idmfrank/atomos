@@ -1,0 +1,299 @@
+"""One autonomous GitHub delivery. Run under a project-specific service identity."""
+import base64
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import resource
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+
+GIT = "/usr/bin/git"
+
+
+def require(ok):
+    if not ok:
+        raise ValueError("publication refused")
+
+
+def valid_hex(value, size):
+    return isinstance(value, str) and re.fullmatch("[0-9a-f]{%d}" % size, value)
+
+
+def policy(config):
+    require(set(config) == {"project", "repository", "base", "app_id", "installation_id", "repository_id", "visibility"})
+    require(valid_hex(config["project"], 32))
+    require(all(type(config[k]) is int and 0 < config[k] < 2**63
+                for k in ("app_id", "installation_id", "repository_id")))
+    require(config["visibility"] in ("private", "public"))
+    path = config["repository"]
+    require(re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?/[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,99}", path))
+    require(not path.lower().endswith((".git", ".")) and ".." not in path)
+    require(config["base"] == "empty" or valid_hex(config["base"], 40))
+    canonical = json.dumps(config, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(("github-app-create-v1\n" + canonical).encode()).hexdigest()
+
+
+def frame(config, op, **args):
+    return {"project": config["project"], "policy": policy(config), "action": {"op": op, **args}}
+
+
+def channel(path, request, timeout=12):
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(timeout)
+        client.connect(str(path))
+        client.sendall(json.dumps(request).encode() + b"\n")
+        client.shutdown(socket.SHUT_WR)
+        with client.makefile("rb") as pipe:
+            data = pipe.read(65537)
+            require(0 < len(data) <= 65536)
+            return json.loads(data)
+
+
+def api(path, bearer, body=None):
+    """Fixed origin, verified TLS, bounded responses and no redirects or retries."""
+    import http.client
+    import ssl
+    conn = http.client.HTTPSConnection("api.github.com", timeout=8, context=ssl.create_default_context())
+    try:
+        headers = {"Authorization": "Bearer " + bearer, "User-Agent": "AtomOS-Publisher",
+                   "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2026-03-10"}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+            conn.request("POST", path, json.dumps(body), headers)
+        else:
+            conn.request("GET", path, headers=headers)
+        response = conn.getresponse()
+        require(response.status == (201 if body is not None else 200))
+        raw = response.read(131073)
+        require(len(raw) <= 131072)
+        return json.loads(raw)
+    finally:
+        conn.close()
+
+
+def app_jwt(config, signing_key):
+    import time
+    def encode(raw):
+        return base64.urlsafe_b64encode(raw).rstrip(b"=")
+    now = int(time.time())
+    claims = {"iat": now - 60, "exp": now + 300, "iss": str(config["app_id"])}
+    body = encode(b'{"alg":"RS256","typ":"JWT"}') + b"." + encode(json.dumps(claims).encode())
+    signature = subprocess.run(["/usr/bin/openssl", "dgst", "-sha256", "-sign", signing_key,
+                                "-passin", "pass:"], env={}, input=body, stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, check=True, timeout=4).stdout
+    return (body + b"." + encode(signature)).decode("ascii")
+
+
+def narrow(permissions):
+    require(permissions.get("contents") == "write" and permissions.get("metadata", "read") == "read")
+    require(set(permissions) <= {"contents", "metadata"})
+
+
+def issue(config, request, signing_key):
+    """Trusted issuer only. The client cannot select a URL, repository or permissions."""
+    from datetime import datetime, timezone
+    require(request == {"policy": policy(config)})
+    jwt = app_jwt(config, signing_key)
+    endpoint = "/app/installations/" + str(config["installation_id"])
+    installation = api(endpoint, jwt)
+    require(installation["id"] == config["installation_id"] and installation["app_id"] == config["app_id"])
+    require(installation["repository_selection"] == "selected" and installation["suspended_at"] is None)
+    require(installation["account"]["login"].lower() == config["repository"].split("/")[0].lower())
+    narrow(installation["permissions"])
+    grant = api(endpoint + "/access_tokens", jwt, {
+        "repository_ids": [config["repository_id"]], "permissions": {"contents": "write"}})
+    narrow(grant["permissions"])
+    token = grant["token"]
+    require(re.fullmatch(r"[A-Za-z0-9_=.\-]{20,8192}", token))
+    ttl = datetime.fromisoformat(grant["expires_at"]) - datetime.now(timezone.utc)
+    require(180 < ttl.total_seconds() <= 3660)
+    if "repositories" in grant:
+        require([r["id"] for r in grant["repositories"]] == [config["repository_id"]])
+    listing = api("/installation/repositories?per_page=2", token)
+    require(listing["total_count"] == 1 and len(listing["repositories"]) == 1)
+    repo = listing["repositories"][0]
+    require(repo["id"] == config["repository_id"] and repo["full_name"] == config["repository"])
+    require(repo["visibility"] == config["visibility"] and not repo["archived"] and not repo["disabled"])
+    return {"token": token}
+
+
+def transport(config, root, issuer):
+    token = issuer({"policy": policy(config)})["token"]
+    require(re.fullmatch(r"[A-Za-z0-9_=.\-]{20,8192}", token))
+    url = "https://github.com/" + config["repository"] + ".git"
+    encoded = base64.b64encode(("x-access-token:" + token).encode()).decode("ascii")
+    # Private, short-lived runtime storage, never inside the project or a remote URL.
+    auth = root / "auth.config"
+    with auth.open("x") as dst:
+        os.fchmod(dst.fileno(), 0o600)
+        dst.write('[http]\n    followRedirects = false\n    sslVerify = true\n')
+        dst.write('[http "' + url + '"]\n    extraHeader = Authorization: Basic ' + encoded + '\n')
+    return url, {"GIT_ALLOW_PROTOCOL": "https", "GIT_CONFIG_GLOBAL": str(auth)}
+
+
+def bounds():
+    resource.setrlimit(resource.RLIMIT_FSIZE, (67108864, 67108864))
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+
+
+class Publisher:
+    def __init__(self, root, remote, env):
+        self.root, self.remote = root, remote
+        self.env = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
+                    "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1",
+                    "PATH": "/usr/bin:/bin", "HOME": str(root), "LC_ALL": "C", **env}
+        self.git("init", "--bare", "--template=", "--initial-branch=main", ".")
+
+    def git(self, *args, data=b""):
+        cmd = [GIT, "--no-replace-objects", "-c", "core.hooksPath=/dev/null",
+               "-c", "gc.auto=0", "-c", "fetch.fsckObjects=true", *args]
+        with tempfile.TemporaryFile(dir=self.root) as output:
+            with subprocess.Popen(cmd, cwd=self.root, env=self.env, start_new_session=True,
+                                  stdin=subprocess.PIPE, stdout=output, stderr=subprocess.DEVNULL,
+                                  preexec_fn=bounds) as child:
+                try:
+                    child.communicate(data, timeout=25)
+                except BaseException:
+                    try:
+                        os.killpg(child.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    raise
+                require(child.returncode == 0 and output.tell() <= 65536)
+            output.seek(0)
+            return output.read().decode("ascii").strip()
+
+    def lookup(self, ref):
+        line = self.git("ls-remote", "--refs", self.remote, ref)
+        if not line:
+            return None
+        oid, name = line.split("\t")
+        require(name == ref and valid_hex(oid, 40))
+        return oid
+
+    def prepare(self, job, base):
+        spec = job["payload"]
+        require((spec["base"] == "unborn" and base == "empty") or
+                (spec["base"] == base and valid_hex(base, 40)))
+        if base == "empty":
+            require(not self.git("ls-remote", self.remote))
+            self.git("read-tree", "--empty")
+            parents = []
+        else:
+            require(self.git("ls-remote", self.remote, "HEAD") == base + "\tHEAD")
+            self.git("fetch", "--no-tags", "--depth=1", "--no-recurse-submodules", self.remote, "HEAD")
+            require(self.git("rev-parse", "FETCH_HEAD^{commit}") == base)
+            self.git("read-tree", base)
+            parents = ["-p", base]
+        files = spec["files"]
+        require(len(files) == 6)
+        for path, text in sorted(files.items()):
+            require(re.fullmatch(r"(?:rule_[a-z0-9_]+/(?:__init__|tests)\.py|"
+                                 r"openspec/changes/add-[a-z0-9-]+/(?:design|proposal|tasks|specs/[a-z0-9-]+/spec)\.md)", path))
+            blob = self.git("hash-object", "-w", "--no-filters", "--stdin", data=text.encode())
+            self.git("update-index", "--add", "--cacheinfo", "100644", blob, path)
+        tree = self.git("write-tree")
+        for who in ("AUTHOR", "COMMITTER"):
+            self.env["GIT_" + who + "_NAME"] = "AtomOS"
+            self.env["GIT_" + who + "_EMAIL"] = "worker@atomos.invalid"
+            self.env["GIT_" + who + "_DATE"] = "@%d +0000" % spec["created"]
+        message = "Implement approved project task " + job["task"] + "\n"
+        require(self.git("commit-tree", tree, *parents, data=message.encode()) == job["oid"])
+
+    def create(self, ref, oid):
+        # Empty expected old value means the ref MUST be absent at receive time.
+        self.git("push", "--porcelain", "--no-follow-tags", "--no-verify",
+                 "--force-with-lease=" + ref + ":", self.remote, oid + ":" + ref)
+
+
+def deliver(config, rpc, connect):
+    def control(op, **args):
+        return rpc(frame(config, op, **args))
+
+    job = control("next")
+    state = job["state"]
+    if state in ("idle", "held"):
+        return state
+    require(state in ("queued", "sending") and job["repository"] == config["repository"])
+    require(valid_hex(job["task"], 64) and valid_hex(job["oid"], 40))
+    key = {"task": job["task"], "oid": job["oid"]}
+    ref = "refs/heads/atomos-" + key["task"]
+
+    def finish(outcome):
+        return control("finish", **key, outcome=outcome)["state"]
+
+    try:
+        remote = connect()
+        found = remote.lookup(ref)
+        if state == "queued" and not found:
+            remote.prepare(job, config["base"])
+    except (OSError, subprocess.SubprocessError, ValueError):
+        if state == "sending":
+            # Keep the outstanding claim, and allow read-only reconciliation later.
+            return "pending"
+        return finish("held")
+    if state == "queued":
+        if found and found != key["oid"]:
+            return finish("conflict")
+        require(control("claim", **key)["state"] == "sending")
+        if not found:
+            try:
+                remote.create(ref, key["oid"])
+            except (OSError, subprocess.SubprocessError, ValueError):
+                pass  # The server could have accepted the ref. Only read it back.
+    try:
+        current = remote.lookup(ref)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return "pending"
+    return finish("published" if current == key["oid"] else "conflict" if current else "unknown")
+
+
+def main():
+    require(os.getuid() != 0 and sys.flags.isolated and len(sys.argv) == 3)
+    os.umask(0o077)
+    mode, filename = sys.argv[1:]
+    path = Path(filename)
+    require(path.resolve() == path and path.stat().st_uid == 0 and not path.stat().st_mode & 0o022)
+    with path.open("rb") as src:
+        raw = src.read(4097)
+        require(len(raw) <= 4096)
+        config = json.loads(raw)
+    policy(config)
+    if mode in ("link", "revoke"):
+        args = {"repository": config["repository"]} if mode == "link" else {}
+        print(json.dumps(frame(config, mode, **args)))
+        return
+    if mode == "issue":
+        require(stat.S_ISSOCK(os.fstat(0).st_mode) and stat.S_ISSOCK(os.fstat(1).st_mode))
+        request = sys.stdin.buffer.read(257)
+        require(len(request) <= 256)
+        key = Path(os.environ["CREDENTIALS_DIRECTORY"]) / "signing-key"
+        print(json.dumps(issue(config, json.loads(request), key)))
+        return
+    require(mode == "once")
+    endpoint = Path("/run") / ("atomos-github-" + config["project"])
+    folder = Path(os.environ["RUNTIME_DIRECTORY"])
+    with (folder / "publisher.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            root = Path(tmp)
+            def connect():
+                def issuer(request):
+                    return channel(endpoint / "issuer.sock", request, timeout=40)
+                return Publisher(root, *transport(config, root, issuer))
+            result = deliver(config, lambda r: channel(endpoint / "catalog.sock", r), connect)
+            print("Publication", result)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        sys.exit("Publication unavailable. Inspect the private service and task status.")

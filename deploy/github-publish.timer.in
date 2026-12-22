@@ -1,0 +1,10 @@
+[Unit]
+Description=Check one assigned project for verified deliveries
+
+[Timer]
+OnActiveSec=30s
+OnUnitInactiveSec=2min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

@@ -327,3 +327,24 @@ The supervisor SHALL bind a waiting assignment, approved disclosure, project, ac
 
 - **WHEN** the scope changes, usage is limited or delivery becomes uncertain
 - **THEN** the worker withholds publication, preserves unresolved usage and never automatically retries the request
+
+### Requirement: Publish verified GitHub task branches
+
+The workspace SHALL bind a future assignment to a single owner-selected repository and disclose its destination. Only successful local commits with current verification and an active policy MAY be published. The publisher MUST restrict creation to the exact task branch and verify its remote object before reporting success.
+
+#### Scenario: Authorized work completes offline from the browser
+- **WHEN** a linked task passes its tests and commits after disconnect
+- **THEN** the separate publisher can create the exact verified branch without another approval and record the confirmed GitHub commit in the conversation
+
+#### Scenario: GitHub App scope
+- **WHEN** the issuer checks a private GitHub App installation for an eligible delivery
+- **THEN** it requires selected repositories, Contents write with only metadata read alongside it, and a short-lived token for exactly the linked repository ID with the expected name and visibility
+- **AND** it refuses broader permissions or a suspended installation before releasing a token
+
+#### Scenario: Missing or changed authority
+- **WHEN** a task predates the binding, tests fail, the response was simulated, or the project, policy, base or local branch changes
+- **THEN** the worker withholds publication and preserves the local result
+
+#### Scenario: Uncertain push or conflicting branch
+- **WHEN** the publisher loses a response or another writer creates the target
+- **THEN** it reads the remote branch without resending the push and never replaces a divergent result

@@ -81,6 +81,9 @@ fn move_project(
     check(open(db, id)?["name"] == name)?;
     let revision = trash_revision(db, id)?;
     check(revision == expected && (revision % 2 == 1) == restore)?;
+    if exists(db, "github_delivery")? {
+        check(!db.query_row("SELECT EXISTS(SELECT 1 FROM github_delivery WHERE project=? AND state IN ('sending','queued'))",[id],|r|r.get::<_,bool>(0))?)?;
+    }
     check(dialog::describe(db, id)?["phase"] == "closed")?;
     if exists(db, "commit_job")? {
         check(!db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('sending','rehearsing','interrupted'))",[id],|r|r.get::<_,bool>(0))?)?;
