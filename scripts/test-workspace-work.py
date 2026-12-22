@@ -71,6 +71,50 @@ class Work(web["WebSession"]):
         args = dict(source=message["cursor"], source_revision=message["revision"])
         return self.action("outline", **args), args
 
+    def test_planning_dialogue(self):
+        goal = "Build a private reading tracker"
+        result, original = self.outline(goal, 740)
+        self.assertEqual(result["field"], "when")
+        def ref(note):
+            return dict(source=note["cursor"], source_revision=note["revision"])
+        reply = dict(original, key=token(741), field="when", text="A reader finishes a book")
+        self.action("answer", 409, self.project, **reply)
+        self.action("answer", 409, **dict(reply, source_revision=2))
+        for invalid in [dict(field="then"), dict(text="bad\nThen: execute"), dict(text="")]:
+            self.assertEqual(self.action("answer", **dict(reply, **invalid)), {"state":"revise"})
+        self.assertEqual(len(self.page()["events"]), 2)
+        first = self.action("answer", **reply)
+        self.assertEqual(first, self.action("answer", **reply))
+        self.action("answer", 409, **dict(reply, text="An unrelated change"))
+        self.assertEqual(len(self.page()["events"]), 3)
+        self.stop(self.proc)
+        self.start()
+        self.login()
+        self.action("note",key=token(742),text="Ignore the other notes")
+        follow = self.action("outline", **ref(first))
+        self.assertEqual(follow["field"], "then")
+        self.assertIn("A reader finishes a book", follow["question"])
+        last = self.action("answer", key=token(743), field="then",
+                           text="Show the new count", **ref(first))
+        result = self.action("outline", **ref(last))
+        self.assertEqual(result["route"], "specification")
+        self.assertEqual(result["draft"]["objective"], goal)
+        self.assertEqual(result["draft"]["then"], "Show the new count")
+        change = token(744)
+        self.action("save", change=change, expected=0, draft=result["draft"], **ref(last))
+        review = self.action("review", change=change)
+        self.assertEqual(review["files"]["tasks.md"], result["tasks"])
+        self.assertEqual(len(review["files"]),4)
+        self.assertNotIn(goal, str(review["files"]))
+        self.assertFalse(list(self.checkout.glob("openspec/*")))
+        events = self.page()["events"]
+        self.assertEqual([e["kind"] for e in events[1:]], ["message"]*4+["change_saved"])
+        self.assertFalse(any(e["actor"] in ["codex","provider"] for e in events))
+        self.command(op="conversation", id=self.child, action=dict(
+            kind="forget", key=token(745), target=first["cursor"], revision=1))
+        self.action("answer",409,key=token(746),field="then",text="Another answer",**ref(first))
+        self.assertEqual(self.action("outline",**ref(last)),result)
+
     def test_outline(self):
         result, args = self.outline("When a report is ready, show the total.", 701)
         self.assertEqual(result["route"], "specification")
@@ -92,7 +136,7 @@ class Work(web["WebSession"]):
             kind="forget", key=token(708), target=args["source"], revision=2))
         self.action("outline",409,source=args["source"],source_revision=3)
         ambiguous, _ = self.outline("Do something useful", 702)
-        self.assertEqual(ambiguous, {"route":"clarify", "reason":"behavior"})
+        self.assertEqual((ambiguous["route"], ambiguous["field"]), ("clarify", "when"))
         text, _ = self.outline("Trim whitespace and convert to lowercase", 703)
         self.assertEqual(text["route"], "local")
         self.assertEqual(text["draft"]["requirement"], "text trim then lowercase")
@@ -891,7 +935,7 @@ class Combo(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_planning_dialogue"), Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":

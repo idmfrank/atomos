@@ -59,13 +59,13 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
-**Step 35 · [Plan from a request](workspace-work.md#plan-a-task).** Start with one owner message. Review a local draft, test examples and task list. Keep unclear requests local and distinguish specification-only work from executable rules and work that will wait for Codex. Recheck the final approved rule during assignment.
+**Step 36 · [Plan through conversation](workspace-work.md#plan-a-project-through-questions).** Start from an owner goal. Ask about an event and result or missing examples. Resume from a selected answer. Review a local draft, test examples and task list. Keep unclear requests local and distinguish specification-only work from executable rules and work that will wait for Codex. Recheck the final approved rule during assignment.
 
 **Step 34 · [Project GitHub publisher](github-publication.md).** Check multiple unattended deliveries under one private GitHub App binding with disposable Git fixtures. Check assignment scope, stale jobs, conflicting branches, lost replies, restart and conversation receipts. Qualify the isolated publisher and an owner-selected remote separately before enabling the timer. Repository onboarding and base synchronization remain separate work.
 
 **Step 33 · [Scoped Codex fallback](offline-executor.md#one-project-task).** Verify a supported local rule bypasses inference, then rehearse one reviewed prompt for a waiting task. Check the saved usage, provider attribution, generated tests and local branch. Exercise refusal, stale scope, limits and uncertain delivery offline.
 
-**Next · Qualify planning in the signed-in workspace.** Rehearse on a copy first. Confirm that reopening a message recovers the saved draft through the conversation, an unclear instruction asks for detail and reviewing a plan cannot send data. Use a disposable destination for delivery checks. Broader planning and unattended provider access require their own design.
+**Next · Qualify the conversation in the signed-in workspace.** Resume a partial plan after reload, check a conflicting example and review an OpenSpec change with live chat off. A useful project-building MVP also needs browser repository setup, execution beyond fixed rules, usage-aware resumption and an end-to-end acceptance run. Keep the [release gates](mvp-contract.md#acceptance-gates) separate.
 
 **MVP direction.** Connect each project to a selected GitHub repository. Turn conversation into OpenSpec changes and durable tasks. Let the worker test a candidate, publish authorized commits and link results in the conversation. Keep the interface focused on decisions and progress. Pause on usage limits and resume only with fresh evidence and valid authority. The offline check grants none of these permissions.
 

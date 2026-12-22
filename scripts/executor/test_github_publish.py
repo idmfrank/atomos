@@ -72,7 +72,12 @@ class Publication(Work):
     def test_publish_planned_rule(self):
         self.seed()
         self.link()
-        outline, args = self.outline("Please double the input, then add 1.", 710)
+        question, args = self.outline("Build a score calculator.", 710)
+        self.assertEqual(question["field"], "when")
+        note = self.action("answer", key="d" * 32, field=question["field"],
+                           text="Double the input, then add one.", **args)
+        args = dict(source=note["cursor"], source_revision=note["revision"])
+        outline = self.action("outline", **args)
         self.assertEqual(outline["route"], "local")
         self.assertTrue(outline["generated"])
         draft = outline["draft"]

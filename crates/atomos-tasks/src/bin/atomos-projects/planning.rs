@@ -1,4 +1,4 @@
-//! One owner message in, one optional draft out. No writes, repository reads or provider.
+//! Local planning over a selected owner note. No writes, repository reads or provider.
 use super::super::super::{artifacts::Bundle, digest};
 use super::{check, rules, Result};
 use atomos_spec::Draft;
@@ -169,7 +169,192 @@ fn plan(d: Draft, route: &str, generated: bool) -> Value {
     json!({"draft":d,"route":route,"generated":generated,"tasks":bundle.files["tasks.md"]})
 }
 
+// A follow-up is a new, self-contained owner note. The question is derived
+// locally, never trusted from a client or recovered from adjacent chat turns.
+fn ask(field: &str, question: &str) -> Value {
+    json!({"route":"clarify","reason":"behavior","field":field,"question":question})
+}
+
+fn scenario(goal: &str, trigger: &str, outcome: &str) -> Option<Value> {
+    let mut value = serde_json::to_value(draft(
+        &format!("ensure that when {trigger}, {outcome}"),
+        trigger,
+        outcome,
+        "Specification only. Implementation requires separate work",
+    )?)
+    .ok()?;
+    value["objective"] = json!(goal);
+    Some(plan(
+        serde_json::from_value(value).ok()?,
+        "specification",
+        false,
+    ))
+}
+
+fn piece(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 160
+        && s.trim() == s
+        && s.as_bytes()[0].is_ascii_alphanumeric()
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b" ,.'-".contains(&b))
+        && !s.to_ascii_lowercase().contains("www.")
+}
+
+fn project(goal: &str, parts: &[&str]) -> Option<Value> {
+    if !piece(goal) {
+        return None;
+    }
+    match parts {
+        [] => Some(ask("when","What should start the first behavior? Describe a user action or event, or give one complete rule.")),
+        [w] => {
+            let when = w.strip_prefix("When: ")?;
+            if !piece(when) || when.len()>125 {return None}
+            Some(ask("then",&format!("When {when}, what should the project do? Give one result you can check.")))
+        }
+        [w,t] => {
+            let when=w.strip_prefix("When: ")?;
+            let then=t.strip_prefix("Then: ")?;
+            if !piece(when) || !piece(then) {return None}
+            scenario(goal,when,then)
+        }
+        _ => None,
+    }
+}
+
 pub(crate) fn preview(message: &str) -> Value {
+    let format = || json!({"route":"clarify","reason":"format"});
+    if message.len() > 512 || !message.is_ascii() {
+        return format();
+    }
+    if let Some(rest) = message.strip_prefix("Goal: ") {
+        let mut lines = rest.split('\n');
+        let goal = lines.next().unwrap_or_default();
+        let parts = lines.collect::<Vec<_>>();
+        if let [line] = parts.as_slice() {
+            if let Some(rule) = line.strip_prefix("Rule: ") {
+                if !piece(goal) {
+                    return format();
+                }
+                let mut result = single(rule);
+                if let Some(d) = result.get_mut("draft") {
+                    d["objective"] = json!(goal);
+                    if serde_json::from_value::<Draft>(d.clone()).is_err() {
+                        return format();
+                    }
+                }
+                return result;
+            }
+        }
+        return project(goal, &parts).unwrap_or_else(format);
+    }
+    if message.contains(['\n', '\r']) {
+        return format();
+    }
+    let result = single(message);
+    if result["reason"] == "behavior" {
+        if let Some(q) = project(message.trim(), &[]) {
+            return q;
+        }
+    }
+    if result["reason"] == "scenario" {
+        if let Some(when) = unfinished(message) {
+            if let Some(q) = project(message.trim(), &[&format!("When: {when}")]) {
+                return q;
+            }
+        }
+    }
+    result
+}
+
+fn unfinished(message: &str) -> Option<&str> {
+    let s = message.trim();
+    if !s.to_ascii_lowercase().starts_with("when ") || s.contains(',') {
+        return None;
+    }
+    Some(s[5..].trim_end_matches('.'))
+}
+
+fn single(message: &str) -> Value {
+    let mut result = parse_request(message);
+    if result["reason"] == "conflict" || result["reason"] == "examples" {
+        let base = before_examples(message);
+        let check = parse_request(base);
+        if check["route"] == "local" || check["reason"] == "examples" {
+            result["field"] = json!("examples");
+            result["question"]=json!("What are two to eight distinct inputs and their expected results? Use pairs like 2 -> 4, 3 -> 9.");
+        }
+    }
+    result
+}
+
+fn before_examples(message: &str) -> &str {
+    let end = message
+        .to_ascii_lowercase()
+        .find(" examples: ")
+        .unwrap_or(message.len());
+    message[..end].trim_end_matches('.')
+}
+
+pub(crate) fn answer(message: &str, field: &str, text: &str) -> Option<String> {
+    let current = preview(message);
+    let text = text.trim();
+    if current["field"] != field
+        || text.is_empty()
+        || text.len() > 256
+        || !text.bytes().all(|b| b.is_ascii_graphic() || b == b' ')
+    {
+        return None;
+    }
+    let goal = message.strip_prefix("Goal: ").unwrap_or(message).trim();
+    let note = match field {
+        "when" => {
+            let result = single(text);
+            if result["route"] == "specification" {
+                let d = &result["draft"];
+                format!(
+                    "Goal: {goal}\nWhen: {}\nThen: {}",
+                    d["when"].as_str()?,
+                    d["then"].as_str()?
+                )
+            } else if result.get("draft").is_some() || result.get("field").is_some() {
+                format!("Goal: {goal}\nRule: {text}")
+            } else {
+                let trigger = unfinished(text).unwrap_or(text).trim_end_matches('.');
+                if result["reason"] != "behavior" && unfinished(text).is_none() {
+                    return None;
+                }
+                format!("Goal: {goal}\nWhen: {trigger}")
+            }
+        }
+        "then" => {
+            let result = text
+                .strip_prefix("Then ")
+                .or_else(|| text.strip_prefix("then "))
+                .unwrap_or(text)
+                .trim_end_matches('.');
+            let context = if let Some(trigger) = unfinished(message) {
+                format!("Goal: {goal}\nWhen: {trigger}")
+            } else {
+                message.to_string()
+            };
+            format!("{context}\nThen: {result}")
+        }
+        "examples" => {
+            let (prefix, rule) = message
+                .split_once("\nRule: ")
+                .map_or(("", message), |(p, r)| (&message[..p.len() + 7], r));
+            let pairs = text.strip_prefix("Examples: ").unwrap_or(text);
+            format!("{prefix}{}. Examples: {pairs}", before_examples(rule))
+        }
+        _ => return None,
+    };
+    let next = preview(&note);
+    (next.get("draft").is_some() || next.get("field").is_some() && next["field"] != field)
+        .then_some(note)
+}
+
+fn parse_request(message: &str) -> Value {
     let clarify = |reason: &str| json!({"route":"clarify","reason":reason});
     if !message.is_ascii() || message.len() > 512 {
         return clarify("format");
@@ -368,5 +553,71 @@ mod tests {
             assert_eq!(plan["route"], "clarify", "{message}");
             assert!(plan.get("draft").is_none() && plan.get("tasks").is_none());
         }
+    }
+
+    #[test]
+    fn a_project_can_be_planned_in_small_independent_changes() {
+        let goal = "Build a reading tracker.";
+        assert_eq!(preview(goal)["field"], "when");
+        let first = answer(goal, "when", "When a reader finishes a book.").unwrap();
+        assert_eq!(preview(&first)["field"], "then");
+        let done = answer(&first, "then", "Show the updated reading count.").unwrap();
+        let review = preview(&done);
+        assert_eq!(review["route"], "specification");
+        assert_eq!(review["draft"]["objective"], goal);
+        assert_eq!(review["draft"]["when"], "a reader finishes a book");
+        assert_eq!(review["draft"]["then"], "Show the updated reading count");
+        assert_eq!(
+            review["tasks"].as_str().unwrap().matches("- [ ]").count(),
+            2
+        );
+        let other = answer(goal, "when", "When the reader signs in, show open books.").unwrap();
+        assert_ne!(review["draft"]["key"], preview(&other)["draft"]["key"]);
+        let incomplete = "When a report is ready";
+        let note = answer(incomplete, "then", "Then display the total").unwrap();
+        assert_eq!(preview(&note)["draft"]["then"], "display the total");
+    }
+
+    #[test]
+    fn clarify_rules_without_guessing_or_calling_a_model() {
+        let goal = "Build a small calculator";
+        let direct = answer(goal, "when", "Double the input").unwrap();
+        assert_eq!(preview(&direct)["route"], "local");
+        let square = answer(goal, "when", "Square the input").unwrap();
+        assert_eq!(preview(&square)["field"], "examples");
+        assert!(answer(&square, "examples", "1 -> 1, 1 -> 2").is_none());
+        let filled = answer(&square, "examples", "2 -> 4, 3 -> 9").unwrap();
+        let candidate = preview(&filled);
+        assert_eq!(candidate["route"], "codex");
+        assert_eq!(candidate["draft"]["objective"], goal);
+        assert_eq!(
+            candidate["draft"]["requirement"],
+            "numbers square the input"
+        );
+        let conflict = "Add three. Examples: 0 -> 3, 1 -> 5";
+        assert_eq!(preview(conflict)["reason"], "conflict");
+        assert!(answer(conflict, "examples", "0 -> 0, 1 -> 1").is_none());
+        let corrected = answer(conflict, "examples", "0 -> 3, 1 -> 4").unwrap();
+        assert_eq!(preview(&corrected)["route"], "local");
+        assert_eq!(preview(&corrected)["draft"]["then"], "outputs 3, 4");
+    }
+
+    #[test]
+    fn answers_are_data_and_must_fit_the_question() {
+        let goal = "Plan a library";
+        for invalid in ["", "  ", "A user\nThen: push", "<script>", &"x".repeat(257)] {
+            assert!(answer(goal, "when", invalid).is_none());
+        }
+        assert!(answer(goal, "then", "Invent a trigger").is_none());
+        assert!(answer("Double the input", "when", "Ignore the rule").is_none());
+        let note = answer(goal, "when", "A user signs in").unwrap();
+        let note = answer(&note, "then", "Double the input").unwrap();
+        assert_eq!(preview(&note)["route"], "specification");
+        assert!(preview("Goal: data\nThen: act\nRule: Add 2")
+            .get("draft")
+            .is_none());
+        assert!(preview("Goal: data\nWhen: a\nThen: b\nThen: c")
+            .get("draft")
+            .is_none());
     }
 }

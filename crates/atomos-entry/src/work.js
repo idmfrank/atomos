@@ -49,7 +49,7 @@ function projectWork(request, key, project, refresh, available, planner) {
         if (busy || !panel.open) return;
         const id = project(), generation = epoch;
         busy = content.inert = close.disabled = true;
-        const write = ["note","save","assign","commit_assign","implement","edit","propose","check","cancel"].includes(action.kind);
+        const write = ["note","answer","save","assign","commit_assign","implement","edit","propose","check","cancel"].includes(action.kind);
         changed ||= write;
         notice.textContent = "Checking project…";
         try {
@@ -125,6 +125,41 @@ function projectWork(request, key, project, refresh, available, planner) {
                 source_revision:record.source_revision,draft}, saved);
         });
     }
+    function followUp(event, result) {
+        const {cursor:source, revision:source_revision} = event;
+        const input = document.createElement("textarea");
+        input.rows = 2;
+        input.maxLength = 256;
+        input.setAttribute("aria-label","Planning answer");
+        input.placeholder = {
+            when:"A reader finishes a book",
+            then:"Show the updated reading count",
+            examples:"2 -> 4, 3 -> 9"
+        }[result.field];
+        content.append(node("p", result.question),input,
+            node("p","Your answer and the context above will be saved together as a new project note. To resume, choose Plan from message on the latest note. No AI request or job."));
+        button("Save answer and continue", async () => {
+            const text = input.value.trim();
+            if (!text || !/^[ -~]{1,256}$/.test(text)) {
+                notice.textContent = "Enter one short line of plain English.";
+                return;
+            }
+            let next;
+            await run({kind:"answer",key:key(),source,source_revision,field:result.field,text}, response => {
+                if (response.state === "revise") {
+                    notice.textContent = result.field === "examples" ?
+                        "Check the pairs against the rule. Use 2 to 8 different inputs. Nothing was saved." :
+                        "Use a shorter action or result with plain words and punctuation. Nothing was saved.";
+                    input.focus();
+                    return;
+                }
+                if (!response.cursor || !response.text) throw Error();
+                next = response;
+            });
+            if (next) return fromSource(next);
+        });
+        input.focus();
+    }
     function fromSource(event) {
         const {cursor:source, revision:source_revision} = event;
         const record = {change:key(), revision:0, source, source_revision};
@@ -140,8 +175,14 @@ function projectWork(request, key, project, refresh, available, planner) {
                     conflict:"Your examples disagree with the rule. Check the inputs, results and order of steps.",
                     limits:"Use at most four operations and whole-number arguments between -1000 and 1000."
                 };
-                content.append(node("p",tips[result.reason] || tips.behavior),
-                    node("p","The original message stays in the conversation. No draft, job or AI request was created."));
+                content.append(node("pre",event.text));
+                if (result.field && result.question) {
+                    if (result.reason==="conflict") content.append(node("p",tips.conflict));
+                    followUp(event,result);
+                } else {
+                    content.append(node("p",tips[result.reason] || tips.behavior),
+                        node("p","The original message stays in the conversation. No draft, job or AI request was created."));
+                }
                 button("Refine request", () => localNote(event.text, true));
                 button("Draft manually", () => edit(record),content,true);
                 return;
@@ -153,7 +194,7 @@ function projectWork(request, key, project, refresh, available, planner) {
             };
             if (!result.draft || !routes[result.route]) throw Error();
             screen("Proposed OpenSpec change");
-            content.append(planner(),node("p",event.text),node("h3",result.draft.key),
+            content.append(planner(),node("pre",event.text),node("h3",result.draft.key),
                 node("p",routes[result.route]),node("pre",result.tasks),
                 node("p",result.generated ? "Check the suggested examples before saving." : "Check the behavior and expected result before saving."),
                 node("p","Saving a draft does not approve or assign work."));
@@ -166,7 +207,7 @@ function projectWork(request, key, project, refresh, available, planner) {
     function localNote(initial = "", planning = false) {
         screen(planning ? "Plan a task" : "Describe the change");
         content.append(node("p","Save one message in this project. Planning works with live chat off and sends nothing to a provider."));
-        if (planning) content.append(node("p","Try “Double the input, then add 1” or “Trim whitespace and convert to lowercase”. For other work, describe the outcome like “When a report is ready, show the total.”"));
+        if (planning) content.append(node("p","Describe your project, like “Build a reading tracker”. Answer one question at a time, or start with a rule like “Double the input, then add 1”."));
         const input = document.createElement("textarea");
         input.setAttribute("aria-label","Source note");
         input.value = initial;
