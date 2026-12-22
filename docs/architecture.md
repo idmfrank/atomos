@@ -135,6 +135,12 @@ The workspace outline operation reads one current owner message by project curso
 
 The preview is transient. Saving uses the existing source-linked change record. The catalog derives work from the reviewed revision and current repository state at assignment. The route displayed in a preview never travels as execution authority. There is no planning daemon, model, new store or background scan.
 
+## Planning a compound request
+
+The catalog first checks its supported local rules and clarification paths. For a broader request it can return `needs_planner` with zero sends authorized. The web entry never accepts a planning result from the browser. For offline evaluation, `--planning-rehearsal` selects only the latest original owner planning turn in an active project. The prompt contains fixed instructions and that request as JSON. A private adapter passes the prompt to Codex App Server with a simulated model response.
+
+The catalog rechecks membership and binds the result to the project, source, revision, trash generation, instructions and text. A single transaction saves a validated simulation. Reload reads it without another turn. Forgetting the source removes the associated proposal. Task dependencies must point backward and the source fragments must reconstruct the request in order, ignoring whitespace. This detects missing text but cannot prove that an action satisfies its stated requirement. A proposal grants no authority.
+
 ## Hosted branch publication
 
 An operator-only channel stores the [GitHub policy](github-publication.md) and the project revision in the catalog. A commit assignment includes the policy digest. The transactional queue exposes one scoped job over an isolated local socket. An unprivileged, project-specific publisher reconstructs the exact commit in disposable Git storage. Only the separate issuer reads the private GitHub App signing key. It checks installation permissions and returns a single-repository token over a private socket. The local worker and catalog have no GitHub credentials or hosted network access. Failures are separate from local test and commit outcomes.

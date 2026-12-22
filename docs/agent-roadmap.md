@@ -59,6 +59,8 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
+**Step 38 · [Route requests and rehearse Codex planning](workspace-work.md#assisted-planning).** Keep clear rules local. Preserve compound goals for assistance and test a single structured proposal in isolation. Before any live trial, review the selected text, account limits and disclosure policy. Qualify plan quality separately before connecting review to durable project tasks.
+
 **Step 37 · [One conversation per project](project-workspace.md).** Describe a goal, answer the local planner, check the behavior, approve a plan and follow an assigned task without filling out a specification. Keep live sharing explicit and preserve the repository boundary.
 
 **Step 34 · [Project GitHub publisher](github-publication.md).** Check multiple unattended deliveries under one private GitHub App binding with disposable Git fixtures. Check assignment scope, stale jobs, conflicting branches, lost replies, restart and conversation receipts. Qualify the isolated publisher and an owner-selected remote separately before enabling the timer. Repository onboarding and base synchronization remain separate work.

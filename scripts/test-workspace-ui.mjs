@@ -8,7 +8,7 @@ const icons=[];
 function el() {
     return {naturalWidth:96,naturalHeight:96,decode(){icons.push(this.src);return Promise.resolve();},
         getContext(){return {drawImage:image=>{this.src=image.src;}};},
-        children:[],value:"",hidden:true,showModal(){this.open=true;},close(){this.open=false;},focus(){},addEventListener(name,fn){this[name]=fn;},
+        children:[],value:"",hidden:true,scrollIntoView(){},showModal(){this.open=true;},close(){this.open=false;},focus(){},addEventListener(name,fn){this[name]=fn;},
         append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},
         setAttribute(name,val){this[name]=val;},set innerHTML(_){throw Error("unsafe content");}};
 }
@@ -331,9 +331,31 @@ assert.equal(e.compose.hidden,false);
 assert.equal(e.ask.hidden,true);
 assert.equal(jobs.at(-1).source,"existing");
 await e.latest.onclick();
+const assisted = turn("complex","Build a project", {route:"assisted",state:"needs_planner",authorized_requests:0});
+await e.latest.onclick();
+assert.ok(last().children.some(x=>x.textContent?.includes("needs Codex planning")));
+const count=e.timeline.children.length;
+await choice("Continue here",e.timeline.children.at(-2)).onclick();
+assert.equal(e.timeline.children.length,count);
+assert.equal(choice("Save plan"),undefined);
+assisted.planning={route:"assisted",state:"simulated",proposal:{
+    objective:"<img src=x>",assumptions:["One owner"],questions:["Which currency?"],
+    tasks:[{action:"Save records",check:"Reopen",after:[]},{action:"List records",check:"Check total",after:[1]}]
+}};
+await e.latest.onclick();
+assert.ok(choice("<img src=x>"));
+assert.ok(choice("Decision needed · Which currency?"));
+assert.equal(last().children[0].children[1],"Codex · simulated plan");
+assert.equal(choice("Approve plan"),undefined);
+assert.equal(choice("Start work"),undefined);
+assert.equal(messages.length,2);
+turns.pop();
 const firstTurn=jobs.length;
 await post("unclear");
 assert.ok(choice("What starts it?"));
+const rows=e.timeline.children.length;
+await choice("Continue here",e.timeline.children.at(-2)).onclick();
+assert.equal(e.timeline.children.length,rows);
 await post(" ");
 assert.equal(jobs.at(-1).kind,"note");
 await post("invalid");

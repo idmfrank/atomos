@@ -34,8 +34,8 @@ class Fixture:
         pass
 
 
-def propose(binary, prompt, response):
-    if not 0 < len(response.encode()) <= 4096 or len(prompt.encode()) > 2048:
+def propose(binary, prompt, response, *, planning=False):
+    if not 0 < len(response.encode()) <= 4096 or len(prompt.encode()) > (4096 if planning else 2048):
         raise ValueError("out of bounds")
     fixture = Fixture(prompt, response)
     envelope = dict(state="ready", ledger="fixture", text=response, usage=dict(input=1, output=1))
@@ -65,6 +65,26 @@ def propose(binary, prompt, response):
                     process.wait(timeout=4)
                 except sp.TimeoutExpired:
                     process.kill()
+
+
+def rehearse_plan(catalog, projects, anchor, source, cache, pin, reply, *, package=None):
+    """One local App Server exchange with a synthetic response and no live credentials."""
+    def control(**extra):
+        frame = dict(source, **extra)
+        return json.loads(sp.check_output([projects, "--planning-rehearsal", anchor],
+                          cwd=catalog, env={}, input=json.dumps(frame).encode(), timeout=10))
+
+    if set(source) != {"project", "source", "source_revision"}:
+        raise ValueError("invalid selection")
+    preview = control()
+    if preview["state"] == "simulated":
+        return preview
+    if (pin.name != "codex" or preview["state"] != "preview"
+            or preview["authorized_requests"] != 0):
+        raise ValueError("not a rehearsal")
+    binary, _ = ensure(cache, pin, package=package, offline=True)
+    text = propose(binary, preview["prompt"], reply, planning=True)
+    return control(completion=dict(binding=preview["binding"], response=text))
 
 
 def dispatch(catalog, projects, anchor, cache, pin, reply, *, package=None, allow_tool_download=False):

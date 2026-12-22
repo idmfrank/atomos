@@ -224,8 +224,17 @@ fn project(goal: &str, parts: &[&str]) -> Option<Value> {
 
 pub(crate) fn preview(message: &str) -> Value {
     let format = || json!({"route":"clarify","reason":"format"});
-    if message.len() > 512 || !message.is_ascii() {
+    if message.len() > 2048 || message.trim().is_empty() {
         return format();
+    }
+    // Preserve the entire owner request. A planning referral is never
+    // authority to send data, save an executable rule or start a job.
+    if message.len() > 512 || !message.is_ascii() {
+        return if needs_planner(message) {
+            referral()
+        } else {
+            format()
+        };
     }
     if let Some(rest) = message.strip_prefix("Goal: ") {
         let mut lines = rest.split('\n');
@@ -249,9 +258,17 @@ pub(crate) fn preview(message: &str) -> Value {
         return project(goal, &parts).unwrap_or_else(format);
     }
     if message.contains(['\n', '\r']) {
-        return format();
+        return if needs_planner(message) {
+            referral()
+        } else {
+            format()
+        };
     }
     let result = single(message);
+    if matches!(result["reason"].as_str(), Some("behavior" | "scenario")) && needs_planner(message)
+    {
+        return referral();
+    }
     if result["reason"] == "behavior" {
         if let Some(q) = project(message.trim(), &[]) {
             return q;
@@ -265,6 +282,38 @@ pub(crate) fn preview(message: &str) -> Value {
         }
     }
     result
+}
+
+fn referral() -> Value {
+    json!({"route":"assisted","state":"needs_planner","authorized_requests":0})
+}
+
+// Prefer exact local operations. A short, open-ended goal still gets a
+// local question. Never reduce a compound request to one guessed rule.
+fn needs_planner(message: &str) -> bool {
+    let s = message.trim().to_ascii_lowercase();
+    let words = s.split_whitespace().count();
+    if s.starts_with("goal: ")
+        || s.contains(" examples:")
+        || s.matches(" then ").count() >= 4
+        || s.starts_with("create a function ")
+        || s.starts_with("write a function ")
+        || s.starts_with("when ")
+        || s.contains(" when ")
+    {
+        return false;
+    }
+    words >= 3
+        && (s.len() > 160
+            || s.contains(". ")
+            || s.contains('\n')
+            || (words >= 8
+                && (s.contains(',')
+                    || s.contains(" and ")
+                    || s.contains(" with ")
+                    || s.contains(" that ")
+                    || s.contains(" to ")))
+            || words >= 14)
 }
 
 fn unfinished(message: &str) -> Option<&str> {
@@ -310,6 +359,14 @@ pub(crate) fn answer(message: &str, field: &str, text: &str) -> Option<String> {
     let note = match field {
         "when" => {
             let result = single(text);
+            if result["reason"] == "behavior" && needs_planner(text) {
+                // Keep both parts of an over-specified follow-up. Do not
+                // reinterpret a whole feature list as one trigger.
+                let combined = format!("{goal}\n{text}");
+                if needs_planner(&combined) {
+                    return Some(combined);
+                }
+            }
             if result["route"] == "specification" {
                 let d = &result["draft"];
                 format!(
@@ -483,6 +540,32 @@ fn parse_request(message: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn route_by_coverage_without_spending() {
+        for request in [
+            "Build a personal expense tracker that lets me record expenses, categorize them, and generate monthly spending summaries. Store the data locally and include automated tests.",
+            "Make a spending journal with categories, monthly totals, local storage and tests.",
+            "Build a library with lending, returns and a searchable catalog.",
+            "Double the input and save the result in an expense report.",
+        ] {
+            assert_eq!(preview(request), referral());
+            assert!(answer(request,"when","Drop the rest").is_none());
+        }
+        assert_eq!(
+            preview("Trim whitespace and convert to lowercase")["route"],
+            "local"
+        );
+        assert_eq!(
+            preview("Add 3. Examples: 1 -> 4, 2 -> 8.")["reason"],
+            "conflict"
+        );
+        assert_eq!(preview("Build a reading tracker.")["field"], "when");
+        let detail = "Trim extra spaces, lowercase the project name and join the words with a single hyphen.";
+        let note = answer("Build a release formatter.", "when", detail).unwrap();
+        assert!(note.contains(detail));
+        assert_eq!(preview(&note), referral());
+    }
+
     #[test]
     fn compile_complete_requests_only() {
         for (message, expected) in [
