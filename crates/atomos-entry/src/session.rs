@@ -19,6 +19,7 @@ pub(super) struct Request<'a> {
     pub ready: bool,
     pub asset: Option<super::page::Asset>,
     pub length: usize,
+    avatar: bool,
     chat: bool,
     control: bool,
     login: bool,
@@ -47,6 +48,8 @@ impl<'a> Request<'a> {
             #[cfg(feature = "browser-session")]
             Some(b"POST /chat-session HTTP/1.1") => r.control = true,
             Some(b"POST /login HTTP/1.1") => r.login = true,
+            #[cfg(feature = "browser-session")]
+            Some(b"GET /owner-icon HTTP/1.1") => r.avatar = true,
             Some(b"GET /session HTTP/1.1") => (),
             Some(b"POST /logout HTTP/1.1") => r.logout = true,
             Some(line) => r.asset = Some(super::page::Asset::parse(line)?),
@@ -157,6 +160,62 @@ fn response(code: &str, body: &str, cookie: Option<&str>) -> Zeroizing<Vec<u8>> 
     out
 }
 
+// Use only the configured login's root-managed AccountsService PNG. The
+// authenticated browser never supplies a path or account selector.
+#[cfg(feature = "browser-session")]
+fn account_icon(owner: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
+    use std::{io::Read, os::unix::fs::MetadataExt, path::Path};
+    if owner.starts_with('.') || owner.contains('/') {
+        return Err(Error::Denied);
+    }
+    let dir = Path::new("/var/lib/AccountsService/icons");
+    for p in dir.ancestors() {
+        let m = p.symlink_metadata().map_err(|_| Error::Denied)?;
+        if !m.is_dir()
+            || m.uid() != 0
+            || m.mode() & 0o002 != 0
+            || (m.mode() & 0o020 != 0 && m.gid() != 0)
+        {
+            return Err(Error::Denied);
+        }
+    }
+    let path = dir.join(owner);
+    let meta = path.symlink_metadata().map_err(|_| Error::Denied)?;
+    if !meta.is_file()
+        || meta.uid() != 0
+        || meta.mode() & 0o022 != 0
+        || meta.nlink() != 1
+        || meta.len() > 524288
+    {
+        return Err(Error::Denied);
+    }
+    let mut data = Zeroizing::new(Vec::new());
+    let file = std::fs::File::open(path).map_err(|_| Error::Denied)?;
+    let opened = file.metadata().map_err(|_| Error::Denied)?;
+    if opened.dev() != meta.dev() || opened.ino() != meta.ino() {
+        return Err(Error::Denied);
+    }
+    file.take(524289)
+        .read_to_end(&mut data)
+        .map_err(|_| Error::Denied)?;
+    if data.len() as u64 != meta.len()
+        || !data.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+        || data.len() < 24
+    {
+        return Err(Error::Denied);
+    }
+    for size in data[16..24].chunks_exact(4) {
+        if !(1..=2048).contains(&u32::from_be_bytes(
+            size.try_into().map_err(|_| Error::Denied)?,
+        )) {
+            return Err(Error::Denied);
+        }
+    }
+    let mut out=Zeroizing::new(format!("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: {}\r\nCache-Control: private, no-store\r\nX-Content-Type-Options: nosniff\r\nCross-Origin-Resource-Policy: same-origin\r\nContent-Security-Policy: default-src 'none'\r\nConnection: close\r\n\r\n",data.len()).into_bytes());
+    out.extend_from_slice(&data);
+    Ok(out)
+}
+
 pub(super) struct Sessions {
     owner: String,
     project: String,
@@ -229,7 +288,7 @@ impl Sessions {
         body: &[u8],
     ) -> Result<Zeroizing<Vec<u8>>, Error> {
         let denied = || response("403 Forbidden", "", None);
-        if req.project != Some(self.project.as_str()) {
+        if !req.avatar && req.project != Some(self.project.as_str()) {
             return Ok(denied());
         }
         if req.login {
@@ -268,6 +327,13 @@ impl Sessions {
         }
         if !matches(&session.id, req.cookie) {
             return Ok(denied());
+        }
+        #[cfg(feature = "browser-session")]
+        if req.avatar {
+            if !self.bridge.as_ref().is_some_and(|b| b.workspace) {
+                return Ok(denied());
+            }
+            return Ok(account_icon(&self.owner).unwrap_or_else(|_| denied()));
         }
         #[cfg(feature = "browser-session")]
         if req.control {

@@ -9,6 +9,8 @@ use std::{
     path::Path,
 };
 
+#[path = "commit.rs"]
+pub(crate) mod commit;
 #[path = "edit.rs"]
 pub(crate) mod edit;
 #[path = "proposal.rs"]

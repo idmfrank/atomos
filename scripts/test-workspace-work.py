@@ -46,6 +46,163 @@ class Work(web["WebSession"]):
     def page(self):
         return self.chat(dict(kind="conversation", project=self.child, action=dict(kind="page")))
 
+    def commit_control(self, kind, ok=True, **fields):
+        p = subprocess.run([self.projects_binary(), "--commit-control", self.project],
+                           cwd=self.root, env={}, text=True, capture_output=True, timeout=8,
+                           input=json.dumps(dict(kind=kind, **fields)))
+        self.assertEqual(p.returncode == 0, ok, p.stderr)
+        return json.loads(p.stdout) if ok else None
+
+    def commit_queue(self, change):
+        preview = self.action("commit_plan", change=change)
+        self.action("commit_assign", 409, change=change, target="different")
+        args = dict(change=change, target=preview["target"])
+        task = self.action("commit_assign", **args)["task"]
+        self.assertEqual(self.action("commit_assign", **args)["task"], task)
+        return task
+
+    def commit_drain(self):
+        self.drain()
+        self.start()
+        self.login()
+
+    def test_local_commit(self):
+        score, wrong = self.publish_rules(self.score, ("wrong", "numbers add 2", "1, 2", "3, 5"))
+        self.action("commit_plan",409,change=score)
+        self.commit_control("enable")
+        self.assertTrue(self.page()["commit_enabled"])
+        good = self.commit_queue(score)
+        failed = self.commit_queue(wrong)
+        self.commit_drain()
+        result = self.action("commit_plan",change=score)
+        self.assertEqual(result["state"],"committed",self.page()["events"][-5:])
+        self.assertEqual(self.action("commit_plan",change=wrong)["state"],"failed")
+        self.commit_control("claim",False,project=self.child,task=good)
+        events = [e for e in self.page()["events"] if e.get("task") in (good,failed)]
+        self.assertTrue(any("8 tests passed" in e["text"] for e in events))
+        self.assertFalse(any(e["actor"]=="codex" for e in events))
+        self.assertEqual(self.git("branch","--list").strip(), "atomos-"+good)
+        self.assertEqual(self.git("rev-parse","atomos-"+good).strip(), result["commit"])
+        self.assertEqual(len(self.git("ls-tree","-r","--name-only",result["commit"]).splitlines()),6)
+        self.assertFalse((self.checkout/".git/index").exists())
+        self.assertFalse((self.checkout/"rule_score").exists())
+        self.assertEqual(self.action("inspect",offset=0)["commit"],"unborn")
+
+    def test_commit_drift(self):
+        self.git("commit","--allow-empty","-qm","initial")
+        score, slug = self.publish_rules(self.score,self.slug)
+        self.commit_control("enable")
+        task = self.commit_queue(score)
+        other = self.commit_queue(slug)
+        self.git("commit","--allow-empty","-qm","different")
+        self.commit_drain()
+        events = [e for e in self.page()["events"] if e.get("task") in (task,other)]
+        self.assertEqual(sum("Stopped before commit" in e["text"] for e in events),2)
+        self.assertFalse(self.git("branch","--list","atomos-*").strip())
+
+    def test_commit_codex(self):
+        import hashlib, os, sys
+        sys.path.insert(0, str(here/"executor"))
+        from offline_commit import dispatch
+        from tool_cache import Tool
+        binary = Path(os.environ["ATOMOS_CODEX_TEST"])
+        pin = Tool("codex", hashlib.sha256(binary.read_bytes()).hexdigest(), binary.stat().st_size)
+        cache = self.base/"tools"
+        cache.mkdir(mode=0o700)
+        response = json.dumps(dict(analysis="Multiply the value by itself", expression="value * value"))
+        args = (self.root, self.projects_binary(), self.project, cache, pin, response)
+        self.git("commit","--allow-empty","-qm","initial")
+        before = self.git("rev-parse","HEAD")
+        square, bad = self.publish_rules(self.square,("unsafe",)+self.square[1:])
+        self.commit_control("enable")
+        self.assertEqual(dispatch(*args), "idle")
+        self.assertFalse(list(cache.iterdir()))
+        task = self.commit_queue(square)
+        (self.checkout/"unrelated.txt").write_text("Private notes")
+        self.git("add","unrelated.txt")
+        staged = self.git("write-tree")
+        self.drain()
+        self.assertEqual(dispatch(*args), "waiting")
+        self.assertEqual(dispatch(*args,package=binary), "simulated")
+        self.assertEqual(dispatch(*args), "idle")
+        self.commit_control("claim",False,project=self.child,task=task)
+        self.commit_control("answer",False,project=self.child,task=task,text=response)
+        self.start()
+        self.login()
+        denied = self.commit_queue(bad)
+        self.commit_drain()
+        self.assertEqual(self.action("commit_plan",change=square)["state"],"committed")
+        self.assertEqual(self.git("rev-parse","HEAD"),before)
+        self.assertEqual(self.git("write-tree"),staged)
+        self.assertEqual(self.git("rev-parse","atomos-"+task+"^"),before)
+        self.assertNotIn("unrelated",self.git("ls-tree","--name-only","atomos-"+task))
+        self.assertIn("value",self.git("show","atomos-"+task+":rule_square/__init__.py"))
+        events = [e for e in self.page()["events"] if e.get("task")==task]
+        self.assertEqual([e["text"] for e in events if e["actor"]=="codex"],[response])
+        self.assertEqual(sum("Codex request" in e["text"] for e in events),1)
+        self.assertTrue(any("3 tests passed" in e["text"] for e in events))
+        self.assertTrue(any("Installed the pinned" in e["text"] for e in events))
+        self.commit_control("claim",project=self.child,task=denied)
+        self.commit_control("answer",project=self.child,task=denied,text='{"analysis":"invalid","expression":"open(value)"}')
+        self.commit_drain()
+        self.assertEqual(self.action("commit_plan",change=bad)["state"],"blocked")
+        self.assertFalse(self.git("branch","--list","atomos-"+denied).strip())
+
+    def test_commit_recovery(self):
+        score, = self.publish_rules(self.score)
+        self.commit_control("enable")
+        task = self.commit_queue(score)
+        self.stop(self.proc)
+        self.sql("CREATE TRIGGER interrupt BEFORE UPDATE OF state ON commit_job "
+                 "WHEN NEW.state='committed' BEGIN SELECT RAISE(ABORT,'fixture'); END")
+        result = subprocess.run([self.projects_binary(),"--workspace-worker",self.project],
+                                cwd=self.root,env={},timeout=12,capture_output=True)
+        self.assertNotEqual(result.returncode,0)
+        oid = self.git("rev-parse","atomos-"+task)
+        self.sql("DROP TRIGGER interrupt")
+        self.start()
+        self.login()
+        self.commit_drain()
+        self.assertEqual(self.action("commit_plan",change=score)["commit"],oid.strip())
+        self.assertEqual(self.git("rev-list","--count","--all").strip(),"1")
+
+    def test_commit_reuse(self):
+        score, = self.publish_rules(self.score)
+        self.assertEqual(self.http("/owner-icon")[0],403)
+        self.action("implement", **self.plan(score))
+        self.commit_drain()
+        self.commit_control("enable")
+        job = self.commit_queue(score)
+        self.commit_drain()
+        self.assertIsNone(self.commit_control("next"))
+        self.assertTrue(any("Reverified the existing" in e["text"] for e in self.page()["events"] if e.get("task")==job))
+        self.assertEqual(self.git("show","atomos-"+job+":rule_score/__init__.py").strip(),
+                         (self.checkout/"rule_score/__init__.py").read_text().strip())
+
+    def test_commit_boundary(self):
+        self.git("commit","--allow-empty","-qm","initial")
+        score, slug, stale = self.publish_rules(self.score,self.slug,self.square)
+        self.commit_control("enable")
+        self.action("commit_plan",409,self.other,change=score)
+        self.action("commit_assign",409,change=score,target="bad",command="git push")
+        job = self.commit_queue(score)
+        self.commit_queue(slug)
+        self.commit_queue(stale)
+        hooks = self.checkout/".git/hooks"
+        hooks.mkdir(exist_ok=True)
+        hook = hooks/"reference-transaction"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o700)
+        target = self.checkout/"rule_slug_name"
+        target.symlink_to(self.checkout.parent)
+        (self.checkout/"openspec/changes/add-square/tasks.md").write_text("changed")
+        self.commit_drain()
+        self.assertEqual(self.action("commit_plan",change=score)["state"],"committed")
+        self.action("commit_plan",409,change=slug)
+        self.assertTrue(target.is_symlink())
+        self.assertEqual(self.git("branch","--list","atomos-*").strip(),"atomos-"+job)
+        self.assertIsNone(self.commit_control("next"))
+
     def test_inspection(self):
         self.chat(dict(kind="work", project=self.child, action=dict(kind="inspect", offset=0)),
                   403, **{"X-AtomOS-CSRF": "bad"})
@@ -651,7 +808,7 @@ class Combo(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":

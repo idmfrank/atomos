@@ -3,6 +3,7 @@
 function projectWork(request, key, project, refresh, available) {
     const panel = field("work-panel"), content = field("work-content"), notice = field("work-notice");
     const open = field("work-open"), close = field("work-close");
+    let commits = false;
     let epoch = 0, busy = false, changed = false;
     function node(tag, text) {
         const element = document.createElement(tag);
@@ -48,7 +49,7 @@ function projectWork(request, key, project, refresh, available) {
         if (busy || !panel.open) return;
         const id = project(), generation = epoch;
         busy = content.inert = close.disabled = true;
-        const write = ["note","save","assign","implement","edit","propose","check","cancel"].includes(action.kind);
+        const write = ["note","save","assign","commit_assign","implement","edit","propose","check","cancel"].includes(action.kind);
         changed ||= write;
         notice.textContent = "Checking project…";
         try {
@@ -204,6 +205,22 @@ function projectWork(request, key, project, refresh, available) {
         for (const [name, value] of Object.entries(r.draft)) content.append(node("p",name + " · " + value));
         const change = r.change;
         if (r.state === "published") {
+            if (commits) button("Implement and commit", () => run({kind:"commit_plan",change}, plan => {
+                if (plan.task) {
+                    screen("Task · " + plan.state);
+                    content.append(node("p",plan.commit ?? "See project chat for activity."));
+                    return;
+                }
+                if (plan.revision !== r.revision) throw Error();
+                screen("Assign local commit");
+                content.append(node("p","Test " + plan.path + " and commit the function, tests and approved spec on a new local branch. No push."),
+                    node("p",plan.local ? "A local rule is available. No Codex request needed." :
+                        "No matching local rule. Wait for Codex. Live provider access is off."));
+                button("Assign task", () => run({kind:"commit_assign",change,target:plan.target}, result => {
+                    screen("Task · " + result.state);
+                    content.append(node("p","Follow this task in the project conversation. You can close the browser."));
+                }));
+            }));
             button("Verify files", () => verify(change));
             button("Update existing function", () => updates(r));
             button("Review ChatGPT proposal", () => run({kind:"proposal_preview",change}, plan => {
@@ -344,5 +361,5 @@ function projectWork(request, key, project, refresh, available) {
             button("View job", () => start(() => run({kind:"status",task:event.task}, status)), row, true);
         }
     }
-    return {reset,decorate,enable:enabled => {open.hidden = !enabled;}};
+    return {reset,decorate,enable:(enabled,allowed) => {open.hidden = !enabled; commits = allowed === true;}};
 }

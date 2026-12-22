@@ -4,7 +4,11 @@
 
 [Roadmap](docs/agent-roadmap.md) · [Release contract](docs/mvp-contract.md) · [Operations](docs/linux-cli-deployment.md)
 
-## Step 31e · Owner-supervised Codex qualification
+## Step 32 · Approved implementation and local Git commits
+
+The [opt-in worker](docs/workspace-work.md#implement-and-commit) can test and commit one approved Python rule package and its OpenSpec files on a new branch in the assigned repository. The existing checkout and index stay in place. The project conversation distinguishes owner, instance and simulated Codex activity. Missing local rules wait for an adapter. [Offline coverage](docs/resource-budget.md#workspace-work-checks) runs the official app server against a simulated response. The one-turn qualification grants no access to project content. Live project inference, remote publication and arbitrary builds remain outside this path.
+
+## Owner-supervised Codex qualification
 
 The [one-turn check](docs/offline-executor.md#one-turn-qualification) tests a fixed synthetic prompt through the Codex App Server and the official SDK. Its offline rehearsal uses a disposable history, simulated account renewal and a local provider fixture. The [isolated services](docs/offline-executor.md#isolated-services-and-account-preview) can also show a read-only preview. The owner adapter can reserve one approved call in the existing encrypted journal without advancing the browser message counter. The [owner supervisor](docs/offline-executor.md#owner-supervisor) rehearses this path with the actual client and a simulated provider. A live run requires a compatible browser reader, an exclusive maintenance window, a private site launcher and separate owner decisions for account access and inference. Deployment and live success need independent evidence.
 

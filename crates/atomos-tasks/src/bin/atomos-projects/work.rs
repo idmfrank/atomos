@@ -81,6 +81,9 @@ pub(super) fn step(anchor: &str) -> Result<bool> {
     if implementation::proposal::expire(&mut db)? {
         return Ok(true);
     }
+    if implementation::commit::step(&mut db, &root, anchor)? {
+        return Ok(true);
+    }
     let ready = db
         .query_row(
             "SELECT a.project,a.token FROM assignment a
@@ -130,6 +133,13 @@ pub(super) enum Action {
     },
     Verify {
         change: String,
+    },
+    CommitPlan {
+        change: String,
+    },
+    CommitAssign {
+        change: String,
+        target: String,
     },
     Plan {
         change: String,
@@ -299,6 +309,12 @@ pub(super) fn apply(
             grant,
         } => implementation::edit::assign(db, root, id, change, previous, target, epoch, grant),
         Action::VerifyEdit { task } => implementation::edit::verify(db, id, &checkout, &task),
+        Action::CommitPlan { change } => {
+            implementation::commit::assign(db, root, anchor, id, &change, None)
+        }
+        Action::CommitAssign { change, target } => {
+            implementation::commit::assign(db, root, anchor, id, &change, Some(&target))
+        }
         Action::Plan { change } => implementation::preview(db, id, &change, &checkout),
         Action::ProposalPreview { change } => {
             implementation::proposal::preview(db, id, &change, &checkout)

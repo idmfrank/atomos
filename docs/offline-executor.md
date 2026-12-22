@@ -52,6 +52,12 @@ node --no-warnings scripts/executor/account.test.mjs
 
 Keep separate evidence for the process relay, system service checks and actual owner inspection. Unit validation alone does not establish runtime confinement. The original standalone app-server test still has only the port restriction described above.
 
+## Project implementation rehearsal
+
+The [offline adapter](../scripts/executor/offline_commit.py) asks the private catalog for an eligible waiting task. An idle queue does not even initialize the client. The adapter verifies the tool, claims the prompt once and starts a fresh official app server with only an isolated scratch directory. Its loopback responder validates the final user input and returns a synthetic expression. The worker separately validates the answer, generates code and tests, then commits only passing results. Duplicate claims and replies fail. An interrupted claim requires inspection. No existing account grant, project checkout or credential reaches the client.
+
+The [tool cache](../scripts/executor/tool_cache.py) accepts a release pin from trusted host code. It verifies a native executable by size and SHA-256, installs it atomically in a private cache and rechecks it before reuse. The default is offline. A configured host policy can permit a direct HTTPS download of the pinned release when missing. No redirects, archive extraction, package scripts, system-wide installation or project-selected sources. The fixture supplies the binary locally. A missing or invalid tool leaves the task waiting and spends no inference budget.
+
 ## One-turn qualification
 
 The [owner adapter](../scripts/executor/qualification.mjs) accepts a single first-turn request from a freshly isolated app server. It checks the final user message, model and transport settings. It builds the provider request from constants. Extra client messages, tools, paths, cache keys, developer instructions and local identifiers stay on the host. This qualifies one fixed text exchange. General Codex tool execution and arbitrary user prompts remain outside the check.

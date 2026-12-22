@@ -279,3 +279,32 @@ The owner broker SHALL require separate permission for account access and one re
 
 - **WHEN** the matching result was saved but the client did not acknowledge it
 - **THEN** report incomplete delivery separately from the saved provider outcome and never repeat the request
+
+### Requirement: Implement an approved change on a local branch
+
+The instance SHALL bind a separate owner assignment to the current approved revision and repository, use local methods first and create a new task branch only after the generated tests pass.
+
+#### Scenario: Keep local work local
+
+- **WHEN** a verified implementation or supported rule covers the assignment
+- **THEN** the worker tests it without starting Codex and includes only approved specification, source and tests in a new commit
+
+#### Scenario: Request a candidate once
+
+- **WHEN** an eligible task needs Codex and the required tool is missing
+- **THEN** the host may install a pinned tool under its standing policy or wait without inference and only one claim may submit a candidate
+
+#### Scenario: Preserve unrelated work
+
+- **WHEN** the checkout contains other staged files or the client disconnects
+- **THEN** the worker preserves the active index and branch and records the local result independently of the browser
+
+#### Scenario: Fail closed and recover publication
+
+- **WHEN** an example fails, authorization becomes stale or publication is interrupted
+- **THEN** a failed or stale assignment creates no branch and recovery of an interrupted commit accepts only the exact previously intended object
+
+#### Scenario: Attribute task activity
+
+- **WHEN** the owner reopens the conversation
+- **THEN** it shows the task actions, application prompt, Codex reply, tests and result when present, distinguishes simulations and renders separate owner, instance and provider icons with a private account image fallback

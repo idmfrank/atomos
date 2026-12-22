@@ -59,9 +59,9 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
-**Step 31e · Rehearse the [owner-supervised qualification](offline-executor.md#owner-supervisor).** Exercise the real client, service identities, network denial and shared accounting with disposable data. Verify the current account offline and update any incompatible browser reader.
+**Step 32 · Verify [autonomous local commits](workspace-work.md#implement-and-commit).** Assign one published specification. Check local reuse, bounded code generation, an offline Codex turn, test failure, scoped Git publication, conversation evidence and recovery.
 
-**Next · Qualify one synthetic turn.** After merge, verify the installed files and idle workspace, then obtain separate owner decisions for account access and a single request. Compare the saved outcome with the app-server acknowledgment. Stop on a limit, mismatch or uncertain delivery. No follow-up call or project disclosure.
+**Next · Rehearse the deployment and check the browser.** Verify the installed reader and stopped restore, owner icon, attribution, new assignment and local result branch. Keep provider access off. The next provider decision must bind the project, approved disclosure, task, account and usage allowance. A synthetic qualification cannot authorize it.
 
 **MVP direction.** Connect each project to a selected GitHub repository. Turn conversation into OpenSpec changes and durable tasks. Let the worker test a candidate, publish authorized commits and link results in the conversation. Keep the interface focused on decisions and progress. Pause on usage limits and resume only with fresh evidence and valid authority. The offline check grants none of these permissions.
 

@@ -120,9 +120,29 @@ conversation = (() => {
         const row = document.createElement("li"), author = document.createElement("strong");
         const text = document.createElement("div");
         const live = event.kind === "browser_answer";
-        row.className = live ? "answer" : event.actor === "owner" ? "mine" : "activity";
-        author.textContent = live ? "ChatGPT · unverified" : event.actor === "owner" ? "You" :
-            event.actor === "provider" ? "Simulation" : "AtomOS";
+        const owner = event.actor === "owner", codex = event.actor === "codex";
+        const host = window.location?.hostname?.split(".")[0] ?? "";
+        const instance = /^[a-z][a-z0-9-]{0,31}$/i.test(host) && host !== "localhost"
+            ? host[0].toUpperCase() + host.slice(1) : "AtomOS";
+        row.className = owner ? "mine" : codex ? "codex" : live ? "answer" : "activity";
+        const icon = document.createElement("span");
+        icon.className = "speaker";
+        icon.setAttribute("aria-hidden","true");
+        icon.textContent = owner ? "●" : codex ? ">_" : live ? "✳" : "⚛";
+        if (owner) {
+            const photo = document.createElement("img");
+            photo.alt = "";
+            photo.onerror = () => photo.remove();
+            photo.src = "/owner-icon";
+            icon.append(photo);
+        }
+        author.append(icon, owner ? "You" : codex ? "Codex · offline simulation" :
+            live ? "ChatGPT · unverified" : event.actor === "provider" ? "Simulation" : instance);
+        if (event.kind === "commit_activity") {
+            const job = document.createElement("small");
+            job.textContent = "Task " + event.task.slice(0,8);
+            author.append(job);
+        }
         text.dir = "auto";
         text.textContent = event.forgotten ? "Message removed" : event.text ??
             ({corrected:"Message corrected",forgotten:"Message removed",
@@ -172,7 +192,7 @@ conversation = (() => {
         before = page.events[0]?.cursor;
         earlier.hidden = !page.more;
         const events = page.events.filter(e => e.kind !== "project_created");
-        work.enable(page.work_enabled && !["queued","sending"].includes(s.phase));
+        work.enable(page.work_enabled && !["queued","sending"].includes(s.phase), page.commit_enabled);
         events.forEach(render);
         if (!events.length) notice.textContent = page.work_enabled ? "Choose Project work to inspect files or draft a specification, or start live chat." : "Your Git project is ready. Start live chat to begin.";
         list.scrollTop = list.scrollHeight;
@@ -192,8 +212,11 @@ conversation = (() => {
                 " · Includes up to two recent chats. Code proposals stay separate." :
                 labels[s.phase] ?? "Live chat unavailable.";
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
-        if (waiting && !older && reads > 0)
-            poll = setTimeout(() => show(selected, null, reads-1), 1500);
+        if ((waiting || page.commit_pending) && !older && reads > 0 && !draft.value && !field("work-panel").open)
+            poll = setTimeout(() => {
+                if (!draft.value && !field("work-panel").open && field("unlock-form").hidden &&
+                    !manage.open && create.hidden) return show(selected, null, reads-1);
+            }, 1500);
         if (waiting && !reads) notice.textContent = "Choose Latest to check progress. Do not resend.";
     }
 

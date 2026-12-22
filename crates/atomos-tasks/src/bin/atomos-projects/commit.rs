@@ -1,0 +1,465 @@
+//! One approved package per assignment. Only the trusted worker may supply a
+//! simulated Codex reply. A published specification never starts a job by itself.
+use super::{
+    artifacts, available, changes, check, digest, history, mkdir, open, proposal, repository,
+    rules, space, workspace, Plan, Result,
+};
+use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+#[path = "commit_git.rs"]
+mod git;
+
+const SCHEMA:&str="
+CREATE TABLE IF NOT EXISTS commit_job(
+ task TEXT PRIMARY KEY,project TEXT NOT NULL REFERENCES project(id),change_key TEXT NOT NULL,
+ state TEXT NOT NULL,created INTEGER NOT NULL,prompt TEXT,answer TEXT,oid TEXT) STRICT;
+CREATE TABLE IF NOT EXISTS commit_event(
+ project TEXT NOT NULL,position INTEGER NOT NULL,task TEXT NOT NULL REFERENCES commit_job(task),
+ actor TEXT NOT NULL,body TEXT NOT NULL,
+ PRIMARY KEY(project,position),FOREIGN KEY(project,position) REFERENCES history(project,position)) STRICT;";
+
+fn now() -> Result<i64> {
+    Ok(SystemTime::now()
+        .duration_since(UNIX_EPOCH)?
+        .as_secs()
+        .try_into()?)
+}
+
+fn log(tx: &Transaction, id: &str, task: &str, actor: &str, text: &str) -> Result<()> {
+    check(!text.is_empty() && text.len() <= 4608)?;
+    tx.execute(
+        "INSERT INTO history(project,position,kind,recorded_s)
+        SELECT ?,max(position)+1,'commit_activity',? FROM history WHERE project=?",
+        params![id, now()?, id],
+    )?;
+    tx.execute(
+        "INSERT INTO commit_event SELECT ?,max(position),?,?,? FROM history WHERE project=?",
+        params![id, task, actor, text, id],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn annotate(db: &Connection, id: &str, n: i64, event: &mut Value) -> Result<()> {
+    let (task, actor, body): (String, String, String) = db.query_row(
+        "SELECT task,actor,body FROM commit_event WHERE project=? AND position=?",
+        params![id, n],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    event["task"] = json!(task);
+    event["actor"] = json!(actor);
+    event["text"] = json!(body);
+    Ok(())
+}
+
+struct Job {
+    plan: Plan,
+    task: String,
+    reuse: bool,
+    local: bool,
+    numeric: bool,
+    prompt: String,
+    path: PathBuf,
+    bundle: artifacts::Bundle,
+}
+
+fn resolve(db: &Connection, root: &Path, anchor: &str, id: &str, change: &str) -> Result<Job> {
+    workspace::member(db, anchor, id)?;
+    open(db, id)?;
+    let path = root.join(id).join("checkout");
+    let bound: String = db.query_row("SELECT checkout FROM project WHERE id=?", [id], |r| {
+        r.get(0)
+    })?;
+    check(path == Path::new(&bound))?;
+    let (draft, _, _) = changes::published(db, id, change, &path)?;
+    let (mut plan, prompt, numeric) = proposal::request(db, id, change, &path)?;
+    let mut local = if let Ok(code) = rules::compile(&draft) {
+        plan.code = code;
+        true
+    } else {
+        false
+    };
+    // Reuse only previously installed, reverified work for this exact change.
+    // Never import arbitrary checkout code to determine whether it passes.
+    let reuse = !artifacts::missing(&path.join(&plan.package))?;
+    if reuse {
+        let ai = super::verify(db, id, change, &path, false).is_err();
+        super::verify(db, id, change, &path, ai)?;
+        plan.code = super::resolve(db, id, change, &path, ai)?.code;
+        local = true;
+    }
+    let bundle = artifacts::Bundle::new(&draft);
+    let task = digest(&serde_json::to_vec(&(
+        "local-commit-v1",
+        anchor,
+        id,
+        change,
+        &plan.target,
+        reuse,
+        &plan.code.files,
+        &bundle.files,
+        workspace::trash_revision(db, id)?,
+    ))?);
+    Ok(Job {
+        plan,
+        task,
+        reuse,
+        local,
+        numeric,
+        prompt,
+        path,
+        bundle,
+    })
+}
+
+fn preflight(j: &Job) -> Result<()> {
+    git::inspect(&j.path)?;
+    repository::untracked(
+        &j.path,
+        &j.bundle.path,
+        &format!(
+            "openspec/specs/{}",
+            &j.bundle.path["openspec/changes/add-".len()..]
+        ),
+    )?;
+    if j.reuse {
+        repository::untracked(&j.path, &j.plan.package, &j.plan.package)
+    } else {
+        available(&j.plan, &j.path)
+    }
+}
+
+pub(crate) fn assign(
+    db: &mut Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    change: &str,
+    target: Option<&str>,
+) -> Result<Value> {
+    check(workspace::exists(db, "commit_job")?)?;
+    let j = resolve(db, root, anchor, id, change)?;
+    if let Some(t) = target {
+        check(t == j.task)?;
+    }
+    if let Some((state, oid)) = db
+        .query_row(
+            "SELECT state,oid FROM commit_job WHERE task=? AND project=?",
+            params![j.task, id],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)),
+        )
+        .optional()?
+    {
+        return Ok(json!({"state":state,"task":j.task,"commit":oid}));
+    }
+    preflight(&j)?;
+    if target.is_none() {
+        return Ok(
+            json!({"target":j.task,"path":j.plan.package,"revision":j.plan.revision,
+            "base":j.plan.base.1,"local":j.local,"branch":format!("atomos-{}",j.task)}),
+        );
+    }
+    space(root)?;
+    let tx = db.transaction()?;
+    check(tx.query_row(
+        "SELECT count(*)<128 FROM commit_job WHERE project=?",
+        [id],
+        |r| r.get(0),
+    )?)?;
+    tx.execute(
+        "INSERT INTO commit_job(task,project,change_key,state,created) VALUES(?,?,?,'queued',?)",
+        params![j.task, id, change, now()?],
+    )?;
+    log(
+        &tx,
+        id,
+        &j.task,
+        "owner",
+        &format!(
+            "Implement, test and commit {} from approved revision {} on a new local branch.",
+            j.plan.package, j.plan.revision
+        ),
+    )?;
+    history::commit(tx)?;
+    Ok(json!({"state":"queued","task":j.task}))
+}
+
+fn record(db: &mut Connection, id: &str, task: &str, state: &str, text: &str) -> Result<()> {
+    let tx = db.transaction()?;
+    check(
+        tx.execute(
+            "UPDATE commit_job SET state=? WHERE task=? AND project=?",
+            params![state, task, id],
+        )? == 1,
+    )?;
+    log(&tx, id, task, "instance", text)?;
+    history::commit(tx)
+}
+
+pub(crate) fn step(db: &mut Connection, root: &Path, anchor: &str) -> Result<bool> {
+    if !workspace::exists(db, "commit_job")? {
+        return Ok(false);
+    }
+    let next = db
+        .query_row(
+            "SELECT project,change_key,task,created,state,answer FROM commit_job
+        WHERE state IN ('queued','candidate','publishing') ORDER BY rowid LIMIT 1",
+            [],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, Option<String>>(5)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((id, change, task, created, state, answer)) = next else {
+        return Ok(false);
+    };
+    let mut published = false;
+    let result = (|| -> Result<()> {
+        let mut j = resolve(db, root, anchor, &id, &change)?;
+        check(j.task == task)?;
+        preflight(&j)?;
+        space(root)?;
+        if !j.local && answer.is_none() {
+            let tx = db.transaction()?;
+            tx.execute(
+                "UPDATE commit_job SET state='waiting',prompt=? WHERE task=?",
+                params![j.prompt, task],
+            )?;
+            log(&tx,&id,&task,"instance","Checked the repository and approved files. No local rule matches. Waiting for a Codex adapter. No request sent.")?;
+            return history::commit(tx);
+        }
+        if let Some(raw) = answer {
+            check(!j.local)?;
+            proposal::apply_answer(&mut j.plan, &raw, j.numeric)?;
+        }
+        if state != "publishing" {
+            let message = if j.reuse {
+                "Reverified the existing implementation. No Codex request needed"
+            } else if j.local {
+                "Generated locally without Codex"
+            } else {
+                "Validated the Codex expression and generated the function"
+            };
+            record(db,&id,&task,&state,&format!("{message}. Running the approved tests.\n{}\nCases (input and expected output)\n{}",j.plan.code.files["__init__.py"],serde_json::to_string(&j.plan.code.pairs)?))?;
+        }
+        if let Some(n) = j.plan.code.test()? {
+            return record(
+                db,
+                &id,
+                &task,
+                "failed",
+                &format!("Test {n} failed. No branch created."),
+            );
+        }
+        let count = j.plan.code.pairs.len();
+        if state != "publishing" {
+            record(
+                db,
+                &id,
+                &task,
+                "publishing",
+                &format!("{count} tests passed. Preparing an isolated local commit."),
+            )?;
+        }
+        let fresh = resolve(db, root, anchor, &id, &change)?;
+        check(fresh.task == task)?;
+        preflight(&fresh)?;
+        let mut files = std::collections::BTreeMap::new();
+        for (name, data) in j.bundle.files {
+            files.insert(format!("{}/{name}", j.bundle.path), data);
+        }
+        for (name, data) in j.plan.code.files {
+            files.insert(format!("{}/{name}", j.plan.package), data);
+        }
+        let oid = git::publish(&j.path, &j.plan.base, &task, created, files)?;
+        published = true;
+        let tx = db.transaction()?;
+        tx.execute(
+            "UPDATE commit_job SET state='committed',oid=? WHERE task=?",
+            params![oid, task],
+        )?;
+        log(&tx,&id,&task,"instance",&format!("Committed the specification, function and tests on atomos-{task}.\nCommit {oid}\n{count} tests passed. No push."))?;
+        history::commit(tx)
+    })();
+    if published {
+        result?;
+        return Ok(true);
+    }
+    if result.is_err() {
+        let publishing: bool = db.query_row(
+            "SELECT state='publishing' FROM commit_job WHERE task=?",
+            [&task],
+            |r| r.get(0),
+        )?;
+        if publishing {
+            record(
+                db,
+                &id,
+                &task,
+                "inspect",
+                &format!(
+                    "Commit status uncertain. Inspect atomos-{task} before continuing. No retry."
+                ),
+            )?;
+        } else {
+            record(db,&id,&task,"blocked","Stopped before commit. Check the assignment, repository, specification and candidate.")?;
+        }
+    }
+    Ok(true)
+}
+
+// Local operator channel only. The browser cannot manufacture replies.
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum Action {
+    Enable {},
+    Next {},
+    Tool {
+        project: String,
+        task: String,
+        state: String,
+    },
+    Claim {
+        project: String,
+        task: String,
+    },
+    Answer {
+        project: String,
+        task: String,
+        text: String,
+    },
+    Stop {
+        project: String,
+        task: String,
+    },
+}
+
+pub(crate) fn control(anchor: &str) -> Result<Value> {
+    use super::super::super::{acquire, input};
+    let action: Action = serde_json::from_slice(&input::read_frame(8192)?)?;
+    let (_lock, root, mut db, enabled) = acquire(false, false, true)?;
+    check(enabled && super::super::enabled(&db, anchor)?)?;
+    open(&db, anchor)?;
+    space(&root)?;
+    let (id, task, answer) = match action {
+        Action::Enable {} => {
+            let tx = db.transaction()?;
+            tx.execute_batch(SCHEMA)?;
+            history::commit(tx)?;
+            return Ok(json!({"state":"enabled"}));
+        }
+        Action::Next {} => {
+            let pending=db.query_row("SELECT project,task FROM commit_job WHERE state IN ('waiting','tool_missing') ORDER BY rowid LIMIT 1",[],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).optional()?;
+            let Some((id, task)) = pending else {
+                return Ok(Value::Null);
+            };
+            let change: String = db.query_row(
+                "SELECT change_key FROM commit_job WHERE task=?",
+                [&task],
+                |r| r.get(0),
+            )?;
+            if !resolve(&db, &root, anchor, &id, &change)
+                .is_ok_and(|j| j.task == task && !j.local && preflight(&j).is_ok())
+            {
+                record(
+                    &mut db,
+                    &id,
+                    &task,
+                    "blocked",
+                    "Assignment changed before tool selection. No request sent.",
+                )?;
+                return Ok(Value::Null);
+            }
+            return Ok(json!({"project":id,"task":task}));
+        }
+        Action::Tool {
+            project,
+            task,
+            state,
+        } => {
+            workspace::member(&db, anchor, &project)?;
+            let prior: String = db.query_row(
+                "SELECT state FROM commit_job WHERE project=? AND task=?",
+                params![project, task],
+                |r| r.get(0),
+            )?;
+            check(matches!(prior.as_str(), "waiting" | "tool_missing"))?;
+            let (next,body)=match state.as_str(){
+                "installed"=>("waiting","Installed the pinned Codex executable in the private tool cache and verified its checksum."),
+                "ready"=>("waiting","Verified the cached Codex executable."),
+                "unavailable"=>("tool_missing","Waiting for a verified Codex executable. No model call."),
+                _=>return Err("tool".into())
+            };
+            if next != "tool_missing" || prior != next {
+                record(&mut db, &project, &task, next, body)?;
+            }
+            return Ok(json!({"state":next}));
+        }
+        Action::Claim { project, task } => (project, task, None),
+        Action::Answer {
+            project,
+            task,
+            text,
+        } => (project, task, Some(text)),
+        Action::Stop { project, task } => {
+            workspace::member(&db, anchor, &project)?;
+            check(db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND task=? AND state IN ('waiting','tool_missing','claimed'))",params![project,task],|r|r.get(0))?)?;
+            record(
+                &mut db,
+                &project,
+                &task,
+                "stopped",
+                "Codex work stopped. No retry or commit.",
+            )?;
+            return Ok(json!({"state":"stopped"}));
+        }
+    };
+    workspace::member(&db, anchor, &id)?;
+    let (change, state, prompt): (String, String, String) = db.query_row(
+        "SELECT change_key,state,prompt FROM commit_job WHERE project=? AND task=?",
+        params![id, task],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    if let Some(raw) = answer {
+        check(state == "claimed" && !raw.is_empty() && raw.len() <= 4096)?;
+        let tx = db.transaction()?;
+        tx.execute(
+            "UPDATE commit_job SET state='candidate',answer=? WHERE task=?",
+            params![raw, task],
+        )?;
+        log(&tx, &id, &task, "codex", &raw)?;
+        log(
+            &tx,
+            &id,
+            &task,
+            "instance",
+            "Codex turn completed. Checking the response against the allowed expression grammar.",
+        )?;
+        history::commit(tx)?;
+        return Ok(json!({"state":"candidate"}));
+    }
+    check(state == "waiting")?;
+    let j = resolve(&db, &root, anchor, &id, &change)?;
+    check(!j.local && j.task == task && j.prompt == prompt)?;
+    preflight(&j)?;
+    record(
+        &mut db,
+        &id,
+        &task,
+        "claimed",
+        &format!("Codex request · offline simulation · turn/start\n{prompt}"),
+    )?;
+    Ok(json!({"prompt":prompt,"task":task}))
+}

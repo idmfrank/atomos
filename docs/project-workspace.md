@@ -12,6 +12,12 @@ Switching projects leaves the previous session in place. Stop it before opening 
 
 When enabled, **Project work** opens the [local repository and OpenSpec controls](workspace-work.md). The signed-in owner can queue work even with live chat off. A [reviewed proposal](workspace-work.md#review-a-chatgpt-proposal) requires a separate explicit send within an active session and authorizes local testing and installation under the displayed limits. Each proposal uses only its previewed prompt. The request and response stay visible but are excluded from ordinary chat context across sessions. [Function updates](workspace-work.md#update-an-existing-function) use the same explicit send for a provider edit or run entirely locally. The previous tests must continue to pass. A saved specification is a durable project record. A new repository starts with no commit and can receive its first local change without a placeholder commit.
 
+## Conversation attribution
+
+Your messages use the configured Linux owner's AccountsService PNG when available, with a generic fallback. The signed-in workspace requests the icon from the same origin. The server uses the authenticated account and never accepts a file path. The instance has an atom icon and uses the site's short host label for display. ChatGPT and Codex have distinct marks and visible labels. Simulated Codex responses explicitly say so. These labels convey attribution, not evidence of successful execution.
+
+[Implementation activity](workspace-work.md#implement-and-commit) appears in the project timeline with a task identifier. The saved prompt and reply are plain text. Intermediate credentials, session secrets, private service bindings and hidden model reasoning do not belong in chat.
+
 ## Delete and restore
 
 In a work-enabled workspace, select the project, close live chat and finish or cancel outstanding jobs. Choose **Delete project**, type the exact name and choose **Move to Trash**. Cancel leaves everything in place. The original project anchors account access and cannot be deleted. Resolve interrupted work or pending publication before moving a project.
