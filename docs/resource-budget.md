@@ -403,6 +403,10 @@ Verify the disabled route, replay and wrong-login denial, review cancellation, o
 
 ## Workspace work checks
 
+For [local commits](workspace-work.md#implement-and-commit), also set `ATOMOS_CODEX_TEST` to the reviewed native app-server executable. Run `python3 -I -B scripts/executor/test_tool_cache.py` for local download fixtures. The combined workspace suite uses a disposable catalog and local binary. Verify no client starts on a deterministic task, a missing binary waits, the simulated route consumes one turn, and an interrupted receipt resolves to the same commit. Check a changed base, stale approved files, a linked target, unrelated staged content, disabled hooks, cache tampering and a failed example. Only loopback connections are needed.
+
+The worker accepts up to 128 commit assignments per project. Repository metadata inspection stops at 32,768 entries and a depth of 18. The application prompt is at most 2,048 bytes and the response at most 4,096 bytes. The icon limit is 512 KiB and 2,048 pixels on either axis. A pinned native tool is at most 512 MiB and is installed only when needed.
+
 Use the [workspace prerequisites](#project-workspace-checks) and pinned OpenSpec launcher. Build the combined catalog last and point the fixtures at that executable. Set `ATOMOS_ENTRY_TEST` from the [entry test build](#offline-chat-checks) with `browser-session` and use the existing offline qualification decoder.
 
 ```sh

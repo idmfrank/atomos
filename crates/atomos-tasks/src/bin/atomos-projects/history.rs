@@ -404,6 +404,10 @@ fn page(db: &Connection, id: &str, head: i64, action: Action) -> Result<Value> {
             "schedule" => super::schedule::annotate(db, id, pos, &mut event)?,
             #[cfg(feature = "project-execution")]
             "assignment" => super::execution::annotate(db, id, pos, &mut event)?,
+            #[cfg(feature = "workspace-work")]
+            "commit_activity" => {
+                super::work::implementation::commit::annotate(db, id, pos, &mut event)?
+            }
             _ => return Err("invalid event".into()),
         }
         let bytes = serde_json::to_vec(&event)?.len() + 1;

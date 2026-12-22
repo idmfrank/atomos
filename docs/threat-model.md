@@ -8,6 +8,12 @@ Current boundaries and target controls, not production security certification. [
 
 Treat model text as data. The [offline check](offline-executor.md#isolation-and-limits) keeps test code out of the account and app-server processes. A separate network-denied process owns a disposable profile. The app server runs with a temporary capability and a port restriction. This does not enforce the destination IP or protect against a hostile process under the same user. Keep owner data out of the standalone test. The [service run](offline-executor.md#isolated-services-and-account-preview) additionally checks distinct namespaces and service identities. The trusted local launcher and owner account remain privileged. Only the separate status unit receives a read-only mount and a passphrase after simulation. Its output cannot authorize a send or guarantee that the history remains current. Only the limited interpreter accepts copied Python source.
 
+### Local commits and account icons
+
+The approved draft alone cannot authorize a commit. Bind the explicit assignment to one active project and Git base. Accept only canonical functions and host-derived tests. Ignore hooks and ambient Git settings. Isolate the index and create a new branch with a base check. Never stage the checkout or follow an existing branch. Use a trusted, exclusively administered local repository. Concurrent hostile writes by the same OS user remain outside the isolation model. Only the trusted host selects tool sources and checksums. Protect the local conversation as it contains the application prompt and model reply.
+
+Serve account images only to the current authenticated workspace session. Use a regular, single-link, root-owned PNG in the OS icon directory with bounded size and dimensions. Never allow an image path from a request, cache a response across sign-outs or embed a private icon in the release.
+
 ### Codex qualification
 
 An app-server request may contain host paths, tool declarations and identifiers. [Rebuild the fixed disclosure](offline-executor.md#one-turn-qualification) from local constants. Admit one exact synthetic prompt, drop all other context and return only a matched constant after settlement. Keep provider credentials confined to the owner process. The reviewed launcher must verify the reader version and prevent simultaneous browser sessions. A simulated transport or a local preview grants no authority. A crash after the durable intent leaves a hold. Never remove a journal, lock or marker to retry.

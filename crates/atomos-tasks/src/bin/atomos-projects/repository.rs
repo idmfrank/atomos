@@ -324,7 +324,8 @@ pub(super) fn base(root: &Path) -> Result<(String, String)> {
     Ok((reference.trim_end().to_owned(), sha.to_owned()))
 }
 
-// Only a never-committed, unstaged initial branch can use this base.
+// The initial branch may coexist with detached task results. Never treat
+// another user branch, tag, ordinary history or index as an empty base.
 #[cfg(feature = "workspace-work")]
 fn pristine(root: &Path) -> Result<bool> {
     let dot = root.join(".git");
@@ -335,14 +336,23 @@ fn pristine(root: &Path) -> Result<bool> {
             Err(e) => return Err(e.into()),
         }
     }
-    Ok(empty(&dot.join("refs/heads"))?
-        && empty(&dot.join("refs/tags"))?
-        && git_output(
-            root,
-            &["for-each-ref", "--count=1", "--format=%(objectname)"],
-            true,
-        )?
-        .is_empty())
+    let mut count = 0;
+    for item in fs::read_dir(dot.join("refs/heads"))? {
+        let p = item?.path();
+        let name = p.file_name().and_then(|n| n.to_str()).ok_or("ref")?;
+        let hex = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
+        if !name.strip_prefix("atomos-").is_some_and(|s| hex(s, 64))
+            || !hex(text(&p)?.trim_end(), 40)
+        {
+            return Ok(false);
+        }
+        count += 1;
+        check(count <= 128)?;
+    }
+    Ok(empty(&dot.join("refs/tags"))?
+        && output(root, &["for-each-ref", "--format=%(refname)"], Some(12288))?
+            .lines()
+            .all(|name| name.starts_with("refs/heads/atomos-")))
 }
 
 #[cfg(feature = "project-changes")]

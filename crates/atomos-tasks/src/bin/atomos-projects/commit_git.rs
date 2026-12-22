@@ -1,0 +1,246 @@
+//! Build only the approved blobs in a separate index. Never stage or check out user files.
+use super::{check, repository, Result};
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::{Read, Write},
+    os::unix::fs::MetadataExt,
+    path::Path,
+    process::{Command, Stdio},
+    time::{Duration, Instant},
+};
+
+struct Git<'a> {
+    repo: &'a Path,
+    index: &'a Path,
+    date: i64,
+}
+
+impl Git<'_> {
+    fn run(&self, args: &[&str], input: &[u8]) -> Result<String> {
+        let date = format!("@{} +0000", self.date);
+        let mut child = Command::new("/usr/bin/git")
+            .current_dir(self.repo)
+            .env_clear()
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_NO_LAZY_FETCH", "1")
+            .env("GIT_ALLOW_PROTOCOL", "")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GIT_INDEX_FILE", self.index)
+            .env("GIT_AUTHOR_NAME", "AtomOS")
+            .env("GIT_COMMITTER_NAME", "AtomOS")
+            .env("GIT_AUTHOR_EMAIL", "worker@atomos.invalid")
+            .env("GIT_COMMITTER_EMAIL", "worker@atomos.invalid")
+            .env("GIT_AUTHOR_DATE", &date)
+            .env("GIT_COMMITTER_DATE", date)
+            .args([
+                "--no-pager",
+                "--no-replace-objects",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "core.logAllRefUpdates=false",
+                "-c",
+                "commit.gpgSign=false",
+                "-c",
+                "core.fsync=committed",
+                "-c",
+                "gc.auto=0",
+            ])
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let result = (|| -> Result<String> {
+            check(input.len() <= 4096)?;
+            child.stdin.take().ok_or("stdin")?.write_all(input)?;
+            let end = Instant::now() + Duration::from_secs(4);
+            loop {
+                if let Some(status) = child.try_wait()? {
+                    check(status.success())?;
+                    let mut text = String::new();
+                    child
+                        .stdout
+                        .take()
+                        .ok_or("stdout")?
+                        .take(1025)
+                        .read_to_string(&mut text)?;
+                    check(text.len() <= 1024)?;
+                    return Ok(text.trim_end().to_owned());
+                }
+                check(Instant::now() < end)?;
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        })();
+        if result.is_err() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        result
+    }
+}
+
+// Do not write through links, shared objects, or a linked worktree.
+fn metadata(dir: &Path, depth: usize, left: &mut usize) -> Result<()> {
+    check(depth < 18)?;
+    repository::directory(dir)?;
+    for item in fs::read_dir(dir)? {
+        *left = left.checked_sub(1).ok_or("large repository")?;
+        let p = item?.path();
+        let m = p.symlink_metadata()?;
+        if m.is_dir() {
+            metadata(&p, depth + 1, left)?;
+        } else {
+            check(
+                m.is_file()
+                    && m.nlink() == 1
+                    && m.uid() == rustix::process::geteuid().as_raw()
+                    && m.mode() & 0o022 == 0,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn inspect(repo: &Path) -> Result<()> {
+    let dot = repo.join(".git");
+    metadata(&dot, 0, &mut 32768)?;
+    for name in [
+        "worktrees",
+        "shallow",
+        "info/grafts",
+        "refs/replace",
+        "index.lock",
+        "HEAD.lock",
+    ] {
+        super::check(super::artifacts::missing(&dot.join(name))?)?;
+    }
+    Ok(())
+}
+
+pub(super) fn publish(
+    repo: &Path,
+    base: &(String, String),
+    task: &str,
+    date: i64,
+    files: BTreeMap<String, String>,
+) -> Result<String> {
+    inspect(repo)?;
+    let branch = format!("refs/heads/atomos-{task}");
+    check(base.0 != format!("ref: {branch}") && repository::base(repo)? == *base)?;
+    let stage = repo
+        .parent()
+        .ok_or("parent")?
+        .join(format!("commit-{task}"));
+    // Never reuse a staged index, including after a crash.
+    if super::artifacts::missing(&stage)? {
+        super::mkdir(&stage)?;
+    }
+    repository::directory(&stage)?;
+    let index = stage.join("index");
+    for name in ["index", "index.lock"] {
+        let file = stage.join(name);
+        if !super::artifacts::missing(&file)? {
+            let m = file.symlink_metadata()?;
+            check(m.is_file() && m.nlink() == 1 && m.uid() == rustix::process::geteuid().as_raw())?;
+            fs::remove_file(file)?;
+        }
+    }
+    let git = Git {
+        repo,
+        index: &index,
+        date,
+    };
+    let unborn = base.1 == "unborn";
+    let prepare = (|| -> Result<String> {
+        git.run(
+            &["read-tree", if unborn { "--empty" } else { &base.1 }],
+            b"",
+        )?;
+        let expected = files
+            .keys()
+            .cloned()
+            .collect::<std::collections::BTreeSet<_>>();
+        for (path, bytes) in files {
+            let blob = git.run(
+                &["hash-object", "-w", "--stdin", "--no-filters"],
+                bytes.as_bytes(),
+            )?;
+            git.run(
+                &[
+                    "update-index",
+                    "--add",
+                    "--cacheinfo",
+                    "100644",
+                    &blob,
+                    &path,
+                ],
+                b"",
+            )?;
+        }
+        let tree = git.run(&["write-tree"], b"")?;
+        // Compare the staged tree to the exact approved name set before any
+        // ref update, including for a repository without a first commit.
+        let changed = if unborn {
+            git.run(&["ls-tree", "-r", "--name-only", &tree], b"")?
+        } else {
+            git.run(
+                &[
+                    "diff-tree",
+                    "--no-ext-diff",
+                    "--no-renames",
+                    "-r",
+                    "--name-only",
+                    &base.1,
+                    &tree,
+                ],
+                b"",
+            )?
+        };
+        check(
+            changed
+                .lines()
+                .map(str::to_owned)
+                .collect::<std::collections::BTreeSet<_>>()
+                == expected,
+        )?;
+        let mut args = vec!["commit-tree", tree.as_str()];
+        if !unborn {
+            args.extend(["-p", base.1.as_str()]);
+        }
+        git.run(
+            &args,
+            format!("Implement approved project task {task}\n").as_bytes(),
+        )
+    })();
+    if index.exists() {
+        fs::remove_file(&index)?;
+    }
+    fs::remove_dir(&stage)?;
+    let commit = prepare?;
+    check(commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit()))?;
+    // Identical bytes, parent, message and assignment time give the same object
+    // after a crash between creating the branch and recording its receipt.
+    let existing = git.run(
+        &["for-each-ref", "--format=%(objectname)%(symref)", &branch],
+        b"",
+    )?;
+    if existing.is_empty() {
+        check(repository::base(repo)? == *base)?;
+        let parent = if unborn {
+            "0000000000000000000000000000000000000000"
+        } else {
+            &base.1
+        };
+        let tx=format!("start\nverify HEAD {parent}\noption no-deref\ncreate {branch} {commit}\nprepare\ncommit\n");
+        git.run(&["update-ref", "--stdin"], tx.as_bytes())?;
+    } else {
+        check(existing == commit)?;
+    }
+    check(git.run(&["show-ref", "--verify", "--hash", &branch], b"")? == commit)?;
+    Ok(commit)
+}

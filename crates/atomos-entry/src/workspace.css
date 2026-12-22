@@ -44,7 +44,15 @@ li { margin:1rem 0; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.
 li strong { font-size:.8rem; color:var(--accent) }
 .mine { width:fit-content; max-width:86%; margin-left:auto; padding:.7rem 1.1rem; background:var(--panel); border-radius:1rem 1rem .2rem 1rem }
 .mine strong { color:var(--ink) }
-.activity { font-size:.85rem; opacity:.86 }
+.activity { font-size:.9rem }
+#timeline strong { display:flex; align-items:center; gap:.55rem; margin-bottom:.35rem }
+#timeline strong small { color:var(--ink); font-weight:400; opacity:.75 }
+.speaker { position:relative; display:inline-grid; place-items:center; border-radius:50%; width:1.85rem; height:1.85rem; background:#12665d; color:white; font:600 1.15rem system-ui }
+.speaker img { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; object-fit:cover }
+.mine .speaker { background:#536981 }
+.codex .speaker { background:#3653b2; font:700 .85rem monospace; border-radius:.55rem }
+.codex div { font-family:monospace; background:var(--panel); padding:.75rem; border-radius:.65rem }
+.answer .speaker { background:#253548 }
 .composer { width:min(92%,46rem); margin:0 auto; padding:.65rem 0 1.25rem; border-top:1px solid var(--line); max-height:65dvh; overflow:auto; overflow-wrap:anywhere }
 #compose { display:grid; grid-template-columns:1fr auto; align-items:end; padding:.65rem; gap:.5rem; border:1px solid var(--line); border-radius:1rem; margin-top:.5rem }
 #compose label { position:absolute; width:1px; height:1px; overflow:hidden }

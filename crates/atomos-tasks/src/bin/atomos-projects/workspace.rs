@@ -217,6 +217,10 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
                     #[cfg(feature = "workspace-work")]
                     if super::work::enabled(db, anchor)? {
                         page["work_enabled"] = json!(true);
+                        if exists(&db, "commit_job")? {
+                            page["commit_enabled"] = json!(true);
+                            page["commit_pending"]=json!(db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('queued','candidate','publishing','claimed'))",[&project],|r|r.get::<_,bool>(0))?);
+                        }
                     }
                     page["name"] = verified["name"].clone();
                     page["project"] = json!(project);

@@ -16,7 +16,7 @@
 4. **Approve and queue** records intent and requests publication of that specific addition. A recorded approval alone never starts execution. If interrupted, check **Latest** and the existing job first. An approved draft without a job can be queued from a current review. Resubmitting the same reviewed target returns its original task. After cancellation, revise the draft before assigning again.
 5. Close the panel and use **Latest** then **View job** to read progress. **Cancel job** can stop outstanding work. Completed effects remain. **Verify files** compares the directory and exact contents again and shows the verified text. Treat a changed checkout, missing file or uncertain result as a reason to inspect the current state before proceeding.
 
-Publication creates only a new local `openspec/changes/add-KEY/` directory for a new capability. Existing specifications are never overwritten. On a freshly provisioned project the special `unborn` base requires the initial main branch, absent index, packed refs and logs, and no refs. A new commit, existing target or changed draft invalidates the old review. The worker does not stage, commit, push, execute task text or mark implementation complete. A separate **Queue catalog check** verifies local catalog health. No operation starts a model session, sends files or accepts shell commands.
+Publication creates only a new local `openspec/changes/add-KEY/` directory for a new capability. Existing specifications are never overwritten. On a freshly provisioned project the special `unborn` base requires the initial main branch, absent index, packed refs and logs, and no other refs except local task branches in the reserved namespace. A new commit, existing target or changed draft invalidates the old review. Spec publication alone does not stage, commit, push, execute task text or mark implementation complete. A separate **Queue catalog check** verifies local catalog health. No operation starts a model session, sends files or accepts shell commands.
 
 ## Implement a rule
 
@@ -40,7 +40,22 @@ Start with `numbers` or `text`, followed by one to four steps separated by ` the
 
 Use 2–8 distinct inputs and the same number of outputs. Commas separate values. Surrounding spaces are trimmed. Use nonempty values up to 64 characters within the existing 160-character field and plain ASCII draft limits. The worker adds five boundary cases and checks their expected results using Rust. Private examples become part of the local test file. Use synthetic values.
 
-The worker adds a standalone function only. It cannot integrate that function into existing code, infer a rule from arbitrary prose, run checkout tools, change specification checkboxes, stage, commit or push files. Unsupported drafts can still be published as specifications.
+The **Implement and test** action adds a standalone function only. It cannot integrate that function into existing code, infer a rule from arbitrary prose, run checkout tools, change specification checkboxes, stage, commit or push files. Unsupported drafts can still be published as specifications.
+
+## Implement and commit
+
+On an enabled installation, open a published change, select **Implement and commit** and choose **Assign task** once. The assignment covers one local result branch. Close the browser whenever you like. Use **Latest** to check the saved activity after reconnecting.
+
+1. The worker checks the project binding, source, approved revision, publication, Git base and Trash revision. It can reuse the exact verified package for this change if it is still untracked. Otherwise it tries the [supported rules](#supported-rules). Neither path starts Codex.
+2. If a valid example set needs a different expression, the job waits. The [offline adapter](offline-executor.md#project-implementation-rehearsal) can supply one simulated Codex response in a disposable catalog. It cannot use the owner's account. The worker parses the expression and generates the source. No message supplies paths, shell commands or replacement tests.
+3. The worker runs the generated package against the approved cases and any deterministic boundary cases. It checks the assignment again and builds a commit with a separate Git index. A failed case leaves the current branch and the assignment branch unchanged.
+4. Inspect the local branch named `atomos-<task digest>`. Its changes contain the four approved OpenSpec files and the generated package with its tests. The parent is the assigned commit, or there is no parent for the first change on an unborn main branch. The active branch, staged work and working files stay unchanged. No remote operation occurs.
+
+The activity log records the assignment, tool status when applicable, exact application prompt and simulated answer, generated function, cases, result and commit ID. Inspect an uncertain result by its branch name before taking further action. On restart the same assignment reconstructs the same commit and accepts only that object. It never force-updates a branch. Duplicate assignments return the saved task. Changing the base or approved files requires a fresh review.
+
+### Enable local commits
+
+After the operator activation below, run the matching project command in the private catalog with `--commit-control <workspace-anchor>` and a single JSON input `{"kind":"enable"}`. Use a stopped backup and matching readers before activation. Only use the private control channel from a trusted operator process. Keep the separate simulation driver away from real catalogs. No control action is accepted as a chat message. The existing workspace worker drains local jobs. A waiting job requires a separately configured adapter. Keep project history and its guard together when restoring.
 
 ## Review a ChatGPT proposal
 

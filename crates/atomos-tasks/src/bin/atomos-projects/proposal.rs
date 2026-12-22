@@ -245,10 +245,13 @@ pub(super) fn fill(
         )
         .optional()?
         .flatten();
-    let raw = raw.ok_or("withdrawn")?;
+    apply_answer(p, &raw.ok_or("withdrawn")?, numeric)
+}
+
+pub(super) fn apply_answer(p: &mut Plan, raw: &str, numeric: bool) -> Result<()> {
     let code = (|| -> Result<String> {
         check(raw.trim_start().starts_with('{') && raw.len() <= 4096)?;
-        let answer: Answer = serde_json::from_str(&raw)?;
+        let answer: Answer = serde_json::from_str(raw)?;
         check(!answer.analysis.trim().is_empty())?;
         expression::render(&answer.expression, numeric)
     })()
