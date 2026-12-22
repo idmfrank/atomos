@@ -6,7 +6,7 @@
 
 The [Codex check](offline-executor.md) separates the trusted supervisor, app server, account process and test interpreter. The supervisor controls which check may run. Only the simulated broker handles the synthetic profile and reserves each request. The optional [system service run](offline-executor.md#isolated-services-and-account-preview) ends all simulation processes before a separate, offline process can inspect existing account history. The test process receives source bytes and returns an exit status. This separate path does not extend browser grants.
 
-The [controlled qualification](offline-executor.md#one-turn-qualification) reduces one app-server turn to a fixed text request. The SDK validates the response before the broker returns a fixed success value. A tagged record shares the existing encrypted session journal. It contributes to account totals while leaving the workspace message serial unchanged.
+The [controlled qualification](offline-executor.md#one-turn-qualification) reduces one app-server turn to a fixed text request. The SDK validates the response before the broker returns a fixed success value. A tagged record shares the existing encrypted session journal. It contributes to account totals while leaving the workspace message serial unchanged. The [owner supervisor](offline-executor.md#owner-supervisor) coordinates two private pipes. Only the account process can access the encrypted journal. The client receives the fixed answer and counts after an independent read of the saved result.
 
 ## Isolated HTTPS entry
 

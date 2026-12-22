@@ -59,9 +59,9 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
-**Step 31d · Review the controlled [one-turn qualification](offline-executor.md#one-turn-qualification).** Check the exact disclosure, encrypted shared usage, independent browser counter and simulated provider results. Verify the isolated read-only account preview separately.
+**Step 31e · Rehearse the [owner-supervised qualification](offline-executor.md#owner-supervisor).** Exercise the real client, service identities, network denial and shared accounting with disposable data. Verify the current account offline and update any incompatible browser reader.
 
-**Next · Qualify one synthetic turn.** After merge, verify the installed reader, idle workspace, service boundaries, owner-controlled launcher and fixed outbound policy. Obtain owner authorization for account renewal and catalog access before a separate one-request decision. Check the saved receipt and app-server answer without replay. No automatic follow-up or project data.
+**Next · Qualify one synthetic turn.** After merge, verify the installed files and idle workspace, then obtain separate owner decisions for account access and a single request. Compare the saved outcome with the app-server acknowledgment. Stop on a limit, mismatch or uncertain delivery. No follow-up call or project disclosure.
 
 **MVP direction.** Connect each project to a selected GitHub repository. Turn conversation into OpenSpec changes and durable tasks. Let the worker test a candidate, publish authorized commits and link results in the conversation. Keep the interface focused on decisions and progress. Pause on usage limits and resume only with fresh evidence and valid authority. The offline check grants none of these permissions.
 

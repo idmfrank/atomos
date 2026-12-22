@@ -2,6 +2,8 @@
 
 This development check follows an approved task from a trusted supervisor through two simulated model calls and a local test. It uses the official [Codex App Server](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server) over standard input and output. A synthetic provider stands in for the personal plan. The [optional service check](#isolated-services-and-account-preview) adds a separate read-only inspection of an existing account after simulation. Neither path includes a live provider transport, browser route, persistent listener or installation step.
 
+The separate [owner supervisor](#owner-supervisor) can qualify one synthetic question after explicit authorization. It never enables project inference.
+
 ## How the boundary works
 
 1. The supervisor starts [the account process](../scripts/executor/fixture.mjs) with networking denied. It creates a disposable encrypted profile using the existing account store and scope checks. Only the account process handles its passphrase and credentials. The test covers expiry, missing scope and simulated renewal with retained history.
@@ -75,11 +77,26 @@ python3 -I -B scripts/executor/test_qualification.py /path/to/reviewed/codex
 
 The test makes a fresh encrypted history. It denies outbound sockets to the account process and replaces both auth and HTTPS transports. It checks expiry and renewal, model discovery, consent, refusal, a limit, interruption, mismatch, a successful SDK response, persisted status, replay denial and the next simulated browser send. The real app server uses a temporary loopback responder. A separate system-service rehearsal uses private network namespaces. Keep traces private.
 
+### Owner supervisor
+
+Run the [pipe test](../scripts/executor/test_owner.py) with the same prerequisites and a trusted app-server binary. It builds its own disposable account, declines a request, verifies the unchanged journal and runs a separate simulated approval. The SDK reads a local stream. The account process checks the saved result before the client can receive the constant answer.
+
+```sh
+python3 -I -B scripts/executor/test_owner.py /path/to/reviewed/codex
+```
+
+The [supervisor](../scripts/executor/owner_service.py) has no public command or browser route. A trusted private launcher stages a hash-checked root-owned release, the pinned SDK and the release decoder. Run each mode with a fresh release.
+
+- For rehearsal, supply a disposable copy of the session fixture in a separate protected runtime directory. Call `supervise` with `fixture=True`. A transient unit without an account must fail to connect to a listening loopback port. The two work units then use private networks. Socket creation is denied in the simulated account process. No external lookup or real account is needed.
+- For the later live check, supply the original account binding and an exclusive maintenance context. Stop browser access to the account and verify the installed reader before entering. The context must yield a check that confirms both conditions throughout approval and reservation. Restore access on exit. Never restore an older reader over a journal containing a qualification.
+- Account permission allows resolution of the two fixed service names, renewal if required and model lookup. The supervisor pins the resolved IPv4 addresses in a private hosts file and a [service address policy](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html#IPAddressAllow=). The account process checks local denial before accepting the passphrase and restricts TCP connections to port 443. The client stays in its own network.
+- The second decision expires after two minutes. Check the exact prompt, model, destination, totals and uncapped output. Declining leaves any completed renewal in place. No inference follows a decline. Only the interactive owner may make either decision.
+
 ### Owner review and recovery
 
 1. Use the reviewed service controller with `preview=True` for the additional isolated synthetic turn and optional read-only account preview. Keep browser chat off. The projection is an upper planning bound. A saved grant may require renewal. A preview cannot determine remaining subscription capacity.
 2. Before live use, verify the merged code, the deployed account reader and the private service launcher. A tagged qualification record contributes to totals but consumes no browser serial. An older reader counts every record as a browser message and can refuse a subsequent session. Upgrade the reader first. Keep the history and workspace together during recovery.
-3. A trusted owner launcher must exclude concurrent sessions, establish the installed reader version, enforce the outbound destination boundary, isolate the Codex client and verify owner eligibility. Do not accept these assertions from Codex. This change supplies the adapter and offline checks. It does not ship a live start command.
+3. A trusted owner launcher must exclude concurrent sessions, establish the installed reader version, enforce the outbound destination boundary, isolate the Codex client and verify owner eligibility. Do not accept these assertions from Codex. Keep the site launcher and account bindings out of source control.
 4. Only after explicit owner permission may the account process renew if needed and check the model catalog. The owner must separately attest to included capacity in every applicable window, the same personal account, a capped app below 100%, credits disabled, a single sender, and acceptance of the displayed aggregate holds and uncapped output. Review the exact request and time-limited decision before sending. A stale or declined decision cannot create an inference reservation.
 5. The shared journal seals an unknown-use record before sending. A limit pauses. Ambiguous delivery keeps the reservation. Mismatched output is withheld, even with reported usage. Inspect saved status after interruption and never resend the check. A missing client acknowledgement after settlement must be investigated separately from provider completion.
 

@@ -12,7 +12,41 @@ import { ownerTurn } from './qualification.mjs';
 export async function renewOffline({ account, target, request, stream, expected }) {
   fs.cpSync(account.dir, target, { recursive: true });
   const test = { ...account, dir: target };
-  await withStore(target, test.pass, s => s.save({ ...s.profile, expires_at: 1 }));
+  await mocked(test, expected, stream, async steps => {
+    const owner = { readerUpdated: true, includedOnly: true, allowAuth: true, idle: () => true,
+      confirm: review => {
+        steps.push('review');
+        assert.deepEqual(review.body, expected);
+        return review.decision;
+      } };
+    const { receipt } = await ownerTurn(request, test, owner);
+    assert.equal(receipt.outcome, 'matched');
+    assert.deepEqual(steps, [DISCOVERY, ENDPOINTS.token_endpoint, MODEL_CATALOG,
+      'review', 'https://api.openai.com/v1/responses']);
+    await assert.rejects(ownerTurn(request, test, owner), /closed/);
+    assert.equal(steps.length, 5);
+  });
+}
+
+// Used only in the socket-denied service with a disposable copy of the fixture.
+export async function simulate(account, attempt) {
+  const expected = { model: 'gpt-6.3-astra',
+    input: [{ role: 'user', content: 'Reply with only the digit for 8 minus 3.' }],
+    reasoning: { effort: 'low' }, store: false, stream: true };
+  const stream = fs.readFileSync(new URL('../../crates/atomos-provider/fixtures/qualification.sse',
+    import.meta.url), 'utf8').trimEnd() + '\n\n';
+  return mocked(account, expected, stream, async steps => {
+    const result = await attempt();
+    assert.equal(result.outcome, 'matched');
+    await assert.rejects(attempt(), /closed/);
+    assert.deepEqual(steps, [DISCOVERY, ENDPOINTS.token_endpoint, MODEL_CATALOG,
+      'https://api.openai.com/v1/responses']);
+    return result;
+  });
+}
+
+async function mocked(test, expected, stream, work) {
+  await withStore(test.dir, test.pass, s => s.save({ ...s.profile, expires_at: 1 }));
   const prior = { fetch: globalThis.fetch, request: https.request, log: console.log };
   const steps = [];
   try {
@@ -52,18 +86,7 @@ export async function renewOffline({ account, target, request, stream, expected 
       return req;
     };
     syncBuiltinESMExports();
-    const owner = { readerUpdated: true, includedOnly: true, allowAuth: true, idle: () => true,
-      confirm: review => {
-        steps.push('review');
-        assert.deepEqual(review.body, expected);
-        return review.decision;
-      } };
-    const { receipt } = await ownerTurn(request, test, owner);
-    assert.equal(receipt.outcome, 'matched');
-    assert.deepEqual(steps, [DISCOVERY, ENDPOINTS.token_endpoint, MODEL_CATALOG,
-      'review', 'https://api.openai.com/v1/responses']);
-    await assert.rejects(ownerTurn(request, test, owner), /closed/);
-    assert.equal(steps.length, 5);
+    return await work(steps);
   } finally {
     globalThis.fetch = prior.fetch;
     https.request = prior.request;

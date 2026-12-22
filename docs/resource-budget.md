@@ -6,7 +6,7 @@ Use the target Linux environment. Determine filesystem, usable/free space and op
 
 Run the [local Codex check](offline-executor.md#run-locally) for broker or execution-boundary changes. Keep a private connection trace and check failure paths as well as success. Also run the disposable [account history test and system-service rehearsal](offline-executor.md#isolated-services-and-account-preview) for service changes. Separate process tests, service validation and owner verification in the evidence. This check has no hosted workflow, live request or persistent service.
 
-For the [one-turn qualification](offline-executor.md#one-turn-qualification), run the pinned SDK, verifier and disposable history together. Test one client turn, changed prompts, denied approvals, usage limits, replay protection and a subsequent simulated browser message. Use the focused account and session regressions. Do not make a provider call for validation.
+For the [one-turn qualification](offline-executor.md#one-turn-qualification), run the pinned SDK, verifier and disposable history together. Test one client turn, changed prompts, denied approvals, usage limits, replay protection and a subsequent simulated browser message. Use the focused account and session regressions. Do not make a provider call for validation. The [owner rehearsal](offline-executor.md#owner-supervisor) adds a private pipe test, an explicit decline and a loopback network denial check. The owner and single-turn units each have a 768 MiB ceiling and a 330-second lifetime. The supervisor allows 310 seconds for the service flow, including a 120-second send decision. A time limit never restarts an attempt.
 
 ## MVP defaults and gates
 
