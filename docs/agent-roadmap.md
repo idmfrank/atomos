@@ -59,9 +59,9 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
-**Step 31b · Review the offline execution boundary.** The [broker and isolated test](offline-executor.md) exercise multi-request admission, process interruption and restricted Python execution with synthetic data. Keep the existing workspace separate.
+**Step 31c · Verify isolated services and existing account history.** Run the [offline service check](offline-executor.md#isolated-services-and-account-preview). Verify separate identities, private networks, retained usage and zero authorizations before considering a live path.
 
-**Next · Qualify the service boundary offline.** Separate the service identities, enforce destinations, connect the durable accounting policy and review exactly what a real request could disclose. A live check needs its own owner decision.
+**Next · Prepare a bounded Codex qualification.** Review exact disclosure, enforce the outbound destination and integrate reservations with the shared owner journal. Test those changes offline. Only a separate owner decision can permit a live request.
 
 **MVP direction.** Connect each project to a selected GitHub repository. Turn conversation into OpenSpec changes and durable tasks. Let the worker test a candidate, publish authorized commits and link results in the conversation. Keep the interface focused on decisions and progress. Pause on usage limits and resume only with fresh evidence and valid authority. The offline check grants none of these permissions.
 

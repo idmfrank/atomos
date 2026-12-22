@@ -4,7 +4,7 @@ Use the target Linux environment. Determine filesystem, usable/free space and op
 
 ## Offline execution check
 
-Run the [local Codex check](offline-executor.md#run-locally) for broker or execution-boundary changes. Keep a private connection trace and check failure paths as well as success. This check has no hosted workflow, live request or persistent service.
+Run the [local Codex check](offline-executor.md#run-locally) for broker or execution-boundary changes. Keep a private connection trace and check failure paths as well as success. Also run the disposable [account history test and system-service rehearsal](offline-executor.md#isolated-services-and-account-preview) for service changes. Separate process tests, service validation and owner verification in the evidence. This check has no hosted workflow, live request or persistent service.
 
 ## MVP defaults and gates
 

@@ -4,7 +4,7 @@
 
 ## Offline execution boundary
 
-The [Codex check](offline-executor.md) separates the trusted supervisor, app server, account process and test interpreter. The supervisor controls which check may run. Only the account process handles the synthetic profile and reserves each request. The test process receives source bytes and returns an exit status. This separate path does not extend browser grants.
+The [Codex check](offline-executor.md) separates the trusted supervisor, app server, account process and test interpreter. The supervisor controls which check may run. Only the simulated broker handles the synthetic profile and reserves each request. The optional [system service run](offline-executor.md#isolated-services-and-account-preview) ends all simulation processes before a separate, offline process can inspect existing account history. The test process receives source bytes and returns an exit status. This separate path does not extend browser grants.
 
 ## Isolated HTTPS entry
 

@@ -221,3 +221,22 @@ The offline executor SHALL keep account material out of the app server and proje
 
 - **WHEN** the host selects the approved check
 - **THEN** the test receives copied files without a checkout, account, network, write or subprocess authority and fails closed if restrictions are unavailable
+
+### Requirement: Isolate the account inspection from simulated project work
+
+The offline service controller SHALL verify distinct transient service identities and private network namespaces for the simulated broker, client and test. It SHALL end all three before asking for the owner vault passphrase.
+
+#### Scenario: A service shares the host network or another service identity
+
+- **WHEN** the supervisor observes a shared network namespace, unexpected identity or writable release
+- **THEN** it stops the rehearsal before relaying work or requesting account access
+
+#### Scenario: Inspect an existing registration
+
+- **WHEN** the owner unlocks a matching read-only account after rehearsal
+- **THEN** the broker reports retained usage and the projected total for one request with zero requests authorized, no plan refresh and no claim about remaining capacity
+
+#### Scenario: Refuse incomplete or changing history
+
+- **WHEN** the anchor differs, the session journal is missing, a writer holds the account or a snapshot changes during inspection
+- **THEN** inspection fails without changing the account or replacing any previous usage record

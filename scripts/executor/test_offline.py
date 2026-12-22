@@ -246,14 +246,16 @@ class Client:
                 return
 
 
-def exercise(root, binary):
+def exercise(root, binary, peer_account=None, check=run_check):
     folder = root / "client"
     folder.mkdir()
     (folder / ".codex").mkdir()
     with ExitStack() as stack:
-        broker = stack.enter_context(account(root, "stdio"))
-        stack.callback(broker.stdin.close)
-        assert broker.stdout.readline().strip() == "ready"
+        broker = peer_account
+        if broker is None:
+            broker = stack.enter_context(account(root, "stdio"))
+            stack.callback(broker.stdin.close)
+            assert broker.stdout.readline().strip() == "ready"
         server = stack.enter_context(http.server.HTTPServer(("127.0.0.1", 0), Bridge))
         port = server.server_port
         server.capability = secrets.token_hex(32)
@@ -278,11 +280,12 @@ def exercise(root, binary):
         client.turn(tid, "Which approved fixture check?")
         assert client.answers == ["PACKING"]
         # Host policy selects a fixed snapshot. No command comes from the model.
-        assert run_check(SNAPSHOT) == "exited_zero"
+        assert check(SNAPSHOT) == "exited_zero"
         client.turn(tid, "The fixed fixture exited zero. Acknowledge.")
         assert client.answers == ["PACKING", "RECORDED"]
         assert server.ledger == [dict(state="ready", calls=i, retained=3072 + i * 24) for i in (1, 2)]
-    assert broker.returncode == 0
+    if peer_account is None:
+        assert broker.returncode == 0
     print("PASS two Codex turns, host-selected check and separate broker accounting")
 
 
