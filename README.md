@@ -12,6 +12,8 @@ The silent illustration uses a fictional project and an already connected reposi
 
 If a Codex project task ends without confirmed usage, AtomOS keeps the full reservation. The owner can [acknowledge that uncertainty](docs/offline-executor.md#unknown-project-usage) before reviewing a new task. The interrupted task stays closed.
 
+An administrator can optionally [configure server vault unlock](docs/server-vault.md) for a private workspace. After sign-in, use the saved credential or switch to manual entry. Each new plan or chat still needs its own review.
+
 For a broader request, an owner-started [Codex planner](docs/workspace-work.md#assisted-planning) can pick up saved requests even after a status check. With the browser planner configured, choose **Review planning** in the conversation to see the exact outgoing text and review one request without a terminal. Live chat stays off. When a proposal arrives, answer one question at a time in the conversation. Review the assumptions, your answers, and the checks for each task. **Save tasks** keeps them in the project without another model request or a code change. For a matching expense tracker plan, [review a local build](docs/workspace-work.md#build-a-local-expense-tracker) and assign the five tasks together. The worker assembles a browser app from reviewed components, runs its tests and records a local branch in the conversation. This path uses no inference and leaves publication and hosting off.
 
 Open **Tasks** beside the conversation to see what is running or waiting. Expand a planned step to see its prerequisites and how to check it. A build can cover several steps. Its result appears separately so you can still check the requested behavior.

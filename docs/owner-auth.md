@@ -303,6 +303,8 @@ The browser option keeps the same required project and prior account history. It
 
 The HTTPS process relays the passphrase in memory. The broker checks the history in a disposable worker and returns only an opaque decision digest, counts and deadline. A fresh review is tied to one authenticated login and browser attempt. The session becomes available to authenticated owner tabs for that project only after approval. Service shutdown cannot resume the grant.
 
+In a multi-project workspace, [server vault unlock](server-vault.md) can supply the passphrase inside the disposable worker. Keep the default manual workflow unless the dedicated server configuration has been verified.
+
 ## Workspace sessions
 
 Use the [workspace operator contract](project-workspace.md#operator-contract) for several projects. The login, review and spending checks still apply. A workspace review explicitly includes recent same-project context across sessions. The original single-project mode limits context to its current session.

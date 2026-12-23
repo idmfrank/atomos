@@ -178,6 +178,8 @@ Tie each selection to the current grant and original revision. Reject expired, s
 
 ## Browser vault unlock
 
+[Server unlock](server-vault.md) trades repeated passphrase entry for trust in an authenticated session, the dedicated entry identity, the broker and the service manager. A compromised entry can request a review and act as the owner. Require a private supervisor socket and keep unrelated services and local accounts outside both identities. The hardware binding protects the encrypted file at rest. It cannot prevent privileged access to a running service. The browser receives no stored credential.
+
 Enabling [browser controls](owner-auth.md#browser-session-service) extends trust to the browser and HTTPS relay. Both can see the vault passphrase transiently. A compromised browser, extension, host or modified entry could steal it. Keep the terminal workflow when that trust is inappropriate. Protect the verified TLS origin and runtime directory. No passphrase in the conversation, catalog, logs, URL, command line or persistent browser storage. Clearing buffers cannot guarantee removal of all browser or runtime copies.
 
 Require the Linux owner login, exact origin, project scope, cookie and CSRF check before forwarding any control. A separate random binding identifies the login without exposing its credentials. A new login cannot approve an old review. The service limits attempts, holds one pending or active worker and rejects conflicting approvals. Untrusted local processes with the service identity are outside the isolation boundary. Any owner tab can use a granted session until stopped. A lost approval response requires reading current state.

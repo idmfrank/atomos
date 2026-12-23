@@ -18,6 +18,8 @@ suite = runpy.run_path(str(HERE.parent / "test-workspace-work.py"))
 
 
 class Planning(suite["Work"]):
+    saved = False
+
     def runTest(self):
         self.commit_control("enable")
         first = "Build a library catalog. Let me add books, group titles by author and track loans."
@@ -48,6 +50,17 @@ class Planning(suite["Work"]):
             "; answer="+json.dumps(json.dumps(answer))+";\n  if(++writes"))
         target = app/"browser-session.mjs"
         target.write_text("import './session-transport.fixture.mjs';\n"+target.read_text())
+        if self.saved:
+            # Simulate only the privileged provisioning in this disposable copy.
+            # Exercise the real credential read, HTTPS, worker and approval.
+            credential = root/"atomos-vault"
+            credential.write_bytes(b"disposable sdk policy passphrase")
+            credential.chmod(0o400)
+            source = target.read_text()
+            start = source.index("  const dir=process.env.CREDENTIALS_DIRECTORY;")
+            end = source.index("  const fd=fs.openSync", start)
+            source = source[:start]+"  const dir="+json.dumps(str(root))+";\n"+source[end:]
+            target.write_text(source.replace("privateEntry(fields[7])", "true"))
         with socket.socket(socket.AF_UNIX) as listener:
             address = self.root/"workspace.sock"
             listener.bind(str(address))
@@ -66,7 +79,7 @@ class Planning(suite["Work"]):
                     "connect=()=>new net.Socket({fd:"+str(broker.fileno())+"}),"))
                 proc = sp.Popen([sys.executable,"-I","-c",suite["web"]["launcher"],str(listener.fileno()),
                                  "browser-session.mjs",str(root/"account"),str(self.root),self.project,
-                                 "--workspace","--planning"],cwd=app,env={"HOME":str(app),"PATH":os.environ["PATH"]},
+                                 "--workspace","--planning",*(["--server-vault"] if self.saved else [])],cwd=app,env={"HOME":str(app),"PATH":os.environ["PATH"]},
                                 pass_fds=(listener.fileno(),broker.fileno()))
                 self.addCleanup(self.stop,proc)
         self.start()
@@ -81,7 +94,9 @@ class Planning(suite["Work"]):
                     return value
                 time.sleep(1)
             self.fail("review timed out")
-        self.assertEqual(check("plan "+task+"\ndisposable sdk policy passphrase"),"checking")
+        self.assertEqual(check("vault"), "saved" if self.saved else "unavailable")
+        command = "saved plan "+task+"\n" if self.saved else "plan "+task+"\ndisposable sdk policy passphrase"
+        self.assertEqual(check(command),"checking")
         review = wait().split()
         self.assertEqual(review[:1],["review"])
         self.assertEqual(review[2:4],["1","19"])
@@ -107,3 +122,6 @@ if __name__ == "__main__":
         sys.exit("isolated non-root test required")
     os.umask(0o077)
     Planning().debug()
+    server = Planning()
+    server.saved = True
+    server.debug()

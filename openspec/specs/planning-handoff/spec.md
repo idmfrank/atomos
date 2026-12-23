@@ -6,6 +6,20 @@ Use assistance for an unfamiliar project request while preserving local work and
 
 ## Requirements
 
+### Requirement: Optional server vault for workspace reviews
+
+The workspace SHALL support manual entry by default. An explicitly configured broker MAY use a protected service credential for chat or planning only behind the authenticated owner entry. Unlock SHALL NOT authorize a model request.
+
+#### Scenario: Review with server credential
+
+- **WHEN** the owner selects server unlock for a current review
+- **THEN** the account worker reads the credential privately, the browser receives no secret and a separate decision remains necessary for sending
+
+#### Scenario: Invalid configuration or expired review
+
+- **WHEN** a saved request lacks a configured credential or a decision is stale, canceled or bound to a different login
+- **THEN** no model request is authorized and there is no automatic retry or silent fallback
+
 ### Requirement: Show current project status
 
 The workspace SHALL distinguish pending jobs, saved plan tasks, local checks and decisions. Recognized local status questions SHALL use an authenticated project read without saving a planning turn, changing the active source or contacting a provider.

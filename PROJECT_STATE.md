@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Optional server vault unlock
+
+[Server unlock](docs/server-vault.md) supports a supervisor-provided credential in a dedicated workspace broker. Manual entry is the default. Check both paths with [disposable data](docs/resource-budget.md#assisted-planning-checks). Hardware sealing, the installed socket and service isolation require independent deployment checks. No deployment is implied.
+
 ## Step 49 · Browser planning and project tasks
 
 The [workspace](docs/project-workspace.md#everyday-workflow) shows planned tasks, prerequisites, checks and whole-job states alongside the conversation. The optional [browser planner](docs/workspace-work.md#assisted-planning) lets the owner inspect a saved selection and authorize one proposal with live chat off. Saving tasks, assigning work and publishing remain separate.

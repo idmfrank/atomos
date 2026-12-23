@@ -11,9 +11,45 @@ const hex = /^[a-f0-9]{32}$/;
 const reject = 'unavailable';
 const valid = (value,size)=>value.length===size && /^[a-f0-9]+$/.test(value);
 
+
+function validPass(pass) {
+  return pass.length>=20 && pass.length<=1024 &&
+    !pass.includes(0) && !pass.includes(10) && !pass.includes(13);
+}
+
+// Only the disposable account worker reads the supervisor-provided plaintext.
+// Never accept a credential name, file location or key from the web service.
+function serverPass() {
+  const dir=process.env.CREDENTIALS_DIRECTORY;
+  require(/^\/run\/credentials\/[a-zA-Z0-9_-]+\.service$/.test(dir??''),'no_credential');
+  const fd=fs.openSync(dir+'/atomos-vault',fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+  const bytes=Buffer.alloc(1025);
+  try {
+    const meta=fs.fstatSync(fd);
+    require(meta.isFile() && meta.nlink===1 && (meta.uid===process.getuid() || meta.uid===0) &&
+      (meta.mode&0o377)===0 && meta.size>=20 && meta.size<=1024,'bad_credential');
+    const count=fs.readSync(fd,bytes);
+    const pass=bytes.subarray(0,count);
+    require(count===meta.size && validPass(pass),'bad_credential');
+    return Buffer.from(pass);
+  } finally {
+    bytes.fill(0);
+    fs.closeSync(fd);
+  }
+}
+
+function privateEntry(path) {
+  // A shared worker UID must never be able to impersonate an owner login.
+  if(path!=='/run/atomos-entry/workspace.sock') return false;
+  const parent=fs.lstatSync('/run/atomos-entry'), socket=fs.lstatSync(path);
+  return parent.isDirectory() && parent.uid===0 && !(parent.mode&0o022) &&
+    socket.isSocket() && socket.uid!==0 && socket.uid!==process.getuid() &&
+    (socket.mode&0o777)===0o600;
+}
+
 async function sessionWorker() {
   const {dir,catalog,project,limit,bytes,anchor}=workerData;
-  const pass=Buffer.from(bytes);
+  const pass=workerData.saved ? serverPass() : Buffer.from(bytes);
   let cancel,decide,stopped=false;
   parentPort.on('message',action=>{
     if (action==='cancel') {
@@ -47,7 +83,7 @@ async function sessionWorker() {
   }
 }
 
-export function controller({dir,catalog,project,workspace=false,planning=false},launch=options=>new Worker(new URL(import.meta.url),options)) {
+export function controller({dir,catalog,project,workspace=false,planning=false,serverVault=false},launch=options=>new Worker(new URL(import.meta.url),options)) {
   let current;
   const attempts=[];
   let finished;
@@ -58,17 +94,23 @@ export function controller({dir,catalog,project,workspace=false,planning=false},
     if(!workspace && selected!==project) return reject;
     const key=frame.toString('latin1',0,128);
     if(!valid(key,128)) return reject;
-    const input=frame.subarray(128);
+    let input=frame.subarray(128);
+    if(input.equals(Buffer.from('vault'))) return workspace && serverVault ? 'saved' : reject;
+    const saved=input.subarray(0,6).equals(Buffer.from('saved '));
+    if(saved) {
+      if(!serverVault || !workspace) return reject;
+      input=input.subarray(6);
+    }
     const plan=workspace && planning && input.subarray(0,5).equals(Buffer.from('plan '));
-    if(plan || input.subarray(0,6).equals(Buffer.from('unlock'))) {
+    if(saved || plan || input.subarray(0,6).equals(Buffer.from('unlock'))) {
+      if(!plan && !input.subarray(0,6).equals(Buffer.from('unlock'))) return reject;
       const i=input.indexOf(10);
       if(current || (plan ? i!==69 : i<7 || i>8)) return reject;
       const task=plan ? input.toString('latin1',5,i) : undefined;
       if(plan && !valid(task,64)) return reject;
       const limit=plan ? '1' : input.toString('latin1',6,i);
       const pass=input.subarray(i+1);
-      if(!/^(?:[1-9]|[12][0-9]|3[0-2])$/.test(limit) || pass.length<20 || pass.length>1024 ||
-        pass.includes(0) || pass.includes(10) || pass.includes(13)) return reject;
+      if(!/^(?:[1-9]|[12][0-9]|3[0-2])$/.test(limit) || (saved ? pass.length!==0 : !validPass(pass))) return reject;
       const now=performance.now();
       while(attempts.length && attempts[0]<=now-60000) attempts.shift();
       if(attempts.length>=5) return reject;
@@ -76,7 +118,7 @@ export function controller({dir,catalog,project,workspace=false,planning=false},
       const bytes=new Uint8Array(pass).buffer;
       let worker;
       try {
-        worker=launch({workerData:{dir,catalog,task,project:selected,...(workspace?{anchor:project}:{}),limit:Number(limit),bytes},transferList:[bytes]});
+        worker=launch({workerData:{dir,catalog,task,saved,project:selected,...(workspace?{anchor:project}:{}),limit:Number(limit),bytes},transferList:[bytes]});
       } finally {if(bytes.byteLength) new Uint8Array(bytes).fill(0);}
       const job={key,worker,state:'checking'};
       current=job;
@@ -123,19 +165,22 @@ export function controller({dir,catalog,project,workspace=false,planning=false},
 
 function listen() {
   const [dir,catalog,project,...rest]=process.argv.slice(2);
+  const serverVault=rest.at(-1)==='--server-vault';
+  if(serverVault) rest.pop();
   const planning=rest.length===2 && rest[1]==='--planning';
   const workspace=(rest.length===1 || planning) && rest[0]==='--workspace';
-  require((!rest.length || workspace) && dir?.startsWith('/') && catalog?.startsWith('/') && hex.test(project??'') &&
+  require((!serverVault || workspace) && (!rest.length || workspace) && dir?.startsWith('/') && catalog?.startsWith('/') && hex.test(project??'') &&
     process.getuid()!==0 && process.env.LISTEN_PID===String(process.pid) &&
     process.env.LISTEN_FDS==='1' && fs.fstatSync(3).isSocket(),'private_listener_required');
   // Refuse an inherited TCP descriptor, even if misconfigured by a supervisor.
   const inode=String(fs.fstatSync(3).ino);
   require(fs.readFileSync('/proc/net/unix','utf8').split('\n').some(line=>{
     const fields=line.trim().split(/\s+/);
-    return fields[4]==='0001' && fields[6]===inode && fields[7]?.endsWith(workspace?'/workspace.sock':'/session.sock');
+    return fields[4]==='0001' && fields[6]===inode && fields[7]?.endsWith(workspace?'/workspace.sock':'/session.sock') &&
+      (!serverVault || privateEntry(fields[7]));
   }),'private_listener_required');
   preflight(true);
-  const broker=controller({dir,catalog,project,workspace,planning});
+  const broker=controller({dir,catalog,project,workspace,planning,serverVault});
   let last=performance.now();
   const server=net.createServer({allowHalfOpen:true},socket=>{
     const frame=Buffer.alloc(1224);
