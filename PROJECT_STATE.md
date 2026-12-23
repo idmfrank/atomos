@@ -2,6 +2,8 @@
 
 ## Workspace session access
 
+For separate service identities, configure the HTTPS service with the [account service user ID](docs/server-vault.md#before-enrollment). Check the private connection both at startup and while the broker is running.
+
 The browser checks [saved access](docs/server-vault.md) before showing manual entry. The [workspace](docs/project-workspace.md#everyday-workflow) uses a time-based session with no message selector. A session may use the remaining encrypted usage records. Stop, provider limits and separate planning decisions still apply. Test both manual and saved access, slow startup, cancellation and continuous chat with disposable data.
 
 ## Optional server vault unlock

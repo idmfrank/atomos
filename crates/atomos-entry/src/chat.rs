@@ -74,6 +74,19 @@ impl Bridge {
     }
 }
 
+// A supervisor can create the private listener for the web user. Once the
+// account service calls listen again, Linux reports that service as the peer.
+#[cfg(feature = "browser-session")]
+fn trusted_peer(peer: u32, owner: u32, configured: Option<&std::ffi::OsStr>) -> bool {
+    let Some(raw) = configured else {
+        return peer == 0 || peer == owner;
+    };
+    let Some(uid) = raw.to_str().and_then(|s| s.parse::<u32>().ok()) else {
+        return false;
+    };
+    uid != 0 && uid != u32::MAX && uid != owner && (peer == 0 || peer == uid)
+}
+
 // One short exchange per control action. Bind to a project and an independent
 // login nonce. Never forward session cookies or CSRF tokens to the broker.
 #[cfg(feature = "browser-session")]
@@ -105,7 +118,12 @@ impl Bridge {
             return Err(ErrorKind::PermissionDenied.into());
         }
         let mut stream = tokio::net::UnixStream::connect(&path).await?;
-        if stream.peer_cred()?.uid() != 0 && stream.peer_cred()?.uid() != meta.uid() {
+        let broker = if self.workspace {
+            std::env::var_os("ATOMOS_WORKSPACE_BROKER_UID")
+        } else {
+            None
+        };
+        if !trusted_peer(stream.peer_cred()?.uid(), meta.uid(), broker.as_deref()) {
             return Err(ErrorKind::PermissionDenied.into());
         }
         stream.write_all(id).await?;
@@ -124,4 +142,22 @@ impl Bridge {
         }
         Ok(reply)
     }
+}
+
+#[cfg(all(test, feature = "browser-session"))]
+#[test]
+fn workspace_peer_after_socket_activation() {
+    let broker = Some(std::ffi::OsStr::new("82"));
+    assert!(trusted_peer(0, 81, broker));
+    assert!(trusted_peer(82, 81, broker));
+    assert!(!trusted_peer(81, 81, broker));
+    assert!(!trusted_peer(83, 81, broker));
+    for invalid in ["", "root", "0", "81", "4294967295", "4294967296"] {
+        for peer in [0, 81, 82] {
+            assert!(!trusted_peer(peer, 81, Some(invalid.as_ref())));
+        }
+    }
+    assert!(trusted_peer(0, 81, None));
+    assert!(trusted_peer(81, 81, None));
+    assert!(!trusted_peer(82, 81, None));
 }
