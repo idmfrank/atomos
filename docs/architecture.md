@@ -137,6 +137,8 @@ The preview is transient. Saving uses the existing source-linked change record. 
 
 ## Planning a compound request
 
+The private [saved plan path](workspace-work.md#clarify-a-saved-plan) stores a validated proposal, its source binding and reported usage in the project catalog. Owner answers use ordinary message records and ordered question links in the same transaction. A digest covers the project, source, trash generation, conversation head, proposal and exact answers. The review saves ordered requirements, actions, observable checks and prerequisite numbers in one transaction with the history witness. This forms the project specification and backlog without exposing file formats in chat. Planned rows are outside the assignment queue.
+
 The catalog first checks its supported local rules and clarification paths. For a broader request it can return `needs_planner` with zero sends authorized. The web entry never accepts a planning result from the browser. For offline evaluation, `--planning-rehearsal` selects only the latest original owner planning turn in an active project. The prompt contains fixed instructions and that request as JSON. A private adapter passes the prompt to Codex App Server with a simulated model response.
 
 The catalog rechecks membership and binds the result to the project, source, revision, trash generation, instructions and text. A single transaction saves a validated simulation. Reload reads it without another turn. Forgetting the source removes the associated proposal. Task dependencies must point backward and the source fragments must reconstruct the request in order, ignoring whitespace. This detects missing text but cannot prove that an action satisfies its stated requirement. A proposal grants no authority.

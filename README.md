@@ -12,7 +12,7 @@ The silent illustration uses a fictional project and an already connected reposi
 
 If a Codex project task ends without confirmed usage, AtomOS keeps the full reservation. The owner can [acknowledge that uncertainty](docs/offline-executor.md#unknown-project-usage) before reviewing a new task. The interrupted task stays closed.
 
-When a request describes several features, the workspace can flag that it needs [Codex planning](docs/workspace-work.md#assisted-planning) and keep the full message. Live planning is off. The offline test uses a simulated reply to check how a proposal would appear and survive a restart.
+When a request describes several features, the workspace can flag that it needs [Codex planning](docs/workspace-work.md#assisted-planning) and keep the full message. Once a saved proposal is attached privately, answer one question at a time in the conversation. Review the assumptions, your answers, and the checks for each task. **Save tasks** keeps them in the project without another model request or a code change. General task execution is still pending.
 
 ## How it works
 

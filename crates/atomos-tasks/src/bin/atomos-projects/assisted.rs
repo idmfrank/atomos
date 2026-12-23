@@ -1,4 +1,6 @@
-//! One offline planning exchange. No browser supplied result, authority or execution.
+//! Private planning intake. No browser supplied result, authority or execution.
+#[path = "clarification.rs"]
+pub(super) mod clarification;
 use super::super::{digest, input};
 use super::{
     acquire, check, history, implementation::planning, open, owner_note, space, workspace, Result,
@@ -93,6 +95,9 @@ pub(super) fn outline(
     revision: i64,
     text: &str,
 ) -> Result<Value> {
+    if let Some(view) = clarification::view(db, id, cursor, true)? {
+        return Ok(view);
+    }
     let local = planning::preview(text);
     if local["route"] == "assisted" && workspace::exists(db, "planning_rehearsal")? {
         let key = binding(db, id, cursor, revision, text)?;
@@ -117,6 +122,7 @@ struct Request {
     source: String,
     source_revision: i64,
     completion: Option<Completion>,
+    import: Option<clarification::Import>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -125,9 +131,9 @@ struct Completion {
     response: String,
 }
 
-// Private operator channel. The only receivable result is a simulation.
+// The rehearsal cannot import a real result. Both paths require private access.
 // Require a current, unedited local planning turn and recheck after the RPC.
-pub(crate) fn control(anchor: &str) -> Result<Value> {
+pub(crate) fn control(anchor: &str, import: bool) -> Result<Value> {
     let req: Request = serde_json::from_slice(&input::read_frame(16384)?)?;
     let (_lock, root, mut db, ready) = acquire(false, false, true)?;
     check(ready && super::enabled(&db, anchor)?)?;
@@ -153,6 +159,19 @@ pub(crate) fn control(anchor: &str) -> Result<Value> {
     let current = outline(&db, id, &req.source, 1, &text)?;
     check(current["route"] == "assisted")?;
     let key = binding(&db, id, &req.source, 1, &text)?;
+    if import {
+        check(req.completion.is_none() && current["state"] == "needs_planner")?;
+        space(&root)?;
+        return clarification::install(
+            &mut db,
+            id,
+            pos,
+            &key,
+            &text,
+            req.import.ok_or("missing plan")?,
+        );
+    }
+    check(req.import.is_none())?;
     let Some(reply) = req.completion else {
         if current["state"] == "simulated" {
             return Ok(current);

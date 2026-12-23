@@ -29,6 +29,16 @@ Use up to 512 ASCII bytes for a local rule or scenario. Combine up to four suppo
 
 **Save plan** stores the suggested fields and source revision. The workspace generates the proposal, design, task list and acceptance check behind the scenes. The plan can be reviewed without knowing file names or editing a template. A task list grants no execution authority.
 
+## Clarify a saved plan
+
+After the operator attaches a saved proposal, open the project with live chat off. Codex supplies the suggested objective and assumptions. The instance asks one question at a time. Use **Reply** to keep an answer locally. Choose **New request** to switch topics, then **Continue here** on a message from that discussion to return. Refreshing never resends the request.
+
+Review your decisions alongside the original suggestions, numbered tasks, checks and dependencies. Answers stay separate from assumptions. If the plan conflicts with your decisions, leave it unsaved. **Save tasks** records all tasks together, even for a proposal with no questions. A saved task is planned only. No files, assignments or remote branches are created. Changing or forgetting a linked message withdraws the derived plan and task list. Other owner messages remain in history.
+
+### Private intake
+
+Use the private catalog operator channel with an idle workspace. Independently match the saved answer to its project, original request and consumed task claim. Never take a receipt or a claim from web input. Send the same project, source cursor and original revision as the rehearsal preview to the catalog with **--import-plan** and the workspace anchor. Add an **import** object containing the preview binding, the independently expected task digest as **expected_task**, and the closed **receipt** with its source, outcome, simulation and verification flags, input and output counts and structured plan. Recheck the exact preview before importing. A duplicate import is refused. After an interruption read the conversation before taking any other action. A structural check alone cannot authenticate a provider.
+
 ## Assisted planning
 
 A short goal such as “Build a reading tracker” gets a local question. A request for a tracker with recording, categories, monthly reports, local storage and tests needs a broader plan. Leave live chat off and send it normally. The conversation keeps the full request and indicates when Codex planning is off. Continuing the message cannot send it externally. The router uses wording and length as clues and can miss unusual phrasing.

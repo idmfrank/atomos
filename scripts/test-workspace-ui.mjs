@@ -66,6 +66,20 @@ async function fetch(path, options) {
     if(request.kind==="work") {
         assert.equal(project,b);
         jobs.push(action);
+        if(action.kind==="plan_reply"){
+            const previous=turns.at(-1).planning;
+            assert.deepEqual(action.review,previous.review);
+            const result=turn("decision",action.text,{...previous,state:"review",question:null,
+                answers:[action.text],review:{source:1,target:"final"}});
+            return Response.json({live:false,project,result});
+        }
+        if(action.kind==="save_tasks"){
+            const view=turns.at(-1).planning;
+            assert.deepEqual(action.review,view.review);
+            view.state="saved";
+            delete view.review;
+            return Response.json({live:false,project,result:{state:"saved",tasks:2}});
+        }
         if(action.kind==="note" || action.kind==="answer") {
             if(action.kind==="answer" && action.text==="invalid")
                 return Response.json({live:false,project,result:{state:"revise"}});
@@ -349,6 +363,24 @@ assert.equal(last().children[0].children[1],"Codex · simulated plan");
 assert.equal(choice("Approve plan"),undefined);
 assert.equal(choice("Start work"),undefined);
 assert.equal(messages.length,2);
+assisted.planning={...assisted.planning,route:"discussion",state:"question",question:"Which currency?",
+    usage:{input:5,output:20},number:1,count:1,review:{source:1,target:"first"}};
+await e.latest.onclick();
+assert.ok(choice("Which currency?"));
+assert.equal(e["local-send"].textContent,"Reply");
+assert.equal(e.ask.hidden,true);
+assert.equal(choice("Save tasks"),undefined);
+await post("<svg>USD");
+assert.equal(jobs.at(-1).kind,"plan_reply");
+assert.ok(choice("<svg>USD"));
+await reconnect("Second");
+assert.ok(choice("Save tasks"));
+await choice("Save tasks").onclick();
+assert.equal(jobs.at(-1).kind,"save_tasks");
+assert.ok(choice("Saved 2 tasks in this project. Work has not started."));
+assert.equal(choice("Save tasks"),undefined);
+assert.equal(messages.length,2);
+turns.pop();
 turns.pop();
 const firstTurn=jobs.length;
 await post("unclear");

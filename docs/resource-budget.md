@@ -403,6 +403,8 @@ Verify the disabled route, replay and wrong-login denial, review cancellation, o
 
 ## Assisted planning checks
 
+The workspace suite includes a saved proposal fixture using disposable data. Check local answers across reconnects, duplicate saves, stale reviews, cross-project rejection and withdrawal. The UI fixture checks the local composer and text rendering. Each project allows 128 attached proposals within the shared catalog limit. Each answer is at most 256 bytes. The proposal and its questions retain the existing planning bounds.
+
 The [project fallback checks](#workspace-work-checks) also exercise the encrypted unknown receipt, local terminal decision and readback with external sockets denied. Check cancellation, stale decisions, concurrent writers, project isolation, a separately approved new task, another interruption and unchanged original usage. Only the disposable fixture may supply an automated challenge answer. The project journal remains bounded at 256 session records within its existing size limit.
 
 Run `python3 -I -B scripts/executor/test_missing_reply.py -v` for local pipe closure, malformed frames, safe diagnostics and the consumed claim. The SDK fixture varies fragmentation while holding answer content fixed. Check 128, 129, 240, 650 and 1,024 events, a terminal marker at the boundary, rejection at 1,025, and independent rejection of a 4,097-byte answer. Run the encrypted [project fallback checks](#workspace-work-checks) to verify readback, unchanged holds and replay denial.
