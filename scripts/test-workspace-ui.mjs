@@ -23,6 +23,7 @@ const messages=[], control=[];
 let grant, blocked=false, mismatch=false, workEnabled=false, record;
 let published=false, assistedBuild=false;
 const turns=[];
+let resume;
 let progress={saved_tasks:0,waiting_builds:0,github_linked:false}, pendingWork=false;
 const sample={route:"local",generated:true,draft:{key:"sample",objective:"Implement numbers add 3",
     requirement:"numbers add 3",when:"inputs 1, 2",then:"outputs 4, 5",constraint:"Use whole numbers"}};
@@ -139,7 +140,7 @@ async function fetch(path, options) {
         if(blocked) throw Error("lost receipt");
     }
     if(action.kind==="stop_session") p.phase="closed";
-    return Response.json({live:false,more:!action.before,progress,work_pending:pendingWork,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
+    return Response.json({live:false,more:!action.before,progress,resume,work_pending:pendingWork,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
         {kind:"message",cursor:"existing",revision:2,actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"},{kind:"commit_activity",actor:"codex_live",task:"abc12346",text:"<result>"},
         ...["instance","codex_live"].map(actor=>({kind:"commit_activity",actor,task:"a".repeat(64),
             text:"Verified GitHub branch atomos-"+"a".repeat(64)+". https://github.com/example/assembly/commit/"+"b".repeat(40)}))] : project===b?turns:[])],
@@ -401,6 +402,17 @@ for(const prompt of ["What are your tasks?","Example, what are you actually doin
     assert.equal(e.phase.textContent,"Planning blocked");
     assert.ok(lines().some(t=>t.includes("0 saved tasks")&&t.includes("No job running")));
 }
+resume=["goal","request"];
+await reconnect("Second");
+assert.equal(e.phase.textContent,"Ready for planning");
+assert.match(e["next-step"].textContent,/both requests/);
+assert.deepEqual(last().children.filter(x=>x.tagName==="BLOCKQUOTE").map(x=>x.textContent),
+    [turns[0].text,turns[5].text]);
+await post("status");
+atEnd();
+assert.equal(e.phase.textContent,"Ready for planning");
+assert.deepEqual([jobs.length,messages.length,control.length],baseline);
+resume=undefined;
 pendingWork=true;
 await post("status");
 assert.equal(e.phase.textContent,"Work in progress");
@@ -461,6 +473,15 @@ assert.ok(choice("Which currency?"));
 assert.equal(e["local-send"].textContent,"Reply");
 assert.equal(e.ask.hidden,true);
 assert.equal(choice("Save tasks"),undefined);
+turn("detour","What are your tasks?",question);
+resume=["complex"];
+await reconnect("Second");
+assert.equal(e.phase.textContent,"Waiting for you");
+assert.equal(e["next-step"].textContent,"Which currency?");
+assert.equal(e["local-send"].textContent,"Reply");
+assert.equal(lines().filter(t=>t==="Which currency?").length,1);
+turns.pop();
+resume=undefined;
 await post("<svg>USD");
 assert.equal(jobs.at(-1).kind,"plan_reply");
 assert.ok(choice("<svg>USD"));

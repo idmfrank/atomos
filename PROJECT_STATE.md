@@ -1,10 +1,10 @@
 # AtomOS current engineering state
 
-## Step 47 · One conversation and current status
+## Step 48 · Resume planning
 
-The [project conversation](docs/project-workspace.md#everyday-workflow) shows what needs a decision. Common status questions refresh local data without adding planning history. Earlier requests can explain a blocked handoff on the current page. They cannot authorize automated selection.
+The [conversation](docs/project-workspace.md#everyday-workflow) can recover an earlier request after a status check. The [planner](docs/workspace-work.md#assisted-planning) restores local questions and rules first. A private review can cover up to two pending requests separated by checks. No model runs when the owner checks status. The owner still reviews any external disclosure.
 
-Compare the [previous workspace](https://github.com/idmfrank/atomos/commit/3a0b1ccc09226752c5b98c42bcd0412fca490553) with the [offline checks](docs/resource-budget.md#workspace-work-checks). The [original status view](https://github.com/idmfrank/atomos/pull/152) could leave a reply below the visible thread. The workspace now scrolls after rendering the answer and controls. Verify the final position on reload and after a local check in a browser. Account, worker and publication authority are unchanged.
+Compare the [previous conversation](https://github.com/idmfrank/atomos/commit/3700c01828ce9e9ce825433f6c98cb94580764e8) with the [offline checks](docs/resource-budget.md#assisted-planning-checks). Installed browser acceptance and any live proposal require separate verification. Assignment and publication authority are unchanged.
 
 ## Step 44 · Assisted application builds
 

@@ -127,9 +127,12 @@ conversation = (() => {
             (plan.question || tips[plan.reason] || "What is one thing the project should do?");
     }
     function assisted(plan) {
-        if (plan.state !== "simulated") {
+        if (plan.state !== "simulated" || !plan.proposal) {
             const box = reply();
             const status = {
+                unavailable: "This request doesn’t fit one planning review. Nothing has been sent.",
+                planned: "The saved proposal is no longer available. Nothing will be resent.",
+                simulated: "The earlier preview is no longer available.",
                 sending: "Codex planning was claimed. Waiting for confirmation. I won’t send it again.",
                 paused: "Planning paused at a usage limit. No automatic retry.",
                 unknown: "I couldn’t confirm the planning result. I won’t send it again.",
@@ -618,8 +621,16 @@ conversation = (() => {
                 case "sending": return ["Planning requested","Wait for confirmation. Don’t resend."];
                 case "unknown": return ["Planning uncertain","Check the saved result. Don’t resend."];
                 case "invalid": return ["Plan unavailable","Review the original request before trying a different approach."];
+                case "needs_planner":
+                    if (page.resume && s.phase === "ready") return ["Planning waiting","Stop live chat before starting a separate planning review."];
+                    if (page.resume) return ["Ready for planning",
+                        "I recovered " + (page.resume.length === 1 ? "your request" : "both requests") +
+                        ". Start a private Codex planning review to continue. No need to type them again."];
+                    return ["Planning blocked","The owner needs to start a separate Codex planning review. Chat access alone won’t start it."];
+                case "unavailable": return ["Planning blocked","Narrow the request before starting a planning review. Nothing has been sent."];
+                case "planned": return ["Plan unavailable","Check the original request. Nothing will be resent."];
                 case "simulated": return ["Preview only","No assignment is running from this preview."];
-                default: return ["Planning blocked","The owner needs to start a separate Codex planning review. Chat access alone won’t start it."];
+                default: return ["Check status","Check the saved result before continuing."];
             }
         }
         if (plan?.route === "discussion") {
@@ -667,8 +678,10 @@ conversation = (() => {
         bar.hidden = false;
         field("phase").textContent = title;
         field("next-step").textContent = next;
-        const prior = priorRequest(events,2);
-        if (older || (!query && !localQuestion(events.at(-1) ?? {}))) return;
+        const prior = page.resume ? events.filter(e => page.resume.includes(e.cursor) &&
+            !e.forgotten && e.planning?.state === "needs_planner") : priorRequest(events,2);
+        if (older || (!query && (page.resume ? plan?.state !== "needs_planner" :
+                !localQuestion(events.at(-1) ?? {})))) return;
         // This is a read, not an action card. Keep any approval or reply target intact.
         const row = part(list,"li","");
         row.className = "status-answer";
@@ -680,7 +693,7 @@ conversation = (() => {
                 " · " + (page.work_pending || page.commit_pending ? "Work pending" : "No job running") +
                 " · " + (p.github_linked ? "GitHub linked" : "GitHub not linked"));
         }
-        if (prior && prior.at(-1) !== events.at(-1)) {
+        if (prior?.length && (page.resume || prior.at(-1) !== events.at(-1))) {
             part(row,"p","Here’s what I have for planning. No Codex plan was started for these messages.");
             for (const note of prior) part(row,"blockquote",note.text);
         }
@@ -708,12 +721,14 @@ conversation = (() => {
         commits = page.commit_enabled === true;
         work.enable(local);
         // Render the current discussion once, with controls only on Latest.
-        const current = local && !older && events.at(-1)?.planning?.route === "discussion";
+        const resumed = local && !older && page.resume?.at(-1);
+        const source = resumed ? events.find(e => e.cursor === resumed) : events.at(-1);
+        const current = local && !older && source?.planning?.route === "discussion";
         events.forEach((event,i) => {
             // A check can emit several transitions in one second. Show one result per run.
             if (event.kind === "assignment" && event.operation === "check_catalog" &&
                 event.task && event.task === events[i+1]?.task) return;
-            render(current && i === events.length-1 ? {...event,planning:undefined} : event);
+            render(current && event === source ? {...event,planning:undefined} : event);
         });
         if (!events.length) {
             if (local) part(reply(),"p","What would you like to build? Describe one change and I’ll help plan it here.");
@@ -721,12 +736,13 @@ conversation = (() => {
         }
         ask.disabled = !ready || older;
         compose.hidden = older || (!local && ask.disabled);
-        const last = events.at(-1);
+        const last = source;
         const plan = local && !older && last?.kind === "message" && last.actor === "owner" && !last.forgotten &&
             !localQuestion(last) && last.planning;
         composer(plan?.field ? {source:last.cursor,source_revision:last.revision,field:plan.field} : undefined);
         if (plan?.route === "clarify" && card) card.sourceCursor = last.cursor;
-        if (current || plan?.draft || plan?.route === "assisted") {
+        if (current || plan?.draft || (plan?.route === "assisted" &&
+                !(resumed && plan.state === "needs_planner"))) {
             proposal(last,plan);
             card.sourceCursor = last.cursor;
         }

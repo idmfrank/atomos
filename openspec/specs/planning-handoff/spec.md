@@ -15,14 +15,29 @@ The workspace SHALL distinguish pending jobs, saved plan tasks, local checks and
 - **WHEN** the owner asks what is running during a local question
 - **THEN** the workspace shows current job status and keeps the current question available for a reply
 
-#### Scenario: Earlier request remains unplanned
+#### Scenario: Recover the current request
 
-- **WHEN** prior messages on the page need assistance and a status detour follows a catalog check
-- **THEN** the workspace labels the check, explains the blocked handoff and never authorizes planning from that context
+- **WHEN** a local check or recognized status question follows a pending request
+- **THEN** the workspace restores the applicable question, draft or planning status without repeating the request or spending a send
 
 ### Requirement: Select a planning turn
 
-An armed planner SHALL select only the latest eligible original request in its assigned project and SHALL require the owner's disclosure decision before sending it.
+An armed planner SHALL select only original eligible owner requests in its assigned project and SHALL require the owner's disclosure decision before sending.
+
+#### Scenario: Two pending requests separated by checks
+
+- **WHEN** two unresolved requests need assistance and only recognized checks separate them
+- **THEN** the private preview contains the fixed contract and those two requests in order, excluding all checks, provider replies and unrelated history
+
+#### Scenario: Selection changes
+
+- **WHEN** the project history changes after a resumed preview
+- **THEN** the old review cannot release a request and an existing claim prevents automatic retry
+
+#### Scenario: Withdraw a source
+
+- **WHEN** the owner withdraws either source of a combined proposal
+- **THEN** the dependent proposal and its saved planning tasks are removed without clearing a prior claim
 
 #### Scenario: Local capability
 

@@ -1,6 +1,8 @@
 //! Private planning intake. No browser supplied result, authority or execution.
 #[path = "clarification.rs"]
 pub(super) mod clarification;
+#[path = "resume.rs"]
+pub(in crate::work) mod resume;
 #[path = "planner_worker.rs"]
 pub(crate) mod worker;
 use super::super::{digest, input};
@@ -101,21 +103,34 @@ pub(super) fn outline(
         return Ok(view);
     }
     let local = planning::preview(text);
-    if local["route"] == "assisted" && workspace::exists(db, "planning_rehearsal")? {
-        let key = binding(db, id, cursor, revision, text)?;
-        let saved: Option<String> = db
-            .query_row(
-                "SELECT response FROM planning_rehearsal WHERE project=? AND binding=?",
-                params![id, key],
-                |r| r.get(0),
-            )
-            .optional()?;
-        if let Some(raw) = saved {
-            return Ok(simulated(validate(text, &raw)?));
-        }
-    }
     if local["route"] == "assisted" {
-        if let Some(state) = worker::status(db, id, &binding(db, id, cursor, revision, text)?)? {
+        let head = db.query_row(
+            "SELECT max(position) FROM history WHERE project=?",
+            [id],
+            |r| r.get(0),
+        )?;
+        let pos = history::position(id, cursor, head)?;
+        let record = worker::record(db, id, pos)?;
+        if workspace::exists(db, "planning_rehearsal")? {
+            let key = match &record {
+                Some((task, _)) => task.clone(),
+                None => binding(db, id, cursor, revision, text)?,
+            };
+            let saved: Option<String> = db
+                .query_row(
+                    "SELECT response FROM planning_rehearsal WHERE project=? AND binding=?",
+                    params![id, key],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(raw) = saved {
+                return Ok(simulated(validate(
+                    &resume::source(db, id, pos, text)?,
+                    &raw,
+                )?));
+            }
+        }
+        if let Some((_, state)) = record {
             return Ok(json!({"route":"assisted","state":state,"authorized_requests":0}));
         }
     }
@@ -220,6 +235,14 @@ fn save_simulation(
         "INSERT INTO planning_rehearsal VALUES(?,?,?,?)",
         params![id, pos, key, raw],
     )?;
+
+    if workspace::exists(&tx, "planner_context")? {
+        tx.execute_batch("CREATE TRIGGER IF NOT EXISTS withdraw_joined_planning_rehearsal AFTER UPDATE OF body ON message_event
+            WHEN OLD.body IS NOT NULL AND NEW.body IS NULL BEGIN
+            DELETE FROM planning_rehearsal WHERE project=NEW.project AND position IN
+              (SELECT position FROM planner_context WHERE project=NEW.project AND earlier=NEW.position);
+            END;")?;
+    }
     worker::finish(&tx, id, key, "simulated")?;
     history::commit(tx)?;
     Ok(simulated(plan))

@@ -411,6 +411,8 @@ The fixed prompt and payload together fit 2,048 bytes. A design is at most 3,500
 
 Run `python3 -I -B scripts/executor/test_planner.py` with the workspace test binaries, pinned Codex and decoder from the project fallback checks. Deny external traffic and allow only local test connections. Verify zero invocations for local work, one simulated exchange for an unfamiliar compound request, reload, stale selection, double claim, uncertain usage, malformed output and a disposable proposal with no Git changes.
 
+Exercise a two-request recovery across status questions and a catalog check. Check exact source order and exclusion of the other events. Verify that a changed head voids a preview, a withdrawn source removes its proposal, and a simulated plan cannot create tasks. The selector uses one current page of at most 50 events and up to two original messages. It never truncates a prompt to fit.
+
 One explicitly started watcher polls one project every five seconds for at most 15 minutes. Each poll runs a short catalog command. No model is resident. The broker accepts at most 2,048 bytes including the instructions and encoded request. Longer prompts remain local. Keep at most 128 planner claims per project. A selection ends the watch, including on decline or failure.
 
 The workspace suite includes a saved proposal fixture using disposable data. Check local answers across reconnects, duplicate saves, stale reviews, cross-project rejection and withdrawal. The UI fixture checks the local composer and text rendering. Each project allows 128 attached proposals within the shared catalog limit. Each answer is at most 256 bytes. The proposal and its questions retain the existing planning bounds.
