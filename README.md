@@ -12,7 +12,7 @@ The silent illustration uses a fictional project and an already connected reposi
 
 If a Codex project task ends without confirmed usage, AtomOS keeps the full reservation. The owner can [acknowledge that uncertainty](docs/offline-executor.md#unknown-project-usage) before reviewing a new task. The interrupted task stays closed.
 
-When a request describes several features, the workspace can flag that it needs [Codex planning](docs/workspace-work.md#assisted-planning) and keep the full message. Once a saved proposal is attached privately, answer one question at a time in the conversation. Review the assumptions, your answers, and the checks for each task. **Save tasks** keeps them in the project without another model request or a code change. For a matching expense tracker plan, [review a local build](docs/workspace-work.md#build-a-local-expense-tracker) and assign the five tasks together. The worker assembles a browser app from reviewed components, runs its tests and records a local branch in the conversation. This path uses no inference and leaves publication and hosting off.
+For a broader request, an owner-started [Codex planner](docs/workspace-work.md#assisted-planning) can pick up the latest message automatically. You review the exact request before it leaves the project. When a proposal arrives, answer one question at a time in the conversation. Review the assumptions, your answers, and the checks for each task. **Save tasks** keeps them in the project without another model request or a code change. For a matching expense tracker plan, [review a local build](docs/workspace-work.md#build-a-local-expense-tracker) and assign the five tasks together. The worker assembles a browser app from reviewed components, runs its tests and records a local branch in the conversation. This path uses no inference and leaves publication and hosting off.
 
 ## How it works
 
@@ -43,7 +43,7 @@ For a broader goal, try “Build a reading tracker”. Answer what happens and w
 | [Optional ChatGPT session](docs/offline-chat.md#browser-session-controls) | Review and start a bounded session before sending. A send can include up to two recent live exchanges. ChatGPT has no direct tool access. Stopping the session is separate from closing the tab. |
 | [GitHub publisher](docs/github-publication.md) | An operator connects a selected repository through a private GitHub App. The isolated publisher checks the binding, base and tested commit before creating a task branch. Publication starts disabled. |
 
-**Planning stays local.** A project can have a conversation without a running model. Saving a note, reviewing a draft or starting the workspace does not send a prompt. A provider limit or uncertain receipt is a reason to check the saved state before proceeding. General unattended resumption after a usage limit is still a [release goal](docs/workspace-release.md).
+**Planning starts locally.** A project can have a conversation without a running model. Saving a note, reviewing a draft or starting the workspace does not send a prompt. A provider limit or uncertain receipt is a reason to check the saved state before proceeding. General unattended resumption after a usage limit is still a [release goal](docs/workspace-release.md).
 
 The [instance avatar](docs/instance-avatars.md) is separate from the AtomOS logo. The signed-in workspace can distinguish the owner, the local instance and Codex with private images and visible labels. Keep personal profiles and exported artwork outside the repository.
 

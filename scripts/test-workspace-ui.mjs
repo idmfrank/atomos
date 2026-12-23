@@ -360,6 +360,14 @@ const count=e.timeline.children.length;
 await choice("Continue here",e.timeline.children.at(-2)).onclick();
 assert.equal(e.timeline.children.length,count);
 assert.equal(choice("Save plan"),undefined);
+for (const [state, expected] of Object.entries({
+    sending:"Waiting for confirmation", paused:"usage limit", unknown:"couldn’t confirm", invalid:"validation"
+})) {
+    assisted.planning={route:"assisted",state};
+    await e.latest.onclick();
+    assert.ok(last().children.some(x=>x.textContent?.includes(expected)));
+    assert.equal(choice("Save plan"),undefined);
+}
 assisted.planning={route:"assisted",state:"simulated",proposal:{
     objective:"<img src=x>",assumptions:["One owner"],questions:["Which currency?"],
     tasks:[{action:"Save records",check:"Reopen",after:[]},{action:"List records",check:"Check total",after:[1]}]

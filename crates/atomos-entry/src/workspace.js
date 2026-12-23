@@ -127,7 +127,13 @@ conversation = (() => {
     function assisted(plan) {
         if (plan.state !== "simulated") {
             const box = reply();
-            part(box,"p","I saved your full request. It needs Codex planning, which is off in this build. Nothing was shared or started.");
+            const status = {
+                sending: "Codex planning was claimed. Waiting for confirmation. I won’t send it again.",
+                paused: "Planning paused at a usage limit. No automatic retry.",
+                unknown: "I couldn’t confirm the planning result. I won’t send it again.",
+                invalid: "The returned plan didn’t pass validation. No tasks were created."
+            };
+            part(box,"p",status[plan.state] || "I saved your full request. It needs Codex planning. Waiting for an authorized planner. No work has started.");
             return;
         }
         const box = reply(speaker("codex","Codex · simulated plan"));

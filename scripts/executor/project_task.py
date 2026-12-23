@@ -9,7 +9,7 @@ import time
 import services as svc
 
 
-def catalog_channel(binary, catalog, uid, gid, anchor):
+def catalog_channel(binary, catalog, uid, gid, anchor, *, planning=False):
     """Trusted release paths only. The caller pins the installed binary and catalog."""
     if (min(uid, gid) <= 0 or not re.fullmatch("[0-9a-f]{32}", anchor)
             or not binary.is_absolute() or binary.resolve(strict=True) != binary
@@ -19,12 +19,13 @@ def catalog_channel(binary, catalog, uid, gid, anchor):
         raise ValueError("invalid catalog binding")
 
     def control(frame):
-        if frame["kind"] not in ("disclosure", "authorize", "recheck", "settle"):
+        if frame["kind"] not in ("disclosure", "authorize", "recheck", "settle") and not (
+                planning and frame["kind"] == "next"):
             raise ValueError("unrecognized action")
         raw = json.dumps(frame, ensure_ascii=False, separators=(",", ":")).encode()
         if len(raw) > 8192:
             raise ValueError("invalid control frame")
-        result = sp.run([binary, "--commit-control", anchor], input=raw, cwd=catalog, env={},
+        result = sp.run([binary, "--planner-control" if planning else "--commit-control", anchor], input=raw, cwd=catalog, env={},
                         user=uid, group=gid, extra_groups=(), umask=0o077,
                         capture_output=True, timeout=10)
         if result.returncode or not 0 < len(result.stdout) <= 8192:
@@ -45,13 +46,30 @@ def preview(control, project, task):
     return scope
 
 
+def dispatch_plan(control, project, invoke):
+    """One project, at most one fresh turn. Do not start Codex on an idle poll."""
+    if not re.fullmatch("[a-f0-9]{32}", project):
+        raise ValueError("invalid project")
+    scope = control(dict(kind="next", project=project))
+    if scope is None:
+        return "idle"
+    if (preview(control, project, scope["task"]) != scope
+            or not scope["prompt"].startswith("Plan only.")):
+        raise RuntimeError("planning selection changed")
+    return invoke(scope)
+
+
 def decision(review):
     svc.show_terms(review)
     print("Project", review["project"], "task", review["task"])
     print("Prior calls", review["prior_calls"], "retained units", review["prior_retained_units"],
           "including unresolved usage. Confirm all included-only checks and uncapped output.")
-    print("One project turn. A valid expression can be tested and committed locally. No push.")
-    phrase = "TASK " + review["decision"][:16]
+    planning = review["body"]["input"][0]["content"].startswith("Plan only.")
+    if planning:
+        print("One planning turn. Save a private proposal only. No execution or push.")
+    else:
+        print("One project turn. A valid expression can be tested and committed locally. No push.")
+    phrase = ("PLAN " if planning else "TASK ") + review["decision"][:16]
     return input("Within two minutes type " + phrase + " to send once. Enter declines. ") == phrase
 
 

@@ -124,6 +124,25 @@ def deliver(receipt, client):
     return True
 
 
+def watch_planning(release, account, *, catalog_binding, project, maintenance=None, fixture=False):
+    """Site launcher arms one project for up to 15 minutes. Never loop on a result."""
+    if not fixture and catalog_binding[-1] != account[2]:
+        raise RuntimeError("planner binding changed")
+    control = project_task.catalog_channel(*catalog_binding, planning=True)
+
+    def invoke(scope):
+        return supervise(release, account, fixture=fixture, maintenance=maintenance,
+                         selection=(control, project, scope["task"]))
+
+    deadline = time.monotonic() + 900
+    while time.monotonic() < deadline:
+        result = project_task.dispatch_plan(control, project, invoke)
+        if result != "idle":
+            return result
+        time.sleep(5)
+    return "idle"
+
+
 def supervise(release, account, *, fixture=False, maintenance=None, selection=None):
     """Site integration supplies a trusted maintenance context yielding an idle/reader check."""
     svc.check_release(release)

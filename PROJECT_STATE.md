@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Step 43 · Automatic planning handoff
+
+An owner-started [planner](docs/workspace-work.md#assisted-planning) selects one eligible request in one project. It starts no model for local rules or local questions. The private broker still requires the owner's live disclosure decision. A validated answer returns directly to the conversation. Claims survive interruption and block automatic replay.
+
+Compare the [local build baseline](https://github.com/idmfrank/atomos/commit/4ae7d1ee64b1328f846e8f4ef3da40b5c387ec02) with the [offline checks](docs/resource-budget.md#assisted-planning-checks). Installed service integration, live proposal quality and general application execution need separate evidence.
+
 ## Step 40 · Local application assignment
 
 The [expense tracker build](docs/workspace-work.md#build-a-local-expense-tracker) adds a separate assignment after task saving. The durable worker uses a versioned local implementation and commits the complete package on a new local branch after the checks pass. Incompatible requests stay planned. This covers one application family. It grants no provider, publishing or hosting access.

@@ -59,6 +59,10 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
+**Step 43 · [Automatic planning handoff](workspace-work.md#assisted-planning).** Verify that a new compound request reaches the isolated planner without selecting a task or copying a response. Check one separate owner-reviewed live proposal after offline acceptance. Evaluate its completeness before considering implementation.
+
+## Supported workflows
+
 **Step 40 · [Local application assignment](workspace-work.md#build-a-local-expense-tracker).** Verify one saved five-task plan through a disconnected worker, test the resulting application and reconcile the local branch after interruption. Check the installed workspace separately. Broader implementation and application publication need independent acceptance.
 
 **Step 39 - [Clarify a saved plan](workspace-work.md#clarify-a-saved-plan).** Verify an existing proposal in a disposable project, reconnect between decisions and inspect the durable task list. Before general implementation, verify owner answers and task saving in the deployed conversation. Keep the execution and publication boundary separate.

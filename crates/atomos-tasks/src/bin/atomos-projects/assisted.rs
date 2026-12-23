@@ -1,6 +1,8 @@
 //! Private planning intake. No browser supplied result, authority or execution.
 #[path = "clarification.rs"]
 pub(super) mod clarification;
+#[path = "planner_worker.rs"]
+pub(crate) mod worker;
 use super::super::{digest, input};
 use super::{
     acquire, check, history, implementation::planning, open, owner_note, space, workspace, Result,
@@ -112,6 +114,11 @@ pub(super) fn outline(
             return Ok(simulated(validate(text, &raw)?));
         }
     }
+    if local["route"] == "assisted" {
+        if let Some(state) = worker::status(db, id, &binding(db, id, cursor, revision, text)?)? {
+            return Ok(json!({"route":"assisted","state":state,"authorized_requests":0}));
+        }
+    }
     Ok(local)
 }
 
@@ -159,6 +166,7 @@ pub(crate) fn control(anchor: &str, import: bool) -> Result<Value> {
     let current = outline(&db, id, &req.source, 1, &text)?;
     check(current["route"] == "assisted")?;
     let key = binding(&db, id, &req.source, 1, &text)?;
+    check(worker::status(&db, id, &key)?.is_none())?;
     if import {
         check(req.completion.is_none() && current["state"] == "needs_planner")?;
         space(&root)?;
@@ -185,6 +193,17 @@ pub(crate) fn control(anchor: &str, import: bool) -> Result<Value> {
     check(reply.binding == key && current["state"] == "needs_planner")?;
     let plan = validate(&text, &reply.response)?;
     space(&root)?;
+    save_simulation(&mut db, id, pos, &key, &reply.response, plan)
+}
+
+fn save_simulation(
+    db: &mut Connection,
+    id: &str,
+    pos: i64,
+    key: &str,
+    raw: &str,
+    plan: Plan,
+) -> Result<Value> {
     let tx = db.transaction()?;
     tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS planning_rehearsal(
@@ -199,8 +218,9 @@ pub(crate) fn control(anchor: &str, import: bool) -> Result<Value> {
     )?;
     tx.execute(
         "INSERT INTO planning_rehearsal VALUES(?,?,?,?)",
-        params![id, pos, key, reply.response],
+        params![id, pos, key, raw],
     )?;
+    worker::finish(&tx, id, key, "simulated")?;
     history::commit(tx)?;
     Ok(simulated(plan))
 }

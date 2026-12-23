@@ -1,0 +1,207 @@
+//! Private planner worker. Only the current original owner turn can be selected.
+//! A claim survives interruption. It never authorizes an implementation.
+use super::*;
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum Action {
+    Next,
+    Disclosure {
+        task: String,
+    },
+    Authorize {
+        task: String,
+        serial: i64,
+        simulated: bool,
+    },
+    Recheck {
+        task: String,
+        serial: i64,
+        simulated: bool,
+    },
+    Settle {
+        task: String,
+        simulated: bool,
+        outcome: String,
+        text: Option<String>,
+        input: Option<i64>,
+        output: Option<i64>,
+    },
+}
+
+pub(super) fn status(db: &Connection, id: &str, key: &str) -> Result<Option<String>> {
+    if !workspace::exists(db, "planner_claim")? {
+        return Ok(None);
+    }
+    Ok(db
+        .query_row(
+            "SELECT state FROM planner_claim WHERE project=? AND task=?",
+            params![id, key],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+fn idle(action: &Action) -> Result<Value> {
+    check(matches!(action, Action::Next))?;
+    Ok(Value::Null)
+}
+
+pub(crate) fn run(anchor: &str) -> Result<Value> {
+    let mut frame: Value = serde_json::from_slice(&input::read_frame(16384)?)?;
+    let project = frame
+        .as_object_mut()
+        .and_then(|x| x.remove("project"))
+        .ok_or("project")?;
+    let id = project.as_str().ok_or("project")?;
+    let action: Action = serde_json::from_value(frame)?;
+    let (_lock, root, mut db, ready) = acquire(false, false, true)?;
+    check(ready && super::super::enabled(&db, anchor)?)?;
+    open(&db, anchor)?;
+    workspace::member(&db, anchor, id)?;
+    open(&db, id)?;
+    if !workspace::exists(&db, "planning_turn")? {
+        return idle(&action);
+    }
+    let pos: i64 = db.query_row(
+        "SELECT max(position) FROM history WHERE project=?",
+        [id],
+        |r| r.get(0),
+    )?;
+    if !db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM planning_turn WHERE project=? AND position=?)",
+        params![id, pos],
+        |r| r.get::<_, bool>(0),
+    )? {
+        return idle(&action);
+    }
+    let cursor = history::cursor(id, pos);
+    let text = owner_note(&mut db, &root, id, cursor.clone(), 1)?;
+    let key = binding(&db, id, &cursor, 1, &text)?;
+    let claimed = status(&db, id, &key)?;
+    let current = outline(&db, id, &cursor, 1, &text)?;
+    if current["route"] != "assisted"
+        || !matches!(current["state"].as_str(), Some("needs_planner" | "sending"))
+    {
+        return idle(&action);
+    }
+    if matches!(action, Action::Next)
+        && (claimed.is_some()
+            || (workspace::exists(&db, "planner_claim")?
+                && db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM planner_claim WHERE project=? AND position=?)",
+                    params![id, pos],
+                    |r| r.get::<_, bool>(0),
+                )?))
+    {
+        return idle(&action);
+    }
+    let serial: i64 = if workspace::exists(&db, "chat_grant")? {
+        if db.query_row("SELECT EXISTS(SELECT 1 FROM chat_grant WHERE phase NOT IN ('closed','expired','paused'))",[],|r|r.get::<_,bool>(0))? {return idle(&action);}
+        db.query_row("SELECT coalesce(sum(serial),0) FROM chat_grant", [], |r| {
+            r.get(0)
+        })?
+    } else {
+        0
+    };
+    let prompt = format!("{INSTRUCTIONS}{}", json!({"request":text}));
+    if prompt.len() > 2048 {
+        return idle(&action);
+    }
+    let scope = json!({"project":id,"task":key,"prompt":prompt,"serial":serial});
+    match action {
+        Action::Next => (),
+        Action::Disclosure { task } => check(task == key && claimed.is_none())?,
+        Action::Authorize {
+            task,
+            serial: expected,
+            simulated,
+        } => {
+            check(task == key && serial == expected && claimed.is_none())?;
+            space(&root)?;
+            let tx = db.transaction()?;
+            tx.execute_batch("CREATE TABLE IF NOT EXISTS planner_claim(
+         project TEXT NOT NULL, position INTEGER NOT NULL, task TEXT PRIMARY KEY,
+         serial INTEGER NOT NULL, simulated INTEGER NOT NULL, state TEXT NOT NULL,
+         UNIQUE(project,position), FOREIGN KEY(project,position) REFERENCES planning_turn(project,position)) STRICT;")?;
+            check(
+                tx.execute(
+                    "INSERT INTO planner_claim SELECT ?1,?2,?3,?4,?5,'sending'
+         WHERE (SELECT count(*) FROM planner_claim WHERE project=?1)<128",
+                    params![id, pos, key, serial, simulated],
+                )? == 1,
+            )?;
+            history::commit(tx)?;
+        }
+        Action::Recheck {
+            task,
+            serial: expected,
+            simulated,
+        } => {
+            check(task == key && serial == expected)?;
+            active(&db, id, &key, serial, simulated)?;
+        }
+        Action::Settle {
+            task,
+            simulated,
+            outcome,
+            text: answer,
+            input,
+            output,
+        } => {
+            check(task == key)?;
+            active(&db, id, &key, serial, simulated)?;
+            if outcome == "answered" {
+                let raw = answer.ok_or("response")?;
+                let (i, o) = (input.ok_or("input")?, output.ok_or("output")?);
+                check((1..=922000).contains(&i) && (1..=128000).contains(&o))?;
+                if let Ok(plan) = validate(&text, &raw) {
+                    space(&root)?;
+                    if simulated {
+                        return save_simulation(&mut db, id, pos, &key, &raw, plan);
+                    }
+                    let import = serde_json::from_value(json!({"binding":key,"expected_task":key,
+                  "receipt":{"source":key,"simulated":false,"verified":false,"outcome":"answered",
+                  "input":i,"output":o,"plan":plan}}))?;
+                    return clarification::install(&mut db, id, pos, &key, &text, import);
+                }
+            } else {
+                check(
+                    matches!(outcome.as_str(), "paused" | "unknown")
+                        && answer.is_none()
+                        && input.is_none()
+                        && output.is_none(),
+                )?;
+            }
+            let state = if outcome == "answered" {
+                "invalid"
+            } else {
+                &outcome
+            };
+            let tx = db.transaction()?;
+            check(
+                tx.execute(
+                    "UPDATE planner_claim SET state=? WHERE task=? AND state='sending'",
+                    params![state, key],
+                )? == 1,
+            )?;
+            history::commit(tx)?;
+            return Ok(json!({"state":state}));
+        }
+    }
+    Ok(scope)
+}
+
+fn active(db: &Connection, id: &str, key: &str, serial: i64, simulated: bool) -> Result<()> {
+    check(db.query_row("SELECT EXISTS(SELECT 1 FROM planner_claim WHERE project=? AND task=? AND serial=? AND simulated=? AND state='sending')",params![id,key,serial,simulated],|r|r.get(0))?)
+}
+
+pub(super) fn finish(db: &Connection, id: &str, key: &str, state: &str) -> Result<()> {
+    if workspace::exists(db, "planner_claim")? {
+        db.execute(
+            "UPDATE planner_claim SET state=? WHERE project=? AND task=? AND state='sending'",
+            params![state, id, key],
+        )?;
+    }
+    Ok(())
+}
