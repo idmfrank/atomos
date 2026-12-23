@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Step 50 · Written deliverables
+
+[Writing tasks](docs/workspace-work.md#written-deliverables) can share one reviewed Codex draft. The worker checks the structure and records documents and requirements on a local branch. Content review remains separate. Compare the [session baseline](https://github.com/idmfrank/atomos/commit/9235752a23cf6136063f6c5fd0a676f0a249e92f) with the [offline rehearsal](docs/resource-budget.md#writing-checks). A simulated turn cannot establish live quality or deployment.
+
 ## Workspace session access
 
 For separate service identities, configure the HTTPS service with the [account service user ID](docs/server-vault.md#before-enrollment). Check the private connection both at startup and while the broker is running.

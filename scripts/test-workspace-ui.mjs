@@ -92,14 +92,14 @@ async function fetch(path, options) {
                 answers:[action.text],review:{source:1,target:"final"}});
             return Response.json({live:false,project,result});
         }
-        if(action.kind==="build_tasks" && assistedBuild)
+        if(action.kind==="build_tasks" && assistedBuild===true)
             return Response.json({live:false,project,result:{state:"unsupported"}});
         if(action.kind==="build_tasks" || action.kind==="design_tasks"){
             assert.equal(action.saved,"saved");
             assert.equal(action.source,1);
             if(action.target) assert.equal(action.target,"bound");
             const result=action.target?{state:"queued"}:
-                {state:"preview",steps:["One","Two","Three","Four","Five"],base:"unborn",branch:"branch",target:"bound"};
+                {state:"preview",documents:assistedBuild==="writing",steps:["One","Two","Three","Four","Five"],base:"unborn",branch:"branch",target:"bound"};
             return Response.json({live:false,project,result});
         }
         if(action.kind==="save_tasks"){
@@ -596,6 +596,16 @@ await choice("Review local build").onclick();
 assert.equal(jobs.at(-1).target,undefined);
 assert.ok(last().children.some(row=>choice("Five",row)));
 await choice("Build and test").onclick();
+assert.equal(jobs.at(-1).target,"bound");
+assistedBuild="writing";
+await e.latest.onclick();
+await choice("Review local build").onclick();
+assert.ok(choice("Written deliverables"));
+assert.equal(choice("Build and test"),undefined);
+assert.equal(choice("Review assisted build"),undefined);
+assert.equal(jobs.at(-1).target,undefined);
+await choice("Queue documents").onclick();
+assert.equal(jobs.at(-1).kind,"design_tasks");
 assert.equal(jobs.at(-1).target,"bound");
 assistedBuild=true;
 await e.latest.onclick();

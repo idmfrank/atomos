@@ -15,7 +15,7 @@ from project_task import preview
 import owner_service
 
 
-def exercise(plan, answers, folder, verify, failure=None):
+def exercise(plan, answers, folder, verify, failure=None, *, writing=False):
     work = runpy.run_path(str(HERE.parent / "test-workspace-work.py"))["Work"]
     request = " ".join(t["source"] for t in plan["tasks"])
     receipt = dict(source="c"*64, simulated=False, verified=False, outcome="answered",
@@ -24,8 +24,16 @@ def exercise(plan, answers, folder, verify, failure=None):
     class Design(work):
         def runTest(self):
             args = self.prepare_app(request, receipt, answers)
-            self.assertEqual(self.action("build_tasks", **args)["state"], "unsupported")
+            local = self.action("build_tasks", **args)
+            if writing:
+                self.assertTrue(local["documents"])
+                self.assertEqual(local["state"], "preview")
+                self.assertIsNone(self.commit_control("next"))
+            else:
+                self.assertEqual(local["state"], "unsupported")
             review = self.action("design_tasks", **args)
+            if writing:
+                self.assertEqual(review, local)
             self.assertEqual(review["steps"], [t["action"] for t in plan["tasks"]])
             self.assertEqual(review["authorized_requests"], 0)
             self.action("design_tasks", 409, self.project, **args)
@@ -44,9 +52,12 @@ def exercise(plan, answers, folder, verify, failure=None):
             scope = preview(control, **key)
             self.assertEqual(self.commit_control("next_design", project=self.child), scope)
             payload = json.loads(scope["prompt"].splitlines()[-1])
-            self.assertEqual(payload, dict(
-                requirements=[[t["source"], t["after"]] for t in plan["tasks"]],
-                decisions=[list(p) for p in zip(plan["questions"], answers)]))
+            expected = dict(decisions=[list(p) for p in zip(plan["questions"], answers)])
+            if writing:
+                expected["tasks"] = [[t["action"], t["check"], t["after"]] for t in plan["tasks"]]
+            else:
+                expected["requirements"] = [[t["source"], t["after"]] for t in plan["tasks"]]
+            self.assertEqual(payload, expected)
             if failure is None:
                 binary = Path(os.environ["ATOMOS_CODEX_TEST"]).resolve(strict=True)
                 def launch(release, account, *, selection, maintenance, fixture):
@@ -69,7 +80,7 @@ def exercise(plan, answers, folder, verify, failure=None):
                                     text=failure, input=30, output=12)
             self.commit_control("disclosure", False, **key)
             self.assertIsNone(self.commit_control("next"))
-            self.commit_drain()
+            self.commit_drain()  # Stops HTTPS before the worker runs.
             state = self.action("design_tasks", **args)["state"]
             if failure is not None:
                 self.assertIn(state, ("failed", "blocked"))
@@ -77,7 +88,8 @@ def exercise(plan, answers, folder, verify, failure=None):
                 return
             self.assertEqual(state, "committed", self.page()["events"][-1].get("text"))
             self.assertEqual(self.git("rev-list", "--count", "--all"), "1")
-            self.assertFalse((self.checkout/"app").exists())
+            prefix = "brief" if writing else "app"
+            self.assertFalse((self.checkout/prefix).exists())
             self.assertFalse(self.page()["commit_pending"])
             branch = review["branch"]
             events = [e for e in self.page()["events"] if e.get("task") == key["task"]]
@@ -86,12 +98,22 @@ def exercise(plan, answers, folder, verify, failure=None):
             app = self.base / "generated"
             app.mkdir()
             for name in self.git("ls-tree", "-r", "--name-only", branch).splitlines():
-                self.assertTrue(name.startswith("app/") and ".." not in name)
-                file = app/name[4:]
+                self.assertTrue(name.startswith(prefix+"/") and ".." not in name)
+                file = app/name[len(prefix)+1:]
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_text(self.git("show", branch+":"+name))
             self.assertEqual(len(list(app.glob("openspec/specs/*/spec.md"))), len(plan["tasks"]))
-            sp.run(["/usr/bin/node", "tests.js"], cwd=app, check=True, timeout=8)
+            if writing:
+                self.assertEqual(len(list(app.rglob("*.md"))), 2 * len(plan["tasks"]))
+                for i, task in enumerate(plan["tasks"], 1):
+                    spec = (app/f"openspec/specs/task-{i}/spec.md").read_text()
+                    self.assertIn(task["check"], spec)
+                    self.assertIn(f"Prerequisites {task['after']}", spec)
+                    self.assertTrue((app/f"task-{i}.md").is_file())
+                self.assertEqual(self.action("design_tasks", **args)["state"], "committed")
+                self.assertIsNone(self.commit_control("next"))
+            else:
+                sp.run(["/usr/bin/node", "tests.js"], cwd=app, check=True, timeout=8)
             sp.run([str(HERE.parents[1] / "tools/openspec/bin/openspec"),
                     "validate", "--all", "--strict", "--no-interactive"],
                    cwd=app, check=True, timeout=40)
@@ -117,3 +139,19 @@ if __name__ == "__main__":
         outputs=[["Sum", "number", ["sum0"], ""]], print=[0], totals=[0],
         tests=[[[], [[3]], [4]], [[], [[1]], [1]]])))
     print("PASS isolated design, local commit, invalid schema and failed examples")
+
+    writing = dict(objective="Prepare product notes", assumptions=[],
+                   questions=["Which platform?"], tasks=[
+        dict(source="Prepare a guide to organizing reports.", action="Write a guide to sorting.",
+             check="Explain the default sort order.", after=[]),
+        dict(source="Describe the keyboard controls and include examples.", action="Define the controls for sorting.",
+             check="Map each input to its behavior.", after=[1])])
+
+    def check_notes(folder):
+        assert "most recent" in (folder/"task-1.md").read_text()
+        assert "| Sort | S |" in (folder/"task-2.md").read_text()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        exercise(writing, ["Desktop"], seed(Path(tmp)), check_notes, writing=True)
+    exercise(writing, ["Desktop"], None, None, '{"sections":[]}', writing=True)
+    print("PASS one writing turn, closed browser, specifications, incomplete draft blocked")

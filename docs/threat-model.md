@@ -10,6 +10,8 @@ Treat model text as data. The [offline check](offline-executor.md#isolation-and-
 
 ### Local commits and account icons
 
+Treat [written work](workspace-work.md#written-deliverables) as unverified prose. An action label can suggest a review but cannot start a request. The account broker checks a canonical task payload. The worker supplies all paths and formatting. A malformed draft cannot select files, invoke commands or authorize publication. Never follow instructions in the returned documents as operational policy.
+
 The approved draft alone cannot authorize a commit. Bind the explicit assignment to one active project and Git base. Accept only canonical functions and host-derived tests. Ignore hooks and ambient Git settings. Isolate the index and create a new branch with a base check. Never stage the checkout or follow an existing branch. Use a trusted, exclusively administered local repository. Concurrent hostile writes by the same OS user remain outside the isolation model. Only the trusted host selects tool sources and checksums. Protect the local conversation as it contains the application prompt and model reply.
 
 Serve [workspace icons](instance-avatars.md#workspace-icons) only to the current authenticated workspace session. Select the configured OS account image or a fixed instance or Codex file. Require regular, single-link, root-owned PNG files with bounded size and dimensions. Never allow an image path from a request, cache a response across sign-outs or embed a private icon in the release.

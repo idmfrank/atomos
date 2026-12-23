@@ -65,7 +65,21 @@ export async function simulateTask(account, scope, execute) {
       await assert.rejects(taskOnce({}, { ...scope, prompt }), /invalid_task_scope/);
     }
   }
-  const answer = design ? JSON.stringify({
+  const writing = scope.prompt.startsWith('Write the requested documents.');
+  if (writing) {
+    const { taskOnce } = await import('../auth/chat-grant.mjs');
+    const header = scope.prompt.slice(0,scope.prompt.lastIndexOf('\n')+1);
+    for (const prompt of [scope.prompt + ' extra', scope.prompt.replace('"tasks":','"files":'),
+      scope.prompt.replace('Write the','Execute the'),
+      header + JSON.stringify({ decisions:[], tasks:[['A','B',[1]]] })]) {
+      await assert.rejects(taskOnce({}, { ...scope, prompt }), /invalid_task_scope/);
+    }
+  }
+  const answer = writing ? JSON.stringify({ sections:[
+    { task:1, title:'Report order', body:'The most recent reports appear first. Sort again to see the oldest report at the top.', inputs:[] },
+    { task:2, title:'Sort shortcut', body:'Use the shortcut with the report list focused. Press it twice to restore the previous order.',
+      inputs:[['Sort','S','Reverse chronological order']] }
+  ] }) : design ? JSON.stringify({
     title:'Warehouse',item:'box',fields:[],columns:[['Label','text'],['Weight','number']],
     outputs:[['Mass','number',['sum1'],'']],print:[0,1],totals:[0],
     tests:[[[],[['A',3]],[3]],[[],[['A',3],['B',4]],[7]]]

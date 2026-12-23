@@ -239,6 +239,9 @@ pub(crate) fn assign(
     }
     if !matches_plan(&a) {
         check(target.is_none())?;
+        if super::records::documents::eligible(&a) {
+            return super::records::assign(db, root, anchor, id, source, saved, None);
+        }
         return Ok(json!({"state":"unsupported","authorized_requests":0}));
     }
     let b = resolve(db, root, anchor, id, source, &a)?;
