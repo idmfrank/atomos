@@ -48,9 +48,22 @@ export async function simulate(account, attempt) {
 export async function simulateTask(account, scope, execute) {
   const expected = { model: 'gpt-6.3-astra', input: [{ role: 'user', content: scope.prompt }],
     reasoning: { effort: 'low' }, store: false, stream: true };
-  const answer = JSON.stringify({ analysis: 'Multiply by itself', expression: 'value * value' });
+  if (scope.prompt.startsWith('Plan only.')) {
+    const { taskOnce } = await import('../auth/chat-grant.mjs');
+    const header = scope.prompt.slice(0, scope.prompt.lastIndexOf('\n') + 1);
+    for (const prompt of [scope.prompt + ' extra', header + '{"request":"a","extra":true}',
+      header + '{"request":"a","request":"b"}', header + '{"request":""}',
+      header + JSON.stringify({ request: 'a'.repeat(2048) }), scope.prompt.replace('Plan only.', 'Run.')]) {
+      await assert.rejects(taskOnce({}, { ...scope, prompt }), /invalid_task_scope/);
+    }
+  }
+  const answer = scope.prompt.startsWith('Plan only.')
+    ? JSON.stringify({ objective: 'Offline proposal', assumptions: [], questions: [],
+      tasks: [{ source: JSON.parse(scope.prompt.split('\n').at(-1)).request,
+        action: 'Review the request', check: 'Verify coverage', after: [] }] })
+    : JSON.stringify({ analysis: 'Multiply by itself', expression: 'value * value' });
   const stream = fs.readFileSync(new URL('../../crates/atomos-provider/fixtures/qualification.sse',
-    import.meta.url), 'utf8').trimEnd().replaceAll('"5"', JSON.stringify(answer)) + '\n\n';
+    import.meta.url), 'utf8').trimEnd().replaceAll('"5"', () => JSON.stringify(answer)) + '\n\n';
   return mocked(account, expected, stream, async steps => {
     const result = await execute();
     assert.equal(result.receipt.outcome, 'answered');

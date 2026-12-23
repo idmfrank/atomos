@@ -86,6 +86,7 @@ pub(super) fn install(
     )?)?;
     tx.execute("INSERT INTO project_plan(project,source,binding,receipt,response,input,output) VALUES(?,?,?,?,?,?,?)",
     params![id,pos,binding,r.source,raw,r.input,r.output])?;
+    super::worker::finish(&tx, id, binding, "planned")?;
     history::commit(tx)?;
     Ok(
         json!({"state":"imported","questions":plan.questions.len(),"tasks":plan.tasks.len(),"authorized_requests":0}),

@@ -200,6 +200,8 @@ A [reviewed proposal](workspace-work.md#review-a-chatgpt-proposal) permits discl
 
 ## Request planning
 
+Only a trusted site launcher may arm the planner for a selected project. A chat session grants no planning authority. The browser cannot choose a prompt, relay an answer, arm the watcher or release an approval. Bind the project, original message and account serial again before sending. Stop on a changed selection or a lost acknowledgment. Preserve the encrypted accounting record even if the project cannot accept a response. Never clear a claim to retry. A structurally complete plan still requires human review before saving tasks.
+
 A project failure can retain an allowlisted category and a bounded SDK event count in the encrypted ledger. Keep raw exceptions, malformed pipe contents, text fragments and identifiers out of diagnostics. A closed pipe supplies no proof of provider failure or zero cost. Deny the isolated client without forwarding settlement details. Preserve the claim and the account hold until independently reconciled.
 
 The offline planning adapter treats both owner text and Codex output as data. Permit only the selected message in the rehearsal prompt. Reject unknown fields, invalid dependencies, missing source text, mismatched projects, stale selections and repeated writes. Render proposal fields as text under a simulated identity. Even well-formed tasks can misrepresent intent. Never derive execution, disclosure or verification authority from them.

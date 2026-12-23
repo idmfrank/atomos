@@ -31,7 +31,7 @@ Use up to 512 ASCII bytes for a local rule or scenario. Combine up to four suppo
 
 ## Clarify a saved plan
 
-After the operator attaches a saved proposal, open the project with live chat off. Codex supplies the suggested objective and assumptions. The instance asks one question at a time. Use **Reply** to keep an answer locally. Choose **New request** to switch topics, then **Continue here** on a message from that discussion to return. Refreshing never resends the request.
+After a proposal is attached, open the project with live chat off. Codex supplies the suggested objective and assumptions. The instance asks one question at a time. Use **Reply** to keep an answer locally. Choose **New request** to switch topics, then **Continue here** on a message from that discussion to return. Refreshing never resends the request.
 
 Review your decisions alongside the original suggestions, numbered tasks, checks and dependencies. Answers stay separate from assumptions. If the plan conflicts with your decisions, leave it unsaved. **Save tasks** records all tasks together, even for a proposal with no questions. A saved task is planned only. No files, assignments or remote branches are created. Changing or forgetting a linked message withdraws the derived plan and task list. Other owner messages remain in history.
 
@@ -51,7 +51,9 @@ Use the private catalog operator channel with an idle workspace. Independently m
 
 ## Assisted planning
 
-A short goal such as “Build a reading tracker” gets a local question. A request for a tracker with recording, categories, monthly reports, local storage and tests needs a broader plan. Leave live chat off and send it normally. The conversation keeps the full request and indicates when Codex planning is off. Continuing the message cannot send it externally. The router uses wording and length as clues and can miss unusual phrasing.
+A short goal such as “Build a reading tracker” gets a local question. A request for a tracker with recording, categories, monthly reports, local storage and tests needs a broader plan. Leave live chat off and send it normally. The conversation keeps the full request and shows when it needs Codex. A site operator can start a private planner for one project. It automatically picks up the latest eligible request, including one already waiting. It stops after one selection or 15 minutes of waiting. No model runs while idle.
+
+The owner reviews the exact outgoing text and included usage terms through the private account service. Declining leaves the request local. A live answer that passes validation appears in the conversation for review. A usage pause, invalid plan or uncertain result stops the attempt. Check the saved status before doing anything further. Reopening the conversation cannot send the request again. The router uses wording and length as clues and can miss unusual phrasing.
 
 In a disposable project the private rehearsal can present a **Codex · simulated plan**. Read the objective, assumptions, decisions and proposed tasks in the conversation. Each task has a check and can depend on earlier tasks. Reopening the same selection reuses the saved result. The preview offers no approval or execution button. It cannot write project files, assign work or publish a branch. An authorized live chat remains a separate action.
 

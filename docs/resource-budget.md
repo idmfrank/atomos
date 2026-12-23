@@ -403,6 +403,10 @@ Verify the disabled route, replay and wrong-login denial, review cancellation, o
 
 ## Assisted planning checks
 
+Run `python3 -I -B scripts/executor/test_planner.py` with the workspace test binaries, pinned Codex and decoder from the project fallback checks. Deny external traffic and allow only local test connections. Verify zero invocations for local work, one simulated exchange for an unfamiliar compound request, reload, stale selection, double claim, uncertain usage, malformed output and a disposable proposal with no Git changes.
+
+One explicitly started watcher polls one project every five seconds for at most 15 minutes. Each poll runs a short catalog command. No model is resident. The broker accepts at most 2,048 bytes including the instructions and encoded request. Longer prompts remain local. Keep at most 128 planner claims per project. A selection ends the watch, including on decline or failure.
+
 The workspace suite includes a saved proposal fixture using disposable data. Check local answers across reconnects, duplicate saves, stale reviews, cross-project rejection and withdrawal. The UI fixture checks the local composer and text rendering. Each project allows 128 attached proposals within the shared catalog limit. Each answer is at most 256 bytes. The proposal and its questions retain the existing planning bounds.
 
 The [project fallback checks](#workspace-work-checks) also exercise the encrypted unknown receipt, local terminal decision and readback with external sockets denied. Check cancellation, stale decisions, concurrent writers, project isolation, a separately approved new task, another interruption and unchanged original usage. Only the disposable fixture may supply an automated challenge answer. The project journal remains bounded at 256 session records within its existing size limit.
@@ -411,7 +415,7 @@ Run `python3 -I -B scripts/executor/test_missing_reply.py -v` for local pipe clo
 
 Run `scripts/test-workspace-work.py` in the offline test environment with the reviewed Codex executable selected by `ATOMOS_CODEX_TEST`. The assisted planning fixture uses disposable stores and a local simulated provider. Check the compound expense tracker request, a paraphrase, an expanded clarification, negative cases, restart, reuse and forgetting. Use `node scripts/test-workspace-ui.mjs` for the conversation rendering check. Routine routing starts no additional process.
 
-Allow up to 2,048 bytes for a planning request and 4,096 bytes each for the complete prompt and simulated response. Reject oversize frames. A proposal contains one to twelve tasks, at most four assumptions and three questions. The app server runs only for a selected rehearsal. A saved simulation is separate from provider usage and executable work.
+Allow up to 2,048 bytes for a planning request and 4,096 bytes each for the complete prompt and simulated response. Reject oversize frames. A proposal contains one to twelve tasks, at most four assumptions and three questions. The app server starts only for a selected turn. A saved simulation is separate from provider usage and executable work.
 
 ## Local application checks
 
