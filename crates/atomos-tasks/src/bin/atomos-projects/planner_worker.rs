@@ -1,4 +1,4 @@
-//! Private planner worker. Only the current original owner turn can be selected.
+//! Private planner worker. Recompute the exact selection for every operation.
 //! A claim survives interruption. It never authorizes an implementation.
 use super::*;
 
@@ -42,6 +42,19 @@ pub(super) fn status(db: &Connection, id: &str, key: &str) -> Result<Option<Stri
         .optional()?)
 }
 
+pub(super) fn record(db: &Connection, id: &str, pos: i64) -> Result<Option<(String, String)>> {
+    if !workspace::exists(db, "planner_claim")? {
+        return Ok(None);
+    }
+    Ok(db
+        .query_row(
+            "SELECT task,state FROM planner_claim WHERE project=? AND position=?",
+            params![id, pos],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?)
+}
+
 fn idle(action: &Action) -> Result<Value> {
     check(matches!(action, Action::Next))?;
     Ok(Value::Null)
@@ -63,36 +76,30 @@ pub(crate) fn run(anchor: &str) -> Result<Value> {
     if !workspace::exists(&db, "planning_turn")? {
         return idle(&action);
     }
-    let pos: i64 = db.query_row(
-        "SELECT max(position) FROM history WHERE project=?",
-        [id],
-        |r| r.get(0),
+    let (_, selected) = super::super::planning_page(
+        &db,
+        id,
+        history::Action::Page {
+            before: None,
+            after: None,
+            query: None,
+        },
     )?;
-    if !db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM planning_turn WHERE project=? AND position=?)",
-        params![id, pos],
-        |r| r.get::<_, bool>(0),
-    )? {
+    let Some(resume::Selection {
+        pos,
+        earlier,
+        prompt,
+        key,
+        text,
+    }) = selected
+    else {
         return idle(&action);
-    }
-    let cursor = history::cursor(id, pos);
-    let text = owner_note(&mut db, &root, id, cursor.clone(), 1)?;
-    let key = binding(&db, id, &cursor, 1, &text)?;
+    };
     let claimed = status(&db, id, &key)?;
-    let current = outline(&db, id, &cursor, 1, &text)?;
-    if current["route"] != "assisted"
-        || !matches!(current["state"].as_str(), Some("needs_planner" | "sending"))
-    {
-        return idle(&action);
-    }
-    if matches!(action, Action::Next)
-        && (claimed.is_some()
-            || (workspace::exists(&db, "planner_claim")?
-                && db.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM planner_claim WHERE project=? AND position=?)",
-                    params![id, pos],
-                    |r| r.get::<_, bool>(0),
-                )?))
+    if matches!(
+        action,
+        Action::Next | Action::Disclosure { .. } | Action::Authorize { .. }
+    ) && (claimed.is_some() || record(&db, id, pos)?.is_some())
     {
         return idle(&action);
     }
@@ -104,10 +111,6 @@ pub(crate) fn run(anchor: &str) -> Result<Value> {
     } else {
         0
     };
-    let prompt = format!("{INSTRUCTIONS}{}", json!({"request":text}));
-    if prompt.len() > 2048 {
-        return idle(&action);
-    }
     let scope = json!({"project":id,"task":key,"prompt":prompt,"serial":serial});
     match action {
         Action::Next => (),
@@ -131,6 +134,9 @@ pub(crate) fn run(anchor: &str) -> Result<Value> {
                     params![id, pos, key, serial, simulated],
                 )? == 1,
             )?;
+            if let Some(first) = earlier {
+                resume::link(&tx, id, pos, first)?;
+            }
             history::commit(tx)?;
         }
         Action::Recheck {

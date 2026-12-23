@@ -59,7 +59,9 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
-**Step 47 · [Project status](project-workspace.md#everyday-workflow).** Read the next action from the conversation. Check that a status question consumes no send and leaves the current question intact. Automatic planning from older requests and broader language understanding remain separate work.
+**Step 48 · [Resume planning](workspace-work.md#assisted-planning).** Check a saved request after status questions. Confirm that supported work stays local and that a broader request reaches private review with only the intended text. Verify a new proposal separately before any assignment.
+
+**Step 47 · [Project status](project-workspace.md#everyday-workflow).** Read the next action from the conversation. Check that a status question consumes no send and leaves the current question intact. Broader language understanding remains separate work.
 
 **Step 44 · [Assisted application builds](workspace-work.md#assisted-application-builds).** Check that a saved plan outside local coverage can become a tested local branch using one reviewed design. Repeat with unrelated inputs and the same worker. Confirm the resulting app meets the original requirements before any publication.
 

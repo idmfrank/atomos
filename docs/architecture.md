@@ -6,7 +6,7 @@
 
 The authenticated project page supplies counts of saved tasks and waiting builds, the last build state and whether a GitHub binding exists. Existing queue flags describe pending work. Assignments carry the operation so a catalog check is distinct from implementation. No credentials or additional provider authority travel with these fields.
 
-The browser recognizes a limited set of whole questions and refreshes the page through the normal read path. It shows a temporary answer. Historical planning states can explain when an earlier request needs help. They cannot select a request for disclosure. Each write keeps its existing review and scope checks.
+The browser recognizes a limited set of whole questions and refreshes the page through the normal read path. It shows a temporary answer. The catalog computes the current source from the saved project events. The browser can show it but cannot select a disclosure. Each write keeps its existing review and scope checks.
 
 ## Offline execution boundary
 
@@ -151,7 +151,7 @@ Codex proposes structured data. The worker owns the file list, formula interpret
 
 ## Planning a compound request
 
-The site launcher calls `owner_service.watch_planning` with its trusted catalog binding, project, release, account and maintenance fence. It polls the private `--planner-control` channel. The catalog derives the selection from the latest planning turn. A local rule, local clarification, active chat grant or existing claim requires no App Server. The supervisor checks the disclosure again before opening the isolated broker. It preserves the owner authentication and one-turn decision.
+The site launcher calls `owner_service.watch_planning` with its trusted catalog binding, project, release, account and maintenance fence. It polls the private `--planner-control` channel. The catalog uses the same bounded, unfiltered history page for the conversation and planner. It selects the latest eligible turn and may join two unresolved requests across recognized checks. It stores a link between source positions with the claim and rebuilds their text for plan validation. A local rule, local clarification, active chat grant or existing claim requires no App Server. The supervisor checks the disclosure again before opening the isolated broker. It preserves the owner authentication and one-turn decision.
 
 The catalog records a unique claim per project and source position before release of the decision. The broker accepts the fixed planning instructions and one canonical JSON request. A closed answer with reported usage and a matching App Server acknowledgment goes back through the catalog validator. A valid live proposal and its final claim state commit together. The simulation path never creates an actionable plan. A missing confirmation leaves a blocking claim. No background retry is scheduled.
 
@@ -167,6 +167,6 @@ An operator-only channel stores the [GitHub policy](github-publication.md) and t
 
 ### Project conversation
 
-In a work-enabled project the same composer submits a local note or a source-bound answer. An explicit provider action has its own grant check. The first local turn adds a small planning index to the catalog in the message transaction. It stores only project and position, with at most one row per original message. Existing catalogs need no backfill. The workspace rebuilds questions from unchanged indexed messages, under the existing page size limit. These are current local suggestions, not stored provider replies. The latest turn can restore the composer. Older notes require deliberate selection. Corrections and withdrawal invalidate automatic continuation. The original message and each accepted answer remain separate records.
+In a work-enabled project the same composer submits a local note or a source-bound answer. An explicit provider action has its own grant check. The first local turn adds a small planning index to the catalog in the message transaction. It stores only project and position, with at most one row per original message. Existing catalogs need no backfill. The workspace rebuilds questions from unchanged indexed messages, under the existing page size limit. These are current local suggestions, not stored provider replies. The latest applicable turn can restore the composer across recognized status checks. Other notes require deliberate selection. Corrections and withdrawal invalidate automatic continuation. The original message and each accepted answer remain separate records.
 
 The browser presents the plan as behavior and tests. The server retains the internal document format, checks the selected version and repository target, and keeps preparation separate from assigning verified branch work. A read or reload cannot dispatch work. The browser checks pending local work for a bounded period and suspends refresh during editing. The owner can return with **Latest**.

@@ -20,7 +20,8 @@ def exercise(request):
         sys.exit("isolated non-root test required")
     os.umask(0o077)
     binary = Path(os.environ["ATOMOS_CODEX_TEST"]).resolve(strict=True)
-    work = runpy.run_path(str(HERE.parent / "test-workspace-work.py"))["Work"]
+    suite = runpy.run_path(str(HERE.parent / "test-workspace-work.py"))
+    work, token = suite["Work"], suite["token"]
 
     class Planner(work):
         def runTest(self):
@@ -100,6 +101,69 @@ def exercise(request):
                 self.assertEqual(self.git("branch", "--list"), "")
             self.assertEqual(len(calls), 1)
             print("PASS stale selection, claim recovery, pause, invalid reply and private proposal")
+
+            # Feed legacy detours through the catalog, never through a new prompt.
+            self.outline("Double the input", 1100)
+            self.outline("What are your tasks?", 1101)
+            self.assertEqual(poll(), "idle")
+            self.assertIn("draft", self.page()["events"][-2]["planning"])
+            self.outline("Build a reading tracker", 1102)
+            self.outline("I already told you.", 1103)
+            self.assertEqual(poll(), "idle")
+            self.assertIn("question", self.page()["events"][-2]["planning"])
+            extra = "Include overdue totals by month and export a printable summary."
+            for index, simulated in enumerate((True, False)):
+                base = 1110 + 10*index
+                _, first = self.outline(request, base)
+                self.action("check",task=token(base+1))
+                self.drain()
+                self.start()
+                self.login()
+                self.outline("What are your tasks?", base+2)
+                before = control(selection)
+                self.assertEqual(json.loads(before["prompt"].splitlines()[-1]), {"request": request})
+                _, last = self.outline(extra, base+3)
+                self.outline("Assistant, what are you actually doing now?", base+4)
+                control(dict(selection,kind="disclosure",task=before["task"]),False)
+                old = control(selection)
+                self.outline("I already told you.",base+5)
+                control(dict(selection,kind="disclosure",task=old["task"]),False)
+                current = self.page()
+                self.assertEqual(current["resume"],[first["source"],last["source"]])
+                scope = control(selection)
+                self.assertEqual(self.page(),current)
+                self.assertEqual(json.loads(scope["prompt"].splitlines()[-1]), {"request":request+" "+extra})
+                self.assertNotIn("Assistant,",scope["prompt"])
+                self.assertEqual(preview(control,self.child,scope["task"]),scope)
+                key = dict(project=self.child, task=scope["task"], simulated=simulated)
+                claim = dict(key,kind="authorize",serial=scope["serial"])
+                self.assertEqual(control(claim),scope)
+                control(claim,False)
+                self.assertIsNone(control(selection))
+                self.assertEqual(control(dict(claim,kind="recheck")),scope)
+                reply = dict(objective="Library",assumptions=[],questions=["Which format?"],tasks=[
+                    dict(source=request,action="Keep a catalog",check="A loan is recorded",after=[]),
+                    dict(source=extra,action="Report",check="Totals are printable",after=[1])])
+                result = dict(key,kind="settle",outcome="answered",input=10,output=15,text=json.dumps(reply))
+                self.assertEqual(control(result)["state"],"simulated" if simulated else "imported")
+                control(result,False)
+                self.assertEqual(poll(),"idle")
+                plan = self.page()["events"][-3]["planning"]
+                self.assertEqual(plan["proposal"],reply)
+                if simulated:
+                    self.assertNotIn("review",plan)
+                else:
+                    self.assertEqual(plan["question"],"Which format?")
+                    self.action("plan_reply",key=token(base+6),review=plan["review"],text="Plain text")
+                    review=self.page()["events"][-1]["planning"]["review"]
+                    self.assertEqual(self.action("save_tasks",review=review)["tasks"],2)
+                self.command(op="conversation",id=self.child,action=dict(kind="forget",
+                    key=token(base+7),target=first["source"],revision=1))
+                self.assertEqual(poll(),"idle")
+                self.assertNotIn("proposal",self.action("outline",**last))
+                self.assertEqual(self.page()["progress"]["saved_tasks"],0)
+            self.assertEqual(len(calls),1)
+            print("PASS resumed local work, two sources, changed head, single claim, reload, reply and withdrawal")
 
     with tempfile.TemporaryDirectory() as tmp:
         folder = seed(Path(tmp))

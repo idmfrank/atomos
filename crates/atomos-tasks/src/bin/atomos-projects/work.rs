@@ -481,6 +481,22 @@ fn post_turn(
 }
 
 pub(super) fn thread(db: &Connection, id: &str, action: history::Action) -> Result<Value> {
+    Ok(planning_page(db, id, action)?.0)
+}
+
+fn planning_page(
+    db: &Connection,
+    id: &str,
+    action: history::Action,
+) -> Result<(Value, Option<assisted::resume::Selection>)> {
+    let latest = matches!(
+        action,
+        history::Action::Page {
+            after: None,
+            before: None,
+            query: None
+        }
+    );
     let head = db.query_row(
         "SELECT max(position) FROM history WHERE project=?",
         [id],
@@ -570,5 +586,10 @@ pub(super) fn thread(db: &Connection, id: &str, action: history::Action) -> Resu
         [id],
         |r| r.get::<_, bool>(0)
     )?);
-    Ok(page)
+    let selection = if latest && turns {
+        assisted::resume::resolve(db, id, head, &mut page)?
+    } else {
+        None
+    };
+    Ok((page, selection))
 }

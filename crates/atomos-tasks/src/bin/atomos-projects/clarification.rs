@@ -79,6 +79,14 @@ pub(super) fn install(
     let plan = validate(text, &raw)?;
     let tx = db.transaction()?;
     tx.execute_batch(SCHEMA)?;
+    if workspace::exists(&tx, "planner_context")? {
+        tx.execute_batch("CREATE TRIGGER IF NOT EXISTS withdraw_joined_project_plan AFTER UPDATE OF body ON message_event
+            WHEN OLD.body IS NOT NULL AND NEW.body IS NULL BEGIN
+            DELETE FROM project_plan WHERE project=NEW.project AND source IN
+              (SELECT position FROM planner_context WHERE project=NEW.project AND earlier=NEW.position);
+            END;")?;
+    }
+
     check(tx.query_row(
         "SELECT count(*)<128 FROM project_plan WHERE project=?",
         [id],
@@ -139,6 +147,7 @@ fn load(db: &Connection, id: &str, source: i64) -> Result<Thread> {
             ))
         },
     )?;
+    let text = super::resume::source(db, id, source, &text)?;
     let plan = validate(&text, &raw)?;
     let mut stmt = db.prepare(
         "SELECT position,body FROM plan_reply JOIN message_event USING(project,position)
