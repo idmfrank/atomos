@@ -730,7 +730,6 @@ conversation = (() => {
             proposal(last,plan);
             card.sourceCursor = last.cursor;
         }
-        list.scrollTop = list.scrollHeight;
         if (page.work_enabled) statusView(page,events,plan,older,query);
         const other = active && active.id !== selected;
         const canStart = !older && !other && ["closed","expired","paused"].includes(s.phase);
@@ -747,8 +746,6 @@ conversation = (() => {
                 labels[s.phase] ?? "Live chat unavailable.";
         if (canStart && local && s.phase === "closed") note.textContent = "";
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
-        // The controls can resize the timeline. Reveal the full decision after layout.
-        if (current) list.scrollTop = list.scrollHeight;
         if ((waiting || page.work_pending || page.commit_pending) && !older && reads > 0 && !draft.value && !field("work-panel").open)
             poll = setTimeout(() => {
                 if (!draft.value && !field("work-panel").open && field("unlock-form").hidden &&
@@ -796,6 +793,9 @@ conversation = (() => {
             management(index);
             if (moving) notice.textContent = action.kind==="delete_project" ?
                 "Moved to Trash. Your repository and history are preserved." : "Project restored.";
+            // Status replies extend the thread and controls resize its viewport.
+            // Scroll once, after both changes, including on reload and local checks.
+            list.scrollTop = list.scrollHeight;
             // Other tabs can poll or finish sends without overwriting the owner's choice.
             if (adding || switching) {
                 try { window.localStorage.setItem(preference,selected); }

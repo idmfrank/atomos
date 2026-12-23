@@ -4,7 +4,7 @@
 
 The [project conversation](docs/project-workspace.md#everyday-workflow) shows what needs a decision. Common status questions refresh local data without adding planning history. Earlier requests can explain a blocked handoff on the current page. They cannot authorize automated selection.
 
-Compare the [previous workspace](https://github.com/idmfrank/atomos/commit/3a0b1ccc09226752c5b98c42bcd0412fca490553) with the [offline checks](docs/resource-budget.md#workspace-work-checks). Installed browser acceptance remains separate. Account, worker and publication authority are unchanged.
+Compare the [previous workspace](https://github.com/idmfrank/atomos/commit/3a0b1ccc09226752c5b98c42bcd0412fca490553) with the [offline checks](docs/resource-budget.md#workspace-work-checks). The [original status view](https://github.com/idmfrank/atomos/pull/152) could leave a reply below the visible thread. The workspace now scrolls after rendering the answer and controls. Verify the final position on reload and after a local check in a browser. Account, worker and publication authority are unchanged.
 
 ## Step 44 · Assisted application builds
 
