@@ -104,7 +104,7 @@ impl<'a> Request<'a> {
             let (limit, mime) = if r.chat {
                 (4096, "application/json")
             } else if r.control {
-                (1100, "application/octet-stream")
+                (1160, "application/octet-stream")
             } else {
                 (512, "application/octet-stream")
             };

@@ -23,7 +23,8 @@ const messages=[], control=[];
 let grant, blocked=false, mismatch=false, workEnabled=false, record;
 let published=false, assistedBuild=false;
 const turns=[];
-let resume;
+let resume, planning_task, planFrame;
+let taskRows=[];
 let progress={saved_tasks:0,waiting_builds:0,github_linked:false}, pendingWork=false;
 const sample={route:"local",generated:true,draft:{key:"sample",objective:"Implement numbers add 3",
     requirement:"numbers add 3",when:"inputs 1, 2",then:"outputs 4, 5",constraint:"Use whole numbers"}};
@@ -45,6 +46,7 @@ async function fetch(path, options) {
     if(path==="/chat-session") {
         const frame=new TextDecoder().decode(options.body);
         assert.equal(frame.slice(0,32),b);
+        if(planFrame) return new Response(planFrame(frame.slice(64)));
         control.push(frame.slice(64,70));
         return new Response("unavailable");
     }
@@ -67,6 +69,12 @@ async function fetch(path, options) {
     const p=projects.find(item=>item.id===project);
     if(request.kind==="work") {
         assert.equal(project,b);
+        if(action.kind==="task_queue") return Response.json({live:false,project,result:{
+            items:taskRows.slice(action.offset,action.offset+16),more:taskRows.length>action.offset+16}});
+        if(action.kind==="plan_preview") {
+            assert.equal(action.task,planning_task);
+            return Response.json({live:false,project,result:{task:planning_task,prompt:"<svg> scope"}});
+        }
         jobs.push(action);
         if(action.kind==="plan_reply"){
             const previous=turns.at(-1).planning;
@@ -140,7 +148,7 @@ async function fetch(path, options) {
         if(blocked) throw Error("lost receipt");
     }
     if(action.kind==="stop_session") p.phase="closed";
-    return Response.json({live:false,more:!action.before,progress,resume,work_pending:pendingWork,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
+    return Response.json({live:false,more:!action.before,progress,resume,planning_task,work_pending:pendingWork,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
         {kind:"message",cursor:"existing",revision:2,actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"},{kind:"commit_activity",actor:"codex_live",task:"abc12346",text:"<result>"},
         ...["instance","codex_live"].map(actor=>({kind:"commit_activity",actor,task:"a".repeat(64),
             text:"Verified GitHub branch atomos-"+"a".repeat(64)+". https://github.com/example/assembly/commit/"+"b".repeat(40)}))] : project===b?turns:[])],
@@ -412,6 +420,41 @@ await post("status");
 atEnd();
 assert.equal(e.phase.textContent,"Ready for planning");
 assert.deepEqual([jobs.length,messages.length,control.length],baseline);
+planning_task="d".repeat(64);
+taskRows=Array.from({length:17},(_,i)=>({label:"<svg> "+i,number:i+1,plan:"2",kind:"step",state:"planned",check:"Output",after:i?[1]:[]}));
+await reconnect("Second");
+assert.equal(e["queue-list"].children.length,16);
+assert.equal(e["queue-status"].textContent,"No jobs queued or running.");
+assert.match(file("workspace.css"),/#queue \{ grid-column:3; grid-row:1/);
+assert.equal(e["queue-list"].children[1].children[1].children[1].textContent,"After task 1");
+await e["queue-next"].onclick();
+assert.equal(e["queue-list"].children.length,1);
+assert.equal(e["queue-list"].children[0].children[1].children[0].textContent,"<svg> 16");
+assert.equal(e["review-planning"].hidden,false);
+await e["review-planning"].onclick();
+assert.equal(e["plan-text"].textContent,"<svg> scope");
+e["plan-close"].onclick();
+assert.deepEqual([jobs.length,messages.length,control.length],baseline);
+const prompts=[];
+planFrame=cmd=>{
+    prompts.push(cmd.split("\n")[0]);
+    return cmd.startsWith("plan ")?"review "+"f".repeat(64)+" 1 20 200 300 4000000000":"imported";
+};
+await e["review-planning"].onclick();
+e["plan-secret"].value="private sample passphrase";
+await e["plan-form"].onsubmit(event);
+assert.equal(prompts.length,0);
+e["plan-capacity"].checked=true;
+await e["plan-form"].onsubmit(event);
+assert.equal(e["plan-secret"].value,"");
+assert.equal(e["plan-send"].hidden,false);
+const sendPlan=e["plan-send"].onclick;
+await sendPlan();
+await sendPlan();
+assert.deepEqual(prompts,["plan "+planning_task,"approve"+"f".repeat(64)]);
+assert.equal(e["plan-text"].textContent,"");
+planning_task=planFrame=undefined;
+taskRows=[];
 resume=undefined;
 pendingWork=true;
 await post("status");

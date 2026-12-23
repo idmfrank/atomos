@@ -1,10 +1,10 @@
 # AtomOS current engineering state
 
-## Step 48 · Resume planning
+## Step 49 · Browser planning and project tasks
 
-The [conversation](docs/project-workspace.md#everyday-workflow) can recover an earlier request after a status check. The [planner](docs/workspace-work.md#assisted-planning) restores local questions and rules first. A private review can cover up to two pending requests separated by checks. No model runs when the owner checks status. The owner still reviews any external disclosure.
+The [workspace](docs/project-workspace.md#everyday-workflow) shows planned tasks, prerequisites, checks and whole-job states alongside the conversation. The optional [browser planner](docs/workspace-work.md#assisted-planning) lets the owner inspect a saved selection and authorize one proposal with live chat off. Saving tasks, assigning work and publishing remain separate.
 
-Compare the [previous conversation](https://github.com/idmfrank/atomos/commit/3700c01828ce9e9ce825433f6c98cb94580764e8) with the [offline checks](docs/resource-budget.md#assisted-planning-checks). Installed browser acceptance and any live proposal require separate verification. Assignment and publication authority are unchanged.
+Compare the [recovery baseline](https://github.com/idmfrank/atomos/commit/b65f082e1ea29b66999bbdd39459a0d3ecee4a8e) with the [offline checks](docs/resource-budget.md#assisted-planning-checks). Installed service isolation, browser acceptance and any live planning request require separate verification.
 
 ## Step 44 · Assisted application builds
 

@@ -59,6 +59,8 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
+**Step 49 · [Browser planning and task status](workspace-work.md#assisted-planning).** Check the project task list, a recovered preview, decline and one private proposal. Verify the installed client isolation and account binding before a live review. Leave implementation off.
+
 **Step 48 · [Resume planning](workspace-work.md#assisted-planning).** Check a saved request after status questions. Confirm that supported work stays local and that a broader request reaches private review with only the intended text. Verify a new proposal separately before any assignment.
 
 **Step 47 · [Project status](project-workspace.md#everyday-workflow).** Read the next action from the conversation. Check that a status question consumes no send and leaves the current question intact. Broader language understanding remains separate work.

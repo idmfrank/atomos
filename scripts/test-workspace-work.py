@@ -338,6 +338,9 @@ class Work(web["WebSession"]):
         saved = self.action("save_tasks", review=review)
         self.assertEqual(saved, self.action("save_tasks", review=review))
         self.assertEqual(saved["tasks"], len(plan["tasks"]))
+        queue = self.action("task_queue", offset=0)["items"]
+        self.assertEqual([(t["number"], t["label"], t["check"], t["after"]) for t in queue if t["kind"]=="step"],
+                         [(i,t["action"],t["check"],t["after"]) for i,t in enumerate(plan["tasks"],1)])
         self.assertEqual(self.action("outline", **ref)["state"], "saved")
         self.assertFalse(self.page()["work_pending"])
         self.assertEqual(self.page()["chat_session"]["phase"], "closed")
@@ -1176,9 +1179,14 @@ class Work(web["WebSession"]):
         self.assertEqual(before["progress"], dict(saved_tasks=0, waiting_builds=0, github_linked=False))
         self.action("check", task=token(93))
         self.assertTrue(self.page()["work_pending"])
+        queue = lambda: self.action("task_queue", offset=0)["items"]
+        self.assertEqual([(t["label"], t["state"]) for t in queue()], [("check_catalog", "queued")])
+        self.assertEqual(self.action("task_queue", project=self.project, offset=0)["items"], [])
+        self.action("task_queue", 409, offset=1)
         self.drain()
         self.start()
         self.login()
+        self.assertEqual(queue()[0]["state"], "completed")
         page = self.page()
         self.assertFalse(page["work_pending"])
         self.assertEqual(page["progress"], before["progress"])

@@ -16,6 +16,8 @@ pub(super) mod assisted;
 pub(super) mod implementation;
 #[path = "inspect.rs"]
 mod inspect;
+#[path = "queue.rs"]
+mod queue;
 
 fn version(db: &Connection) -> Result<i64> {
     Ok(db.query_row("PRAGMA user_version", [], |r| r.get(0))?)
@@ -105,6 +107,12 @@ pub(super) fn step(anchor: &str) -> Result<bool> {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(super) enum Action {
+    TaskQueue {
+        offset: u32,
+    },
+    PlanPreview {
+        task: String,
+    },
     Inspect {
         offset: usize,
     },
@@ -256,6 +264,21 @@ pub(super) fn apply(
     )?);
     check(checkout == root.join(id).join("checkout"))?;
     match action {
+        Action::TaskQueue { offset } => queue::read(db, id, offset),
+        Action::PlanPreview { task } => {
+            let (_, selection) = planning_page(
+                db,
+                id,
+                history::Action::Page {
+                    before: None,
+                    after: None,
+                    query: None,
+                },
+            )?;
+            let choice = selection.ok_or("no selection")?;
+            check(choice.key == task && assisted::worker::record(db, id, choice.pos)?.is_none())?;
+            Ok(json!({"task":task,"prompt":choice.prompt}))
+        }
         Action::Inspect { offset } => inspect::read(&checkout, offset, None),
         Action::Read { commit, path } => inspect::read(&checkout, 0, Some((commit, path))),
         Action::PlanReply { review, key, text } => {
@@ -591,5 +614,10 @@ fn planning_page(
     } else {
         None
     };
+    if let Some(choice) = &selection {
+        if assisted::worker::record(db, id, choice.pos)?.is_none() {
+            page["planning_task"] = json!(choice.key);
+        }
+    }
     Ok((page, selection))
 }

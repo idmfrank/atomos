@@ -34,12 +34,36 @@
     <p id="work-notice" role="status"></p>
     <div id="work-content"></div>
   </dialog>
+  <details id="queue" hidden>
+    <summary id="queue-title">Tasks</summary>
+    <p id="queue-status"></p>
+    <div id="queue-list"></div>
+    <div class="actions">
+      <button type="button" class="work-link" id="queue-prev" hidden>Previous</button>
+      <button type="button" class="work-link" id="queue-next" hidden>More</button>
+    </div>
+  </details>
+  <dialog id="plan-dialog" aria-labelledby="plan-title">
+    <div class="actions"><h2 id="plan-title">Review planning</h2><button id="plan-close" type="button">Cancel</button></div>
+    <p>One Codex proposal via OpenAI. Only the text below will be sent. No files, extra history, tools, retries, paid fallback or build.</p>
+    <pre id="plan-text"></pre>
+    <form id="plan-form" autocomplete="off">
+      <label for="plan-secret">AtomOS vault passphrase</label>
+      <input id="plan-secret" type="password" autocomplete="off" maxlength="1024" required>
+      <label><input id="plan-capacity" type="checkbox" required> Same account, included capacity in every window and for this app, app limit below 100%, app credits off and no other sender.</label>
+      <button type="submit">Check account and model</button>
+      <p>This may renew access and check the model. It won’t send your request.</p>
+    </form>
+    <p role="status" id="plan-note"></p>
+    <button id="plan-send" type="button" hidden>Accept limits and request plan</button>
+  </dialog>
   <div class="thread">
     <header><div><span class="label">Project</span><h2 id="project">Opening…</h2></div>
       <div class="actions"><button type="button" id="older" hidden>Earlier</button><button type="button" id="latest">Latest</button><button type="button" id="work-open" hidden>Files</button></div>
     </header>
     <div id="project-status" role="status" hidden>
       <strong id="phase"></strong><span id="next-step"></span>
+      <button type="button" id="review-planning" hidden>Review planning</button>
     </div>
     <ol id="timeline" aria-label="Saved conversation"></ol>
     <div class="composer">
