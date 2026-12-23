@@ -513,13 +513,57 @@ pub(super) fn thread(db: &Connection, id: &str, action: history::Action) -> Resu
                 // an answer, approval or send from adjacent history.
                 let mut plan = assisted::outline(db, id, &history::cursor(id, pos), 1, text)?;
                 if pos != head && plan["route"] != "clarify" {
-                    plan = json!({"route":plan["route"]});
+                    plan = if plan["route"] == "assisted" {
+                        json!({"route":"assisted","state":plan["state"]})
+                    } else {
+                        json!({"route":plan["route"]})
+                    };
                 }
                 event["planning"] = plan;
             }
         }
         Ok(())
     })?;
+    // Counts come from this project, independently of the visible history page.
+    // Saved tasks are a plan, never proof that anything ran.
+    let saved: i64 = if workspace::exists(db, "planned_task")? {
+        db.query_row(
+            "SELECT count(*) FROM planned_task WHERE project=?",
+            [id],
+            |r| r.get(0),
+        )?
+    } else {
+        0
+    };
+    let waiting: i64 = if workspace::exists(db, "commit_job")? {
+        db.query_row(
+            "SELECT count(*) FROM commit_job WHERE project=? AND state='waiting'",
+            [id],
+            |r| r.get(0),
+        )?
+    } else {
+        0
+    };
+    let linked = workspace::exists(db, "github_binding")?
+        && db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM github_binding WHERE project=?)",
+            [id],
+            |r| r.get::<_, bool>(0),
+        )?;
+    let mut progress = json!({"saved_tasks":saved,"waiting_builds":waiting,"github_linked":linked});
+    if workspace::exists(db, "commit_job")? {
+        let latest: Option<String> = db
+            .query_row(
+                "SELECT state FROM commit_job WHERE project=? ORDER BY rowid DESC LIMIT 1",
+                [id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(state) = latest {
+            progress["last_build"] = json!(state);
+        }
+    }
+    page["progress"] = progress;
     page["work_pending"] = json!(db.query_row(
         "SELECT EXISTS(SELECT 1 FROM assignment JOIN workspace_job USING(project,token)
          WHERE project=? AND state IN ('queued','running'))",

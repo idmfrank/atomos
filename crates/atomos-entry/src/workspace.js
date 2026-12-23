@@ -61,8 +61,10 @@ conversation = (() => {
         send.hidden = !local;
         send.textContent = answer ? "Reply" : "Send";
         ask.hidden = ask.disabled || !!answer;
-        label.textContent = local ? (answer ? "Reply to " : "Message ") + instanceName() + " · local" : "Message ChatGPT";
-        draft.placeholder = answer ? "Your answer…" : local ? "What would you like to build or change?" : "Write a message…";
+        field("direct-chat").hidden = ask.hidden;
+        field("direct-chat").open = !local;
+        label.textContent = local ? (answer ? "Reply to " : "Message ") + instanceName() : "Message ChatGPT";
+        draft.placeholder = answer ? "Your answer…" : local ? "Describe a change or ask what’s running…" : "Write a message…";
     }
     topic.onclick = () => {
         if (draft.value) {
@@ -133,7 +135,7 @@ conversation = (() => {
                 unknown: "I couldn’t confirm the planning result. I won’t send it again.",
                 invalid: "The returned plan didn’t pass validation. No tasks were created."
             };
-            part(box,"p",status[plan.state] || "I saved your full request. It needs Codex planning. Waiting for an authorized planner. No work has started.");
+            part(box,"p",status[plan.state] || "I saved your request. It needs Codex planning. This chat can’t start that review. No work has started.");
             return;
         }
         const box = reply(speaker("codex","Codex · simulated plan"));
@@ -304,6 +306,8 @@ conversation = (() => {
             }
         } catch {
             if (epoch !== generation) return;
+            field("phase").textContent = "Check status";
+            field("next-step").textContent = "Choose Latest before trying again.";
             notice.textContent = renderResult ? "I couldn’t confirm this plan. Check Latest for changes." :
                 "Result uncertain. Check Latest before trying again. Nothing was retried.";
             if (!renderResult) {
@@ -454,6 +458,10 @@ conversation = (() => {
         ask.hidden = send.hidden = topic.hidden = true;
         clearTimeout(poll);
         controls.reset();
+        field("project-actions").open = false;
+        field("sharing").open = false;
+        field("sharing").hidden = field("project-status").hidden = true;
+        field("phase").textContent = field("next-step").textContent = "";
         grant = before = undefined;
         earlier.hidden = compose.hidden = stop.hidden = ask.disabled = true;
         list.replaceChildren();
@@ -523,7 +531,7 @@ conversation = (() => {
         list.append(row);
         if (event.planning?.route === "discussion" && !event.forgotten)
             discussion(event.planning,false);
-        if (event.planning?.route === "clarify" && !event.forgotten) {
+        if (event.planning?.route === "clarify" && !event.forgotten && !localQuestion(event)) {
             const prompt = reply();
             part(prompt,"p",question(event.planning));
         }
@@ -563,7 +571,130 @@ conversation = (() => {
         return active;
     }
 
-    function present(page, active, older, reads) {
+    // Only whole, local questions. Never reinterpret a message as permission
+    // to share, assign, resume or send. The status view does not move history.
+    function inquiry(text) {
+        let q = text.toLowerCase().trim().replace(/[’]/g,"'").replace(/[?!.]+$/,"").replace(/\s+/g," ");
+        const name = instanceName().toLowerCase();
+        if (q.startsWith(name + ",") || q.startsWith(name + " ")) q = q.slice(name.length).replace(/^,\s*|^\s+/,"");
+        if (/^i (already told you|told you already|already answered)( that)?$/.test(q)) return "recall";
+        if (q.length > 128) return "";
+        const patterns = [
+            /^(?:how is|how's) (?:this|the|my) project (?:doing|going)$/,
+            /^(?:what's|what is) (?:the )?(?:current )?(?:project )?status(?: of (?:this|the) project)?$/,
+            /^(?:what|which) (?:tasks|jobs) are (?:running|active|pending)(?: now)?$/,
+            /^(?:(?:project |task )?status|(?:show |list )?(?:my |the |your |project )?tasks)$/,
+            /^(?:what(?: is|'s) (?:running|next|happening|left|blocking (?:us|you)))$/,
+            /^(?:what (?:are )?(?:your |the )?tasks(?: are running| running)?)$/,
+            /^(?:what are you (?:actually )?(?:doing|working on)(?: now| right now)?)$/,
+            /^(?:what (?:state|stage|phase) is (?:this|the|my) project (?:on|in)(?: and (?:what|which) (?:are the )?tasks (?:are )?running)?)$/,
+            /^(?:what do you need from me|what (?:do i need to|should i) do(?: next)?)$/,
+            /^(?:where (?:are we|did we leave off))$/
+        ];
+        return patterns.some(pattern => pattern.test(q)) ? "status" : "";
+    }
+    function localQuestion(e) {
+        return e.kind === "message" && e.actor === "owner" && e.planning?.route === "clarify" &&
+            !e.forgotten && inquiry(e.text ?? "");
+    }
+    function guidance(page, events, plan, older) {
+        const s = page.chat_session, progress = page.progress;
+        if (older) return ["Earlier messages","Choose Latest for current status."];
+        if (page.work_pending || page.commit_pending)
+            return ["Work in progress","A job is queued or underway. You can leave this page."];
+        if (s.phase === "sending" || s.phase === "queued")
+            return ["Waiting for ChatGPT","You can leave the conversation. No need to resend."];
+        if (s.phase === "interrupted" || progress?.last_build === "interrupted")
+            return ["Needs attention","Check the saved receipt before continuing. Don’t send again."];
+        if (progress?.last_build === "paused" || plan?.state === "paused")
+            return ["Usage paused","Check available usage before a new review. Nothing will be resent."];
+        if (progress?.last_build === "tool_missing")
+            return ["Build blocked","A required tool is unavailable. Review the worker activity."];
+        if (progress?.waiting_builds)
+            return ["Build waiting","A separate Codex review is required. Starting chat won’t start this build."];
+        const last = events.at(-1);
+        if (plan?.route === "assisted") {
+            switch (plan.state) {
+                case "sending": return ["Planning requested","Wait for confirmation. Don’t resend."];
+                case "unknown": return ["Planning uncertain","Check the saved result. Don’t resend."];
+                case "invalid": return ["Plan unavailable","Review the original request before trying a different approach."];
+                case "simulated": return ["Preview only","No assignment is running from this preview."];
+                default: return ["Planning blocked","The owner needs to start a separate Codex planning review. Chat access alone won’t start it."];
+            }
+        }
+        if (plan?.route === "discussion") {
+            if (plan.question) return ["Waiting for you",plan.question];
+            if (plan.state === "review") return ["Review the plan","Check the proposed tasks and decisions before saving."];
+            if (plan.build_state === "committed") return ["Committed locally","Review the result. Publication is separate."];
+            if (plan.build_state) return ["Build status",plan.build_state + " · Check project activity."];
+            return ["Tasks saved","Review the scope before assigning a build."];
+        }
+        if (plan?.route === "clarify") return ["Waiting for you",question(plan)];
+        if (plan?.draft) return ["Review the plan","Check the suggested behavior and examples before saving."];
+        if (last?.kind === "change_saved") return ["Review the plan","Open the saved plan to decide whether to approve it."];
+        if (last?.kind === "change_published") return ["Plan prepared","Review work to see available implementation options."];
+        if (last?.state === "failed" || progress?.last_build === "failed")
+            return ["Needs attention","Check the last job result before continuing."];
+        if (last?.kind === "commit_activity" && progress?.last_build === "committed")
+            return ["Committed locally","Review activity for test results and any verified GitHub delivery."];
+        if (priorRequest(events)) return ["Planning blocked","I have your request. The planner can’t pick it up from earlier in the thread. No answer is needed from you."];
+        if (s.phase === "paused") return ["Chat paused","Check your available allowance before starting chat again."];
+        if (progress?.saved_tasks) return ["Idle","No job is running. Review saved tasks and activity before assigning work."];
+        return ["Idle",last ? "No job is running. No answer is required." : "Describe what you want to build."];
+    }
+    // Only connect earlier referrals across status questions or catalog checks.
+    // Never infer a relationship across a decision, a build or an actual answer.
+    function priorRequest(events, limit = 1) {
+        const requests = [];
+        for (let i = events.length-1; i >= 0; i--) {
+            const event = events[i];
+            if (event.forgotten) break;
+            if (event.planning?.route === "assisted" && event.planning.state === "needs_planner") {
+                requests.unshift(event);
+                if (requests.length === limit) break;
+                continue;
+            }
+            if (localQuestion(event) || event.operation === "check_catalog") continue;
+            if (event.kind === "browser_answer" && events[i-1]?.actor === "owner" &&
+                !events[i-1].forgotten && inquiry(events[i-1].text ?? "") === "status") { i--; continue; }
+            break;
+        }
+        return requests.length ? requests : undefined;
+    }
+    function statusView(page, events, plan, older, query) {
+        const [title, next] = guidance(page,events,plan,older);
+        const bar = field("project-status");
+        bar.hidden = false;
+        field("phase").textContent = title;
+        field("next-step").textContent = next;
+        const prior = priorRequest(events,2);
+        if (older || (!query && !localQuestion(events.at(-1) ?? {}))) return;
+        // This is a read, not an action card. Keep any approval or reply target intact.
+        const row = part(list,"li","");
+        row.className = "status-answer";
+        row.append(planner());
+        if (query) part(row,"small","Current project check · not saved");
+        const p = page.progress;
+        if (p) {
+            part(row,"p",p.saved_tasks + (p.saved_tasks === 1 ? " saved task" : " saved tasks") +
+                " · " + (page.work_pending || page.commit_pending ? "Work pending" : "No job running") +
+                " · " + (p.github_linked ? "GitHub linked" : "GitHub not linked"));
+        }
+        if (prior && prior.at(-1) !== events.at(-1)) {
+            part(row,"p","Here’s what I have for planning. No Codex plan was started for these messages.");
+            for (const note of prior) part(row,"blockquote",note.text);
+        }
+        const saved = events.findLast(e => !e.forgotten && e.planning?.route === "discussion" &&
+            e.planning.state === "saved" && e.planning.proposal);
+        if (p?.saved_tasks && saved) {
+            part(row,"p","Most recent saved plan on this page");
+            const tasks = part(row,"ol","");
+            for (const task of saved.planning.proposal.tasks) part(tasks,"li",task.action);
+        }
+        part(row,"p",next);
+    }
+
+    function present(page, active, older, reads, query) {
         const s = page.chat_session;
         field("project").textContent = page.name;
         before = page.events[0]?.cursor;
@@ -578,7 +709,12 @@ conversation = (() => {
         work.enable(local);
         // Render the current discussion once, with controls only on Latest.
         const current = local && !older && events.at(-1)?.planning?.route === "discussion";
-        events.forEach((event,i) => render(current && i === events.length-1 ? {...event,planning:undefined} : event));
+        events.forEach((event,i) => {
+            // A check can emit several transitions in one second. Show one result per run.
+            if (event.kind === "assignment" && event.operation === "check_catalog" &&
+                event.task && event.task === events[i+1]?.task) return;
+            render(current && i === events.length-1 ? {...event,planning:undefined} : event);
+        });
         if (!events.length) {
             if (local) part(reply(),"p","What would you like to build? Describe one change and I’ll help plan it here.");
             else notice.textContent = "Your Git project is ready. Start live chat to begin.";
@@ -586,7 +722,8 @@ conversation = (() => {
         ask.disabled = !ready || older;
         compose.hidden = older || (!local && ask.disabled);
         const last = events.at(-1);
-        const plan = local && !older && last?.kind === "message" && last.actor === "owner" && !last.forgotten && last.planning;
+        const plan = local && !older && last?.kind === "message" && last.actor === "owner" && !last.forgotten &&
+            !localQuestion(last) && last.planning;
         composer(plan?.field ? {source:last.cursor,source_revision:last.revision,field:plan.field} : undefined);
         if (plan?.route === "clarify" && card) card.sourceCursor = last.cursor;
         if (current || plan?.draft || plan?.route === "assisted") {
@@ -594,8 +731,12 @@ conversation = (() => {
             card.sourceCursor = last.cursor;
         }
         list.scrollTop = list.scrollHeight;
+        if (page.work_enabled) statusView(page,events,plan,older,query);
         const other = active && active.id !== selected;
-        controls.show(!older && !other && ["closed","expired","paused"].includes(s.phase));
+        const canStart = !older && !other && ["closed","expired","paused"].includes(s.phase);
+        controls.show(canStart);
+        field("sharing").hidden = !canStart || !field("live-controls");
+        if (!local && canStart) field("sharing").open = true;
         const labels = {closed:"Live chat is off.",expired:"Session expired.",
             queued:"Saved. Waiting to send…",sending:s.stopped?"Stopping after this reply…":"Waiting for ChatGPT…",
             interrupted:"Delivery uncertain. Check the receipt before continuing.",
@@ -604,6 +745,7 @@ conversation = (() => {
             ready ? s.remaining + (s.remaining === 1 ? " send left · until " : " sends left · until ") + new Date(s.expires*1000).toLocaleTimeString() +
                 " · Includes up to two recent chats. Code proposals stay separate." :
                 labels[s.phase] ?? "Live chat unavailable.";
+        if (canStart && local && s.phase === "closed") note.textContent = "";
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
         // The controls can resize the timeline. Reveal the full decision after layout.
         if (current) list.scrollTop = list.scrollHeight;
@@ -650,7 +792,7 @@ conversation = (() => {
             const active = sidebar(index.projects,chosen);
             const page = await request(wrap({kind:"page",before:action?.before}),token);
             if (epoch !== generation || page.project !== selected) throw Error();
-            present(page,active,!!action?.before,reads);
+            present(page,active,!!action?.before,reads,action?.query);
             management(index);
             if (moving) notice.textContent = action.kind==="delete_project" ?
                 "Moved to Trash. Your repository and history are preserved." : "Project restored.";
@@ -709,6 +851,13 @@ conversation = (() => {
         if (compose.hidden) return;
         if (!local) return ask.onclick();
         const text = draft.value.trim();
+        const query = inquiry(text);
+        if (query) {
+            if (pending || busy || !csrf || !create.hidden || !field("unlock-form").hidden ||
+                manage.open || field("work-panel").open) return;
+            draft.value = "";
+            return show(selected,{kind:"local_status",query});
+        }
         const action = follow ? {kind:"answer",key:key(),...follow,text} : {kind:"note",key:key(),text};
         const bytes = s => new TextEncoder().encode(s).length;
         if (!text || bytes(text) > (follow ? 256 : 2048) || bytes(JSON.stringify(action)) > 3950) {

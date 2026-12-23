@@ -10,10 +10,11 @@
       <p>Creates a private Git repository on this server.</p>
       <div class="actions"><button>Create</button><button type="button" id="dismiss">Cancel</button></div>
     </form>
-    <div class="actions" id="project-actions" hidden>
+    <details id="project-actions" hidden>
+      <summary>Manage projects</summary>
       <button type="button" id="delete-project" hidden>Delete project</button>
       <button type="button" id="trash" hidden>Trash</button>
-    </div>
+    </details>
   </aside>
   <dialog id="project-dialog" aria-labelledby="project-dialog-title">
     <h2 id="project-dialog-title"></h2>
@@ -35,19 +36,30 @@
   </dialog>
   <div class="thread">
     <header><div><span class="label">Project</span><h2 id="project">Opening…</h2></div>
-      <div class="actions"><button type="button" id="work-open" hidden>Files</button><button type="button" id="older" hidden>Earlier</button><button type="button" id="latest">Latest</button></div>
+      <div class="actions"><button type="button" id="older" hidden>Earlier</button><button type="button" id="latest">Latest</button><button type="button" id="work-open" hidden>Files</button></div>
     </header>
+    <div id="project-status" role="status" hidden>
+      <strong id="phase"></strong><span id="next-step"></span>
+    </div>
     <ol id="timeline" aria-label="Saved conversation"></ol>
     <div class="composer">
       <p role="status" id="notice"></p>
       <div class="actions"><p role="status" id="session-note"></p><button type="button" id="stop-session" hidden>Stop live chat</button></div>
-      <!--unlock-->
+      <details id="sharing" hidden>
+        <summary>ChatGPT access</summary>
+        <p>Optional chat only. This cannot start a project plan or a build.</p>
+        <!--unlock-->
+      </details>
       <form id="compose" hidden>
         <label for="draft" id="compose-label">Project message</label>
         <textarea id="draft" rows="2" maxlength="2048" placeholder="Write a message…" required></textarea>
         <div class="actions">
           <button type="button" id="new-topic" hidden>New request</button>
-          <button type="button" id="ask" hidden disabled>Send to ChatGPT</button>
+          <details id="direct-chat" hidden>
+            <summary>Ask ChatGPT instead</summary>
+            <p>Shares this text and up to two recent live exchanges. ChatGPT cannot see project status.</p>
+            <button type="button" id="ask" hidden disabled>Send to ChatGPT</button>
+          </details>
           <button type="submit" id="local-send" hidden>Send</button>
         </div>
       </form>

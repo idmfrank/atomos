@@ -2,6 +2,12 @@
 
 [Roadmap](agent-roadmap.md) · [Current state](../PROJECT_STATE.md) · [Contract](mvp-contract.md)
 
+## Project status
+
+The authenticated project page supplies counts of saved tasks and waiting builds, the last build state and whether a GitHub binding exists. Existing queue flags describe pending work. Assignments carry the operation so a catalog check is distinct from implementation. No credentials or additional provider authority travel with these fields.
+
+The browser recognizes a limited set of whole questions and refreshes the page through the normal read path. It shows a temporary answer. Historical planning states can explain when an earlier request needs help. They cannot select a request for disclosure. Each write keeps its existing review and scope checks.
+
 ## Offline execution boundary
 
 The [Codex check](offline-executor.md) separates the trusted supervisor, app server, account process and test interpreter. The supervisor controls which check may run. Only the simulated broker handles the synthetic profile and reserves each request. The optional [system service run](offline-executor.md#isolated-services-and-account-preview) ends all simulation processes before a separate, offline process can inspect existing account history. The test process receives source bytes and returns an exit status. This separate path does not extend browser grants.

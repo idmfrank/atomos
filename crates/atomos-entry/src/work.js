@@ -256,8 +256,13 @@ function projectWork(request, key, project, refresh, available, resume, reviewPl
     open.onclick = () => start(() => repository());
     function decorate(event, row, text) {
         if (open.hidden) return;
-        if (event.kind === "message" && event.actor === "owner" && !event.forgotten)
-            button("Continue here", () => resume(event), row, true).className = "work-link resume";
+        if (event.kind === "message" && event.actor === "owner" && !event.forgotten) {
+            const actions = node("details", "");
+            actions.className = "message-actions";
+            actions.append(node("summary", "Options"));
+            button("Continue here", () => resume(event), actions, true).className = "work-link resume";
+            row.append(actions);
+        }
         if (event.change) {
             text.textContent = ({
                 change_saved:"Plan saved", change_approved:"Plan approved",
@@ -269,7 +274,11 @@ function projectWork(request, key, project, refresh, available, resume, reviewPl
                 button("Details", () => start(() => run({kind:"draft",change:event.change}, saved)), row, true);
         }
         if (event.kind === "assignment") {
-            text.textContent = (event.operation==="edit" ? "Function update · " : event.operation==="proposal" ? "ChatGPT proposal · " : event.operation==="implement" ? "Implementation · " : "Project work · ") + event.state;
+            const names = {edit:"Function update",proposal:"ChatGPT proposal",implement:"Implementation",
+                check_catalog:"Catalog check",audit_specs:"Plan check",publish_change:"Plan preparation"};
+            text.textContent = (names[event.operation] ?? "Job") + " · " + event.state;
+            if (event.operation === "check_catalog" && event.state === "completed")
+                text.textContent += ". This check didn’t build or change any files.";
             if (event.tests_passed) text.textContent += " · " + event.tests_passed + " tests passed";
             if (event.failed_case) text.textContent += " · test " + event.failed_case + " failed" + (event.operation==="edit" ? " · rolled back" : "");
             button("View job", () => start(() => run({kind:"status",task:event.task}, status)), row, true);

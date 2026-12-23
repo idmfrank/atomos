@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Step 47 · One conversation and current status
+
+The [project conversation](docs/project-workspace.md#everyday-workflow) shows what needs a decision. Common status questions refresh local data without adding planning history. Earlier requests can explain a blocked handoff on the current page. They cannot authorize automated selection.
+
+Compare the [previous workspace](https://github.com/idmfrank/atomos/commit/3a0b1ccc09226752c5b98c42bcd0412fca490553) with the [offline checks](docs/resource-budget.md#workspace-work-checks). Installed browser acceptance remains separate. Account, worker and publication authority are unchanged.
+
 ## Step 44 · Assisted application builds
 
 After [saving tasks](docs/workspace-work.md#clarify-a-saved-plan), try the local build first. For an unmatched plan the owner can queue [one design](docs/workspace-work.md#assisted-application-builds). A separately reviewed Codex turn can describe an ordered records app. The worker validates the data, assembles fixed components, checks examples and creates a local branch. Manual acceptance, publication and serving remain separate.
