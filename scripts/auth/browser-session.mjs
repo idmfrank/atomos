@@ -1,6 +1,7 @@
 // Dedicated owner process. Only a protected, supervisor-owned Unix listener.
 // One disposable worker holds the unlocked account. The listener never calls a provider.
 import fs from 'node:fs';
+import {spawnSync} from 'node:child_process';
 import net from 'node:net';
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {pathToFileURL} from 'node:url';
@@ -17,6 +18,29 @@ function validPass(pass) {
     !pass.includes(0) && !pass.includes(10) && !pass.includes(13);
 }
 
+// Linux encodes named ACL access in the group mode bits. Only accept the
+// canonical read-only owner + one service user ACL, with no group access.
+export function exactServiceACL(raw,uid) {
+  if(!Buffer.isBuffer(raw) || raw.length!==44 || raw.readUInt32LE(0)!==2 ||
+     !Number.isInteger(uid) || uid<=0 || uid>=0xffffffff) return false;
+  const none=0xffffffff;
+  return [[1,4,none],[2,4,uid],[4,0,none],[16,4,none],[32,0,none]]
+    .every(([tag,perm,id],i)=>raw.readUInt16LE(4+i*8)===tag &&
+      raw.readUInt16LE(6+i*8)===perm && raw.readUInt32LE(8+i*8)===id);
+}
+
+function privateCredential(fd,meta) {
+  const mode=meta.mode&0o7777, uid=process.getuid();
+  if(mode===0o400) return meta.uid===uid || meta.uid===0;
+  if(meta.uid!==0 || mode!==0o440) return false;
+  // Node has no fgetxattr. Pass the already-open descriptor, never a path
+  // or a passphrase. The helper returns only the access control metadata.
+  const result=spawnSync('/usr/bin/python3',['-I','-B','-S','-c',
+    'import os; assert os.fstatvfs(3).f_flag & os.ST_RDONLY; os.write(1,os.getxattr(3,"system.posix_acl_access"))'],
+    {stdio:['ignore','pipe','ignore',fd],env:{},cwd:'/',timeout:2000,maxBuffer:64});
+  return !result.error && result.status===0 && exactServiceACL(result.stdout,uid);
+}
+
 // Only the disposable account worker reads the supervisor-provided plaintext.
 // Never accept a credential name, file location or key from the web service.
 function serverPass() {
@@ -26,8 +50,8 @@ function serverPass() {
   const bytes=Buffer.alloc(1025);
   try {
     const meta=fs.fstatSync(fd);
-    require(meta.isFile() && meta.nlink===1 && (meta.uid===process.getuid() || meta.uid===0) &&
-      (meta.mode&0o377)===0 && meta.size>=20 && meta.size<=1024,'bad_credential');
+    require(meta.isFile() && meta.nlink===1 && meta.size>=20 && meta.size<=1024 &&
+      privateCredential(fd,meta),'bad_credential');
     const count=fs.readSync(fd,bytes);
     const pass=bytes.subarray(0,count);
     require(count===meta.size && validPass(pass),'bad_credential');
