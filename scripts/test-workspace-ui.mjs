@@ -21,7 +21,7 @@ const a="a".repeat(32), b="b".repeat(32);
 const projects=[{name:"First",id:a,phase:"closed"}];
 const messages=[], control=[];
 let grant, blocked=false, mismatch=false, workEnabled=false, record;
-let published=false;
+let published=false, assistedBuild=false;
 const turns=[];
 const sample={route:"local",generated:true,draft:{key:"sample",objective:"Implement numbers add 3",
     requirement:"numbers add 3",when:"inputs 1, 2",then:"outputs 4, 5",constraint:"Use whole numbers"}};
@@ -73,7 +73,9 @@ async function fetch(path, options) {
                 answers:[action.text],review:{source:1,target:"final"}});
             return Response.json({live:false,project,result});
         }
-        if(action.kind==="build_tasks"){
+        if(action.kind==="build_tasks" && assistedBuild)
+            return Response.json({live:false,project,result:{state:"unsupported"}});
+        if(action.kind==="build_tasks" || action.kind==="design_tasks"){
             assert.equal(action.saved,"saved");
             assert.equal(action.source,1);
             if(action.target) assert.equal(action.target,"bound");
@@ -401,6 +403,15 @@ await choice("Review local build").onclick();
 assert.equal(jobs.at(-1).target,undefined);
 assert.ok(last().children.some(row=>choice("Five",row)));
 await choice("Build and test").onclick();
+assert.equal(jobs.at(-1).target,"bound");
+assistedBuild=true;
+await e.latest.onclick();
+await choice("Review local build").onclick();
+await choice("Review assisted build").onclick();
+assert.equal(jobs.at(-1).kind,"design_tasks");
+assert.equal(jobs.at(-1).target,undefined);
+await choice("Queue assisted build").onclick();
+assert.equal(jobs.at(-1).kind,"design_tasks");
 assert.equal(jobs.at(-1).target,"bound");
 assert.equal(choice("Save tasks"),undefined);
 assert.equal(messages.length,2);

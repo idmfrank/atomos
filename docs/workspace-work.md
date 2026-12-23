@@ -45,6 +45,16 @@ The local implementation supports positive expenses in a single two-decimal curr
 
 Only reviewed application files and a locally generated specification enter the branch. Chat text, answers and real records stay out. There is no automatic Codex call, download, GitHub delivery or deployment. An unsupported plan needs separate review.
 
+### Assisted application builds
+
+For a saved task list, choose **Review local build**. If no local recipe matches, **Review assisted build** shows the saved actions and branch. Use this for ordered lists with text, whole numbers, durations, totals or warnings. It cannot add arbitrary features or change existing files. Leave incompatible work unassigned.
+
+**Queue assisted build** records one waiting job. Closing the tab is safe. This action sends nothing. A trusted operator starts `owner_service.design_once` for that project using the private project task service. An empty queue needs no account access. Review the exact requirements, dependencies, questions and answers before allowing a single design request. The original plan, chat history and repository stay local except for the displayed excerpts. A live chat session cannot authorize this operation.
+
+The worker checks the proposed fields, calculations and examples and builds the app on a new local branch. Check the conversation for the outcome. If interrupted, inspect the recorded status and branch before taking further action. Never replay an uncertain send. A successful build still needs acceptance against each saved check in `app/openspec/specs/`. No automatic deployment or push follows.
+
+Serve only `app/` on a separate private origin for acceptance. Run `node tests.js` in that directory. Enter durations as minutes and two-digit seconds. Save by name before switching documents. Reusing a name replaces that document in the same browser profile. Clearing site data removes saved documents. Check printed output in print preview.
+
 ### Private intake
 
 Use the private catalog operator channel with an idle workspace. Independently match the saved answer to its project, original request and consumed task claim. Never take a receipt or a claim from web input. Send the same project, source cursor and original revision as the rehearsal preview to the catalog with **--import-plan** and the workspace anchor. Add an **import** object containing the preview binding, the independently expected task digest as **expected_task**, and the closed **receipt** with its source, outcome, simulation and verification flags, input and output counts and structured plan. Recheck the exact preview before importing. A duplicate import is refused. After an interruption read the conversation before taking any other action. A structural check alone cannot authenticate a provider.

@@ -20,7 +20,7 @@ def catalog_channel(binary, catalog, uid, gid, anchor, *, planning=False):
 
     def control(frame):
         if frame["kind"] not in ("disclosure", "authorize", "recheck", "settle") and not (
-                planning and frame["kind"] == "next"):
+                (planning and frame["kind"] == "next") or (not planning and frame["kind"] == "next_design")):
             raise ValueError("unrecognized action")
         raw = json.dumps(frame, ensure_ascii=False, separators=(",", ":")).encode()
         if len(raw) > 8192:
@@ -64,12 +64,16 @@ def decision(review):
     print("Project", review["project"], "task", review["task"])
     print("Prior calls", review["prior_calls"], "retained units", review["prior_retained_units"],
           "including unresolved usage. Confirm all included-only checks and uncapped output.")
-    planning = review["body"]["input"][0]["content"].startswith("Plan only.")
+    prompt = review["body"]["input"][0]["content"]
+    planning = prompt.startswith("Plan only.")
+    design = prompt.startswith("Design one offline records app.")
     if planning:
         print("One planning turn. Save a private proposal only. No execution or push.")
+    elif design:
+        print("One app design. The local worker may validate, test and commit a private branch. No push.")
     else:
         print("One project turn. A valid expression can be tested and committed locally. No push.")
-    phrase = ("PLAN " if planning else "TASK ") + review["decision"][:16]
+    phrase = ("PLAN " if planning else "BUILD " if design else "TASK ") + review["decision"][:16]
     return input("Within two minutes type " + phrase + " to send once. Enter declines. ") == phrase
 
 

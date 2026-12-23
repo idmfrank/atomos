@@ -14,6 +14,8 @@ If a Codex project task ends without confirmed usage, AtomOS keeps the full rese
 
 For a broader request, an owner-started [Codex planner](docs/workspace-work.md#assisted-planning) can pick up the latest message automatically. You review the exact request before it leaves the project. When a proposal arrives, answer one question at a time in the conversation. Review the assumptions, your answers, and the checks for each task. **Save tasks** keeps them in the project without another model request or a code change. For a matching expense tracker plan, [review a local build](docs/workspace-work.md#build-a-local-expense-tracker) and assign the five tasks together. The worker assembles a browser app from reviewed components, runs its tests and records a local branch in the conversation. This path uses no inference and leaves publication and hosting off.
 
+When the local build cannot cover a saved plan, [review an assisted build](docs/workspace-work.md#assisted-application-builds). For example, an inventory app can list packages, calculate their total weight and print a pick list. Codex can suggest a design after one separate review. The worker builds and tests it locally. Open the branch and check the actual behavior against the plan before publishing.
+
 ## How it works
 
 Imagine a game needs a new scoring rule. In a work-enabled project, leave live chat off and type in the conversation. Press Enter to send locally.
@@ -29,7 +31,7 @@ Imagine a game needs a new scoring rule. In a work-enabled project, leave live c
 3. **Start work.** When the plan is ready, choose **Review work**. Check whether the branch stays local or goes to the linked GitHub repository. Choose **Start work** once. You can close the browser.
 4. **Check the result.** Return to the project. The conversation shows the tests and commit. For a linked project, follow the verified GitHub link to inspect the changes. The publisher leaves the default branch alone.
 
-For a broader goal, try “Build a reading tracker”. Answer what happens and what you want to see. For example, when a reader finishes a book, show the updated count. The planner can describe and save this behavior. It cannot yet build a complete reading app. Use **New request** to switch topics or **Continue here** to revisit a message.
+For a broader goal, try “Build a reading tracker”. Answer what happens and what you want to see. For example, when a reader finishes a book, show the updated count. The planner can describe and save this behavior. Saving this behavior leaves the project unchanged until you assign work. Use **New request** to switch topics or **Continue here** to revisit a message.
 
 [Planning guide](docs/workspace-work.md#plan-a-task) · [Supported rules and regression checks](docs/workspace-work.md#implement-a-rule) · [Publication policy](docs/github-publication.md)
 

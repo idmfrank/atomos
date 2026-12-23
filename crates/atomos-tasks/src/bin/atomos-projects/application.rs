@@ -28,7 +28,7 @@ const SUITE: &str = include_str!("ledger/tests.js");
 
 // This is a suggestion for a fixed build, never an interpretation of arbitrary
 // text as authority. The owner sees the exact scope before assigning it.
-fn matches_plan(a: &Assignment) -> bool {
+pub(super) fn matches_plan(a: &Assignment) -> bool {
     let objective = a.objective.to_ascii_lowercase();
     if !objective.contains("expense") || a.actions.len() != STEPS.len() || a.decisions.len() != 2 {
         return false;
@@ -282,7 +282,12 @@ fn test(ledger: &str) -> Result<bool> {
         }});
     "#
     );
-    check(program.len() <= 16384)?;
+    run_node(&program, None)
+}
+
+pub(super) fn run_node(program: &str, data: Option<&str>) -> Result<bool> {
+    use std::io::Write;
+    check(program.len() <= 16384 && data.map_or(0, str::len) <= 3500)?;
     let mut child = Command::new("/usr/bin/node")
         .env_clear()
         .current_dir("/")
@@ -292,12 +297,29 @@ fn test(ledger: &str) -> Result<bool> {
             "--no-addons",
             "--max-old-space-size=32",
             "-e",
-            &program,
+            program,
         ])
-        .stdin(Stdio::null())
+        .stdin(if data.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()?;
+    // Keep the private design out of process listings. It fits in one pipe write.
+    if let Some(data) = data {
+        if let Err(e) = child
+            .stdin
+            .take()
+            .ok_or("missing input")?
+            .write_all(data.as_bytes())
+        {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(e.into());
+        }
+    }
     let deadline = Instant::now() + Duration::from_secs(4);
     loop {
         match child.try_wait() {

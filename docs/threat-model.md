@@ -198,6 +198,12 @@ A [reviewed proposal](workspace-work.md#review-a-chatgpt-proposal) permits discl
 
 [Existing function edits](workspace-work.md#edit-boundary-and-recovery) require an explicit target selected from completed project jobs. The worker limits changes to a private two-file package and validates the previous receipt, directory, files, index and Git base. Never import checkout code or accept repository test commands. Earlier expectations remain mandatory, including for model proposals. A test failure preserves the live directory. Storage errors, concurrent writers and uncertain exchanges require reconciliation. The directory lock coordinates AtomOS processes only. Protect the checkout from other writers and preserve private recovery data.
 
+## Assisted application boundary
+
+Treat proposed labels, calculations, examples and saved specifications as untrusted data. Accept a closed schema and evaluate only bounded stack operations on safe integers. Reject unknown fields, invalid references, unsupported designs and failing examples. Never pass a proposal to a shell, evaluate it as source or use it to select a path. Only embedded components and serialized data enter the local app. A saved task, queued assignment and live disclosure each have separate authority.
+
+Keep generated apps on a dedicated origin away from owner sessions. Browser storage is local to the profile and origin, unencrypted by the app and subject to quota and deletion. Do not store secrets. The app has no synchronization or backup service.
+
 ## Request planning
 
 Only a trusted site launcher may arm the planner for a selected project. A chat session grants no planning authority. The browser cannot choose a prompt, relay an answer, arm the watcher or release an approval. Bind the project, original message and account serial again before sending. Stop on a changed selection or a lost acknowledgment. Preserve the encrypted accounting record even if the project cannot accept a response. Never clear a claim to retry. A structurally complete plan still requires human review before saving tasks.

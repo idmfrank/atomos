@@ -1,0 +1,32 @@
+* { box-sizing:border-box }
+body { margin:0; background:#f1f5f5; color:#193332; font:16px/1.5 system-ui,sans-serif }
+main { max-width:68rem; margin:auto; padding:4vw }
+header,.tools,#metrics { display:flex; align-items:end; gap:.8rem; flex-wrap:wrap; margin:1.4rem 0 }
+header { justify-content:space-between; align-items:center }
+h1,h2 { margin:0; letter-spacing:-.03em }
+label,th,footer { font-size:.9rem; font-weight:600 }
+label { display:grid; gap:.3rem; flex:1 }
+button,input,select { font:inherit; padding:.7rem; border:1px solid #b2c9c8; border-radius:.5rem; background:white; color:inherit; min-width:0; max-width:100% }
+button { cursor:pointer; font-weight:600; font-size:.9rem }
+button:hover { background:#dfecea }
+button:disabled { opacity:.4 }
+#add,#save { background:#155d55; color:white }
+#notice { min-height:1.5em; color:#8b341b }
+#metrics>div { background:white; flex:1; padding:1rem; min-width:9rem; border-radius:.7rem }
+#metrics strong { display:block; font-size:1.7rem; font-variant-numeric:tabular-nums }
+#metrics .warn { color:#912500; background:#ffe3d8 }
+.scroll { overflow:auto }
+table { width:100%; text-align:left; border-collapse:collapse; background:white; font-variant-numeric:tabular-nums }
+td,th { padding:.7rem; border-bottom:1px solid #cfdfdf; overflow-wrap:anywhere }
+td:last-child { text-align:right; white-space:nowrap }
+td button { padding:.35rem .7rem; margin-left:.4rem }
+@media print {
+  body { color:black; background:white; font-size:17pt }
+  main { padding:0 }
+  .tools,button,#notice,.screen { display:none!important }
+  #metrics { margin:.5rem 0 }
+  #metrics>div { padding:0 }
+  tr { break-inside:avoid }
+  td,th { border-bottom:1pt solid black }
+  .scroll { overflow:visible }
+}

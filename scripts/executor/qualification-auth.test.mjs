@@ -57,7 +57,19 @@ export async function simulateTask(account, scope, execute) {
       await assert.rejects(taskOnce({}, { ...scope, prompt }), /invalid_task_scope/);
     }
   }
-  const answer = scope.prompt.startsWith('Plan only.')
+  const design = scope.prompt.startsWith('Design one offline records app.');
+  if (design) {
+    const { taskOnce } = await import('../auth/chat-grant.mjs');
+    for (const prompt of [scope.prompt + ' extra',scope.prompt.replace('"decisions":','"files":'),
+      scope.prompt.replace('Design one','Deploy one')]) {
+      await assert.rejects(taskOnce({}, { ...scope, prompt }), /invalid_task_scope/);
+    }
+  }
+  const answer = design ? JSON.stringify({
+    title:'Warehouse',item:'box',fields:[],columns:[['Label','text'],['Weight','number']],
+    outputs:[['Mass','number',['sum1'],'']],print:[0,1],totals:[0],
+    tests:[[[],[['A',3]],[3]],[[],[['A',3],['B',4]],[7]]]
+  }) : scope.prompt.startsWith('Plan only.')
     ? JSON.stringify({ objective: 'Offline proposal', assumptions: [], questions: [],
       tasks: [{ source: JSON.parse(scope.prompt.split('\n').at(-1)).request,
         action: 'Review the request', check: 'Verify coverage', after: [] }] })

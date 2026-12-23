@@ -137,6 +137,12 @@ The workspace outline operation reads one current owner message by project curso
 
 The preview is transient. Saving uses the existing source-linked change record. The catalog derives work from the reviewed revision and current repository state at assignment. The route displayed in a preview never travels as execution authority. There is no planning daemon, model, new store or background scan.
 
+## From saved tasks to an application
+
+The catalog first tries the local application path. For other plans it can bind a single design job to the project, saved discussion, repository base, project lifecycle, prompt and embedded components. The broker selects one waiting design for that project and rechecks it before disclosure. The approved prompt carries original requirement fragments in order, dependency numbers and paired decisions. Actions and acceptance checks supply local specifications.
+
+Codex proposes structured data. The worker owns the file list, formula interpreter and tests. It reads the bound assignment again before writing Git objects and uses the existing commit recovery path. A local commit means the worker checked the package and examples. The proposal and its examples share a source, so human acceptance remains independent.
+
 ## Planning a compound request
 
 The site launcher calls `owner_service.watch_planning` with its trusted catalog binding, project, release, account and maintenance fence. It polls the private `--planner-control` channel. The catalog derives the selection from the latest planning turn. A local rule, local clarification, active chat grant or existing claim requires no App Server. The supervisor checks the disclosure again before opening the isolated broker. It preserves the owner authentication and one-turn decision.

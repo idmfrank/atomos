@@ -182,7 +182,7 @@ conversation = (() => {
         const count = p.tasks.length + (p.tasks.length === 1 ? " task" : " tasks");
         if (plan.state === "saved") {
             if (plan.build_state) {
-                part(box,"p","Saved " + count + ". Local build status · " + plan.build_state);
+                part(box,"p","Saved " + count + ". Build status · " + (plan.build_state==="waiting"?"waiting for owner review":plan.build_state));
                 return;
             }
             part(box,"p","Saved " + count + " in this project. Work has not started.");
@@ -191,7 +191,21 @@ conversation = (() => {
                 choice(box,"Review local build",() => localAction(action, result => {
                     const review = reply();
                     if (result.state === "unsupported") {
-                        part(review,"p","No local build covers this plan. It needs further review. Nothing was sent to Codex.");
+                        part(review,"p","No local recipe matches. Codex can propose an offline app with forms, lists, calculations and printing. Nothing has been shared.");
+                        const design = {...action,kind:"design_tasks"};
+                        choice(review,"Review assisted build",() => localAction(design, preview => {
+                            const card=reply();
+                            if (preview.state!=="preview") {
+                                part(card,"p","Build status · "+preview.state);
+                                return;
+                            }
+                            part(card,"h3","Codex-assisted app");
+                            const list=part(card,"ol","");
+                            for(const step of preview.steps) part(list,"li",step);
+                            part(card,"p","Queue one design using the saved requirements and answers. Sending needs a separate owner review. Local checks can create a branch. No deployment or push.");
+                            part(card,"small","Base "+preview.base+" · "+preview.branch);
+                            choice(card,"Queue assisted build",()=>localAction({...design,target:preview.target}));
+                        }));
                         return;
                     }
                     if (result.state !== "preview") {

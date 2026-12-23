@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Workspace</title>
+<link href="style.css" rel="stylesheet">
+<script defer src="design.js"></script>
+<script defer src="records.js"></script>
+<script defer src="view.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<main>
+<header><h1 id="title"></h1><button id="print">Print</button></header>
+<section class="tools">
+<label>Open saved<select id="list"></select></label>
+<button id="open">Open</button><button id="new">New</button>
+</section>
+<h2 id="name"></h2>
+<section class="tools" id="fields">
+<label>Document name<input id="doc" maxlength="100" required></label>
+<button id="save">Save on this device</button>
+</section>
+<div role="status" id="notice"></div>
+<section id="metrics" aria-live="polite"></section>
+<form id="entry" class="tools"><button id="add">Add</button></form>
+<div class="scroll"><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+<footer class="tools">Saved in this browser profile only. Save before switching documents.</footer>
+</main>
+</body></html>

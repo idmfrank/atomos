@@ -401,6 +401,12 @@ python3 -I scripts/test-browser-session.py -v
 
 Verify the disabled route, replay and wrong-login denial, review cancellation, one approval, reconnect, two synthetic SDK replies, stop and rejection of a later send. The broker inherits one local listener, allows eight concurrent control connections, one session worker and five unlock attempts per minute per process. The browser polls only while checking or starting. The owner session retains the same time, turn, context and receipt limits.
 
+## Assisted application checks
+
+Run `python3 -I -B scripts/executor/test_design.py` with the same offline environment as the planner, a local OpenSpec installation and disposable repositories. Check the workspace UI fixture too. The design test covers project selection, stale reviews, one simulated answer, example failure, schema rejection, strict generated specifications and local branch contents. Check a second design independently before allowing a live request.
+
+The fixed prompt and payload together fit 2,048 bytes. A design is at most 3,500 bytes with up to six document fields, eight columns, six outputs and eight examples. Each formula has at most 24 tokens. The generated app permits 100 documents with 500 rows each, subject to browser quota. A job uses the existing commit queue and one separately reviewed provider turn. There is no persistent model process.
+
 ## Assisted planning checks
 
 Run `python3 -I -B scripts/executor/test_planner.py` with the workspace test binaries, pinned Codex and decoder from the project fallback checks. Deny external traffic and allow only local test connections. Verify zero invocations for local work, one simulated exchange for an unfamiliar compound request, reload, stale selection, double claim, uncertain usage, malformed output and a disposable proposal with no Git changes.
