@@ -358,6 +358,19 @@ assert.equal(e.ask.hidden,true);
 assert.equal(jobs.at(-1).source,"existing");
 await e.latest.onclick();
 // A real status detour must not post a new requirement or consume a live send.
+// A status answer extends the thread. The header and controls also take
+// space away from the viewport. Model how the browser clamps scrollTop.
+let top = 0;
+Object.defineProperties(e.timeline, {
+    scrollHeight: {get() { return this.children.length * 100; }},
+    clientHeight: {get() { return 400 + (e["project-status"].hidden ? 50 : 0) + (e.sharing.hidden ? 40 : 0); }},
+    scrollTop: {
+        get() { return top; },
+        set(value) { top = Math.max(0, Math.min(value, this.scrollHeight - this.clientHeight)); }
+    }
+});
+const atEnd = () => assert.equal(e.timeline.scrollTop + e.timeline.clientHeight, e.timeline.scrollHeight,
+    "Latest answer should be visible after layout");
 const baseline = [jobs.length,messages.length,control.length];
 turn("goal","Build a team calendar with shifts and alerts",{route:"assisted",state:"needs_planner"});
 for (const state of ["queued","running","completed"])
@@ -371,6 +384,7 @@ turn("repeat","I already told you.",question);
 await reconnect("Second");
 assert.equal(e.phase.textContent,"Planning blocked");
 assert.match(e["next-step"].textContent,/No answer/);
+atEnd();
 assert.equal(e["local-send"].textContent,"Send");
 assert.equal(e["direct-chat"].open,false);
 assert.equal(e.sharing.open,false);
@@ -383,6 +397,7 @@ assert.ok(!lines().includes(question.question));
 for(const prompt of ["What are your tasks?","Example, what are you actually doing now?",
     "What stage is my project in and which tasks are running?", "I already told you.","What do you need from me?"]){
     await post(prompt);
+    atEnd();
     assert.equal(e.phase.textContent,"Planning blocked");
     assert.ok(lines().some(t=>t.includes("0 saved tasks")&&t.includes("No job running")));
 }
