@@ -45,6 +45,7 @@ The CLI generates project-local Codex workflows in `.agents/skills`. Open Codex 
 
 | Public contract | Independent checks |
 | --- | --- |
+| [Local application](../openspec/specs/local-application/spec.md) | [Worker tests](../scripts/test-workspace-work.py) cover assignment, disconnected execution, drift and recovery. |
 | [Project continuity](../openspec/specs/project-continuity/spec.md) | [Project sessions](../scripts/test-project.py) check selection, stale revisions, explicit transitions, copied roots and forgotten entries. |
 | [Project specifications](../openspec/specs/project-specifications/spec.md) | [Recovery and draft tests](../scripts/test-project-specs.py) check release selection, interrupted operations, bounds, deletion and conflicting changes. |
 | [Sample workspace](../openspec/specs/sample-workspace/spec.md) | [Workspace clients](../scripts/test-workspace.py) check reconnect, substitution, cancellation, restart, assessment and rollback. |

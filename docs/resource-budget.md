@@ -413,6 +413,12 @@ Run `scripts/test-workspace-work.py` in the offline test environment with the re
 
 Allow up to 2,048 bytes for a planning request and 4,096 bytes each for the complete prompt and simulated response. Reject oversize frames. A proposal contains one to twelve tasks, at most four assumptions and three questions. The app server runs only for a selected rehearsal. A saved simulation is separate from provider usage and executable work.
 
+## Local application checks
+
+Use the workspace work commands below with system Node.js available at `/usr/bin/node`. The local build tests a fixed program of at most 16 KiB with a four-second deadline and a 32 MiB old-space setting. This setting does not cap process memory. Each of the seven Git blobs must fit the existing 4 KiB limit. No new daemon is needed.
+
+Check the browser fixture, the worker suite including interruption after commit, stale review and changed checks, and the generated package with strict OpenSpec validation. Verify the broken month filter is rejected. Repeat with the release catalog in a disposable project before deployment. A simulated document is separate from a real-browser application test.
+
 ## Workspace work checks
 
 The interface fixture uses the shipped scripts and synthetic page data. Exercise the local composer during an active simulated session, restore an unanswered question, reject wrong examples, distinguish local and external sends, and double-click assignment. The disposable HTTPS project-thread test starts from a goal, restarts, answers with a rule, checks the plan and its tasks, prepares it, assigns a branch, verifies the commit and checks the history for provider activity. Neither fixture replaces checking the installed interface in a browser.

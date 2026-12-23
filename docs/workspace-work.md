@@ -35,6 +35,16 @@ After the operator attaches a saved proposal, open the project with live chat of
 
 Review your decisions alongside the original suggestions, numbered tasks, checks and dependencies. Answers stay separate from assumptions. If the plan conflicts with your decisions, leave it unsaved. **Save tasks** records all tasks together, even for a proposal with no questions. A saved task is planned only. No files, assignments or remote branches are created. Changing or forgetting a linked message withdraws the derived plan and task list. Other owner messages remain in history.
 
+### Build a local expense tracker
+
+Use a work-enabled project with local commits enabled. Choose **Continue here** on a saved discussion if needed, then **Review local build**. Match the displayed scope to the five saved tasks and your decisions. The suggestion uses a limited vocabulary. The owner decides whether this specific implementation covers the request. Leave it unassigned if any detail differs.
+
+**Build and test** assigns all five tasks once. Closing the browser is safe after acceptance. The conversation records the local checks and branch or a stop reason. Choose **Latest** after a lost reply. The planned rows remain the original specification. The assignment records the outcome for the whole set. A changed input, repository collision or failed suite stops the build. An uncertain branch needs inspection before further work.
+
+The local implementation supports positive expenses in a single two-decimal currency, optional descriptions, starter and custom categories, calendar-month totals and storage in one browser profile. Its tests use synthetic entries and a simulated document. Read `expense-tracker/README.md` on the reported Git branch. No server starts. To evaluate the app separately, use a dedicated private HTTPS origin and sample data. Other apps on the same origin can access browser storage. Clearing site data removes expenses.
+
+Only reviewed application files and a locally generated specification enter the branch. Chat text, answers and real records stay out. There is no automatic Codex call, download, GitHub delivery or deployment. An unsupported plan needs separate review.
+
 ### Private intake
 
 Use the private catalog operator channel with an idle workspace. Independently match the saved answer to its project, original request and consumed task claim. Never take a receipt or a claim from web input. Send the same project, source cursor and original revision as the rehearsal preview to the catalog with **--import-plan** and the workspace anchor. Add an **import** object containing the preview binding, the independently expected task digest as **expected_task**, and the closed **receipt** with its source, outcome, simulation and verification flags, input and output counts and structured plan. Recheck the exact preview before importing. A duplicate import is refused. After an interruption read the conversation before taking any other action. A structural check alone cannot authenticate a provider.

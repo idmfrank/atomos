@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Step 40 · Local application assignment
+
+The [expense tracker build](docs/workspace-work.md#build-a-local-expense-tracker) adds a separate assignment after task saving. The durable worker uses a versioned local implementation and commits the complete package on a new local branch after the checks pass. Incompatible requests stay planned. This covers one application family. It grants no provider, publishing or hosting access.
+
+Compare the [saved plan baseline](https://github.com/idmfrank/atomos/commit/b61874da2a1cd59be692a2c2db66110501ba6614) against the [offline build checks](docs/resource-budget.md#local-application-checks). Installed browser acceptance and delivery beyond the local branch remain separate.
+
 ## Step 39 - Clarify a saved proposal and keep its tasks
 
 The [workspace](docs/workspace-work.md#clarify-a-saved-plan) accepts a private planning result for the latest original request. Local answers survive reconnects. An explicit save records the task list and dependencies without assigning work. The browser cannot import results. Simulations remain read-only. Compare the [recovery baseline](https://github.com/idmfrank/atomos/commit/9713201573771ba832da208fb02fb14d00ba1b01) with the [offline checks](docs/resource-budget.md#assisted-planning-checks). Source changes do not establish deployment, acceptance or general execution.
