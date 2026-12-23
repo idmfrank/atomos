@@ -233,8 +233,12 @@ pub(in crate::work) fn at(
         if let Some(saved) = &t.saved {
             let state: Option<String> = db
                 .query_row(
-                    "SELECT state FROM commit_job WHERE project=? AND change_key=?",
-                    params![id, format!("application:{source}")],
+                    "SELECT state FROM commit_job WHERE project=? AND change_key IN (?,?)",
+                    params![
+                        id,
+                        format!("application:{source}"),
+                        format!("records:{source}")
+                    ],
                     |r| r.get(0),
                 )
                 .optional()?;
@@ -334,6 +338,7 @@ pub(in crate::work) struct Assignment {
     pub(in crate::work) review: String,
     pub(in crate::work) actions: Vec<(String, String, Vec<usize>)>,
     pub(in crate::work) decisions: Vec<(String, String)>,
+    pub(in crate::work) sources: Vec<String>,
     pub(in crate::work) objective: String,
 }
 
@@ -379,6 +384,7 @@ pub(in crate::work) fn assignment(db: &Connection, id: &str, source: i64) -> Res
             .into_iter()
             .zip(t.replies.into_iter().map(|r| r.1))
             .collect(),
+        sources: t.plan.tasks.into_iter().map(|t| t.source).collect(),
         objective: t.plan.objective,
     })
 }

@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Step 44 · Assisted application builds
+
+After [saving tasks](docs/workspace-work.md#clarify-a-saved-plan), try the local build first. For an unmatched plan the owner can queue [one design](docs/workspace-work.md#assisted-application-builds). A separately reviewed Codex turn can describe an ordered records app. The worker validates the data, assembles fixed components, checks examples and creates a local branch. Manual acceptance, publication and serving remain separate.
+
+Compare the [planning baseline](https://github.com/idmfrank/atomos/commit/25fe6320625334465b4737c9b77a3bcd0b5fe2f6) with the [offline checks](docs/resource-budget.md#assisted-application-checks). The fixture supplies a design. Live design quality and installed service behavior require separate evidence.
+
 ## Step 43 · Automatic planning handoff
 
 An owner-started [planner](docs/workspace-work.md#assisted-planning) selects one eligible request in one project. It starts no model for local rules or local questions. The private broker still requires the owner's live disclosure decision. A validated answer returns directly to the conversation. Claims survive interruption and block automatic replay.

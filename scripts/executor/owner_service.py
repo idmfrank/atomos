@@ -124,6 +124,21 @@ def deliver(receipt, client):
     return True
 
 
+def design_once(release, account, *, catalog_binding, project, maintenance=None, fixture=False):
+    """One queued design in this project. Do not touch the account when idle."""
+    if not fixture and catalog_binding[-1] != account[2]:
+        raise RuntimeError("design binding changed")
+    control = project_task.catalog_channel(*catalog_binding)
+    scope = control(dict(kind="next_design", project=project))
+    if scope is None:
+        return "idle"
+    if (project_task.preview(control, project, scope["task"]) != scope
+            or not scope["prompt"].startswith("Design one offline records app.")):
+        raise RuntimeError("design selection changed")
+    return supervise(release, account, fixture=fixture, maintenance=maintenance,
+                     selection=(control, project, scope["task"]))
+
+
 def watch_planning(release, account, *, catalog_binding, project, maintenance=None, fixture=False):
     """Site launcher arms one project for up to 15 minutes. Never loop on a result."""
     if not fixture and catalog_binding[-1] != account[2]:

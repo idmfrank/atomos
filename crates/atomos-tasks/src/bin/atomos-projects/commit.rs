@@ -14,6 +14,8 @@ use std::{
 
 #[path = "application.rs"]
 pub(crate) mod application;
+#[path = "records.rs"]
+pub(crate) mod records;
 
 #[path = "commit_git.rs"]
 mod git;
@@ -251,6 +253,17 @@ pub(crate) fn step(db: &mut Connection, root: &Path, anchor: &str) -> Result<boo
     };
     let mut published = false;
     let result = (|| -> Result<()> {
+        if let Some(source) = change.strip_prefix("records:") {
+            return records::run(
+                db,
+                root,
+                anchor,
+                &id,
+                &task,
+                source.parse()?,
+                &mut published,
+            );
+        }
         if let Some(source) = change.strip_prefix("application:") {
             return application::run(
                 db,
@@ -374,9 +387,13 @@ fn disclosure(
         params![id, task, state],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    let job = resolve(db, root, anchor, id, &change)?;
-    check(!job.local && job.task == task && job.prompt == prompt)?;
-    preflight(&job)?;
+    if let Some(source) = change.strip_prefix("records:") {
+        check(records::current(db, root, anchor, id, task, source.parse()?)? == prompt)?;
+    } else {
+        let job = resolve(db, root, anchor, id, &change)?;
+        check(!job.local && job.task == task && job.prompt == prompt)?;
+        preflight(&job)?;
+    }
     check(!db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE task<>? AND state IN ('sending','rehearsing','interrupted'))",[task],|r|r.get::<_,bool>(0))?)?;
     let serial: i64 = if workspace::exists(db, "chat_grant")? {
         check(!db.query_row("SELECT EXISTS(SELECT 1 FROM chat_grant WHERE phase NOT IN ('closed','expired','paused'))",[],|r|r.get::<_,bool>(0))?)?;
@@ -420,6 +437,9 @@ enum Action {
         output: Option<u64>,
     },
     Next {},
+    NextDesign {
+        project: String,
+    },
     Tool {
         project: String,
         task: String,
@@ -514,7 +534,7 @@ pub(crate) fn control(anchor: &str) -> Result<Value> {
                 ("answered",Some(raw),Some(i),Some(o)) if !raw.trim().is_empty() && raw.len()<=4096 && i<=922000 && (1..=128000).contains(&o) => {
                     log(&tx,&project,&task,if simulated {"codex"} else {"codex_live"},&raw)?;
                     tx.execute("UPDATE commit_job SET answer=? WHERE task=? AND project=?",params![raw,task,project])?;
-                    ("candidate",format!("Codex returned an unverified proposal. {i} input and {o} output tokens. Checking the expression and approved examples."))
+                    ("candidate",format!("Codex returned an unverified proposal. {i} input and {o} output tokens. Checking the proposal against the assignment."))
                 }
                 ("paused",None,None,None)=>("paused","Usage limit reached. Task paused. No automatic resend.".into()),
                 ("unknown",None,None,None)=>("interrupted","Delivery or settlement uncertain. Check the saved receipt. No automatic resend.".into()),
@@ -530,6 +550,17 @@ pub(crate) fn control(anchor: &str) -> Result<Value> {
             history::commit(tx)?;
             return Ok(json!({"state":next}));
         }
+        Action::NextDesign { project } => {
+            workspace::member(&db, anchor, &project)?;
+            open(&db, &project)?;
+            let task:Option<String>=db.query_row(
+                "SELECT task FROM commit_job WHERE project=? AND state='waiting' AND change_key GLOB 'records:*' ORDER BY rowid LIMIT 1",
+                [&project],|r|r.get(0)).optional()?;
+            return match task {
+                Some(task) => disclosure(&db, &root, anchor, &project, &task, "waiting"),
+                None => Ok(Value::Null),
+            };
+        }
         Action::Next {} => {
             let pending=db.query_row("SELECT project,task FROM commit_job WHERE state IN ('waiting','tool_missing') ORDER BY rowid LIMIT 1",[],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).optional()?;
             let Some((id, task)) = pending else {
@@ -540,9 +571,13 @@ pub(crate) fn control(anchor: &str) -> Result<Value> {
                 [&task],
                 |r| r.get(0),
             )?;
-            if !resolve(&db, &root, anchor, &id, &change)
-                .is_ok_and(|j| j.task == task && !j.local && preflight(&j).is_ok())
-            {
+            let valid = if let Some(source) = change.strip_prefix("records:") {
+                records::current(&db, &root, anchor, &id, &task, source.parse()?).is_ok()
+            } else {
+                resolve(&db, &root, anchor, &id, &change)
+                    .is_ok_and(|j| j.task == task && !j.local && preflight(&j).is_ok())
+            };
+            if !valid {
                 record(
                     &mut db,
                     &id,
