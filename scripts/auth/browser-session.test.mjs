@@ -95,3 +95,38 @@ test('invalid, expired and cancelled decisions fail closed and attempts are limi
   assert.equal(send(unlock),'unavailable');
   assert.deepEqual(events,Array(5).fill('cancel'));
 });
+
+test('saved unlock requires explicit configuration and still needs a new review',()=>{
+  const frame=action=>Buffer.from(project+login+tab+action);
+  for (const options of [{workspace:true,planning:true},{serverVault:true}]) {
+    const disabled=controller({project,...options});
+    for(const action of ['vault','saved unlock2\n','saved plan '+digest+'\n'])
+      assert.equal(disabled.request(frame(action)),'unavailable');
+  }
+  const workers=[],actions=[];
+  const broker=controller({project,workspace:true,planning:true,serverVault:true},({workerData})=>{
+    assert.equal(workerData.saved,true);
+    assert.equal(workerData.bytes.byteLength,0);
+    const w=new EventEmitter();
+    w.postMessage=v=>actions.push(v);
+    workers.push(w);
+    return w;
+  });
+  const send=action=>broker.request(frame(action));
+  assert.equal(send('vault'),'saved');
+  for(const cmd of ['saved ','saved status','saved approve'+digest,'saved unlock33\n',
+      'saved unlock2\nextra','saved plan '+digest,'saved plan '+digest+'\nextra','saved plan bad\n'])
+    assert.equal(send(cmd),'unavailable');
+  assert.equal(workers.length,0);
+  assert.equal(send('saved unlock2\n'),'checking');
+  assert.equal(send('saved plan '+digest+'\n'),'unavailable');
+  assert.equal(send('cancel'),'cancelled');
+  workers[0].emit('exit');
+  assert.equal(send('saved plan '+digest+'\n'),'checking');
+  workers[1].emit('message','review '+digest+' 1 3 4 5 4000000000');
+  assert.equal(broker.request(Buffer.from(project+'3'.repeat(64)+tab+'approve'+digest)),'unavailable');
+  assert.deepEqual(actions,['cancel']);
+  assert.equal(send('approve'+digest),'opening');
+  assert.equal(send('approve'+digest),'unavailable');
+  assert.deepEqual(actions,['cancel',digest]);
+});

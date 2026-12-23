@@ -505,9 +505,11 @@ conversation = (() => {
     }
 
     const review=field("plan-dialog");
+    const planVault=serverUnlock("plan",field("plan-secret"));
     let reviewId, reviewTimer;
     function closePlan() {
         clearTimeout(reviewTimer);
+        planVault.reset();
         reviewId=undefined;
         field("plan-secret").value=field("plan-text").textContent=field("plan-note").textContent="";
         field("plan-capacity").checked=false;
@@ -586,20 +588,23 @@ conversation = (() => {
             if(page.project!==project || page.result.task!==task) throw Error();
             field("plan-text").textContent=page.result.prompt;
             status.textContent="";
+            await planVault.show(project,current);
+            if(!current()) return;
             auth.hidden=false;
             auth.onsubmit=event=>{
                 event.preventDefault();
                 if(!current() || started || !field("plan-capacity").checked) return;
-                const bytes=new TextEncoder().encode(pass.value);
+                const saved=planVault.selected();
+                const bytes=saved ? new Uint8Array(0) : new TextEncoder().encode(pass.value);
                 pass.value="";
-                if(bytes.length<20 || bytes.length>1024) {
+                if(!saved && (bytes.length<20 || bytes.length>1024)) {
                     bytes.fill(0);
                     status.textContent="Use your 20–1,024 byte passphrase.";
                     return;
                 }
                 started=auth.hidden=true;
                 status.textContent="Checking account and model access…";
-                return exchange("plan "+task+"\n",bytes);
+                return exchange((saved ? "saved plan " : "plan ")+task+"\n",bytes);
             };
         } catch {
             if(current()) status.textContent="The saved request is unavailable. Check Latest.";

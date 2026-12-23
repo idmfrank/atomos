@@ -409,6 +409,8 @@ The fixed prompt and payload together fit 2,048 bytes. A design is at most 3,500
 
 ## Assisted planning checks
 
+The workspace UI and session controller tests cover the optional server credential. A capability probe reads configuration only. The HTTPS fixture runs the manual and saved paths with a disposable private file and substitutes the service directory and socket ownership check. Test actual isolation, credential decryption and recovery separately following [server unlock](server-vault.md).
+
 Run `node --test scripts/auth/browser-session.test.mjs`, `node scripts/test-workspace-ui.mjs` and `python3 -I -B scripts/executor/test_browser_planning.py` with the workspace prerequisites. The disposable review uses HTTPS, a local socket pair, isolated Codex and a simulated SDK response. Verify the actual socket permissions and service separation separately. Task reads return up to 16 rows. A planning control carries at most 1,160 bytes before the login binding. Limit a review to two minutes, one worker and one turn. The private client exchange times out after 270 seconds. A completed status is available to the same review for up to one minute.
 
 Run `python3 -I -B scripts/executor/test_planner.py` with the workspace test binaries, pinned Codex and decoder from the project fallback checks. Deny external traffic and allow only local test connections. Verify zero invocations for local work, one simulated exchange for an unfamiliar compound request, reload, stale selection, double claim, uncertain usage, malformed output and a disposable proposal with no Git changes.

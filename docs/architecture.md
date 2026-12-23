@@ -2,6 +2,10 @@
 
 [Roadmap](agent-roadmap.md) · [Current state](../PROJECT_STATE.md) · [Contract](mvp-contract.md)
 
+## Optional server vault
+
+The authenticated entry can ask the private account service whether [server unlock](server-vault.md) is configured. A capability query starts no worker. An explicit saved review sends only its action and scope, with no passphrase. The disposable account worker reads one named service credential. It returns the same review and expiry as manual entry. Chat and planning still share one review slot.
+
 ## Project status
 
 The authenticated project page supplies counts of saved tasks and waiting builds, the last build state and whether a GitHub binding exists. Existing queue flags describe pending work. Assignments carry the operation so a catalog check is distinct from implementation. No credentials or additional provider authority travel with these fields.

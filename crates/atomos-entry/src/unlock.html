@@ -4,8 +4,11 @@
     <div class="actions"><strong>ChatGPT session</strong><button id="cancel-live" type="button">Cancel</button></div>
     <p>Use your private AtomOS vault passphrase for this project. Keep your Linux password separate.</p>
     <div id="unlock-fields">
+      <label id="session-saved-option" hidden><input id="session-saved" type="checkbox"> Use the vault saved on this server</label>
+      <div id="session-manual">
       <label for="session-pass">Vault passphrase</label>
       <input id="session-pass" type="password" autocomplete="off" maxlength="1024" required>
+      </div>
       <label for="session-limit">Messages (1–32)</label>
       <input id="session-limit" type="number" min="1" max="32" step="1" value="2" required>
       <button id="unlock-live" type="submit">Review session</button>

@@ -59,6 +59,8 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
+**Optional [server vault](server-vault.md).** Verify dedicated account and web identities, hardware protection, disposable credentials, manual fallback and recovery before enrollment. Keep approval independent of unlock.
+
 **Step 49 · [Browser planning and task status](workspace-work.md#assisted-planning).** Check the project task list, a recovered preview, decline and one private proposal. Verify the installed client isolation and account binding before a live review. Leave implementation off.
 
 **Step 48 · [Resume planning](workspace-work.md#assisted-planning).** Check a saved request after status questions. Confirm that supported work stays local and that a broader request reaches private review with only the intended text. Verify a new proposal separately before any assignment.

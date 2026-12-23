@@ -48,8 +48,11 @@
     <p>One Codex proposal via OpenAI. Only the text below will be sent. No files, extra history, tools, retries, paid fallback or build.</p>
     <pre id="plan-text"></pre>
     <form id="plan-form" autocomplete="off">
+      <label id="plan-saved-option" hidden><input id="plan-saved" type="checkbox"> Use the vault saved on this server</label>
+      <div id="plan-manual">
       <label for="plan-secret">AtomOS vault passphrase</label>
       <input id="plan-secret" type="password" autocomplete="off" maxlength="1024" required>
+      </div>
       <label><input id="plan-capacity" type="checkbox" required> Same account, included capacity in every window and for this app, app limit below 100%, app credits off and no other sender.</label>
       <button type="submit">Check account and model</button>
       <p>This may renew access and check the model. It won’t send your request.</p>
