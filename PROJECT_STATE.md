@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Step 39 - Clarify a saved proposal and keep its tasks
+
+The [workspace](docs/workspace-work.md#clarify-a-saved-plan) accepts a private planning result for the latest original request. Local answers survive reconnects. An explicit save records the task list and dependencies without assigning work. The browser cannot import results. Simulations remain read-only. Compare the [recovery baseline](https://github.com/idmfrank/atomos/commit/9713201573771ba832da208fb02fb14d00ba1b01) with the [offline checks](docs/resource-budget.md#assisted-planning-checks). Source changes do not establish deployment, acceptance or general execution.
+
 ## Step 38e · Acknowledge unknown project usage
 
 The [private owner review](docs/offline-executor.md#unknown-project-usage) can acknowledge the latest unknown project attempt while retaining its full reservation. The original task remains closed. Only a different task in that project can enter a separate provider review. This adds no browser control, live planner or automatic retry.

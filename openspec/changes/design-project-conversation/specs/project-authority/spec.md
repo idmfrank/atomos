@@ -444,6 +444,23 @@ The workspace SHALL keep supported rules and answerable short goals local, prese
 - **WHEN** a result omits source text, adds authority fields, references a future dependency or targets a changed selection
 - **THEN** the catalog refuses the result and grants no authority
 
+### Requirement: Clarify and save a private proposal
+The workspace SHALL accept a saved proposal only through private intake for the current original project request. It SHALL keep owner decisions separate from model suggestions and store tasks only on explicit save.
+
+#### Scenario: Resume a discussion
+- **WHEN** the owner replies locally and returns after a restart
+- **THEN** the conversation shows the next question or the complete review without another provider request
+
+#### Scenario: Save the reviewed list
+- **WHEN** the owner saves after all questions are answered
+- **THEN** every requirement, action, acceptance check and dependency is saved once with the decisions
+- **AND** nothing is assigned, executed or published
+
+#### Scenario: Prevent a stale decision
+- **WHEN** a review targets another project or a changed conversation
+- **THEN** the workspace rejects the write
+- **AND** withdrawing a linked message removes the derived backlog
+
 ### Requirement: Plan and start work from one project conversation
 The workspace SHALL keep project requests, local questions, plan review and execution receipts in the same conversation. The ordinary workflow SHALL NOT require specification syntax, file editing or a provider session.
 

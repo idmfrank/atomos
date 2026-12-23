@@ -143,7 +143,52 @@ conversation = (() => {
         }
         for (const q of p.questions) part(box,"p","Decision needed · " + q);
     }
+    function discussion(plan, active) {
+        const p = plan.proposal;
+        if (p) {
+            const box = reply(speaker("codex","Codex \u00b7 saved proposal"));
+            part(box,"h3",p.objective);
+            part(box,"small","Unverified suggestion. " + plan.usage.input + " input and " + plan.usage.output + " output tokens reported.");
+            for (const item of p.assumptions) part(box,"p","Assumption \u00b7 " + item);
+            if (!plan.question) {
+                const tasks = part(box,"ol","");
+                for (const task of p.tasks) {
+                    const row = part(tasks,"li",task.action);
+                    part(row,"p","Check \u00b7 " + task.check);
+                    if (task.after.length) part(row,"small","After task " + task.after.join(", "));
+                }
+            }
+        }
+        const box = reply();
+        if (plan.question) {
+            part(box,"small","Question " + plan.number + " of " + plan.count);
+            part(box,"p",plan.question);
+            if (active && plan.review) composer({kind:"plan_reply",review:plan.review});
+            return;
+        }
+        if (plan.answers.length) {
+            part(box,"h3","Your decisions");
+            plan.answers.forEach((answer,i) => {
+                part(box,"small",p.questions[i]);
+                part(box,"p",answer);
+            });
+        }
+        const count = p.tasks.length + (p.tasks.length === 1 ? " task" : " tasks");
+        if (plan.state === "saved") {
+            part(box,"p","Saved " + count + " in this project. Work has not started.");
+        } else if (active && plan.review) {
+            part(box,"p","Save " + count + " with these decisions? This keeps the plan here without starting work.");
+            choice(box,"Save tasks",() => localAction({kind:"save_tasks",review:plan.review}));
+        } else {
+            part(box,"p","Choose Continue here on the message above to review this plan.");
+        }
+    }
     function proposal(event, plan) {
+        if (plan.route === "discussion") {
+            composer();
+            discussion(plan,true);
+            return;
+        }
         if (plan.route === "assisted") {
             composer();
             assisted(plan);
@@ -180,7 +225,7 @@ conversation = (() => {
     async function localAction(action, renderResult) {
         if (!local || pending || busy || !csrf || !create.hidden || manage.open ||
             !field("unlock-form").hidden || field("work-panel").open) return;
-        const posting = action.kind === "answer" || action.kind === "note";
+        const posting = ["answer","note","plan_reply"].includes(action.kind);
         if (!posting && draft.value) {
             notice.textContent = "Finish your message first.";
             return;
@@ -235,6 +280,8 @@ conversation = (() => {
     function resume(event) {
         // Reopen the existing question or referral without appending a duplicate.
         if (card?.sourceCursor === event.cursor && !draft.value && !busy && !pending) {
+            if (event.planning?.question && event.planning.review && !follow)
+                composer({kind:"plan_reply",review:event.planning.review});
             if (event.planning?.field && !follow) {
                 composer({source:event.cursor,source_revision:event.revision,field:event.planning.field});
                 notice.textContent = "";
@@ -429,6 +476,8 @@ conversation = (() => {
         row.append(author,text);
         work.decorate(event, row, text);
         list.append(row);
+        if (event.planning?.route === "discussion" && !event.forgotten)
+            discussion(event.planning,false);
         if (event.planning?.route === "clarify" && !event.forgotten) {
             const prompt = reply();
             part(prompt,"p",question(event.planning));
@@ -482,7 +531,9 @@ conversation = (() => {
         local = !!page.work_enabled && !waiting;
         commits = page.commit_enabled === true;
         work.enable(local);
-        events.forEach(render);
+        // Render the current discussion once, with controls only on Latest.
+        const current = local && !older && events.at(-1)?.planning?.route === "discussion";
+        events.forEach((event,i) => render(current && i === events.length-1 ? {...event,planning:undefined} : event));
         if (!events.length) {
             if (local) part(reply(),"p","What would you like to build? Describe one change and I’ll help plan it here.");
             else notice.textContent = "Your Git project is ready. Start live chat to begin.";
@@ -493,7 +544,7 @@ conversation = (() => {
         const plan = local && !older && last?.kind === "message" && last.actor === "owner" && !last.forgotten && last.planning;
         composer(plan?.field ? {source:last.cursor,source_revision:last.revision,field:plan.field} : undefined);
         if (plan?.route === "clarify" && card) card.sourceCursor = last.cursor;
-        if (plan?.draft || plan?.route === "assisted") {
+        if (current || plan?.draft || plan?.route === "assisted") {
             proposal(last,plan);
             card.sourceCursor = last.cursor;
         }

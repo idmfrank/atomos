@@ -116,6 +116,14 @@ pub(super) enum Action {
         key: String,
         text: String,
     },
+    PlanReply {
+        review: assisted::clarification::Review,
+        key: String,
+        text: String,
+    },
+    SaveTasks {
+        review: assisted::clarification::Review,
+    },
     Answer {
         key: String,
         source: String,
@@ -240,6 +248,10 @@ pub(super) fn apply(
     match action {
         Action::Inspect { offset } => inspect::read(&checkout, offset, None),
         Action::Read { commit, path } => inspect::read(&checkout, 0, Some((commit, path))),
+        Action::PlanReply { review, key, text } => {
+            assisted::clarification::answer(db, root, id, &review, key, text)
+        }
+        Action::SaveTasks { review } => assisted::clarification::save(db, root, id, &review),
         Action::Note { key, text } => post_turn(db, root, id, key, text),
         Action::Outline {
             source,
@@ -453,7 +465,18 @@ pub(super) fn thread(db: &Connection, id: &str, action: history::Action) -> Resu
         |r| r.get(0),
     )?;
     let turns = workspace::exists(db, "planning_turn")?;
+    let plans = workspace::exists(db, "project_plan")?;
     let mut page = history::page(db, id, head, action, |pos, event| {
+        if plans
+            && event["kind"] == "message"
+            && event["revision"] == 1
+            && event["text"].is_string()
+        {
+            if let Some(view) = assisted::clarification::at(db, id, pos, pos == head)? {
+                event["planning"] = view;
+                return Ok(());
+            }
+        }
         if turns
             && event["kind"] == "message"
             && event["revision"] == 1

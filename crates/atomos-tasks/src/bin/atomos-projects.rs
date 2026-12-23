@@ -414,7 +414,10 @@ fn create(
 
 fn run() -> Result<(Value, usize)> {
     #[cfg(feature = "workspace-work")]
-    if matches!(env::args().nth(1).as_deref(), Some("--publication-control" | "--publication-admin")) {
+    if matches!(
+        env::args().nth(1).as_deref(),
+        Some("--publication-control" | "--publication-admin")
+    ) {
         let args: Vec<_> = env::args().collect();
         let admin = args[1] == "--publication-admin";
         check(args.len() == if admin { 3 } else { 4 })?;
@@ -422,9 +425,20 @@ fn run() -> Result<(Value, usize)> {
         return Ok((result, history::PAGE_BYTES));
     }
     #[cfg(feature = "workspace-work")]
-    if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--planning-rehearsal") {
+    if env::args_os().len() == 3
+        && env::args()
+            .nth(1)
+            .as_deref()
+            .is_some_and(|s| matches!(s, "--planning-rehearsal" | "--import-plan"))
+    {
         let anchor = env::args().nth(2).ok_or("anchor")?;
-        return Ok((work::assisted::control(&anchor)?, history::PAGE_BYTES));
+        return Ok((
+            work::assisted::control(
+                &anchor,
+                env::args().nth(1).as_deref() == Some("--import-plan"),
+            )?,
+            history::PAGE_BYTES,
+        ));
     }
     #[cfg(feature = "workspace-work")]
     if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--commit-control") {

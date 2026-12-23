@@ -172,6 +172,94 @@ class Work(web["WebSession"]):
         self.assertEqual(turn["planning"]["state"],"needs_planner")
         self.assertFalse(self.page()["work_pending"])
 
+    def check_discussion(self, request, receipt, answers):
+        import sqlite3
+        _, ref = self.outline(request, 970)
+        scope = dict(ref, project=self.child)
+
+        def private(flag, ok=True, **fields):
+            proc = subprocess.run([self.projects_binary(), flag, self.project], cwd=self.root,
+                                  env={}, text=True, capture_output=True, timeout=10,
+                                  input=json.dumps(dict(scope, **fields)))
+            self.assertEqual(proc.returncode == 0, ok, proc.stderr)
+            return json.loads(proc.stdout) if ok else None
+
+        def attach(value, ok=False, **override):
+            data = dict(binding=preview["binding"], expected_task=receipt["source"], receipt=value)
+            data.update(override)
+            return private("--import-plan", ok, **{"import": data})
+
+        def current():
+            return self.page()["events"][-1]["planning"]
+
+        preview = private("--planning-rehearsal")
+        self.action("import_plan", 409, **ref)
+        attach(receipt, binding="0"*64)
+        attach(receipt, expected_task="0"*64)
+        attach(dict(receipt, simulated=True))
+        attach(dict(receipt, plan=dict(receipt["plan"], tasks=[])))
+        result = attach(receipt, True)
+        self.assertEqual(result["authorized_requests"], 0)
+        self.assertEqual(result["tasks"], len(receipt["plan"]["tasks"]))
+        attach(receipt)
+        private("--planning-rehearsal", False)
+        plan = receipt["plan"]
+        self.assertEqual(current()["proposal"], plan)
+        self.assertEqual(current()["usage"], dict(input=receipt["input"], output=receipt["output"]))
+        for i, answer in enumerate(answers):
+            view = current()
+            self.assertEqual(view["question"], plan["questions"][i])
+            args = dict(review=view["review"], key=token(971+i), text=answer)
+            self.action("save_tasks", 409, review=args["review"])
+            self.action("plan_reply", 409, self.project, **args)
+            self.assertEqual(self.action("plan_reply", **dict(args, text=" "))["state"], "revise")
+            reply = self.action("plan_reply", **args)
+            self.action("plan_reply", 409, **dict(args, key=token(980+i)))
+            self.stop(self.proc)
+            self.start()
+            self.login()
+            self.assertEqual(self.page()["events"][-1]["text"], answer)
+        view = current()
+        self.assertEqual(view["state"], "review")
+        self.assertEqual(view["answers"], answers)
+        self.action("note", key=token(985), text="Another request")
+        self.action("save_tasks", 409, review=view["review"])
+        review = self.action("outline", **ref)["review"]
+        self.action("save_tasks", 409, self.project, review=review)
+        saved = self.action("save_tasks", review=review)
+        self.assertEqual(saved, self.action("save_tasks", review=review))
+        self.assertEqual(saved["tasks"], len(plan["tasks"]))
+        self.assertEqual(self.action("outline", **ref)["state"], "saved")
+        self.assertFalse(self.page()["work_pending"])
+        self.assertEqual(self.page()["chat_session"]["phase"], "closed")
+        with sqlite3.connect(self.root/"projects.db") as db:
+            rows = db.execute("SELECT action,acceptance,dependencies,state FROM planned_task ORDER BY ordinal")
+            self.assertEqual([(a, c, json.loads(d), s) for a, c, d, s in rows],
+                             [(t["action"], t["check"], t["after"], "planned") for t in plan["tasks"]])
+            target = reply["cursor"] if answers else ref["source"]
+            self.command(op="conversation", id=self.child, action=dict(kind="forget",
+                         key=token(989), target=target, revision=1))
+            for table in ("project_plan", "plan_reply", "planned_task"):
+                self.assertEqual(db.execute("SELECT count(*) FROM "+table).fetchone()[0], 0)
+
+    def test_plan_without_questions(self):
+        request = "Create a budget log with local storage, categories, monthly totals and automated tests."
+        plan = dict(objective="Track monthly spending", assumptions=[], questions=[],
+                    tasks=[dict(source=request, action="Record and test monthly expenses",
+                                check="Check totals after a restart", after=[])])
+        self.check_discussion(request, dict(source="b"*64, outcome="answered", simulated=False,
+            verified=False, input=20, output=100, plan=plan), [])
+
+    def test_discussion(self):
+        request = "Create a budget log with local storage, categories, monthly totals and automated tests."
+        plan = dict(objective="Keep a budget", assumptions=["Single owner"],
+                    questions=["Where will you use it?", "How are categories chosen?"],
+                    tasks=[dict(source="Create a budget log with local storage, categories, monthly totals",
+                                action="Save and summarize", check="Totals survive restart", after=[]),
+                           dict(source="and automated tests.", action="Test", check="Tests pass", after=[1])])
+        self.check_discussion(request, dict(source="a"*64, outcome="answered", simulated=False,
+            verified=False, input=20, output=100, plan=plan), ["Browser", "I choose"])
+
     def test_project_thread(self):
         # Start in a real disposable HTTPS project and finish on a local branch.
         self.commit_control("enable")
@@ -1081,7 +1169,7 @@ class Combo(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_assisted_plan"), Work("test_project_thread"), Work("test_planning_dialogue"), Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_plan_without_questions"), Work("test_discussion"), Work("test_assisted_plan"), Work("test_project_thread"), Work("test_planning_dialogue"), Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":

@@ -59,6 +59,8 @@ These are planned outcomes. The design adds no operational privileges.
 
 ## Immediate next step
 
+**Step 39 - [Clarify a saved plan](workspace-work.md#clarify-a-saved-plan).** Verify an existing proposal in a disposable project, reconnect between decisions and inspect the durable task list. Before general implementation, verify owner answers and task saving in the deployed conversation. Keep the execution and publication boundary separate.
+
 **Step 38e · [Recover after unknown project usage](offline-executor.md#unknown-project-usage).** Test an offline owner acknowledgment and a separately reviewed new task with a disposable account. Verify the installed reader and prior receipt before any real acknowledgment. Assess live planning separately.
 
 **Step 38c · [Handle fragmented and missing replies](offline-executor.md#missing-replies).** Qualify free-text streams at the event boundary and preserve usage on failure. Review any future live planning turn separately after the offline checks. Never reuse a closed decision.
