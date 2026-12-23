@@ -93,7 +93,8 @@ function paused(reply,result) {
 }
 
 export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}) {
-  require(/^[0-9a-f]{32}$/.test(project) && Number.isInteger(limit) && limit>0 && limit<=32,
+  const continuous=limit==='session' && !!anchor && !!operation;
+  require(/^[0-9a-f]{32}$/.test(project) && (continuous || (Number.isInteger(limit) && limit>0 && limit<=32)),
     'invalid_project_or_limit');
   const base=await sessionBaseline(dir,pass);
   const inspect=()=>rpc({kind:'inspect'});
@@ -109,7 +110,9 @@ export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}
       browserSerial(data)===state.serial && ['closed','expired','paused'].includes(state.phase),
       'session_active_or_unreconciled');
     require(operation.includedOnly===true && store.profile.status==='active','check_included_plan');
-    const count=Math.min(limit,maxRecords-data.records.length);
+    // Never authorize more calls than the encrypted journal can record.
+    const free=maxRecords-data.records.length;
+    const count=continuous ? free : Math.min(limit,free);
     require(count>0,'session_ledger_full');
     const issued=now(), start=performance.now();
     const history=anchor ? state.pairs : [];
@@ -117,7 +120,7 @@ export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}
       require(state.project===project && Array.isArray(history) && history.length<=2,'wrong_context');
       sessionProposal('preview',history);
     }
-    const review={policy,project,...(anchor?{anchor,context_digest:state.context_digest}:{}),account_binding:data.binding,nonce:randomUUID(),...totals,
+    const review={policy,project,...(continuous?{continuous:true}:{}),...(anchor?{anchor,context_digest:state.context_digest}:{}),account_binding:data.binding,nonce:randomUUID(),...totals,
       destination:'https://api.openai.com/v1/responses',model:'gpt-6.3-astra',method:'POST',
       scope:anchor?'Explicit messages and up to two completed live exchanges from this project across sessions':'Only explicit live messages plus up to two preceding live exchanges in this session',
       max_message_bytes:2048,max_answer_bytes:4096,store:false,tools:0,retries:0,redirects:0,
@@ -132,7 +135,8 @@ export async function chatGrant({dir,pass,project,anchor,rpc,operation,limit=32}
     require(hash(inspect())===hash(state) && sessionSnapshot(dir)===base.chain,'selection_changed');
     data.grant=grant;
     save();
-    const opened=rpc({kind:'open',grant,approval:base.approval,expires:review.expires,limit:count,serial:state.serial});
+    const opened=rpc({kind:'open',grant,approval:base.approval,expires:review.expires,limit:count,serial:state.serial,
+      ...(continuous?{continuous:true}:{})});
     require(opened.phase==='ready' && opened.grant===grant,'session_unavailable');
     return {grant,review,start,history,initialSerial:state.serial};
   });

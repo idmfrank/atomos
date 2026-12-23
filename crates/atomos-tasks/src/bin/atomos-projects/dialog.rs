@@ -140,6 +140,8 @@ pub(super) enum Owner {
         approval: String,
         expires: i64,
         limit: i64,
+        #[serde(default)]
+        continuous: bool,
         serial: i64,
     },
     Claim {
@@ -163,6 +165,13 @@ pub(super) enum Owner {
 
 pub(super) fn owner(db: &mut Connection, root: &Path, id: &str, action: Owner) -> Result<Value> {
     check(db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? == 2)?;
+    check(!matches!(
+        &action,
+        Owner::Open {
+            continuous: true,
+            ..
+        }
+    ))?;
     scoped_owner(db, root, id, id, action)
 }
 
@@ -207,16 +216,19 @@ pub(super) fn scoped_owner(
             approval,
             expires,
             limit,
+            continuous,
             serial,
         } => {
             let time = now()?;
+            // Workspace sessions are bounded by the remaining encrypted usage records.
+            let maximum = if continuous { 256 } else { 32 };
             check(
                 approval == prior
                     && grant.len() == 64
                     && grant.bytes().all(|b| b.is_ascii_hexdigit())
                     && matches!(v["phase"].as_str(), Some("closed" | "expired" | "paused"))
                     && v["serial"] == serial
-                    && (1..=32).contains(&limit)
+                    && (1..=maximum).contains(&limit)
                     && expires > time
                     && expires <= time + 14400,
             )?;

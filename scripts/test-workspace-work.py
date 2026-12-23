@@ -1264,9 +1264,10 @@ class Combo(web["WebSession"]):
                 time.sleep(.4)
             self.fail("session deadline")
 
-        self.assertEqual(control(b"unlock2\ndisposable sdk policy passphrase"), "checking")
+        self.assertEqual(control(b"unlock*\ndisposable sdk policy passphrase"), "checking")
         review = wait("review")
-        self.assertEqual(review[2:4], ["2","21"])
+        self.assertGreater(int(review[2]),32)
+        self.assertEqual(review[3],"21")
         self.assertEqual(control(b"approve"+review[1].encode()), "opening")
         wait("active")
         preview = self.action("proposal_preview", change=change)
@@ -1297,10 +1298,12 @@ class Combo(web["WebSession"]):
         deadline = time.monotonic()+60
         while time.monotonic()<deadline:
             page = self.page()
-            if page["chat_session"]["phase"]=="closed":
+            if page["chat_session"]["phase"]=="ready" and page["events"][-1].get("text")=="Azure":
                 break
             time.sleep(.4)
         self.assertEqual(page["events"][-1]["text"],"Azure")
+        self.assertEqual(page["chat_session"]["remaining"],int(review[2])-2)
+        self.chat(dict(kind="conversation",project=self.child,action=dict(kind="stop_session",grant=preview["grant"])))
 
 
 def load_tests(loader, tests, pattern):

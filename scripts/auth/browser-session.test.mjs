@@ -81,7 +81,7 @@ test('only the same project, login and review can approve once',()=>{
 
 test('invalid, expired and cancelled decisions fail closed and attempts are limited',()=>{
   const {events,workers,send,review}=fixture();
-  for(const cmd of ['unlock33\n'+unlock,'unlock1\nsmall',unlock+'\0',unlock+'\n',unlock+'x'.repeat(1025)])
+  for(const cmd of ['unlock*\nsynthetic passphrase for control','unlock33\n'+unlock,'unlock1\nsmall',unlock+'\0',unlock+'\n',unlock+'x'.repeat(1025)])
     assert.equal(send(cmd),'unavailable');
   for(let i=0;i<5;i++){
     assert.equal(send(unlock),'checking');
@@ -105,6 +105,7 @@ test('saved unlock requires explicit configuration and still needs a new review'
   }
   const workers=[],actions=[];
   const broker=controller({project,workspace:true,planning:true,serverVault:true},({workerData})=>{
+    assert.equal(workerData.limit,workers.length===0?'session':1);
     assert.equal(workerData.saved,true);
     assert.equal(workerData.bytes.byteLength,0);
     const w=new EventEmitter();
@@ -118,7 +119,7 @@ test('saved unlock requires explicit configuration and still needs a new review'
       'saved unlock2\nextra','saved plan '+digest,'saved plan '+digest+'\nextra','saved plan bad\n'])
     assert.equal(send(cmd),'unavailable');
   assert.equal(workers.length,0);
-  assert.equal(send('saved unlock2\n'),'checking');
+  assert.equal(send('saved unlock*\n'),'checking');
   assert.equal(send('saved plan '+digest+'\n'),'unavailable');
   assert.equal(send('cancel'),'cancelled');
   workers[0].emit('exit');
