@@ -12,6 +12,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+#[path = "application.rs"]
+pub(crate) mod application;
+
 #[path = "commit_git.rs"]
 mod git;
 
@@ -184,9 +187,17 @@ pub(crate) fn assign(
         params![j.task, id, change, now()?],
     )?;
     if let Some((repo, policy)) = destination {
-        tx.execute("INSERT INTO github_delivery VALUES(?,?,?,'assigned')",
-            params![j.task, id, policy])?;
-        log(&tx, id, &j.task, "instance", &format!("GitHub destination for verified work: {repo}."))?;
+        tx.execute(
+            "INSERT INTO github_delivery VALUES(?,?,?,'assigned')",
+            params![j.task, id, policy],
+        )?;
+        log(
+            &tx,
+            id,
+            &j.task,
+            "instance",
+            &format!("GitHub destination for verified work: {repo}."),
+        )?;
     }
     log(
         &tx,
@@ -240,6 +251,17 @@ pub(crate) fn step(db: &mut Connection, root: &Path, anchor: &str) -> Result<boo
     };
     let mut published = false;
     let result = (|| -> Result<()> {
+        if let Some(source) = change.strip_prefix("application:") {
+            return application::run(
+                db,
+                root,
+                anchor,
+                &id,
+                &task,
+                source.parse()?,
+                &mut published,
+            );
+        }
         let mut j = resolve(db, root, anchor, &id, &change)?;
         check(j.task == task)?;
         preflight(&j)?;
@@ -305,7 +327,9 @@ pub(crate) fn step(db: &mut Connection, root: &Path, anchor: &str) -> Result<boo
         )?;
         let delivery = if github::enqueue(&tx, &id, &task)? {
             "Queued for GitHub publication."
-        } else { "No push." };
+        } else {
+            "No push."
+        };
         log(&tx,&id,&task,"instance",&format!("Committed the specification, function and tests on atomos-{task}.\nCommit {oid}\n{count} tests passed. {delivery}"))?;
         history::commit(tx)
     })();

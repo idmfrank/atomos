@@ -121,6 +121,11 @@ pub(super) enum Action {
         key: String,
         text: String,
     },
+    BuildTasks {
+        source: i64,
+        saved: String,
+        target: Option<String>,
+    },
     SaveTasks {
         review: assisted::clarification::Review,
     },
@@ -251,6 +256,13 @@ pub(super) fn apply(
         Action::PlanReply { review, key, text } => {
             assisted::clarification::answer(db, root, id, &review, key, text)
         }
+        Action::BuildTasks {
+            source,
+            saved,
+            target,
+        } => implementation::commit::application::assign(
+            db, root, anchor, id, source, &saved, target,
+        ),
         Action::SaveTasks { review } => assisted::clarification::save(db, root, id, &review),
         Action::Note { key, text } => post_turn(db, root, id, key, text),
         Action::Outline {

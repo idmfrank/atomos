@@ -175,7 +175,32 @@ conversation = (() => {
         }
         const count = p.tasks.length + (p.tasks.length === 1 ? " task" : " tasks");
         if (plan.state === "saved") {
+            if (plan.build_state) {
+                part(box,"p","Saved " + count + ". Local build status · " + plan.build_state);
+                return;
+            }
             part(box,"p","Saved " + count + " in this project. Work has not started.");
+            if (active && plan.build) {
+                const action = {kind:"build_tasks",source:plan.build.source,saved:plan.build.saved};
+                choice(box,"Review local build",() => localAction(action, result => {
+                    const review = reply();
+                    if (result.state === "unsupported") {
+                        part(review,"p","No local build covers this plan. It needs further review. Nothing was sent to Codex.");
+                        return;
+                    }
+                    if (result.state !== "preview") {
+                        part(review,"p","Build status · " + result.state);
+                        return;
+                    }
+                    part(review,"h3","Expense tracker · local build");
+                    const steps = part(review,"ol","");
+                    for (const step of result.steps) part(steps,"li",step);
+                    part(review,"p","One currency. Data stays in this browser profile, with no sharing across devices. The app will need its own private site.");
+                    part(review,"small","Base " + result.base + " · " + result.branch);
+                    part(review,"p","Assign this scope to build, test and commit in the background. No Codex request, deployment or push.");
+                    choice(review,"Build and test",() => localAction({...action,target:result.target}));
+                }));
+            }
         } else if (active && plan.review) {
             part(box,"p","Save " + count + " with these decisions? This keeps the plan here without starting work.");
             choice(box,"Save tasks",() => localAction({kind:"save_tasks",review:plan.review}));
@@ -560,6 +585,8 @@ conversation = (() => {
                 " · Includes up to two recent chats. Code proposals stay separate." :
                 labels[s.phase] ?? "Live chat unavailable.";
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
+        // The controls can resize the timeline. Reveal the full decision after layout.
+        if (current) list.scrollTop = list.scrollHeight;
         if ((waiting || page.work_pending || page.commit_pending) && !older && reads > 0 && !draft.value && !field("work-panel").open)
             poll = setTimeout(() => {
                 if (!draft.value && !field("work-panel").open && field("unlock-form").hidden &&

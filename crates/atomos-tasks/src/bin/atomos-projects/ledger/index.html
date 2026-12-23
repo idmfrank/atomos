@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Personal expenses</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="ledger.js"></script>
+<script defer src="ui.js"></script>
+<main>
+<header><h1>Personal expenses</h1><p>Saved only in this browser on this device.</p></header>
+<section>
+<h2>Add an expense</h2>
+<form id="expense">
+<label>Amount<input id="amount" placeholder="0.00" inputmode="decimal" maxlength="11" required></label>
+<label>Currency (set once)<input id="currency" pattern="[A-Za-z]{3}" maxlength="3" required></label>
+<label>Date<input id="day" type="date" required></label>
+<label>Category<input id="category" list="categories" placeholder="Choose or type one" maxlength="48" required></label>
+<datalist id="categories"></datalist>
+<label>Description (optional)<input id="note" maxlength="200"></label>
+<button id="save">Add expense</button>
+</form>
+<p role="status" id="status"></p>
+</section>
+<section>
+<label>Spending for<input type="month" id="month" required></label>
+<h2 id="total"></h2>
+<ul id="groups"></ul>
+<table>
+<thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th></tr></thead>
+<tbody id="items"></tbody>
+</table>
+</section>
+</main>
+</html>

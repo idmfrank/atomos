@@ -228,6 +228,22 @@ pub(in crate::work) fn at(
     if question.is_none() {
         out["answers"] = json!(t.replies.iter().map(|r| &r.1).collect::<Vec<_>>());
     }
+    if question.is_none() && workspace::exists(db, "commit_job")? {
+        if let Some(saved) = &t.saved {
+            let state: Option<String> = db
+                .query_row(
+                    "SELECT state FROM commit_job WHERE project=? AND change_key=?",
+                    params![id, format!("application:{source}")],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(state) = state {
+                out["build_state"] = json!(state);
+            } else if current {
+                out["build"] = json!({"source":source,"saved":saved});
+            }
+        }
+    }
     if current && t.saved.is_none() {
         out["review"] = json!(t.review);
     }
@@ -307,4 +323,61 @@ pub(in crate::work) fn save(
         history::commit(tx)?;
     }
     Ok(json!({"state":"saved","tasks":count,"authorized_requests":0}))
+}
+
+// Compare every persisted row, including prerequisite order, with the bound proposal.
+// The stable input fingerprint survives worker activity. Review also covers the current head.
+pub(in crate::work) struct Assignment {
+    pub(in crate::work) saved: String,
+    pub(in crate::work) fingerprint: String,
+    pub(in crate::work) review: String,
+    pub(in crate::work) actions: Vec<(String, String, Vec<usize>)>,
+    pub(in crate::work) decisions: Vec<(String, String)>,
+    pub(in crate::work) objective: String,
+}
+
+pub(in crate::work) fn assignment(db: &Connection, id: &str, source: i64) -> Result<Assignment> {
+    let t = load(db, id, source)?;
+    let saved = t.saved.ok_or("unsaved")?;
+    check(t.replies.len() == t.plan.questions.len())?;
+    let mut q = db.prepare(
+        "SELECT ordinal,requirement,action,acceptance,dependencies,state
+        FROM planned_task WHERE project=? AND source=? ORDER BY ordinal",
+    )?;
+    let mut rows = q.query(params![id, source])?;
+    let mut actions = Vec::new();
+    for (i, task) in t.plan.tasks.iter().enumerate() {
+        let row = rows.next()?.ok_or("missing task")?;
+        check(
+            row.get::<_, usize>(0)? == i + 1
+                && row.get::<_, String>(1)? == task.source
+                && row.get::<_, String>(2)? == task.action
+                && row.get::<_, String>(3)? == task.check
+                && row.get::<_, String>(4)? == serde_json::to_string(&task.after)?
+                && row.get::<_, String>(5)? == "planned",
+        )?;
+        actions.push((task.action.clone(), task.check.clone(), task.after.clone()));
+    }
+    check(rows.next()?.is_none())?;
+    let (binding, receipt): (String, String) = db.query_row(
+        "SELECT binding,receipt FROM project_plan WHERE project=? AND source=?",
+        params![id, source],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let fingerprint = digest(&serde_json::to_vec(&(
+        &saved, binding, receipt, &t.plan, &t.replies,
+    ))?);
+    Ok(Assignment {
+        saved,
+        fingerprint,
+        review: t.review.target,
+        actions,
+        decisions: t
+            .plan
+            .questions
+            .into_iter()
+            .zip(t.replies.into_iter().map(|r| r.1))
+            .collect(),
+        objective: t.plan.objective,
+    })
 }

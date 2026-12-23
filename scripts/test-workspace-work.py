@@ -172,7 +172,116 @@ class Work(web["WebSession"]):
         self.assertEqual(turn["planning"]["state"],"needs_planner")
         self.assertFalse(self.page()["work_pending"])
 
-    def check_discussion(self, request, receipt, answers):
+    def ledger_plan(self, interface="Browser"):
+        parts = [
+            ("Build a personal expense tracker that lets me record expenses,",
+             "Validate expense entry", "Reject invalid amounts and dates", []),
+            ("categorize them,", "Assign categories", "Show category on each expense", [1]),
+            ("and generate monthly spending summaries.", "Monthly totals by category",
+             "Filter totals by month", [1, 2]),
+            ("Store the data locally", "Local storage", "Expenses and categories survive reload", [1, 2]),
+            ("and include automated tests.", "Automated tests", "Verify the full test suite", [1, 2, 3, 4])]
+        plan = dict(objective="Track expenses", assumptions=[],
+                    questions=["Web or mobile?", "Which category options?"],
+                    tasks=[dict(source=s, action=a, check=c, after=d) for s,a,c,d in parts])
+        return self.prepare_app(" ".join(p[0] for p in parts),
+            dict(source="e"*64, simulated=False, verified=False, outcome="answered",
+                 input=17, output=33, plan=plan), [interface, "Both"])
+
+    def prepare_app(self, request, receipt, answers):
+        self.commit_control("enable")
+        ref = self.check_discussion(request, receipt, answers, keep=True)
+        view = self.action("outline", **ref)
+        self.assertEqual(view["state"], "saved")
+        self.assertFalse(self.page()["commit_pending"])
+        return view["build"]
+
+    def check_build(self, args, recover=False):
+        self.action("build_tasks", 409, self.project, **args)
+        self.action("build_tasks", 409, **dict(args, saved="0"*64))
+        preview = self.action("build_tasks", **args)
+        self.assertEqual(preview["state"], "preview")
+        self.assertEqual(len(preview["steps"]), 5)
+        self.assertEqual(preview["authorized_requests"], 0)
+        self.assertFalse(self.page()["commit_pending"])
+        self.action("build_tasks", 409, target="wrong", **args)
+        self.action("build_tasks", 409, target=preview["target"], command="run", **args)
+        target = preview["target"]
+        task = self.action("build_tasks", target=target, **args)["task"]
+        self.assertEqual(task, self.action("build_tasks", target=target, **args)["task"])
+        self.assertTrue(self.page()["commit_pending"])
+        self.assertIsNone(self.commit_control("next"))
+        branch = "atomos-"+task
+        self.assertEqual(branch, preview["branch"])
+        if recover:
+            self.stop(self.proc)
+            self.sql("CREATE TRIGGER interrupt BEFORE UPDATE OF state ON commit_job "
+                     "WHEN NEW.state='committed' BEGIN SELECT RAISE(ABORT,'fixture'); END")
+            result = subprocess.run([self.projects_binary(),"--workspace-worker",self.project],
+                                    cwd=self.root,env={},timeout=15,capture_output=True)
+            self.assertNotEqual(result.returncode,0)
+            original = self.git("rev-parse",branch)
+            self.sql("DROP TRIGGER interrupt")
+            self.start()
+            self.login()
+        self.commit_drain()
+        result = self.action("build_tasks", **args)
+        self.assertEqual(result["state"], "committed", self.page()["events"][-2:])
+        oid = self.git("rev-parse",branch)
+        if recover:
+            self.assertEqual(original, oid)
+        self.assertEqual(result["commit"], oid)
+        self.assertEqual(self.git("rev-list","--count","--all"), "1")
+        self.assertFalse((self.checkout/"expense-tracker").exists())
+        self.assertFalse((self.checkout/".git/index").exists())
+        self.assertFalse(self.page()["commit_pending"])
+        events = [e for e in self.page()["events"] if e.get("task")==task]
+        self.assertEqual([e["actor"] for e in events], ["owner"]+["instance"]*6)
+        self.assertIn(oid,events[-1]["text"])
+        self.assertEqual(sum("Local check" in e["text"] for e in events),5)
+        self.assertIsNone(self.commit_control("next"))
+        # Check exact packaged bytes before running the trusted suite separately.
+        files = self.git("ls-tree","-r","--name-only",oid).splitlines()
+        self.assertEqual(len(files),7)
+        out = self.base/"generated"
+        out.mkdir()
+        for name in ("index.html","ledger.js","ui.js","tests.js","style.css","README.md"):
+            raw = self.git("show",oid+":expense-tracker/"+name)
+            expected = here.parent/"crates/atomos-tasks/src/bin/atomos-projects/ledger"/name
+            self.assertEqual(raw,expected.read_text().strip())
+            (out/name).write_text(raw)
+        subprocess.run(["/usr/bin/node","tests.js"],cwd=out,env={},timeout=8,check=True)
+        specfile = "openspec/specs/ledger/spec.md"
+        dest = out/specfile
+        dest.parent.mkdir(parents=True)
+        dest.write_text(self.git("show",oid+":expense-tracker/"+specfile))
+        subprocess.run([spec["CLI"],"validate","ledger","--strict","--no-interactive"],
+                       cwd=out,check=True,timeout=20)
+
+    def test_application(self):
+        self.check_build(self.ledger_plan(), recover=True)
+
+    def test_application_scope(self):
+        args = self.ledger_plan("Mobile, not a web app")
+        self.assertEqual(self.action("build_tasks", **args),
+                         dict(state="unsupported",authorized_requests=0))
+        self.assertFalse(self.page()["commit_pending"])
+        self.assertEqual(self.git("branch","--list"),"")
+
+    def test_application_drift(self):
+        args = self.ledger_plan()
+        preview = self.action("build_tasks", **args)
+        self.action("note",key=token(999),text="A newer request")
+        self.action("build_tasks",409,target=preview["target"],**args)
+        review = self.action("build_tasks", **args)
+        self.action("build_tasks",target=review["target"],**args)
+        self.sql("UPDATE planned_task SET acceptance='changed' WHERE ordinal=5")
+        self.commit_drain()
+        self.assertEqual(self.git("branch","--list"),"")
+        self.assertFalse(self.page()["commit_pending"])
+        self.assertTrue(any("Stopped before commit" in e.get("text","") for e in self.page()["events"]))
+
+    def check_discussion(self, request, receipt, answers, keep=False):
         import sqlite3
         _, ref = self.outline(request, 970)
         scope = dict(ref, project=self.child)
@@ -236,6 +345,8 @@ class Work(web["WebSession"]):
             rows = db.execute("SELECT action,acceptance,dependencies,state FROM planned_task ORDER BY ordinal")
             self.assertEqual([(a, c, json.loads(d), s) for a, c, d, s in rows],
                              [(t["action"], t["check"], t["after"], "planned") for t in plan["tasks"]])
+            if keep:
+                return ref
             target = reply["cursor"] if answers else ref["source"]
             self.command(op="conversation", id=self.child, action=dict(kind="forget",
                          key=token(989), target=target, revision=1))
@@ -1169,7 +1280,7 @@ class Combo(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_plan_without_questions"), Work("test_discussion"), Work("test_assisted_plan"), Work("test_project_thread"), Work("test_planning_dialogue"), Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_application"), Work("test_application_scope"), Work("test_application_drift"), Work("test_plan_without_questions"), Work("test_discussion"), Work("test_assisted_plan"), Work("test_project_thread"), Work("test_planning_dialogue"), Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":
