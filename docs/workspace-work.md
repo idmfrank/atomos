@@ -4,7 +4,7 @@ The optional [workspace](project-workspace.md) keeps each project's work in one 
 
 ## Plan a task
 
-Type one request in the project conversation. **Send** or Enter saves it locally. Answer a follow-up in the same box with **Reply**. **New request** leaves a question without erasing the earlier conversation. During an approved session, **Send to ChatGPT** explicitly shares a chat message under the session terms. Local planning never spends a send.
+Type one request in the project conversation. **Send** or Enter saves a request locally. Common [status questions](project-workspace.md#everyday-workflow) refresh the current view without posting. Use **Options** on an owner message to reach **Continue here**. Answer a follow-up in the same box with **Reply**. **New request** leaves a question without erasing the earlier conversation. During an approved session, **Send to ChatGPT** explicitly shares a chat message under the session terms. Local planning never spends a send.
 
 ### Plan a project through questions
 

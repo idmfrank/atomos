@@ -6,6 +6,20 @@ Use assistance for an unfamiliar project request while preserving local work and
 
 ## Requirements
 
+### Requirement: Show current project status
+
+The workspace SHALL distinguish pending jobs, saved plan tasks, local checks and decisions. Recognized local status questions SHALL use an authenticated project read without saving a planning turn, changing the active source or contacting a provider.
+
+#### Scenario: Status during a question
+
+- **WHEN** the owner asks what is running during a local question
+- **THEN** the workspace shows current job status and keeps the current question available for a reply
+
+#### Scenario: Earlier request remains unplanned
+
+- **WHEN** prior messages on the page need assistance and a status detour follows a catalog check
+- **THEN** the workspace labels the check, explains the blocked handoff and never authorizes planning from that context
+
 ### Requirement: Select a planning turn
 
 An armed planner SHALL select only the latest eligible original request in its assigned project and SHALL require the owner's disclosure decision before sending it.

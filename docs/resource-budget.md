@@ -431,6 +431,8 @@ Check the browser fixture, the worker suite including interruption after commit,
 
 ## Workspace work checks
 
+Run `node scripts/test-workspace-ui.mjs` for the local status detour, pending question, earlier request, collapsed check, forgotten message and active session. Run `python3 -I -B scripts/test-workspace-work.py Work.test_project_status -v` with the workspace prerequisites below for a real catalog check in a disposable project. Compare the history head after readback.
+
 The interface fixture uses the shipped scripts and synthetic page data. Exercise the local composer during an active simulated session, restore an unanswered question, reject wrong examples, distinguish local and external sends, and double-click assignment. The disposable HTTPS project-thread test starts from a goal, restarts, answers with a rule, checks the plan and its tasks, prepares it, assigns a branch, verifies the commit and checks the history for provider activity. Neither fixture replaces checking the installed interface in a browser.
 
 

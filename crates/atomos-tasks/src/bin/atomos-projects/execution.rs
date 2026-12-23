@@ -280,6 +280,12 @@ pub(super) fn annotate(db: &Connection, id: &str, n: i64, e: &mut Value) -> Resu
     }
     #[cfg(feature = "workspace-work")]
     if let Some(t) = load(db, id, &task)? {
+        match &t.job {
+            Job::CheckCatalog {} => e["operation"] = json!("check_catalog"),
+            Job::AuditSpecs { .. } => e["operation"] = json!("audit_specs"),
+            Job::PublishChange { .. } => e["operation"] = json!("publish_change"),
+            _ => {}
+        }
         if matches!(
             t.job,
             Job::Implement { .. } | Job::Proposal { .. } | Job::Edit { .. }

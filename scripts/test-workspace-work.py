@@ -1171,6 +1171,22 @@ class Work(web["WebSession"]):
         self.assertEqual(result["audit"], dict(changes=1, baseline=0, incomplete=1,
             examples=[dict(change="book-list", missing=["design.md","spec delta"])]))
 
+    def test_project_status(self):
+        before = self.page()
+        self.assertEqual(before["progress"], dict(saved_tasks=0, waiting_builds=0, github_linked=False))
+        self.action("check", task=token(93))
+        self.assertTrue(self.page()["work_pending"])
+        self.drain()
+        self.start()
+        self.login()
+        page = self.page()
+        self.assertFalse(page["work_pending"])
+        self.assertEqual(page["progress"], before["progress"])
+        events = [e for e in page["events"] if e.get("task") == token(93)]
+        self.assertEqual([e["state"] for e in events], ["queued", "running", "completed"])
+        self.assertTrue(all(e["operation"] == "check_catalog" for e in events))
+        self.assertEqual(self.page()["head"], page["head"])
+
     def test_worker(self):
         change = token(91)
         note = self.action("note", key=token(92), text="Reading group access")

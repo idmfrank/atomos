@@ -16,13 +16,14 @@ const file = name => readFileSync(new URL("../crates/atomos-entry/src/"+name,imp
 const html = ["owner.html","workspace.html","unlock.html"].map(file).join("");
 const e = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],el()]));
 const window=el(), login=el();
-const document = {getElementById:id=>e[id],querySelector:()=>login,querySelectorAll:()=>[],createElement:el};
+const document = {getElementById:id=>e[id],querySelector:()=>login,querySelectorAll:()=>[],createElement:tag=>Object.assign(el(),{tagName:tag.toUpperCase()})};
 const a="a".repeat(32), b="b".repeat(32);
 const projects=[{name:"First",id:a,phase:"closed"}];
 const messages=[], control=[];
 let grant, blocked=false, mismatch=false, workEnabled=false, record;
 let published=false, assistedBuild=false;
 const turns=[];
+let progress={saved_tasks:0,waiting_builds:0,github_linked:false}, pendingWork=false;
 const sample={route:"local",generated:true,draft:{key:"sample",objective:"Implement numbers add 3",
     requirement:"numbers add 3",when:"inputs 1, 2",then:"outputs 4, 5",constraint:"Use whole numbers"}};
 const question={route:"clarify",reason:"behavior",field:"when",question:"What starts it?"};
@@ -138,7 +139,7 @@ async function fetch(path, options) {
         if(blocked) throw Error("lost receipt");
     }
     if(action.kind==="stop_session") p.phase="closed";
-    return Response.json({live:false,more:!action.before,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
+    return Response.json({live:false,more:!action.before,progress,work_pending:pendingWork,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
         {kind:"message",cursor:"existing",revision:2,actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"},{kind:"commit_activity",actor:"codex_live",task:"abc12346",text:"<result>"},
         ...["instance","codex_live"].map(actor=>({kind:"commit_activity",actor,task:"a".repeat(64),
             text:"Verified GitHub branch atomos-"+"a".repeat(64)+". https://github.com/example/assembly/commit/"+"b".repeat(40)}))] : project===b?turns:[])],
@@ -254,7 +255,8 @@ await e["work-close"].onclick();
 assert.equal(items().length,0);
 assert.equal(e["work-panel"].open,false);
 const last=()=>e.timeline.children.at(-1);
-const choice=(title,row=last())=>row.children.find(i=>i.textContent===title);
+const choice=(title,row=last())=>row.children.find(i=>i.textContent===title) ??
+    row.children.find(i=>i.className==="message-actions")?.children.find(i=>i.textContent===title);
 const post=async value=>{e.draft.value=value;await e.compose.onsubmit(event);};
 assert.equal(e.compose.hidden,false);
 await post("Add 3");
@@ -355,6 +357,62 @@ assert.equal(e.compose.hidden,false);
 assert.equal(e.ask.hidden,true);
 assert.equal(jobs.at(-1).source,"existing");
 await e.latest.onclick();
+// A real status detour must not post a new requirement or consume a live send.
+const baseline = [jobs.length,messages.length,control.length];
+turn("goal","Build a team calendar with shifts and alerts",{route:"assisted",state:"needs_planner"});
+for (const state of ["queued","running","completed"])
+    turns.push({kind:"assignment",task:"check",operation:"check_catalog",state,actor:"instance"});
+turn("question","What are your tasks?",question);
+turn("request","Include recurring shifts and exports",{route:"assisted",state:"needs_planner"});
+turn("direct","What is the project status?");
+turns.push({kind:"browser_answer",text:"No access",actor:"provider"});
+turn("follow","Example, what are you doing now?",question);
+turn("repeat","I already told you.",question);
+await reconnect("Second");
+assert.equal(e.phase.textContent,"Planning blocked");
+assert.match(e["next-step"].textContent,/No answer/);
+assert.equal(e["local-send"].textContent,"Send");
+assert.equal(e["direct-chat"].open,false);
+assert.equal(e.sharing.open,false);
+assert.deepEqual(last().children.filter(x=>x.tagName==="BLOCKQUOTE").map(x=>x.textContent),
+    [turns[0].text,turns[5].text]);
+const lines=()=>e.timeline.children.flatMap(row=>row.children.map(v=>v.textContent??""));
+assert.equal(lines().filter(t=>t.includes("Catalog check")).length,1);
+assert.ok(lines().some(t=>t.includes("didn’t build")));
+assert.ok(!lines().includes(question.question));
+for(const prompt of ["What are your tasks?","Example, what are you actually doing now?",
+    "What stage is my project in and which tasks are running?", "I already told you.","What do you need from me?"]){
+    await post(prompt);
+    assert.equal(e.phase.textContent,"Planning blocked");
+    assert.ok(lines().some(t=>t.includes("0 saved tasks")&&t.includes("No job running")));
+}
+pendingWork=true;
+await post("status");
+assert.equal(e.phase.textContent,"Work in progress");
+pendingWork=false;
+progress.waiting_builds=1;
+await post("status");
+assert.equal(e.phase.textContent,"Build waiting");
+progress.waiting_builds=0;
+for (const [state,title] of [["failed","Needs attention"],["interrupted","Needs attention"],
+    ["paused","Usage paused"],["tool_missing","Build blocked"]]) {
+    progress.last_build=state;
+    await post("status");
+    assert.equal(e.phase.textContent,title);
+}
+delete progress.last_build;
+turns[5].forgotten=true;
+delete turns[5].text;
+await post("status");
+assert.equal(last().children.some(x=>x.tagName==="BLOCKQUOTE"),false);
+turns.length=0;
+turn("active","A shared goal",question);
+await post("What's running?");
+assert.equal(e.phase.textContent,"Waiting for you");
+assert.equal(e["next-step"].textContent,question.question);
+assert.equal(e["local-send"].textContent,"Reply");
+assert.deepEqual([jobs.length,messages.length,control.length],baseline);
+turns.length=0;
 const assisted = turn("complex","Build a project", {route:"assisted",state:"needs_planner",authorized_requests:0});
 await e.latest.onclick();
 assert.ok(last().children.some(x=>x.textContent?.includes("needs Codex planning")));
@@ -442,6 +500,11 @@ await e.latest.onclick();
 assert.equal(e.ask.hidden,true);
 e["new-topic"].onclick();
 assert.equal(e.ask.hidden,false);
+assert.equal(e["direct-chat"].open,false);
+await post("What is the project status?");
+assert.equal(e["local-send"].textContent,"Reply");
+assert.equal(messages.length,2);
+e["new-topic"].onclick();
 await post("Add 3");
 assert.equal(jobs.at(-1).kind,"note");
 assert.equal(messages.length,2);
@@ -498,5 +561,7 @@ await e.logout.onclick();
 assert.equal(e["work-panel"].open,false);
 assert.equal(e.projects.children.length,0);
 assert.equal(e.timeline.children.length,0);
+assert.equal(e.phase.textContent,"");
+assert.equal(e["project-status"].hidden,true);
 assert.deepEqual([...storage],[[preference,b]]);
-console.log("PASS project recall, fallback, tab isolation, drafts, safe text, scoped unlock, no retry, project work, single assignment, stop and logout");
+console.log("PASS local project status, saved context, project recall, fallback, tab isolation, drafts, safe text, scoped unlock, no retry, project work, single assignment, stop and logout");
