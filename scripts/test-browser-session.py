@@ -51,7 +51,7 @@ class WebSession(base["fixtures"]["Browser"]):
                     {"X-AtomOS-User": "fixture"}):
             self.control(b"ignored", 403, **bad)
         self.control(b"no socket", 409)
-        for data, headers in ((b"x"*1101, {}), (b"x", {"Origin":"https://outside.invalid"}),
+        for data, headers in ((b"x"*1161, {}), (b"x", {"Origin":"https://outside.invalid"}),
                               (b"x", {"Content-Type":"application/json"})):
             with self.assertRaises((http.client.RemoteDisconnected, ConnectionResetError, ssl.SSLEOFError)):
                 self.control(data, **headers)

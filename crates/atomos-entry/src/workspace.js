@@ -138,7 +138,7 @@ conversation = (() => {
                 unknown: "I couldn’t confirm the planning result. I won’t send it again.",
                 invalid: "The returned plan didn’t pass validation. No tasks were created."
             };
-            part(box,"p",status[plan.state] || "I saved your request. It needs Codex planning. This chat can’t start that review. No work has started.");
+            part(box,"p",status[plan.state] || "I saved your request. It needs Codex planning. No work has started.");
             return;
         }
         const box = reply(speaker("codex","Codex · simulated plan"));
@@ -451,7 +451,167 @@ conversation = (() => {
         };
     }
 
+    // Page through the project independently of the conversation cursor.
+    let queueEpoch=0, queueProject;
+    async function tasks(offset, epoch) {
+        const box=field("queue"), body=field("queue-list");
+        const prev=field("queue-prev"), next=field("queue-next");
+        const view=++queueEpoch, project=selected;
+        const summary=field("queue-status");
+        summary.textContent="";
+        if(queueProject!==project) box.open=!!window.matchMedia?.("(min-width:70rem)").matches;
+        queueProject=project;
+        box.hidden=false;
+        prev.hidden=next.hidden=true;
+        body.replaceChildren();
+        const current=()=>epoch===generation && view===queueEpoch && project===selected;
+        try {
+            const page=await request({kind:"work",project,action:{kind:"task_queue",offset}},csrf);
+            if(!current() || page.project!==project) return;
+            const {items,more}=page.result;
+            const busyStates=["running","claimed","sending","publishing","rehearsing","candidate","queued"];
+            summary.textContent=offset?"Tasks "+(offset+1)+"–"+(offset+items.length):
+                items.some(item=>busyStates.includes(item.state))?"Work in progress or queued":
+                items.length?"No jobs queued or running.":"";
+            if(!items.length) part(body,"p",offset?"No more tasks.":"No saved tasks or jobs yet.");
+            const labels={check_catalog:"Check project",audit_specs:"Check requirements",publish_change:"Save requirements",
+                build:"Local build",github:"GitHub delivery",planning:"Codex planning",implement:"Implementation",
+                edit:"Source update",proposal:"Code proposal"};
+            const states={committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
+                planned:"Planned",unknown:"Unconfirmed",tool_missing:"Missing tool",candidate:"Ready to test"};
+            for(const item of items) {
+                const row=part(body,"article","");
+                const step=item.kind==="step";
+                if(item.plan) part(row,"small","Plan "+item.plan+(step?" · Task "+item.number:" · Whole build"));
+                const label=step?item.label:(labels[item.label]??item.kind.replaceAll("_"," "));
+                if(step) {
+                    const detail=part(row,"details","");
+                    part(detail,"summary",label);
+                    if(item.after.length) part(detail,"p","After task "+item.after.join(", "));
+                    part(detail,"p","Check · "+item.check);
+                } else part(row,"p",label);
+                if(["failed","paused","held","invalid","interrupted","unknown","waiting","tool_missing","conflict"].includes(item.state))
+                    row.className="attention";
+                part(row,"strong",states[item.state]??item.state[0].toUpperCase()+item.state.slice(1).replaceAll("_"," "));
+            }
+            prev.hidden=!offset;
+            next.hidden=!more;
+            prev.onclick=()=>current() && tasks(offset-16,epoch);
+            next.onclick=()=>current() && tasks(offset+16,epoch);
+            body.parentElement?.scrollTo(0,0);
+        } catch {
+            if(current()) part(body,"p","Task list unavailable. Choose Latest to refresh.");
+        }
+    }
+
+    const review=field("plan-dialog");
+    let reviewId, reviewTimer;
+    function closePlan() {
+        clearTimeout(reviewTimer);
+        reviewId=undefined;
+        field("plan-secret").value=field("plan-text").textContent=field("plan-note").textContent="";
+        field("plan-capacity").checked=false;
+        field("plan-form").hidden=field("plan-send").hidden=true;
+        field("plan-form").onsubmit=field("plan-send").onclick=null;
+        if(review.open) review.close();
+    }
+    async function reviewPlanning(task,epoch) {
+        if(epoch!==generation || review.open || !field("unlock-form").hidden) return;
+        const project=selected, token=csrf, id=reviewId=key();
+        const current=()=>id===reviewId && epoch===generation && project===selected && token===csrf;
+        const cancel=field("plan-close"), auth=field("plan-form"), approve=field("plan-send");
+        const status=field("plan-note"), pass=field("plan-secret");
+        let started=false, accepted=false, polls=0;
+        cancel.textContent="Cancel";
+        field("plan-title").textContent="Plan · "+field("project").textContent;
+        status.textContent="Checking the saved request…";
+        review.showModal();
+        async function exchange(action,password) {
+            if(!current()) return;
+            const header=new TextEncoder().encode(project+id+action);
+            const bytes=new Uint8Array(header.length+(password?.length??0));
+            bytes.set(header);
+            if(password) { bytes.set(password,header.length); password.fill(0); }
+            try {
+                const r=await fetch("/chat-session",{method:"POST",credentials:"same-origin",redirect:"error",
+                    cache:"no-store",body:bytes,headers:{"Content-Type":"application/octet-stream",
+                        "X-AtomOS-Project":scope,"X-AtomOS-CSRF":token}});
+                const answer=await r.text();
+                if(!current() || action==="cancel") return;
+                if(!r.ok) throw Error();
+                if(["checking","opening"].includes(answer)) {
+                    if(++polls>280) throw Error();
+                    reviewTimer=setTimeout(()=>exchange("status"),1000);
+                    return;
+                }
+                if(accepted && ["imported","unknown","invalid","paused"].includes(answer)) {
+                    closePlan();
+                    return show(project);
+                }
+                const match=/^review ([a-f0-9]{64}) 1 (\d+) (\d+) (\d+) (\d+)$/.exec(answer);
+                if(!match || accepted) throw Error();
+                const [,digest,prior,held,total,deadline]=match;
+                status.textContent="gpt-6.3-astra · 1 request. "+prior+" prior calls, "+held+
+                    " retained planning units including unresolved usage, "+total+
+                    " maximum total. No output cap. This can exhaust included usage.";
+                approve.hidden=false;
+                const expires=Number(deadline)*1000;
+                reviewTimer=setTimeout(()=>{
+                    approve.hidden=true;
+                    status.textContent="Review expired. No plan requested.";
+                },Math.max(0,Math.min(120000,expires-Date.now())));
+                approve.onclick=()=>{
+                    if(!current() || accepted || approve.hidden || Date.now()>=expires) return;
+                    clearTimeout(reviewTimer);
+                    accepted=approve.hidden=true;
+                    cancel.textContent="Close";
+                    status.textContent="Requesting a plan. You can close this review and check Latest.";
+                    return exchange("approve"+digest);
+                };
+            } catch {
+                if(current()) status.textContent=accepted ?
+                    "Result uncertain. Check Latest. Don’t resend." :
+                    "Planning unavailable. Check your account and the latest project status. No plan requested.";
+            } finally { bytes.fill(0); }
+        }
+        cancel.onclick=()=>{
+            if(started && !accepted) void exchange("cancel");
+            closePlan();
+            if(accepted) return show(project);
+        };
+        review.oncancel=event=>{event.preventDefault();cancel.onclick();};
+        try {
+            const page=await request({kind:"work",project,action:{kind:"plan_preview",task}},token);
+            if(!current()) return;
+            if(page.project!==project || page.result.task!==task) throw Error();
+            field("plan-text").textContent=page.result.prompt;
+            status.textContent="";
+            auth.hidden=false;
+            auth.onsubmit=event=>{
+                event.preventDefault();
+                if(!current() || started || !field("plan-capacity").checked) return;
+                const bytes=new TextEncoder().encode(pass.value);
+                pass.value="";
+                if(bytes.length<20 || bytes.length>1024) {
+                    bytes.fill(0);
+                    status.textContent="Use your 20–1,024 byte passphrase.";
+                    return;
+                }
+                started=auth.hidden=true;
+                status.textContent="Checking account and model access…";
+                return exchange("plan "+task+"\n",bytes);
+            };
+        } catch {
+            if(current()) status.textContent="The saved request is unavailable. Check Latest.";
+        }
+    }
+
     function resetThread() {
+        closePlan();
+        field("review-planning").hidden=field("queue").hidden=true;
+        field("review-planning").onclick=null;
+        field("queue-status").textContent="";
+        field("queue-list").replaceChildren();
         dismiss();
         field("project-actions").hidden = del.hidden = trash.hidden = true;
         del.onclick = trash.onclick = null;
@@ -472,6 +632,7 @@ conversation = (() => {
         field("project").textContent = "Opening…";
     }
     function clear() {
+        queueProject=undefined;
         portraits.clear();
         generation++;
         resetThread();
@@ -622,7 +783,10 @@ conversation = (() => {
                 case "unknown": return ["Planning uncertain","Check the saved result. Don’t resend."];
                 case "invalid": return ["Plan unavailable","Review the original request before trying a different approach."];
                 case "needs_planner":
-                    if (page.resume && s.phase === "ready") return ["Planning waiting","Stop live chat before starting a separate planning review."];
+                    if (page.planning_task && s.phase==="closed") return ["Ready for planning",
+                        (page.resume?.length===2?"I recovered both requests. ":"")+
+                        "Choose Review planning to check what Codex will receive."];
+                    if ((page.planning_task || page.resume) && s.phase === "ready") return ["Planning waiting","Stop live chat before starting a separate planning review."];
                     if (page.resume) return ["Ready for planning",
                         "I recovered " + (page.resume.length === 1 ? "your request" : "both requests") +
                         ". Start a private Codex planning review to continue. No need to type them again."];
@@ -749,6 +913,20 @@ conversation = (() => {
         if (page.work_enabled) statusView(page,events,plan,older,query);
         const other = active && active.id !== selected;
         const canStart = !older && !other && ["closed","expired","paused"].includes(s.phase);
+        const reviewButton=field("review-planning");
+        if(local && canStart && s.phase==="closed" && plan?.state==="needs_planner" &&
+           !page.work_pending && !page.commit_pending && /^[a-f0-9]{64}$/.test(page.planning_task)) {
+            const version=generation;
+            reviewButton.hidden=false;
+            reviewButton.onclick=()=>reviewPlanning(page.planning_task,version);
+        }
+        if (page.planning_task && plan?.state==="needs_planner" && !older && other)
+            field("next-step").textContent="Stop live chat in "+active.name+" before starting this planning review.";
+        if(page.work_enabled) {
+            const count=page.progress?.saved_tasks??0;
+            field("queue-title").textContent="Tasks"+(count?" · "+count+" planned":"");
+            void tasks(0,generation);
+        }
         controls.show(canStart);
         field("sharing").hidden = !canStart || !field("live-controls");
         if (!local && canStart) field("sharing").open = true;
@@ -762,9 +940,9 @@ conversation = (() => {
                 labels[s.phase] ?? "Live chat unavailable.";
         if (canStart && local && s.phase === "closed") note.textContent = "";
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
-        if ((waiting || page.work_pending || page.commit_pending) && !older && reads > 0 && !draft.value && !field("work-panel").open)
+        if ((waiting || page.work_pending || page.commit_pending || plan?.state==="sending") && !older && reads > 0 && !draft.value && !field("work-panel").open)
             poll = setTimeout(() => {
-                if (!draft.value && !field("work-panel").open && field("unlock-form").hidden &&
+                if (!draft.value && !review.open && !field("work-panel").open && field("unlock-form").hidden &&
                     !manage.open && create.hidden) return show(selected, null, reads-1);
             }, 1500);
         if ((waiting || page.work_pending || page.commit_pending) && !reads) notice.textContent = "Choose Latest to check progress. Do not resend.";

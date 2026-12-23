@@ -42,7 +42,7 @@ pub(super) fn status(db: &Connection, id: &str, key: &str) -> Result<Option<Stri
         .optional()?)
 }
 
-pub(super) fn record(db: &Connection, id: &str, pos: i64) -> Result<Option<(String, String)>> {
+pub(in crate::work) fn record(db: &Connection, id: &str, pos: i64) -> Result<Option<(String, String)>> {
     if !workspace::exists(db, "planner_claim")? {
         return Ok(None);
     }

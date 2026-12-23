@@ -20,6 +20,34 @@ The workspace SHALL distinguish pending jobs, saved plan tasks, local checks and
 - **WHEN** a local check or recognized status question follows a pending request
 - **THEN** the workspace restores the applicable question, draft or planning status without repeating the request or spending a send
 
+### Requirement: Inspect project tasks
+
+The workspace SHALL show the active project's queued work, recorded job states and planned steps. Each planned step SHALL retain its prerequisites and observable check. A whole-build result SHALL remain distinct from acceptance of each step.
+
+#### Scenario: A plan and a job coexist
+
+- **WHEN** the owner opens a project with saved steps and a running job
+- **THEN** the job appears before the steps and inspecting a check does not start work or contact a provider
+
+### Requirement: Review one plan in the browser
+
+The optional private planning service SHALL let the authenticated owner inspect the exact selected prompt locally and approve a single proposal separately from account discovery and chat access.
+
+#### Scenario: Cancel the local preview
+
+- **WHEN** the owner closes the preview before unlocking
+- **THEN** the account stays locked and the project and provider receive no changes
+
+#### Scenario: Approve a current request
+
+- **WHEN** the same login approves the current selection within its review window
+- **THEN** the worker may claim one request and return a validated proposal without assigning tasks or opening chat
+
+#### Scenario: Reject another decision
+
+- **WHEN** the selection changes, the approval is replayed or a different login submits it
+- **THEN** the service refuses the send
+
 ### Requirement: Select a planning turn
 
 An armed planner SHALL select only original eligible owner requests in its assigned project and SHALL require the owner's disclosure decision before sending.

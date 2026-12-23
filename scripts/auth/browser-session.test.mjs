@@ -6,6 +6,32 @@ import {controller} from './browser-session.mjs';
 
 const project='a'.repeat(32), login='b'.repeat(64), tab='c'.repeat(32);
 const digest='d'.repeat(64);
+
+test('planning is opt-in, bound to one browser review and mutually exclusive with chat',()=>{
+  const frame=action=>Buffer.from(project+login+tab+action);
+  const start='plan '+digest+'\n'+'x'.repeat(1024);
+  assert.equal(controller({project,workspace:true}).request(frame(start)),'unavailable');
+  const worker=new EventEmitter(), decisions=[];
+  worker.postMessage=d=>decisions.push(d);
+  const broker=controller({project,workspace:true,planning:true},({workerData:data})=>{
+    assert.equal(data.task,digest);
+    assert.equal(data.limit,1);
+    return worker;
+  });
+  const send=a=>broker.request(frame(a));
+  assert.equal(send('plan arbitrary prompt\n'+'x'.repeat(22)),'unavailable');
+  assert.equal(send(start),'checking');
+  assert.equal(send(unlock),'unavailable');
+  worker.emit('message','review '+digest+' 1 2 3 4 4000000000');
+  assert.equal(broker.request(Buffer.from(project+login+project+'approve'+digest)),'unavailable');
+  assert.equal(send('approve'+digest),'opening');
+  assert.equal(send('approve'+digest),'unavailable');
+  assert.deepEqual(decisions,[digest]);
+  worker.emit('message','imported');
+  worker.emit('exit');
+  assert.equal(send('status'),'imported');
+  assert.equal(send('approve'+digest),'unavailable');
+});
 const unlock='unlock2\nsynthetic passphrase for control';
 function fixture(){
   const events=[],workers=[];

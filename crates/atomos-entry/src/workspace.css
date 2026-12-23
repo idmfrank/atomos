@@ -26,8 +26,8 @@ nav { overflow:auto; min-height:3rem }
 #trash-list button { overflow-wrap:anywhere }
 #signed #delete-project, #signed #trash, #signed #cancel-project { color:var(--ink); background:transparent; border:1px solid var(--line) }
 #signed #confirm-delete { background:#9b2737; color:white }
-#work-panel { width:min(94vw,46rem); max-height:90dvh; overflow:auto; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:1rem; padding:1.2rem; overflow-wrap:anywhere }
-#work-panel::backdrop { background:#091c32a6 }
+#plan-dialog, #work-panel { width:min(94vw,46rem); max-height:90dvh; overflow:auto; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:1rem; padding:1.2rem; overflow-wrap:anywhere }
+#plan-dialog::backdrop, #work-panel::backdrop { background:#091c32a6 }
 #work-content { display:grid; grid-template-columns:minmax(0,1fr); gap:.55rem; margin-top:1rem }
 #work-content h3 { margin:.6rem 0 0; font-size:1rem }
 #work-content pre { min-width:0; margin:0; white-space:pre-wrap; overflow-wrap:anywhere; padding:.7rem; border:1px solid var(--line); border-radius:.55rem; font-size:.83rem; max-height:38dvh; overflow:auto }
@@ -110,6 +110,32 @@ textarea { background:transparent; border:none; font:inherit; color:inherit; wid
   #project-status { padding:.45rem 4%; max-height:14dvh; font-size:.82rem; gap:.25rem .6rem }
   #signed #project-actions { grid-column:1/-1 }
   #timeline { padding-block:.2rem }
+}
+#queue { min-width:0; overflow:auto; padding:1rem; background:var(--panel); border-left:1px solid var(--line); overflow-wrap:anywhere }
+#signed #queue-title { font-size:1rem; font-weight:650; padding:.5rem 0 }
+#signed #queue-status { margin:0 0 .8rem; font-size:.82rem }
+#queue-list article { padding:.85rem 0; border-top:1px solid var(--line); line-height:1.45 }
+#queue-list small { display:block; opacity:.8; margin-bottom:.35rem }
+#queue-list strong { display:inline-block; font-size:.76rem; border-radius:.4rem; padding:.15rem .45rem; background:var(--tint); color:var(--accent) }
+#queue-list .attention strong { color:#783600; background:#ffebc9 }
+#queue-list summary { overflow-wrap:anywhere }
+#plan-dialog pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:32dvh; overflow:auto; font-size:.82rem; padding:.7rem; border:1px solid var(--line) }
+#plan-dialog label { display:block; margin:.75rem 0 }
+#plan-capacity { width:auto }
+@media (min-width:70rem) {
+  #queue { grid-column:3; grid-row:1 }
+  #chat:has(#queue:not([hidden])) .thread { grid-column:2; grid-row:1 }
+  #chat:has(#queue:not([hidden])) { grid-template-columns:clamp(13rem,18vw,18rem) minmax(0,1fr) clamp(16rem,22vw,22rem) }
+}
+@media (max-width:69.999rem) {
+  #queue { grid-column:2; grid-row:1; padding:.2rem 1rem; max-height:32dvh; border:0; border-bottom:1px solid var(--line) }
+  #chat:has(#queue:not([hidden])) { grid-template-rows:auto minmax(0,1fr) }
+  #chat:has(#queue:not([hidden])) aside { grid-row:1/3 }
+}
+@media (max-width:44rem) {
+  #chat:has(#queue:not([hidden])) { grid-template-rows:auto auto minmax(0,1fr) }
+  #chat:has(#queue:not([hidden])) aside { grid-row:1 }
+  #queue { grid-row:2; grid-column:1 }
 }
 @media (prefers-color-scheme:dark) {
   #signed { --line:#35485e; --panel:#182d43; --ink:#edf6ff; --accent:#62dfc6; --tint:#153c40 }
