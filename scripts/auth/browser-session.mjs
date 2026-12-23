@@ -134,7 +134,8 @@ export function controller({dir,catalog,project,workspace=false,planning=false,s
       if(plan && !valid(task,64)) return reject;
       const limit=plan ? '1' : input.toString('latin1',6,i);
       const pass=input.subarray(i+1);
-      if(!/^(?:[1-9]|[12][0-9]|3[0-2])$/.test(limit) || (saved ? pass.length!==0 : !validPass(pass))) return reject;
+      const continuous=workspace && !plan && limit==='*';
+      if((!continuous && !/^(?:[1-9]|[12][0-9]|3[0-2])$/.test(limit)) || (saved ? pass.length!==0 : !validPass(pass))) return reject;
       const now=performance.now();
       while(attempts.length && attempts[0]<=now-60000) attempts.shift();
       if(attempts.length>=5) return reject;
@@ -142,7 +143,7 @@ export function controller({dir,catalog,project,workspace=false,planning=false,s
       const bytes=new Uint8Array(pass).buffer;
       let worker;
       try {
-        worker=launch({workerData:{dir,catalog,task,saved,project:selected,...(workspace?{anchor:project}:{}),limit:Number(limit),bytes},transferList:[bytes]});
+        worker=launch({workerData:{dir,catalog,task,saved,project:selected,...(workspace?{anchor:project}:{}),limit:continuous?'session':Number(limit),bytes},transferList:[bytes]});
       } finally {if(bytes.byteLength) new Uint8Array(bytes).fill(0);}
       const job={key,worker,state:'checking'};
       current=job;

@@ -48,6 +48,11 @@ async function fetch(path, options) {
         assert.equal(frame.slice(0,32),b);
         if(frame.slice(64)==="vault") {
             probes++;
+            if(savedVault==="offline") return new Response("",{status:409});
+            if(probes===2) {
+                assert.equal(e["unlock-fields"].hidden,true);
+                throw new TypeError("cold service");
+            }
             return new Response(savedVault?"saved":"unavailable");
         }
         if(planFrame) return new Response(planFrame(frame.slice(64)));
@@ -233,13 +238,26 @@ assert.deepEqual(control,["unlock"]);
 await e["cancel-live"].onclick();
 await tick();
 savedVault=true;
+e["session-pass"].value="autofilled";
 await e["begin-live"].onclick();
+assert.equal(e["session-pass"].value,"");
+assert.equal(probes,3);
+assert.equal(e["session-count"].hidden,true);
+assert.equal(e["session-limit"].disabled,true);
 assert.equal(e["session-saved"].checked,true);
 assert.equal(e["session-pass"].disabled,true);
 const savedFrames=[];
 planFrame=action=>{savedFrames.push(action);return "unavailable";};
 await e["unlock-form"].onsubmit(event);
-assert.deepEqual(savedFrames,["saved unlock2\n"]);
+assert.deepEqual(savedFrames,["saved unlock*\n"]);
+await e["cancel-live"].onclick();
+await tick();
+savedVault="offline";
+await e["begin-live"].onclick();
+assert.equal(probes,5);
+assert.equal(e["unlock-fields"].hidden,true);
+assert.match(e["unlock-note"].textContent,/Couldn’t check saved access/);
+assert.equal(savedFrames.length,1);
 planFrame=undefined;
 savedVault=false;
 e["cancel-live"].onclick();
@@ -488,7 +506,7 @@ e["plan-capacity"].checked=true;
 await e["plan-form"].onsubmit(event);
 assert.equal(e["plan-send"].hidden,false);
 e["plan-close"].onclick();
-assert.deepEqual(savedFrames,["saved unlock2\n","saved plan "+planning_task+"\n","cancel"]);
+assert.deepEqual(savedFrames,["saved unlock*\n","saved plan "+planning_task+"\n","cancel"]);
 assert.equal(e["plan-secret"].disabled,false);
 savedVault=false;
 planning_task=planFrame=undefined;

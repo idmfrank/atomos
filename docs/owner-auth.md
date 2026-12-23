@@ -290,6 +290,8 @@ Use the same protected installation, account and catalog as [one browser message
 3. Run `node chat-session.mjs start ACCOUNT_DIR CATALOG_DIR PROJECT_ID --confirm-included-only 2` for a two-message check. The optional final count accepts 1 through 32 and defaults to 32. Review the project, limits, destination and disclosure. Accept once within two minutes or press Enter to decline. No prompt leaves until an explicit [browser send](offline-chat.md#live-chat-session). The utility can renew access and check the model before sending. There is no provider output cap on this route.
 4. Keep the terminal open. Access ends on stop, exhaustion, error or four hours from review. Stop before changing account settings. Known usage denial ends the session and retains the reservation. Recheck included capacity and make a new decision to continue. Ambiguous delivery blocks further use. Do not resend, delete a journal, restore an old store or try another account.
 
+In the browser workspace the owner reviews one project for up to four hours. The session can use the remaining journal space without choosing a message count. The review binds that mode and the worst-case aggregate to the approval. A capacity pause, full journal, unknown outcome or Stop ends sending. Single-request planning and implementation reviews stay separate.
+
 Compare status after closing. Each completed turn should add one call and its reported usage. Earlier unknown usage remains unresolved. The journal allows at most 256 session attempts across grants. Further use needs a separate review of retention and accounting.
 
 ## Browser session service

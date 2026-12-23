@@ -587,9 +587,14 @@ conversation = (() => {
             if(!current()) return;
             if(page.project!==project || page.result.task!==task) throw Error();
             field("plan-text").textContent=page.result.prompt;
-            status.textContent="";
-            await planVault.show(project,current);
+            status.textContent="Checking saved access on this server…";
+            const available=await planVault.show(project,current);
             if(!current()) return;
+            if(!available) {
+                status.textContent="Couldn’t check saved access. Cancel and reopen the review. No plan requested.";
+                return;
+            }
+            status.textContent="";
             auth.hidden=false;
             auth.onsubmit=event=>{
                 event.preventDefault();
@@ -940,7 +945,7 @@ conversation = (() => {
             interrupted:"Delivery uncertain. Check the receipt before continuing.",
             paused:"Usage paused. Check your available allowance before starting again."};
         note.textContent = other ? "Stop live chat in " + active.name + " to start here." :
-            ready ? s.remaining + (s.remaining === 1 ? " send left · until " : " sends left · until ") + new Date(s.expires*1000).toLocaleTimeString() +
+            ready ? "Live chat · until " + new Date(s.expires*1000).toLocaleTimeString() +
                 " · Includes up to two recent chats. Code proposals stay separate." :
                 labels[s.phase] ?? "Live chat unavailable.";
         if (canStart && local && s.phase === "closed") note.textContent = "";

@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Workspace session access
+
+The browser checks [saved access](docs/server-vault.md) before showing manual entry. The [workspace](docs/project-workspace.md#everyday-workflow) uses a time-based session with no message selector. A session may use the remaining encrypted usage records. Stop, provider limits and separate planning decisions still apply. Test both manual and saved access, slow startup, cancellation and continuous chat with disposable data.
+
 ## Optional server vault unlock
 
 [Server unlock](docs/server-vault.md) supports a supervisor-provided credential in a dedicated workspace broker. Manual entry is the default. The broker also recognizes a root-owned credential with an exact read-only access list for its service user. Check both paths with [disposable data](docs/resource-budget.md#assisted-planning-checks). Hardware sealing, the installed socket and service isolation require independent deployment checks. No deployment is implied.
