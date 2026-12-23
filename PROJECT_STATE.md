@@ -2,7 +2,7 @@
 
 ## Optional server vault unlock
 
-[Server unlock](docs/server-vault.md) supports a supervisor-provided credential in a dedicated workspace broker. Manual entry is the default. Check both paths with [disposable data](docs/resource-budget.md#assisted-planning-checks). Hardware sealing, the installed socket and service isolation require independent deployment checks. No deployment is implied.
+[Server unlock](docs/server-vault.md) supports a supervisor-provided credential in a dedicated workspace broker. Manual entry is the default. The broker also recognizes a root-owned credential with an exact read-only access list for its service user. Check both paths with [disposable data](docs/resource-budget.md#assisted-planning-checks). Hardware sealing, the installed socket and service isolation require independent deployment checks. No deployment is implied.
 
 ## Step 49 · Browser planning and project tasks
 

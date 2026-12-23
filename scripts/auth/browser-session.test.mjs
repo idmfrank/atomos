@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {controller} from './browser-session.mjs';
+import {controller,exactServiceACL} from './browser-session.mjs';
 
 const project='a'.repeat(32), login='b'.repeat(64), tab='c'.repeat(32);
 const digest='d'.repeat(64);
@@ -129,4 +129,19 @@ test('saved unlock requires explicit configuration and still needs a new review'
   assert.equal(send('approve'+digest),'opening');
   assert.equal(send('approve'+digest),'unavailable');
   assert.deepEqual(actions,['cancel',digest]);
+});
+
+test('only the exact service reader ACL grants access',()=>{
+  // Linux POSIX ACL xattr, root read, uid 1234 read, group none, mask read, other none.
+  const acl=Buffer.from('02000000'+'01000400ffffffff'+'02000400d2040000'+
+    '04000000ffffffff'+'10000400ffffffff'+'20000000ffffffff','hex');
+  assert.ok(exactServiceACL(acl,1234));
+  for(const uid of [0,1235,undefined]) assert.equal(exactServiceACL(acl,uid),false);
+  for(const v of [null,acl.subarray(0,36),Buffer.concat([acl,acl.subarray(12,20)])])
+    assert.equal(exactServiceACL(v,1234),false);
+  for(let i=0;i<acl.length;i++) {
+    const mutated=Buffer.from(acl);
+    mutated[i]^=4;
+    assert.equal(exactServiceACL(mutated,1234),false);
+  }
 });
