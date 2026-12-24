@@ -1,12 +1,14 @@
 # Hybrid execution and memory roadmap
 
-Today an owner can reach a Linux host from an authorized ChatGPT or Codex session over SSH. The [proposed workspace](../openspec/changes/design-project-conversation/design.md) moves the primary interaction into AtomOS. A project has one conversation across devices and provider sessions. Keep the existing command path available for maintenance and recovery.
+Today an owner can reach a Linux host from an authorized ChatGPT or Codex session over SSH. The opt-in [browser workspace](project-workspace.md) implements parts of the [project conversation design](../openspec/changes/design-project-conversation/design.md). A project has one conversation across devices and provider sessions. Keep the existing command path available for maintenance and recovery.
 
 [State](../PROJECT_STATE.md) · [Architecture](architecture.md) · [Acceptance](mvp-contract.md) · [Validation](resource-budget.md)
 
 ## MVP definition
 
 A returning owner can see what changed, what still needs a decision and why. An authorized session can recover the last verified result without replaying work. Accepted tasks and scheduled work continue after the last browser disconnects. Assigned repository and host work should require zero routine access prompts. An uncovered outside effect waits for one scoped decision. Local operations must remain useful with inference disconnected. Evaluate the proposed workspace separately from the current [release gates](mvp-contract.md#acceptance-gates).
+
+Use the [MVP review](mvp-review.md) to distinguish supported paths from the next acceptance test. Prioritize a fresh project that can reach a checked preview without an operator preparing implementation files.
 
 ## Application delivery
 

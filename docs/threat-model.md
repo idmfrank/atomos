@@ -234,6 +234,8 @@ Keep [usage acknowledgment](offline-executor.md#unknown-project-usage) in the tr
 
 ## GitHub delivery
 
+Moving to Trash invalidates publication authority. An idle reply to the matching old poll discloses no job data. Require a fresh binding after restore. Never silently accept a stale claim, completion, wrong policy or wrong project. Keep pending deliveries visible for reconciliation.
+
 The [publisher boundary](github-publication.md) trusts the operator, installed catalog, issuer, publisher and protected destination policy. Compromise of the app signing key affects all selected repositories. Limit the installation and protect the key separately. A compromised publisher could misuse its short-lived Contents write token within its repository. Enforce GitHub branch rules independently and review workflows triggered by branch creation. The issuer verifies the selected installation and repository identity before delivery. Visibility, settings and branch state can still change between checks and a push. Pause delivery before administrative changes.
 
 Only the issuer may authenticate to the GitHub API. The publisher uses Git over verified HTTPS with redirects disabled. Enforce site egress controls. A project cannot supply a transport, arbitrary files, Git settings or executables. Keep private paths, prompts, credentials, diagnostics and account history out of Git and service logs.

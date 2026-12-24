@@ -30,6 +30,8 @@ In a work-enabled workspace, select the project, close live chat and finish or c
 
 **Trash** lists removed projects. Choose **Restore** beside the name to reopen the same repository and conversation. If the connection drops, reload and check the sidebar and Trash before acting again. A stale tab cannot repeat an earlier deletion after restoration. Already displayed text in another tab remains visible until refreshed.
 
+Moving a project to Trash invalidates its GitHub link for publication. The previous publisher stays idle after restoration. Ask the operator to [reconnect it](github-publication.md#trash-and-restore) before assigning new work for publication. Earlier commits and published branches stay in place.
+
 This is reversible removal from the browser workspace. It preserves Git files, saved messages, drafts, usage accounting and completed work on the server. It does not release a name, space or a catalog slot. There is no purge button. Treat Trash and backups as private data. Local maintenance commands retain their own access.
 
 ## Operator contract

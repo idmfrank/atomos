@@ -318,6 +318,44 @@ class Publication(Work):
         self.assertEqual(self.next()["state"], "idle")
         self.assertEqual(self.git("--git-dir=" + str(self.remote), "branch", "--list"), "")
 
+    def test_publish_trash(self):
+        self.link()
+        delete = dict(kind="delete_project", project=self.child, name="Reading", expected=0)
+        self.assertTrue(self.chat(delete)["deleted"])
+        next_frame = pub.frame(self.config, "next")
+        invalid = dict(task="c"*64, oid="f"*40)
+        for phase in ("trashed", "restored"):
+            if phase == "restored":
+                self.assertFalse(self.chat(dict(delete, kind="restore_project", expected=1))["deleted"])
+                self.assertFalse(self.page()["progress"]["github_linked"])
+            for _ in range(2):
+                self.assertEqual(pub.deliver(self.config, self.rpc, lambda: self.fail("network")), "idle")
+            self.rpc(dict(next_frame, policy="0"*64), denied=True)
+            self.rpc(dict(next_frame, project=self.project), denied=True)
+            self.rpc(pub.frame(self.config, "claim", **invalid), denied=True)
+            self.rpc(pub.frame(self.config, "finish", **invalid, outcome="published"), denied=True)
+        self.assertEqual(self.git("--git-dir="+str(self.remote), "branch", "--list"), "")
+        # A restored project requires a fresh binding, even for the same policy.
+        self.rpc(pub.frame(self.config, "revoke"), admin=True)
+        self.rpc(next_frame, denied=True)
+        ref = self.schedule()
+        self.assertEqual(self.deliver(), "published")
+        self.assertEqual(self.remote_oid(ref), self.git("rev-parse", ref))
+
+    def test_publish_trash_pending(self):
+        self.schedule()
+        delete = dict(kind="delete_project", project=self.child, name="Reading", expected=0)
+        self.chat(delete, 409)
+        job = self.next()
+        key = dict(task=job["task"], oid=job["oid"])
+        self.assertEqual(self.rpc(pub.frame(self.config,"claim",**key))["state"], "sending")
+        self.chat(delete, 409)
+        self.assertEqual(self.next()["state"], "sending")
+        self.assertEqual(self.deliver(), "unknown")
+        self.assertTrue(self.chat(delete)["deleted"])
+        self.assertEqual(self.next(), {"state":"idle"})
+        self.assertEqual(self.git("--git-dir="+str(self.remote), "branch", "--list"), "")
+
     def test_publish_revocation(self):
         self.schedule()
         self.rpc(pub.frame(self.config, "revoke"), admin=True)

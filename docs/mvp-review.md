@@ -1,0 +1,35 @@
+# Project-builder MVP review
+
+**Verdict: working pilot for supported projects.** An owner can describe work, answer questions, inspect a private preview and accept an eligible build for publication. The missing link for a new kind of project is getting from the agreed tasks to tested source without someone preparing that source and its checks outside the workspace.
+
+## What the owner can rely on
+
+| Goal | Current behavior | Evidence still needed |
+| --- | --- | --- |
+| One conversation per project | The [workspace](project-workspace.md) saves messages, decisions and a task panel across sessions. | Recover the same in-progress job from another session through a restart. |
+| A GitHub repository per project | Creation provisions local Git. An operator prepares a selected repository and the owner [confirms the link](github-publication.md#workspace-linking). | A new owner can pick a permitted repository, resolve a conflict and reconnect a restored project without editing service configuration. |
+| Specifications behind the scenes | Supported changes produce task briefs and specifications. The owner reviews behavior and examples. | Trace a revised requirement through its tasks, tests and published files without losing the previous decision. |
+| Conversation to persistent tasks | [Assisted planning](workspace-work.md#assisted-planning) can resume an earlier request, ask questions and save tasks with checks and dependencies. | Show a saved plan driving a build outside the supported patterns, with no re-entry of the request. |
+| Autonomous implementation and delivery | Rules, a fixed local app, structured records apps and writing have different execution paths. Eligible accepted previews can reach a private GitHub branch. | Generate the source for a new type of app, run independent checks, correct failures and produce a preview without operator-supplied files. |
+| Account usage awareness | The [account journal](owner-auth.md#project-chat-session) records reported usage and retains reservations for uncertain outcomes. Owners confirm included capacity. | Distinguish fresh provider limits from local accounting. Display unknown capacity honestly. |
+| Wait and resume | Usage denial stops sends. An ambiguous attempt remains closed. | Persist a waiting job, safely recheck capacity when supported and continue the next unsent step exactly once under valid authority. |
+| Conversation instead of an editor | Files are read-only. The owner can [try a build and give feedback](workspace-work.md#private-browser-review). | Show a requested change leading to a fresh preview on the same project. |
+| Attributed history | The timeline distinguishes owner, local worker and provider activity with results and links. | Follow a failure and recovery across all stages without terminal logs. Keep secrets and private reasoning out of the timeline. |
+| Secure setup | [Saved vault access](server-vault.md) and a separate GitHub App issuer keep credentials outside project files. | Finish setup and recovery for a second project from the workspace after initial administrator enrollment. |
+
+## What the demonstrations prove
+
+- A fixed local build demonstrates repeatable execution without inference.
+- An assisted records app demonstrates reuse of one supported design across different requests.
+- A [checked preview](workspace-work.md#checked-local-previews) demonstrates that an independently supplied application can carry test evidence into review and [publication](github-publication.md#accepted-applications). The trusted runner supplies the source, suite and check counts. Count that handoff separately when scoring autonomy.
+
+## Next acceptance test
+
+Keep the feature set fixed. Choose a fresh request outside the existing builders and define observable outcomes before starting. Use a permitted private repository. Record any operator intervention and whether a model call was necessary.
+
+1. Start from a single owner message. Answer product questions and review the plan in ordinary language. Save the tasks and their checks.
+2. Assign once. The worker must obtain or produce a scoped change, run it without credentials in an isolated checkout and check behavior independently. Include a failing check. Preserve the last good result and bound repair attempts.
+3. Close the browser. Interrupt one run and simulate a usage pause offline. Reopen the conversation and confirm the next action, surviving task evidence and no duplicate provider send or publication. Require reconciliation for uncertain effects.
+4. Request a revision from the preview, then accept the corrected build. Compare the remote branch, commit and files with the exact revision accepted. Verify that no unrelated branch changed.
+
+If an operator supplies application source, edits the project by hand or transfers the result between stages, record where autonomy stopped. Passing one journey demonstrates product fit for that case. The [workspace release checks](workspace-release.md#release-checks) and [A01–A13 gates](mvp-contract.md#acceptance-gates) still require independent evidence, including useful-work coverage, interruption recovery, cancellation and a 24-hour resource run.
