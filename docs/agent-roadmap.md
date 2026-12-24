@@ -1,6 +1,6 @@
 # Hybrid execution and memory roadmap
 
-[Collection repair](project-workspace.md#repair-a-collection) covers one reported persistence failure on an existing local build. Verify browser behavior independently. Broader revisions still need a way to select affected tasks, prove a failure and independently test the proposed changes across application types.
+[Collection repair](project-workspace.md#repair-a-collection) covers a missing browser store and recurring loss after a database repair. Test the standalone file in the target browser and confirm recovery after closing and reopening the app. Broader revisions still need a way to select affected tasks, prove a failure and independently test the proposed changes across application types.
 
 The [local collection](project-workspace.md#offline-card-collections) path exercises direct assignment from the conversation. Next test a materially different request before adding any new renderer. The conversation now delivers the checked app and its files. Track intervention, owner acceptance and whether downloaded data survives reopening in the target browser.
 

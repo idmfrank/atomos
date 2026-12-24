@@ -6,16 +6,50 @@ use std::{
     process::{Command, Stdio},
 };
 
+#[path = "collection/files.rs"]
+pub(super) mod documents;
+
 const HTML: &str = include_str!("collection/index.html");
 const MODEL: &str = include_str!("collection/model.js");
 const VIEW: &str = include_str!("collection/view.js");
 const TESTS: &str = include_str!("collection/checks.js");
+pub(crate) const FILE_STEP: (&str, &str) = documents::STEP;
 pub(super) const STEPS:[(&str,&str);4]=[
  ("List cards with the selected fields","Opening the collection returns every field in order."),
  ("Add, edit and remove cards","Editing one card preserves the others. Removing it deletes only that card."),
  ("Filter and search","Search covers every field, combines with the selected filter and clears without changing data."),
  ("Keep data in this browser","Reopening restores saved edits and removals. A failed write preserves the last saved version.")
 ];
+
+fn steps(document: bool) -> [(&'static str, &'static str); 4] {
+    let mut steps = STEPS;
+    if document {
+        steps[3] = documents::STEP;
+    }
+    steps
+}
+
+pub(super) fn requires_browser(text: &str) -> bool {
+    let text = text.to_ascii_lowercase();
+    [
+        "without files",
+        "without a file",
+        "no file",
+        "no external file",
+        "no separate file",
+        "browser storage only",
+        "only browser storage",
+        "browser only",
+        "browser-only",
+        "browser profile only",
+        "do not use files",
+        "don't use files",
+        "only in the browser",
+        "only in this browser",
+    ]
+    .iter()
+    .any(|s| text.contains(s))
+}
 
 pub(super) fn fields(text: &str) -> Option<Vec<String>> {
     if text.len() > 8192 {
@@ -160,6 +194,7 @@ pub(super) fn fields(text: &str) -> Option<Vec<String>> {
 }
 
 struct PlanData {
+    document: bool,
     pos: i64,
     name: String,
     fields: Vec<String>,
@@ -181,7 +216,28 @@ fn resolve(db: &Connection, id: &str, pos: i64) -> Result<PlanData> {
     let path = PathBuf::from(path);
     let base = repository::base(&path)?;
     check(base.1 == "unborn" && github::status(db, id)?["linked"] == false)?;
-    let task = digest(&serde_json::to_vec(&(
+    // New collections default to a portable file. Preserve explicit browser
+    // storage requests and the original binding for already queued jobs.
+    let requested = text.to_ascii_lowercase();
+    let mut document = !requires_browser(&requested)
+        && ![
+            "browser storage",
+            "browser profile",
+            "localstorage",
+            "indexeddb",
+        ]
+        .iter()
+        .any(|s| requested.contains(s));
+    if workspace::exists(db, "commit_job")?
+        && db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND change_key=?)",
+            params![id, format!("collection:{pos}")],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
+        document = false;
+    }
+    let mut task = digest(&serde_json::to_vec(&(
         "local-collection-v1",
         id,
         pos,
@@ -196,7 +252,11 @@ fn resolve(db: &Connection, id: &str, pos: i64) -> Result<PlanData> {
         VIEW,
         STEPS,
     ))?);
+    if document {
+        task = digest(&serde_json::to_vec(&(task, documents::version()))?);
+    }
     Ok(PlanData {
+        document,
         pos,
         name,
         fields,
@@ -209,7 +269,7 @@ fn resolve(db: &Connection, id: &str, pos: i64) -> Result<PlanData> {
 pub(crate) fn offer(db: &Connection, id: &str, pos: i64, text: &str) -> Option<Value> {
     fields(text)?;
     let p = resolve(db, id, pos).ok()?;
-    Some(json!({"route":"collection","target":p.task,"fields":p.fields}))
+    Some(json!({"route":"collection","target":p.task,"fields":p.fields,"document":p.document}))
 }
 
 fn ready(db: &Connection, root: &Path, anchor: &str, id: &str, p: &PlanData) -> Result<()> {
@@ -252,8 +312,8 @@ pub(crate) fn assign(
         [id],
         |r| r.get::<_, bool>(0),
     )?)?;
-    tx.execute("INSERT INTO commit_job(task,project,change_key,state,created) VALUES(?,?,?,'collection_pending',?)",params![target,id,format!("collection:{pos}"),now()?])?;
-    for (i, (action, accept)) in STEPS.iter().enumerate() {
+    tx.execute("INSERT INTO commit_job(task,project,change_key,state,created) VALUES(?,?,?,'collection_pending',?)",params![target,id,format!("{}:{pos}",if p.document {"collection-files"}else{"collection"}),now()?])?;
+    for (i, (action, accept)) in steps(p.document).iter().enumerate() {
         let deps = DEPENDENCIES[i];
         tx.execute(
             "INSERT INTO collection_step VALUES(?,?,?,?,?,?)",
@@ -325,7 +385,10 @@ pub(crate) fn step(
         ready(db, root, anchor, &id, &p)?;
         check(db.query_row("SELECT max(position)=? AND EXISTS(SELECT 1 FROM commit_event WHERE project=? AND position=? AND task=?) FROM history WHERE project=?",
    params![pos+1,id,pos+1,task,id],|r|r.get::<_,bool>(0))?)?;
-        let files = render(&p.name, &p.fields, &p.task);
+        let mut files = render(&p.name, &p.fields, &p.task);
+        if p.document {
+            files.extend(documents::render(&files, p.fields.len())?);
+        }
         test(&files["app/tests.js"])?;
         git::publish(&p.path, &p.base, &task, created, files)
     };
@@ -360,9 +423,17 @@ pub(super) fn original(db: &Connection, id: &str) -> Result<Option<(String, Stri
     }
     Ok(db.query_row(
         "SELECT j.oid,j.task,s.source FROM commit_job j JOIN collection_step s USING(task)
-         WHERE j.project=?1 AND j.state='committed' AND s.ordinal=1 AND j.change_key='collection:'||s.source
+         WHERE j.project=?1 AND j.state='committed' AND s.ordinal=1 AND j.change_key IN ('collection:'||s.source,'collection-files:'||s.source)
          AND j.rowid=(SELECT max(rowid) FROM commit_job WHERE project=?1 AND change_key NOT GLOB 'revision:*')",
         [id], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?)
+}
+
+pub(super) fn is_document(db: &Connection, task: &str) -> Result<bool> {
+    Ok(db.query_row(
+        "SELECT change_key GLOB 'collection-files:*' FROM commit_job WHERE task=?",
+        [task],
+        |r| r.get(0),
+    )?)
 }
 
 pub(crate) fn saved(db: &Connection, id: &str) -> Result<Option<(String, String, i64)>> {
@@ -371,6 +442,11 @@ pub(crate) fn saved(db: &Connection, id: &str) -> Result<Option<(String, String,
     };
     if let Some((job, state, new_oid)) = revision::job(db, id, &task)? {
         if state == "committed" {
+            if let Some((child, state, oid)) = revision::job(db, id, &job)? {
+                if state == "committed" {
+                    return Ok(Some((oid.ok_or("document")?, child, pos)));
+                }
+            }
             return Ok(Some((new_oid.ok_or("revision")?, job, pos)));
         }
     }
@@ -400,29 +476,37 @@ pub(crate) fn checked(
     check(Path::new(&checkout) == path)?;
     let labels = fields(&text).ok_or("missing fields")?;
     let mut files = render(&name, &labels, &origin);
+    let document = is_document(db, &origin)?;
+    let mut file_checks = document;
+    if document {
+        check(task == origin)?;
+        files.extend(documents::render(&files, labels.len())?);
+    }
     super::readme::add(&path, "unborn", None, &mut files)?;
     if task != origin {
         verify_tree(&path, &origin, &parent, &files)?;
-        let ancestry = repository::output(
-            &path,
-            &[
-                "--no-replace-objects",
-                "rev-list",
-                "--parents",
-                "-n",
-                "1",
-                oid,
-            ],
-            Some(84),
-        )?;
-        check(ancestry.trim_end() == format!("{oid} {parent}"))?;
-        files.extend(replacement(&files, labels.len())?);
+        let (first, state, first_oid) = revision::job(db, id, &origin)?.ok_or("repair")?;
+        let first_oid = first_oid.ok_or("repair")?;
+        check(state == "committed")?;
+        direct_parent(&path, &first_oid, &parent)?;
+        let old = replacement(&files, labels.len())?;
+        if first == task {
+            check(first_oid == oid)?;
+            files.extend(old);
+        } else {
+            let mut prior = files.clone();
+            prior.extend(old);
+            verify_tree(&path, &first, &first_oid, &prior)?;
+            direct_parent(&path, oid, &first_oid)?;
+            file_checks = true;
+            files.extend(file_repair(&path, &name, &labels, &origin)?);
+        }
     }
     verify_tree(&path, &task, oid, &files)?;
     let mut q=db.prepare("SELECT ordinal,source,action,acceptance,dependencies FROM collection_step WHERE task=? ORDER BY ordinal")?;
     let mut rows = q.query([&origin])?;
     let mut checks = vec![];
-    for (i, (action, acceptance)) in STEPS.iter().enumerate() {
+    for (i, (action, acceptance)) in steps(document).iter().enumerate() {
         let row = rows.next()?.ok_or("missing check")?;
         check(
             row.get::<_, usize>(0)? == i + 1
@@ -431,7 +515,12 @@ pub(crate) fn checked(
                 && row.get::<_, String>(3)? == *acceptance
                 && row.get::<_, String>(4)? == DEPENDENCIES[i],
         )?;
-        checks.push(json!({"check":acceptance,"passed":1}));
+        let current = if i == 3 && file_checks {
+            documents::STEP.1
+        } else {
+            *acceptance
+        };
+        checks.push(json!({"check":current,"passed":1}));
     }
     check(rows.next()?.is_none())?;
     let scope = digest(&serde_json::to_vec(&(
@@ -447,6 +536,44 @@ pub(crate) fn checked(
         checks,
         scope,
     })
+}
+
+fn direct_parent(path: &Path, oid: &str, parent: &str) -> Result<()> {
+    check(
+        [oid, parent]
+            .iter()
+            .all(|s| s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit())),
+    )?;
+    let actual = repository::output(
+        path,
+        &[
+            "--no-replace-objects",
+            "rev-list",
+            "--parents",
+            "-n",
+            "1",
+            oid,
+        ],
+        Some(84),
+    )?;
+    check(actual.trim_end() == format!("{oid} {parent}"))
+}
+
+pub(super) fn file_repair(
+    path: &Path,
+    name: &str,
+    labels: &[String],
+    origin: &str,
+) -> Result<BTreeMap<String, String>> {
+    let mut all = render(name, labels, origin);
+    let mut delta = documents::render(&all, labels.len())?;
+    all.extend(delta.clone());
+    super::readme::add(path, "unborn", None, &mut all)?;
+    delta.insert(
+        "README.md".into(),
+        all.remove("README.md").ok_or("missing guide")?,
+    );
+    Ok(delta)
 }
 
 fn verify_tree(path: &Path, task: &str, oid: &str, files: &BTreeMap<String, String>) -> Result<()> {

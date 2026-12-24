@@ -93,6 +93,17 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
             && row.get::<_, String>(9)?.starts_with("collection:")
         {
             if let Some(rev) = &revision {
+                if rev["document"] == true
+                    && item["number"] == 4
+                    && matches!(
+                        rev["state"].as_str(),
+                        Some("accepted" | "retest" | "needs_planner")
+                    )
+                {
+                    let (label, check) = implementation::commit::collection::FILE_STEP;
+                    item["label"] = json!(label);
+                    item["check"] = json!(check);
+                }
                 if rev["task"] == item["number"] && rev["state"] != "accepted" {
                     item["state"] = json!(match rev["state"].as_str() {
                         Some("retest") => "retest",

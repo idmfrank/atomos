@@ -10,20 +10,24 @@ After the build, look for **Ready to test** and the short commit ID in the conve
 
 1. Choose **Open app**. Try adding, editing, finding and removing sample cards. Expand **What to test** to compare the checks with your request. Close the preview to discard sample cards and leave the decision pending.
 2. Choose **Tested files** to read or download the app, tests, both guides and four requirements. **Files** also opens this list on the latest page. **Browse default branch** shows a separate view which may still be empty.
-3. For lasting use, select **Download offline app** inside the preview. Open the downloaded HTML file in a regular browser. Save two sample cards, edit one and remove the other. Close and reopen the same file in that profile. Confirm only the edited card remains. A new download may have a different location. Browser policy, moving the file or clearing storage can prevent recovery. The app supports up to 500 cards.
+3. Select **Download offline app** and open the HTML in a regular browser. Choose **Save to new file** and pick a new, empty JSON file in a private folder. Add two sample cards, edit one and remove the other. Wait for the verified save message. Close the tab and reopen the HTML. Choose **Open data file** and select that same JSON file. Confirm only the edited card remains. If direct saving is unavailable, choose **Download copy** after each change and reopen the latest copy. A download request alone cannot confirm the file was saved. The app supports up to 500 cards. Older builds or requests for browser storage use the browser profile instead.
 4. Choose **Accept this build** or describe the problem and choose **Request changes**. A decision is final for that commit. It stays in the conversation. Feedback does not schedule a new build. Collection acceptance never publishes to GitHub.
 
 If the workspace cannot verify the build, close the dialog and choose **Latest**. Check the task branch and saved checks before trying again.
 
 ### Repair a collection
 
-For an unlinked collection, use **Request changes** on the exact version that failed. Describe the symptom and when it happened. A report already saved on that version works too. When the report indicates lost cards after a reload, **Repair and test** assigns one private revision. Keep live chat off. You can close the workspace once it is queued. Changing the conversation before the worker verifies the assignment stops the repair.
+For an unlinked collection, use **Request changes** on the exact version that failed. Describe the symptom and when it happened. A report already saved on that version works too. For older browser storage versions, **Repair and test** assigns one private revision at a time. Keep live chat off. You can close the workspace once it is queued. Changing the conversation before verification stops the repair.
 
 The worker checks the original files, simulates a missing browser entry and tests a replacement that waits for a database transaction to finish before confirming the save. The original branch and review stay intact. **Tested files** now follows the new commit. Three checks stay complete. The storage check needs your browser result.
 
-Open the **revised download** in a regular browser. Keep your old file and profile. The app copies valid older cards if the browser makes them visible at the new location. It warns if no store is found. Missing data cannot be reconstructed. Add two samples, edit one and remove the other. Wait for the save confirmation. Close the tab and reopen that exact file in the same profile. Confirm only the edited card remains. Accept the new build only after this works. The private preview always forgets its samples.
+For a browser database revision, keep the old file and profile. Add two samples, edit one and remove the other. Wait for the save confirmation. Close the tab and reopen that exact file in the same profile. Only the edited card should remain. The private preview always forgets its samples.
 
-Other feedback or a second rejection can use **Prepare planning review**. This copies the report and short build identifier into a planning request. Check what will be shared before authorizing Codex. No file contents are attached. Planning cannot apply a patch. There is no automatic retry, external call or publication.
+If the browser database version still loses cards, report what you saw on that revision. The worker compares both reports and checks the previous branches. **Repair and test** can now offer a separate data file if your request permits one. After testing the missing-store scenario and checking the file version, it records its findings in the conversation. This simulation cannot determine what happened on your device.
+
+Download the revision and follow the data file test above. **Read earlier browser cards** checks for accessible older cards under the original key. It opens a copy for you to inspect and save separately. It cannot recover inaccessible cards. A previous file and profile may still be needed.
+
+For unrelated feedback, a file restriction or a failed file revision, **Prepare planning review** copies the report and short build identifier into a planning request. Review what will be shared before authorizing Codex. No files are attached. Planning cannot apply a patch. There is no automatic retry, external call or publication.
 
 ## Everyday workflow
 

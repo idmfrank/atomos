@@ -25,9 +25,28 @@ The workspace SHALL use saved owner feedback to offer a separate local assignmen
 - **WHEN** a save aborts or another tab has changed the stored cards
 - **THEN** the revised file reports the failure and keeps the last confirmed view
 
+#### Scenario: The browser database repair fails
+- **WHEN** the current report also indicates missing records, the earlier report and both branches verify and files are permitted
+- **THEN** the worker can test one file revision on assignment, preserving both earlier reviews and leaving storage pending independent retest
+
 #### Scenario: Another change needs planning
-- **WHEN** the report is unsupported or the owner rejects the revision
+- **WHEN** the report is unsupported or the owner rejects the file revision
 - **THEN** the owner may prepare a planning review without automatically sending the report, running another repair or publishing
+
+### Requirement: Store cards in a portable document
+New collections SHALL default to a separate user-selected data file unless browser storage is requested. The temporary preview SHALL keep samples in memory.
+
+#### Scenario: Reopen without browser state
+- **WHEN** the owner adds two cards, edits one, removes the other and opens the saved file in a fresh instance
+- **THEN** only the edited card is present
+
+#### Scenario: Protect the last confirmed view
+- **WHEN** a file is incompatible, malformed or stale, or a write cannot be verified
+- **THEN** the application keeps the current view and reports the problem without claiming a save
+
+#### Scenario: Manual download
+- **WHEN** direct saving is unavailable
+- **THEN** the owner may import and download copies and the application warns that saving is unverified
 
 ### Requirement: Deliver a checked collection in the conversation
 The workspace SHALL offer the owner a private preview, downloadable offline application, read-only tested files and one local decision bound to the checked collection commit.
