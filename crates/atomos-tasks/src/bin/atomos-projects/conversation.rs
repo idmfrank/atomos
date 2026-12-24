@@ -53,6 +53,52 @@ fn parse(raw: &str) -> Result<Package> {
     })
 }
 
+// A saved plan already owns its planning claim. Select it only at the current
+// conversation head. Keep the implementation claim separate from planning.
+pub(crate) fn saved(
+    db: &Connection,
+    id: &str,
+    offset: i64,
+) -> Result<Option<(i64, String, String)>> {
+    if !workspace::exists(db, "project_plan")? {
+        return Ok(None);
+    }
+    let pos:Option<i64>=db.query_row(
+        "SELECT source FROM project_plan p WHERE project=?1 AND saved IS NOT NULL
+         AND coalesce((SELECT max(position) FROM plan_reply WHERE project=?1 AND source=p.source),source)
+         = (SELECT max(position) FROM history WHERE project=?1)-?2",
+        params![id,offset],|r|r.get(0)).optional()?;
+    let Some(pos) = pos else { return Ok(None) };
+    let a = assignment(db, id, pos)?;
+    if (offset == 0 && a.saved != a.review)
+        || application::matches_plan(&a)
+        || records::documents::eligible(&a)
+    {
+        return Ok(None);
+    }
+    let mut request = a.sources.join(" ");
+    for (question, answer) in a.decisions {
+        request.push_str(&format!("\nQuestion: {question}\nDecision: {answer}"));
+    }
+    Ok(Some((pos, request, a.fingerprint)))
+}
+
+fn claims(db: &Connection, key: &str) -> Result<&'static str> {
+    Ok(
+        if workspace::exists(db, "utility_claim")?
+            && db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM utility_claim WHERE task=?)",
+                [key],
+                |r| r.get::<_, bool>(0),
+            )?
+        {
+            "utility_claim"
+        } else {
+            "planner_claim"
+        },
+    )
+}
+
 type Binding = (PathBuf, (String, String), String);
 pub(crate) fn binding(
     db: &Connection,
@@ -61,6 +107,7 @@ pub(crate) fn binding(
     id: &str,
     pos: i64,
     prompt: &str,
+    plan: Option<&str>,
 ) -> Result<Binding> {
     workspace::member(db, anchor, id)?;
     open(db, id)?;
@@ -86,6 +133,7 @@ pub(crate) fn binding(
         id,
         pos,
         prompt,
+        plan,
         workspace::trash_revision(db, id)?,
         &base,
         RUNNER,
@@ -104,10 +152,11 @@ pub(crate) fn save(
     input: i64,
     output: i64,
 ) -> Result<Value> {
+    let table = claims(db, key)?;
     let app = parse(raw).ok();
     let state = if app.is_some() { "checking" } else { "invalid" };
     let tx = db.transaction()?;
-    check(tx.execute("UPDATE planner_claim SET state=? WHERE project=? AND position=? AND task=? AND state='sending'",
+    check(tx.execute(&format!("UPDATE {table} SET state=? WHERE project=? AND position=? AND task=? AND state='sending'"),
         params![state,id,pos,key])?==1)?;
     let change = format!("conversation:{pos}");
     check(
@@ -150,23 +199,54 @@ struct Job {
     created: i64,
     request: String,
     simulated: bool,
+    table: &'static str,
 }
 
 fn current(db: &Connection, root: &Path, anchor: &str, s: &Selection) -> Result<Job> {
     check(crate::work::enabled(db, anchor)?)?;
     open(db, anchor)?;
     space(root)?;
-    let (pos, request, raw, created, simulated): (i64, String, String, i64, bool) = db.query_row(
-        "SELECT p.position,m.body,j.answer,j.created,p.simulated FROM planner_claim p
-         JOIN message_event m ON m.project=p.project AND m.position=p.position
-         JOIN commit_job j USING(project,task)
-         WHERE p.project=? AND p.task=? AND p.state='checking' AND j.state='checking'
-         AND j.change_key='conversation:'||p.position
-         AND (SELECT max(position) FROM history WHERE project=p.project)=p.position+1",
-        params![s.project, s.task],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+    let table = claims(db, &s.task)?;
+    let (pos, mut request, raw, created, simulated, head): (i64, String, String, i64, bool, i64) =
+        db.query_row(
+            &format!(
+                "SELECT p.position,m.body,j.answer,j.created,p.simulated,
+          (SELECT max(position) FROM history WHERE project=p.project)
+          FROM {table} p JOIN message_event m ON m.project=p.project AND m.position=p.position
+          JOIN commit_job j USING(project,task)
+          WHERE p.project=? AND p.task=? AND p.state='checking' AND j.state='checking'
+          AND j.change_key='conversation:'||p.position"
+            ),
+            params![s.project, s.task],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
+        )?;
+    let plan = if table == "utility_claim" {
+        let (source, text, fingerprint) = saved(db, &s.project, 1)?.ok_or("changed plan")?;
+        check(source == pos)?;
+        request = text;
+        Some(fingerprint)
+    } else {
+        check(head == pos + 1)?;
+        None
+    };
+    let (path, base, key) = binding(
+        db,
+        root,
+        anchor,
+        &s.project,
+        pos,
+        &prompt(&request),
+        plan.as_deref(),
     )?;
-    let (path, base, key) = binding(db, root, anchor, &s.project, pos, &prompt(&request))?;
     check(key == s.task)?;
     Ok(Job {
         path,
@@ -175,6 +255,7 @@ fn current(db: &Connection, root: &Path, anchor: &str, s: &Selection) -> Result<
         created,
         request,
         simulated,
+        table,
     })
 }
 
@@ -254,7 +335,10 @@ pub(crate) fn build(anchor: &str) -> Result<Value> {
     )?;
     check(
         tx.execute(
-            "UPDATE planner_claim SET state=? WHERE task=? AND state='checking'",
+            &format!(
+                "UPDATE {} SET state=? WHERE task=? AND state='checking'",
+                fresh.table
+            ),
             params![state, s.task],
         )? == 1,
     )?;

@@ -7,11 +7,15 @@ Verify a bounded source implementation against previously saved examples in disp
 ## Requirements
 
 ### Requirement: Single-message application trial
-The opt-in supervisor SHALL offer at most one application turn for a selected unresolved message in a new, unlinked project and SHALL keep independent acceptance separate.
+The opt-in supervisor SHALL offer at most one application turn for a selected unresolved message or current saved plan in a new, unlinked project and SHALL keep independent acceptance separate.
 
 #### Scenario: Local route
 - **WHEN** the local planner can handle the request
 - **THEN** the supervisor does not invoke the provider
+
+#### Scenario: Existing planning result
+- **WHEN** the owner saves the answers and tasks for the current request
+- **THEN** implementation uses a separate claim and leaves the planning receipt unchanged
 
 #### Scenario: Proposed examples pass
 - **WHEN** an approved application proposal passes the local checks and its binding is unchanged

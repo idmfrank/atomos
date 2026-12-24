@@ -41,7 +41,26 @@ def exercise(outcome):
                                                lambda _: self.fail("built")), "idle")
                 return
             request = "Build a tool that reads a list of numbers and returns the distinct numbers in increasing order."
-            self.action("note", key="c"*32, text=request)
+            if outcome == "saved":
+                _, ref = self.outline(request, 970)
+                frame = dict(ref, project=self.child)
+                binding = rpc("--planning-rehearsal", frame)["binding"]
+                plan = dict(objective="Unique values", assumptions=[], questions=["Which format?"],
+                            tasks=[dict(source=request, action="Sort values",
+                                        check="No repeated numbers", after=[])])
+                receipt = dict(source="c"*64, simulated=False, verified=False, outcome="answered",
+                               input=24, output=63, plan=plan)
+                frame["import"] = dict(binding=binding, expected_task=receipt["source"], receipt=receipt)
+                rpc("--import-plan", frame)
+                self.assertIsNone(next_job())
+                review = self.page()["events"][-1]["planning"]["review"]
+                self.action("plan_reply", review=review, key="d"*32, text="JSON")
+                self.assertIsNone(next_job())
+                review = self.page()["events"][-1]["planning"]["review"]
+                self.action("save_tasks", review=review)
+                request += "\nQuestion: Which format?\nDecision: JSON"
+            else:
+                self.action("note", key="c"*32, text=request)
             scope = next_job()
             self.assertIsNotNone(scope)
             key = dict(project=self.child, task=scope["task"])
@@ -56,7 +75,7 @@ def exercise(outcome):
             def invoke(current):
                 self.assertEqual(current, scope)
                 invoked.append(True)
-                if outcome == "sdk":
+                if outcome in ("sdk","saved"):
                     with tempfile.TemporaryDirectory() as tmp:
                         return pair(seed(Path(tmp)), Path(os.environ["ATOMOS_CODEX_TEST"]).resolve(),
                                     control, scope, lambda terms: terms["prior_calls"] == 19)
@@ -89,7 +108,7 @@ def exercise(outcome):
             rpc("--check-conversation", key, False)
             self.start()
             self.login()
-            if outcome != "sdk":
+            if outcome not in ("sdk","saved"):
                 if outcome in ("failed", "blocked"):
                     self.assertEqual(result["state"], "failed")
                 else:
@@ -104,7 +123,7 @@ def exercise(outcome):
             self.assertFalse((self.checkout/"program").exists())
             self.assertEqual(self.git("rev-list", "--count", "--all"), "1")
             self.assertIn("program/run.py", self.git("show", branch+":README.md"))
-            self.assertIn(request, self.git("show", branch+":program/openspec/specs/task-1/spec.md"))
+            self.assertIn(request.replace("\n", "\n    "), self.git("show", branch+":program/openspec/specs/task-1/spec.md"))
             self.assertTrue(any("Independent acceptance pending" in e.get("text","")
                                 for e in self.page()["events"] if e.get("text")))
             with tempfile.TemporaryDirectory() as tmp:
@@ -121,5 +140,5 @@ def exercise(outcome):
 
 
 if __name__ == "__main__":
-    for case in sys.argv[1:] or ("local","failed","blocked","invalid","paused","unknown","sdk"):
+    for case in sys.argv[1:] or ("local","failed","blocked","invalid","paused","unknown","sdk","saved"):
         exercise(case)

@@ -1,6 +1,6 @@
 # Durable task runtime
 
-A [conversation assignment](offline-program.md#one-request-to-one-utility) claims one planning position before sending. An answered proposal enters `checking` only after structural validation. The checker releases the catalog lock during guest execution and rechecks the exact job, history, repository and Trash generation before writing. A stale selection stops. A failed suite leaves no new branch. A committed result still requires independent acceptance. There is no automatic resend or repair for this path.
+A [conversation assignment](offline-program.md#one-request-to-one-utility) claims one source position before sending. A saved plan uses its own implementation claim keyed to the validated plan fingerprint. An answered proposal enters `checking` only after structural validation. The checker releases the catalog lock during guest execution and rechecks the exact job, history, repository and Trash generation before writing. A stale selection stops. A failed suite leaves no new branch. A committed result still requires independent acceptance. There is no automatic resend or repair for this path.
 
 The [offline program experiment](offline-program.md) uses a distinct job key in the existing workspace queue. The development worker accepts a candidate only through the private simulation control. The ordinary workspace has no source submission action.
 

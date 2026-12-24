@@ -94,6 +94,32 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
             query: None,
         },
     )?;
+    // Only internal constants select the claim table. The original plan
+    // and its usage receipt remain unchanged throughout implementation.
+    #[cfg(feature = "conversation-build")]
+    let plan = if application {
+        crate::work::implementation::commit::program::conversation::saved(&db, id, 0)?
+    } else {
+        None
+    };
+    #[cfg(not(feature = "conversation-build"))]
+    let plan: Option<(i64, String, String)> = None;
+    let table = if plan.is_some() {
+        "utility_claim"
+    } else {
+        "planner_claim"
+    };
+    let selected = if let Some((pos, text, _)) = &plan {
+        Some(resume::Selection {
+            pos: *pos,
+            text: text.clone(),
+            earlier: None,
+            prompt: String::new(),
+            key: String::new(),
+        })
+    } else {
+        selected
+    };
     let Some(resume::Selection {
         pos,
         earlier,
@@ -112,23 +138,40 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
             [id],
             |r| r.get(0),
         )?;
-        if earlier.is_some() || pos != head {
+        if earlier.is_some() || (plan.is_none() && pos != head) {
             return idle(&action);
         }
         let prompt = conversation::prompt(&text);
         if prompt.len() > 2048 {
             return idle(&action);
         }
-        let (_, _, key) = conversation::binding(&db, &root, anchor, id, pos, &prompt)?;
+        let (_, _, key) = conversation::binding(
+            &db,
+            &root,
+            anchor,
+            id,
+            pos,
+            &prompt,
+            plan.as_ref().map(|p| p.2.as_str()),
+        )?;
         (key, prompt)
     } else {
         (key, prompt)
     };
-    let claimed = status(&db, id, &key)?;
+    let claimed = if workspace::exists(&db, table)? {
+        db.query_row(
+            &format!("SELECT state FROM {table} WHERE project=? AND position=?"),
+            params![id, pos],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()?
+    } else {
+        None
+    };
     if matches!(
         action,
         Action::Next | Action::Disclosure { .. } | Action::Authorize { .. }
-    ) && (claimed.is_some() || record(&db, id, pos)?.is_some())
+    ) && claimed.is_some()
     {
         return idle(&action);
     }
@@ -152,14 +195,16 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
             check(task == key && serial == expected && claimed.is_none())?;
             space(&root)?;
             let tx = db.transaction()?;
-            tx.execute_batch("CREATE TABLE IF NOT EXISTS planner_claim(
+            tx.execute_batch(&format!("CREATE TABLE IF NOT EXISTS {table}(
          project TEXT NOT NULL, position INTEGER NOT NULL, task TEXT PRIMARY KEY,
          serial INTEGER NOT NULL, simulated INTEGER NOT NULL, state TEXT NOT NULL,
-         UNIQUE(project,position), FOREIGN KEY(project,position) REFERENCES planning_turn(project,position)) STRICT;")?;
+         UNIQUE(project,position), FOREIGN KEY(project,position) REFERENCES planning_turn(project,position)) STRICT;"))?;
             check(
                 tx.execute(
-                    "INSERT INTO planner_claim SELECT ?1,?2,?3,?4,?5,'sending'
-         WHERE (SELECT count(*) FROM planner_claim WHERE project=?1)<128",
+                    &format!(
+                        "INSERT INTO {table} SELECT ?1,?2,?3,?4,?5,'sending'
+         WHERE (SELECT count(*) FROM {table} WHERE project=?1)<128"
+                    ),
                     params![id, pos, key, serial, simulated],
                 )? == 1,
             )?;
@@ -174,7 +219,7 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
             simulated,
         } => {
             check(task == key && serial == expected)?;
-            active(&db, id, &key, serial, simulated)?;
+            active(&db, id, &key, serial, simulated, table)?;
         }
         Action::Settle {
             task,
@@ -185,7 +230,7 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
             output,
         } => {
             check(task == key)?;
-            active(&db, id, &key, serial, simulated)?;
+            active(&db, id, &key, serial, simulated, table)?;
             if outcome == "answered" {
                 let raw = answer.ok_or("response")?;
                 let (i, o) = (input.ok_or("input")?, output.ok_or("output")?);
@@ -222,7 +267,7 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
             let tx = db.transaction()?;
             check(
                 tx.execute(
-                    "UPDATE planner_claim SET state=? WHERE task=? AND state='sending'",
+                    &format!("UPDATE {table} SET state=? WHERE task=? AND state='sending'"),
                     params![state, key],
                 )? == 1,
             )?;
@@ -233,8 +278,15 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
     Ok(scope)
 }
 
-fn active(db: &Connection, id: &str, key: &str, serial: i64, simulated: bool) -> Result<()> {
-    check(db.query_row("SELECT EXISTS(SELECT 1 FROM planner_claim WHERE project=? AND task=? AND serial=? AND simulated=? AND state='sending')",params![id,key,serial,simulated],|r|r.get(0))?)
+fn active(
+    db: &Connection,
+    id: &str,
+    key: &str,
+    serial: i64,
+    simulated: bool,
+    table: &str,
+) -> Result<()> {
+    check(db.query_row(&format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE project=? AND task=? AND serial=? AND simulated=? AND state='sending')"),params![id,key,serial,simulated],|r|r.get(0))?)
 }
 
 pub(super) fn finish(db: &Connection, id: &str, key: &str, state: &str) -> Result<()> {
