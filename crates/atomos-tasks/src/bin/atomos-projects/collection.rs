@@ -168,11 +168,15 @@ struct PlanData {
     task: String,
 }
 
-fn resolve(db: &Connection, id: &str, pos: i64) -> Result<PlanData> {
+fn source(db: &Connection, id: &str, pos: i64) -> Result<(String, String, String)> {
     let (text,name,path):(String,String,String)=db.query_row(
  "SELECT m.body,p.name,p.checkout FROM planning_turn t JOIN message_event m USING(project,position)
  JOIN project p ON p.id=m.project WHERE t.project=? AND t.position=? AND m.revision=1 AND m.target=m.position AND m.body IS NOT NULL",
  params![id,pos],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+    Ok((text, name, path))
+}
+fn resolve(db: &Connection, id: &str, pos: i64) -> Result<PlanData> {
+    let (text, name, path) = source(db, id, pos)?;
     let fields = fields(&text).ok_or("unsupported")?;
     let path = PathBuf::from(path);
     let base = repository::base(&path)?;
@@ -250,7 +254,7 @@ pub(crate) fn assign(
     )?)?;
     tx.execute("INSERT INTO commit_job(task,project,change_key,state,created) VALUES(?,?,?,'collection_pending',?)",params![target,id,format!("collection:{pos}"),now()?])?;
     for (i, (action, accept)) in STEPS.iter().enumerate() {
-        let deps = ["[]", "[1]", "[1,2]", "[2]"][i];
+        let deps = DEPENDENCIES[i];
         tx.execute(
             "INSERT INTO collection_step VALUES(?,?,?,?,?,?)",
             params![target, pos, i + 1, action, accept, deps],
@@ -261,20 +265,19 @@ pub(crate) fn assign(
     Ok(json!({"state":"queued","task":target}))
 }
 
-fn package(p: &PlanData) -> BTreeMap<String, String> {
+fn render(name: &str, labels: &[String], task: &str) -> BTreeMap<String, String> {
     let mut files = BTreeMap::new();
-    let data =
-        json!({"fields":p.fields,"name":p.name,"key":format!("collection-{}",&p.task[..32])})
-            .to_string()
-            .replace('<', "\\u003c")
-            .replace('>', "\\u003e")
-            .replace('&', "\\u0026");
+    let data = json!({"fields":labels,"name":name,"key":format!("collection-{}",&task[..32])})
+        .to_string()
+        .replace('<', "\\u003c")
+        .replace('>', "\\u003e")
+        .replace('&', "\\u0026");
     files.insert("app/index.html".into(),format!("{HTML}<script type=\"application/json\" id=\"profile\">{data}</script>\n<script>\n{MODEL}\n{VIEW}\n</script>\n</html>\n"));
     files.insert(
         "app/tests.js".into(),
-        format!("{MODEL}\n{TESTS}\nexercise({});\n", p.fields.len()),
+        format!("{MODEL}\n{TESTS}\nexercise({});\n", labels.len()),
     );
-    files.insert("app/README.md".into(),format!("# Offline card collection\n\nOpen index.html directly in a regular desktop browser. No installation, network access or account is needed. Add up to 500 cards. The first field is required. Search any field or filter by {}.\n\nFields in order: {}.\n\nData belongs to this file location and browser profile. Keep the file at the same location. Clearing browser storage can remove all cards. Private windows and some file policies may not preserve data. No data is sent elsewhere.\n\nRun `node tests.js` to exercise the local data model. Check the interface and reopen the same file separately. See the four requirements in [OpenSpec](openspec/specs/).\n",p.fields[1],p.fields.join(", ")));
+    files.insert("app/README.md".into(),format!("# Offline card collection\n\nOpen index.html directly in a regular desktop browser. No installation, network access or account is needed. Add up to 500 cards. The first field is required. Search any field or filter by {}.\n\nFields in order: {}.\n\nData belongs to this file location and browser profile. Keep the file at the same location. Clearing browser storage can remove all cards. Private windows and some file policies may not preserve data. No data is sent elsewhere.\n\nRun `node tests.js` to exercise the local data model. Check the interface and reopen the same file separately. See the four requirements in [OpenSpec](openspec/specs/).\n",labels[1],labels.join(", ")));
     for (i, (action, accept)) in STEPS.iter().enumerate() {
         let n = i + 1;
         files.insert(format!("app/openspec/specs/task-{n}/spec.md"),format!("# Collection task {n}\n\n## Purpose\n\nDefine the behavior of an offline text collection.\n\n## Requirements\n\n### Requirement: {action}\nThe application SHALL support the following behavior.\n\n    {action}\n\n#### Scenario: Local use {n}\n- **WHEN** the owner uses the collection with sample cards\n- **THEN** {accept}\n"));
@@ -322,7 +325,7 @@ pub(crate) fn step(
         ready(db, root, anchor, &id, &p)?;
         check(db.query_row("SELECT max(position)=? AND EXISTS(SELECT 1 FROM commit_event WHERE project=? AND position=? AND task=?) FROM history WHERE project=?",
    params![pos+1,id,pos+1,task,id],|r|r.get::<_,bool>(0))?)?;
-        let files = package(&p);
+        let files = render(&p.name, &p.fields, &p.task);
         test(&files["app/tests.js"])?;
         git::publish(&p.path, &p.base, &task, created, files)
     };
@@ -338,4 +341,122 @@ pub(crate) fn step(
     log(&tx,&id,&task,"instance",&format!("Four local checks passed for card fields, edits, search and persistence. Committed app/index.html, tests, setup and specifications on atomos-{task}. Commit {oid}. Browser acceptance pending. No external publication."))?;
     history::commit(tx)?;
     Ok(true)
+}
+
+const DEPENDENCIES: [&str; 4] = ["[]", "[1]", "[1,2]", "[2]"];
+
+// Source data is reconstructed from the assignment. Never preview the checkout,
+// select a client path or trust HTML just because it appears on a task branch.
+pub(crate) struct Bundle {
+    pub task: String,
+    pub files: BTreeMap<String, String>,
+    pub checks: Vec<Value>,
+    pub scope: String,
+}
+
+pub(crate) fn saved(db: &Connection, id: &str) -> Result<Option<(String, String, i64)>> {
+    if !workspace::exists(db, "collection_step")? {
+        return Ok(None);
+    }
+    Ok(db.query_row(
+        "SELECT j.oid,j.task,s.source FROM commit_job j JOIN collection_step s USING(task)
+         WHERE j.project=?1 AND j.state='committed' AND s.ordinal=1 AND j.change_key='collection:'||s.source
+         AND j.rowid=(SELECT max(rowid) FROM commit_job WHERE project=?1)",
+        [id], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?)
+}
+
+pub(crate) fn checked(
+    db: &Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    oid: &str,
+) -> Result<Bundle> {
+    workspace::member(db, anchor, id)?;
+    let (expected, task, pos) = saved(db, id)?.ok_or("missing build")?;
+    check(
+        expected == oid
+            && oid.len() == 40
+            && oid.bytes().all(|b| b.is_ascii_hexdigit())
+            && task.len() == 64
+            && task.bytes().all(|b| b.is_ascii_hexdigit()),
+    )?;
+    let path = root.join(id).join("checkout");
+    git::inspect(&path)?;
+    let (text, name, checkout) = source(db, id, pos)?;
+    check(Path::new(&checkout) == path)?;
+    let labels = fields(&text).ok_or("missing fields")?;
+    let mut files = render(&name, &labels, &task);
+    super::readme::add(&path, "unborn", None, &mut files)?;
+    let reference = format!("refs/heads/atomos-{task}");
+    check(
+        repository::output(
+            &path,
+            &[
+                "--no-replace-objects",
+                "show-ref",
+                "--verify",
+                "--hash",
+                &reference,
+            ],
+            Some(42),
+        )?
+        .trim_end()
+            == oid,
+    )?;
+    let names = repository::output(
+        &path,
+        &["--no-replace-objects", "ls-tree", "-rz", oid],
+        Some(4096),
+    )?;
+    let mut entries = names.split_terminator('\0');
+    for (key, body) in &files {
+        let (mode, name) = entries
+            .next()
+            .ok_or("missing file")?
+            .split_once('\t')
+            .ok_or("tree")?;
+        check(name == key && mode.starts_with("100644 blob "))?;
+        check(
+            repository::output(
+                &path,
+                &[
+                    "--no-replace-objects",
+                    "cat-file",
+                    "blob",
+                    &format!("{oid}:{key}"),
+                ],
+                Some(body.len()),
+            )? == *body,
+        )?;
+    }
+    check(entries.next().is_none())?;
+    let mut q=db.prepare("SELECT ordinal,source,action,acceptance,dependencies FROM collection_step WHERE task=? ORDER BY ordinal")?;
+    let mut rows = q.query([&task])?;
+    let mut checks = vec![];
+    for (i, (action, acceptance)) in STEPS.iter().enumerate() {
+        let row = rows.next()?.ok_or("missing check")?;
+        check(
+            row.get::<_, usize>(0)? == i + 1
+                && row.get::<_, i64>(1)? == pos
+                && row.get::<_, String>(2)? == *action
+                && row.get::<_, String>(3)? == *acceptance
+                && row.get::<_, String>(4)? == DEPENDENCIES[i],
+        )?;
+        checks.push(json!({"check":acceptance,"passed":1}));
+    }
+    check(rows.next()?.is_none())?;
+    let scope = digest(&serde_json::to_vec(&(
+        "collection-review-v1",
+        id,
+        oid,
+        &task,
+        workspace::trash_revision(db, id)?,
+    ))?);
+    Ok(Bundle {
+        task,
+        files,
+        checks,
+        scope,
+    })
 }

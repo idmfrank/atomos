@@ -751,6 +751,8 @@ conversation = (() => {
     function closePreview() {
         disposePreview?.();
         disposePreview=undefined;
+        field("app-local").hidden=true;
+        field("app-download").onclick=null;
         field("app-stage").replaceChildren();
         field("app-tests").replaceChildren();
         field("app-feedback").value="";
@@ -801,6 +803,7 @@ conversation = (() => {
             note.textContent="Saving your decision…";
             try {
                 const action={kind:"review_preview",commit,decision,note:text};
+                if(scope) action.scope=scope;
                 if(publish && decision==="accepted") action.publish=publish.target;
                 const saved=await call(action);
                 if(!current() || saved.decision!==decision) throw Error();
@@ -811,7 +814,7 @@ conversation = (() => {
             }
         }
         const frame=document.createElement("iframe");
-        let html, review, publish;
+        let html, review, publish, scope;
         function unavailable(){
             if(!current()) return;
             dispose();
@@ -827,6 +830,7 @@ conversation = (() => {
                 if(!current() || data!=="loaded") return;
                 dispose();
                 delivered=true;
+                field("app-local").hidden=!scope;
                 if(review) {
                     note.textContent=(review[0]==="accepted"?"Accepted":"Changes requested")+" · "+(review[1]||"Decision saved.");
                 } else {
@@ -844,24 +848,21 @@ conversation = (() => {
                 }
                 frame.focus();
             };
-            port.postMessage(html);
+            port.postMessage(scope?{kind:"collection",html}:html);
             html=undefined;
         }
         try {
             const first=await call({kind:"open_preview",commit,part:0});
-            const {size,digest,tests}=first;
-            if(!Number.isInteger(size) || size<1 || size>65536 || !tests.length) throw Error();
-            const bytes=new Uint8Array(size);
-            for(let i=0;i*24000<size;i++) {
-                const chunk=i===0?first:await call({kind:"open_preview",commit,part:i});
-                const raw=chunk.data;
-                if(!current() || chunk.size!==size || chunk.part!==i || chunk.digest!==digest ||
-                    raw.length!==Math.min(size-i*24000,24000)*2 || !/^[0-9a-f]+$/.test(raw)) throw Error();
-                for(let j=0;j<raw.length;j+=2) bytes[i*24000+j/2]=parseInt(raw.slice(j,j+2),16);
+            const {tests}=first;
+            if(!tests.length) throw Error();
+            scope=first.collection_scope;
+            if(scope!==undefined && (!/^[0-9a-f]{64}$/.test(scope) || first.publish)) throw Error();
+            html=await checkedText(first,i=>call({kind:"open_preview",commit,part:i}),current);
+            if(!current()) return;
+            if(scope) {
+                const copy=html;
+                field("app-download").onclick=()=>{if(current() && delivered) saveTested("index.html",copy);};
             }
-            const sum=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
-            if(!current() || Array.from(sum,b=>b.toString(16).padStart(2,"0")).join("")!==digest) throw Error();
-            html=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
             review=first.review;
             publish=first.publish;
             if(publish && (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(publish.repository) ||
@@ -883,7 +884,7 @@ conversation = (() => {
         const open=field("preview-open"), github=field("repo-open");
         const build=progress?.preview, link=progress?.github;
         if(build) {
-            open.hidden=false;
+            open.hidden=!!build.collection;
             open.textContent=build.decision?"Reopen preview":"Preview app";
             open.onclick=()=>openPreview(build.commit,epoch);
         }
@@ -1228,7 +1229,7 @@ conversation = (() => {
         stop.hidden = !grant || s.stopped || !(ready || waiting);
         local = !!page.work_enabled && !waiting;
         commits = page.commit_enabled === true;
-        work.enable(local);
+        work.enable(local,older?undefined:page.progress?.preview);
         // Render the current discussion once, with controls only on Latest.
         const resumed = local && !older && page.resume?.at(-1);
         const source = resumed ? events.find(e => e.cursor === resumed) : events.at(-1);
@@ -1256,6 +1257,21 @@ conversation = (() => {
             card.sourceCursor = last.cursor;
         }
         if (page.work_enabled) statusView(page,events,plan,older,query);
+        if(local && !older && page.progress?.preview) {
+            const build=page.progress.preview, epoch=generation;
+            const row=part(list,"li","");
+            row.className="plan";
+            row.append(planner());
+            const state=build.decision==="accepted"?"Accepted":build.decision==="changes"?"Changes requested":"Ready to test";
+            part(row,"h3",page.name+" · "+state);
+            part(row,"p","Build "+build.commit.slice(0,12)+(build.collection?" · 4 local checks passed · Private":""));
+            const launch=part(row,"button",build.decision?"Reopen app":"Open app");
+            const files=part(row,"button","Tested files");
+            launch.type=files.type="button";
+            files.className="work-link";
+            launch.onclick=()=>openPreview(build.commit,epoch);
+            files.onclick=()=>{if(generation===epoch) return field("work-open").onclick();};
+        }
         const other = active && active.id !== selected;
         const canStart = !older && !other && ["closed","expired","paused"].includes(s.phase);
         const reviewButton=field("review-planning");

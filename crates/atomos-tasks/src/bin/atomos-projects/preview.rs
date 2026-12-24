@@ -1,6 +1,6 @@
 //! Operator-only handoff from an independent offline verifier. The workspace,
 //! the provider and the repository cannot submit checks or choose filenames.
-use super::super::readme;
+use super::super::{collection, readme};
 use super::*;
 use crate::{acquire, input};
 
@@ -208,6 +208,10 @@ fn verdict(db: &Connection, id: &str, oid: &str) -> Result<Option<(String, Strin
 }
 
 pub(crate) fn summary(db: &Connection, id: &str) -> Result<Value> {
+    if let Some((oid, _, _)) = collection::saved(db, id)? {
+        let decision = verdict(db, id, &oid)?.map(|r| r.0);
+        return Ok(json!({"commit":oid,"decision":decision,"collection":true}));
+    }
     let Some((_, _, _, oid)) = latest(db, id)? else {
         return Ok(Value::Null);
     };
@@ -400,6 +404,51 @@ pub(crate) fn package(
     Ok(json!({"files":files,"base":b.base,"created":b.created,"preview":b.branch}))
 }
 
+fn chunk(oid: &str, part: usize, html: &str) -> Result<Value> {
+    check(part < 3 && html.len() <= 65536)?;
+    let bytes = html.as_bytes().chunks(24000).nth(part).ok_or("part")?;
+    let data: String = bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
+            use std::fmt::Write;
+            write!(s, "{b:02x}").unwrap();
+            s
+        });
+    let result = json!({"commit":oid,"part":part,"data":data,"size":html.len(),"digest":digest(html.as_bytes())});
+    Ok(result)
+}
+
+pub(crate) fn files(
+    db: &Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    oid: &str,
+    slot: Option<usize>,
+    part: Option<usize>,
+) -> Result<Value> {
+    let files = if collection::saved(db, id)?.is_some() {
+        collection::checked(db, root, anchor, id, oid)?.files
+    } else {
+        let b = checked_file(db, root, anchor, id, oid)?;
+        let mut files = b.docs;
+        files.remove("preview.png");
+        files.insert("index.html".into(), b.html);
+        files.insert("tests.cjs".into(), b.suite);
+        files
+    };
+    match (slot, part) {
+        (None, None) => Ok(json!({"commit":oid,"files":files.keys().collect::<Vec<_>>()})),
+        (Some(i), Some(n)) => {
+            let (name, body) = files.iter().nth(i).ok_or("file")?;
+            let mut result = chunk(oid, n, body)?;
+            result["name"] = json!(name);
+            Ok(result)
+        }
+        _ => Err("file selection".into()),
+    }
+}
+
 pub(crate) fn load(
     db: &Connection,
     root: &Path,
@@ -408,6 +457,16 @@ pub(crate) fn load(
     oid: &str,
     part: usize,
 ) -> Result<Value> {
+    if collection::saved(db, id)?.is_some() {
+        let b = collection::checked(db, root, anchor, id, oid)?;
+        let mut r = chunk(oid, part, &b.files["app/index.html"])?;
+        if part == 0 {
+            r["tests"] = json!(b.checks);
+            r["review"] = json!(verdict(db, id, oid)?);
+            r["collection_scope"] = json!(b.scope);
+        }
+        return Ok(r);
+    }
     // A full 64 KiB UTF-8 file can exceed the bridge limit after JSON escaping.
     let Checked {
         task,
@@ -417,15 +476,7 @@ pub(crate) fn load(
         docs,
         ..
     } = checked_file(db, root, anchor, id, oid)?;
-    let bytes = html.as_bytes().chunks(24000).nth(part).ok_or("part")?;
-    let data: String = bytes
-        .iter()
-        .fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
-            use std::fmt::Write;
-            write!(s, "{b:02x}").unwrap();
-            s
-        });
-    let mut result = json!({"commit":oid,"part":part,"data":data,"size":html.len(),"digest":digest(html.as_bytes())});
+    let mut result = chunk(oid, part, &html)?;
     if part == 0 {
         result["tests"] = json!(checks
             .iter()
@@ -447,6 +498,7 @@ pub(crate) struct Decision<'a> {
     pub decision: &'a str,
     pub note: &'a str,
     pub publish: Option<&'a str>,
+    pub scope: Option<&'a str>,
 }
 pub(crate) fn review(
     db: &mut Connection,
@@ -458,6 +510,7 @@ pub(crate) fn review(
         decision,
         note,
         publish,
+        scope,
     }: Decision<'_>,
 ) -> Result<Value> {
     check(
@@ -466,11 +519,19 @@ pub(crate) fn review(
             && note.len() <= 512
             && !note.chars().any(|c| c.is_control() && c != '\n'),
     )?;
-    let task = checked_file(db, root, anchor, id, oid)?.task;
-    let dest = if decision == "accepted" {
-        target(db, id, oid, &task)?
+    let (task, dest) = if collection::saved(db, id)?.is_some() {
+        let b = collection::checked(db, root, anchor, id, oid)?;
+        check(publish.is_none() && scope == Some(b.scope.as_str()))?;
+        (b.task, None)
     } else {
-        None
+        check(scope.is_none())?;
+        let task = checked_file(db, root, anchor, id, oid)?.task;
+        let dest = if decision == "accepted" {
+            target(db, id, oid, &task)?
+        } else {
+            None
+        };
+        (task, dest)
     };
     check(dest.as_ref().map(|(_, _, k)| k.as_str()) == publish)?;
     if let Some((prior, text)) = verdict(db, id, oid)? {

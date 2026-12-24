@@ -121,7 +121,13 @@ pub(super) enum Action {
         commit: String,
         part: usize,
     },
+    TestedFiles {
+        commit: String,
+        slot: Option<usize>,
+        part: Option<usize>,
+    },
     ReviewPreview {
+        scope: Option<String>,
         publish: Option<String>,
         commit: String,
         decision: String,
@@ -296,7 +302,13 @@ pub(super) fn apply(
         Action::OpenPreview { commit, part } => {
             implementation::commit::records::preview::load(db, root, anchor, id, &commit, part)
         }
+        Action::TestedFiles { commit, slot, part } => {
+            implementation::commit::records::preview::files(
+                db, root, anchor, id, &commit, slot, part,
+            )
+        }
         Action::ReviewPreview {
+            scope,
             publish,
             commit,
             decision,
@@ -311,6 +323,7 @@ pub(super) fn apply(
                 decision: &decision,
                 note: &note,
                 publish: publish.as_deref(),
+                scope: scope.as_deref(),
             },
         ),
         Action::TaskQueue { offset } => queue::read(db, id, offset),
@@ -624,6 +637,9 @@ fn planning_page(
             )?
         {
             if let Some(text) = event["text"].as_str() {
+                if workspace::exists(db,"collection_step")? && db.query_row(
+                 "SELECT EXISTS(SELECT 1 FROM collection_step s JOIN commit_job j USING(task) WHERE j.project=? AND s.source=?)",
+                 params![id,pos],|r|r.get::<_,bool>(0))? {return Ok(())}
                 // Reconstruct local prompts from the exact source. Never infer
                 // an answer, approval or send from adjacent history.
                 let mut plan = assisted::outline(db, id, &history::cursor(id, pos), 1, text)?;
@@ -675,6 +691,8 @@ fn planning_page(
             |r| r.get(0),
         )?;
         progress["checked_tasks"] = json!(checked);
+    }
+    if workspace::exists(db, "preview_check")? || workspace::exists(db, "collection_step")? {
         progress["preview"] = implementation::commit::records::preview::summary(db, id)?;
     }
     if workspace::exists(db, "commit_job")? {

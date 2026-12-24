@@ -1,4 +1,33 @@
 "use strict";
+// Verify the complete byte stream before displaying or saving a tested file.
+async function checkedText(first, read, current) {
+    const {size,digest}=first;
+    if(!Number.isInteger(size) || size<1 || size>65536) throw Error();
+    const bytes=new Uint8Array(size);
+    for(let i=0;i*24000<size;i++) {
+        const chunk=i===0?first:await read(i);
+        const raw=chunk.data;
+        if(!current() || chunk.size!==size || chunk.part!==i || chunk.digest!==digest ||
+            raw.length!==Math.min(size-i*24000,24000)*2 || !/^[0-9a-f]+$/.test(raw)) throw Error();
+        for(let j=0;j<raw.length;j+=2) bytes[i*24000+j/2]=parseInt(raw.slice(j,j+2),16);
+    }
+    const sum=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+    if(!current() || Array.from(sum,b=>b.toString(16).padStart(2,"0")).join("")!==digest) throw Error();
+    return new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes);
+}
+
+function saveTested(name, text) {
+    const url=URL.createObjectURL(new Blob([text],{type:"application/octet-stream"}));
+    try {
+        const link=document.createElement("a");
+        link.download=name.split("/").pop();
+        link.href=url;
+        link.click();
+    } finally {
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+}
+
 // All actions use the signed-in project route. Only an explicit proposal send uses the private session.
 function projectWork(request, key, project, refresh, available, resume, reviewPlan) {
     const panel = field("work-panel"), content = field("work-content"), notice = field("work-notice");
@@ -57,7 +86,7 @@ function projectWork(request, key, project, refresh, available, resume, reviewPl
             if (epoch !== generation || project() !== id) return;
             if (response.project !== id || !response.result) throw Error();
             notice.textContent = "";
-            render(response.result);
+            await render(response.result);
         } catch {
             if (generation !== epoch) return;
             if (write) screen("Check saved activity");
@@ -230,7 +259,7 @@ function projectWork(request, key, project, refresh, available, resume, reviewPl
     function repository(offset = 0) {
         return run({kind:"inspect",offset}, page => {
             screen("Repository · " + page.reference);
-            content.append(node("p",page.commit === "unborn" ? "No commits yet. Describe what you want in the conversation." :
+            content.append(node("p",page.commit === "unborn" ? "This branch has no commits yet." :
                 page.commit + " · " + page.eligible + " eligible paths of " + page.total),
                 node("p",Object.entries(page.counts).map(([kind,n]) => kind + " " + n).join(" · ")));
             if (page.commit !== "unborn") button("Queue Plan check check", () =>
@@ -253,7 +282,36 @@ function projectWork(request, key, project, refresh, available, resume, reviewPl
             button("Queue catalog check", () => run({kind:"check",task:key()}, status), content, true);
         });
     }
-    open.onclick = () => start(() => repository());
+    let build;
+    function tested(commit) {
+        return run({kind:"tested_files",commit}, result => {
+            if (result.commit!==commit || !Array.isArray(result.files)) throw Error();
+            screen("Tested files · "+commit.slice(0,12));
+            content.append(node("p","Read-only copies from this build. Choose a file to read or download."));
+            result.files.forEach((name,slot) => {
+                button(name,()=>run({kind:"tested_files",commit,slot,part:0},async first=>{
+                    const id=project(), version=epoch;
+                    const current=()=>project()===id && version===epoch && panel.open;
+                    if(first.commit!==commit || first.name!==name) throw Error();
+                    const text=await checkedText(first,async part=>{
+                        const action={kind:"tested_files",commit,slot,part};
+                        const reply=await request({kind:"work",project:id,action},csrf);
+                        if(!current() || reply.project!==id || reply.result.commit!==commit ||
+                            reply.result.name!==name) throw Error();
+                        return reply.result;
+                    },current);
+                    if(!current()) return;
+                    screen(name);
+                    content.append(node("p","Verified · "+commit.slice(0,12)+" · "+first.size+" bytes"));
+                    button("Back to tested files",()=>tested(commit),content,true);
+                    button("Download file",()=>{if(current()) saveTested(name,text);});
+                    content.append(node("pre",text));
+                }),content,true);
+            });
+            button("Browse default branch",()=>repository(),content,true);
+        });
+    }
+    open.onclick = () => start(() => build ? tested(build.commit) : repository());
     function decorate(event, row, text) {
         if (open.hidden) return;
         if (event.kind === "message" && event.actor === "owner" && !event.forgotten) {
@@ -284,5 +342,5 @@ function projectWork(request, key, project, refresh, available, resume, reviewPl
             button("View job", () => start(() => run({kind:"status",task:event.task}, status)), row, true);
         }
     }
-    return {reset,decorate,enable:enabled => {open.hidden = !enabled;}};
+    return {reset,decorate,enable:(enabled,preview) => {build=preview; open.hidden = !enabled;}};
 }

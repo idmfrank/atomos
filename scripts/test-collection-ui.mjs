@@ -90,3 +90,37 @@ assert.equal(rows()[0].children[1].textContent,"Moon revised");
 assert.equal(open({getItem(){throw Error("denied");}}).add.disabled,true);
 assert.equal(db.size,1);
 console.log("PASS simulated form, validation, literal text, filtering, search, clear, edit, cancel, removal, reopen and storage denial");
+
+// Exercise the same receiver that runs in the opaque preview. The frame can
+// use the collection model, but cannot read or modify a persistent profile.
+const receiver=readFileSync(new URL("../crates/atomos-entry/src/preview-frame.html",import.meta.url),"utf8")
+    .split("<script>")[1].split("</script>")[0];
+function preview() {
+    const channel={port1:{postMessage(value){this.ack=value;},close(){}},port2:{}};
+    let current;
+    const window={get localStorage(){throw Error("opaque origin");}};
+    const document={open(){},write(s){
+        assert.equal(s,html);
+        current=open(window.localStorage);
+    },close(){},getElementById:id=>current[id]};
+    const parent={postMessage(kind,origin,ports){
+        assert.equal(kind,"atomos-preview");
+        assert.equal(ports[0],channel.port2);
+    }};
+    runInNewContext(receiver,{window,parent,document,self:{origin:"null"},location:{origin:"https://example.invalid"},
+        MessageChannel:class{constructor(){return channel;}}},{timeout:1000});
+    channel.port1.onmessage({data:{kind:"collection",html}});
+    assert.equal(channel.port1.ack,"loaded");
+    assert.equal(channel.port1.onmessage,null);
+    return current;
+}
+const saved=db.get(profile.key);
+page=preview();
+assert.equal(rows().length,0);
+page.first.onclick();
+save(["A","B","C"]);
+assert.equal(rows().length,1);
+page=preview();
+assert.equal(rows().length,0);
+assert.equal(db.get(profile.key),saved);
+console.log("PASS isolated preview, temporary cards, fresh reopening and unchanged profile");

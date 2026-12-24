@@ -4,6 +4,8 @@
 
 Inbox adoption grants no execution permission. An owner selects a proposal bound to the message, project, trash generation, repository base and renderer. Reject changes before writing. The worker executes only the embedded data model and assertions with a bounded field count and an empty environment. The page escapes profile data, displays card text as text, denies external connections and keeps data in the browser. Anyone with access to that profile may read it. Avoid sensitive data. A content match cannot authorize external calls or publication.
 
+Preview only a byte-for-byte reconstruction of the committed collection, including the expected paths and file modes. The owner selects file numbers from a verified list. The workspace treats source as text and checks the digest before showing or downloading it. The opaque frame uses a temporary in-memory store and cannot read workspace storage. Only the parent can submit feedback. Downloads leave that isolation. Use a trusted browser profile and disposable data when testing.
+
 ## Supervised utility proposals
 
 Enable [conversation builds](offline-program.md#one-request-to-one-utility) only for an isolated trial. A trusted operator pins the release and project, excludes concurrent account use and reviews the exact disclosure. Both code and suggested tests are untrusted. An implementation can fit its examples or contain defects. Run a separate blind suite before accepting it. Never import proposed modules directly. Use the restricted runner without credentials or network access, with a separate operating-system resource limit. Neither a passing suite nor a response authorizes deployment. Retain uncertain claims for review.
