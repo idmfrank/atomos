@@ -1221,7 +1221,7 @@ class Work(web["WebSession"]):
 
     def test_project_status(self):
         before = self.page()
-        self.assertEqual(before["progress"], dict(saved_tasks=0, waiting_builds=0, github_linked=False))
+        self.assertEqual(before["progress"], dict(saved_tasks=0, waiting_builds=0, github_linked=False, github=dict(linked=False)))
         self.action("check", task=token(93))
         self.assertTrue(self.page()["work_pending"])
         queue = lambda: self.action("task_queue", offset=0)["items"]
@@ -1352,7 +1352,7 @@ class Combo(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_application"), Work("test_application_scope"), Work("test_application_drift"), Work("test_plan_without_questions"), Work("test_discussion"), Work("test_assisted_plan"), Work("test_project_thread"), Work("test_planning_dialogue"), Work("test_outline"), Work("test_project_readme"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_application"), Work("test_application_scope"), Work("test_application_drift"), Work("test_plan_without_questions"), Work("test_discussion"), Work("test_assisted_plan"), Work("test_project_thread"), Work("test_planning_dialogue"), Work("test_outline"), Work("test_project_readme"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_project_status"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":
