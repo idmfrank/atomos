@@ -422,7 +422,13 @@ fn run() -> Result<(Value, usize)> {
         let admin = args[1] == "--publication-admin";
         check(args.len() == if admin { 3 } else { 4 })?;
         let result = work::implementation::commit::github::control(&args[2], args.get(3))?;
-        return Ok((result, history::PAGE_BYTES));
+        // Only the assigned private publisher receives the tested app package.
+        let limit = if !admin && result.get("application") == Some(&Value::Bool(true)) {
+            256 * 1024
+        } else {
+            history::PAGE_BYTES
+        };
+        return Ok((result, limit));
     }
     #[cfg(feature = "workspace-work")]
     if env::args_os().len() == 3

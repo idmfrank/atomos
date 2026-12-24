@@ -88,11 +88,13 @@ async function fetch(path, options) {
             assert.equal(action.part,0);
             const raw=Buffer.from("<title>Preview</title>");
             return Response.json({live:false,project,result:{part:0,commit:action.commit,tests:[{check:"<test>",passed:4}],
+                publish:{repository:"example/assembly",branch:"atomos-"+"3".repeat(64),target:"4".repeat(64)},
                 data:raw.toString("hex"),size:raw.length,digest:createHash("sha256").update(raw).digest("hex")}});
         }
         if(action.kind==="review_preview") {
-            assert.deepEqual(action,{kind:"review_preview",commit:progress.preview.commit,decision:"accepted",note:""});
+            assert.deepEqual(action,{kind:"review_preview",commit:progress.preview.commit,decision:"accepted",note:"",publish:"4".repeat(64)});
             progress.preview.decision=action.decision;
+            progress.preview.delivery={state:"queued",repository:"example/assembly"};
             return Response.json({live:false,project,result:progress.preview});
         }
         if(action.kind==="task_queue") return Response.json({live:false,project,result:{
@@ -513,10 +515,26 @@ window.message(hello);
 assert.equal(delivered,1);
 port.onmessage({data:"loaded"});
 assert.equal(e["app-actions"].hidden,false);
+assert.equal(e["app-pass"].textContent,"Accept and publish");
+assert.match(e["app-disclosure"].textContent,/tests, task briefs and specifications.*example\/assembly/);
 await e["app-pass"].onclick();
 await tick();
 assert.equal(progress.preview.decision,"accepted");
 assert.equal(e["preview-open"].textContent,"Reopen preview");
+assert.equal(e.phase.textContent,"Publication queued");
+const receiptTask="3".repeat(64);
+turns.push({kind:"commit_activity",actor:"instance",task:receiptTask,
+    text:"Verified GitHub branch atomos-"+receiptTask+". https://github.com/example/assembly/commit/"+progress.preview.commit});
+for(const [state,expected] of [["sending","Publishing"],["unknown","Publication unconfirmed"],
+        ["conflict","Branch conflict"],["held","Publication held"],["published","Published"]]) {
+    progress.preview.delivery.state=state;
+    await e.latest.onclick();
+    await tick();
+    assert.equal(e.phase.textContent,expected);
+}
+assert.ok(e.timeline.children.some(row=>row.children[1]?.children[0]?.href===
+    "https://github.com/example/assembly/commit/"+progress.preview.commit));
+turns.pop();
 assert.equal(e["app-stage"].children.length,0);
 delete progress.github;
 delete progress.preview;

@@ -187,7 +187,28 @@ pub(crate) fn summary(db: &Connection, id: &str) -> Result<Value> {
         return Ok(Value::Null);
     };
     let decision = verdict(db, id, &oid)?.map(|r| r.0);
-    Ok(json!({"commit":oid,"decision":decision}))
+    let mut view = json!({"commit":oid,"decision":decision});
+    if workspace::exists(db, "preview_release")? {
+        let delivery: Option<(String,String)> = db.query_row(
+            "SELECT r.repository,d.state FROM preview_release r JOIN github_delivery d USING(task,project)
+             WHERE r.project=? AND r.oid=?", params![id,oid], |r| Ok((r.get(0)?,r.get(1)?))).optional()?;
+        if let Some((repository, state)) = delivery {
+            view["delivery"] = json!({"repository":repository,"state":state});
+        }
+    }
+    Ok(view)
+}
+
+struct Checked {
+    task: String,
+    branch: String,
+    base: String,
+    created: i64,
+    html: String,
+    suite: String,
+    docs: BTreeMap<String, String>,
+    checks: Vec<Evidence>,
+    assignment: Assignment,
 }
 
 fn checked_file(
@@ -196,15 +217,15 @@ fn checked_file(
     anchor: &str,
     id: &str,
     oid: &str,
-) -> Result<(String, String, Vec<Evidence>, Assignment)> {
+) -> Result<Checked> {
     let (source, task, branch, expected) = latest(db, id)?.ok_or("missing preview")?;
     check(oid == expected && oid.len() == 40 && oid.bytes().all(|b| b.is_ascii_hexdigit()))?;
     check(branch.len() == 64 && branch.bytes().all(|b| b.is_ascii_hexdigit()))?;
     let a = assignment(db, id, source)?;
     let job = resolve(db, root, anchor, id, source, &a)?;
     check(job.documents && job.task == task)?;
-    let (raw,parent):(String,String)=db.query_row("SELECT answer,oid FROM commit_job WHERE project=? AND task=? AND state='committed' AND prompt=? AND change_key=?",
-        params![id,task,job.prompt,format!("records:{source}")],|r|Ok((r.get(0)?,r.get(1)?)))?;
+    let (raw,parent,created):(String,String,i64)=db.query_row("SELECT answer,oid,created FROM commit_job WHERE project=? AND task=? AND state='committed' AND prompt=? AND change_key=?",
+        params![id,task,job.prompt,format!("records:{source}")],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
     let docs = documents::package(&a, &raw)?;
     let reference = format!("refs/heads/atomos-{branch}");
     let read = |name: &str, n| {
@@ -258,7 +279,76 @@ fn checked_file(
                     &checks,
                 ))?),
     )?;
-    Ok((task, html, checks, a))
+    Ok(Checked {
+        task,
+        branch,
+        base: job.base.1,
+        created,
+        html,
+        suite,
+        docs,
+        checks,
+        assignment: a,
+    })
+}
+
+// Bind the disclosure to the installed policy without exposing it to the browser.
+fn target(
+    db: &Connection,
+    id: &str,
+    oid: &str,
+    task: &str,
+) -> Result<Option<(String, String, String)>> {
+    let Some((repo, policy)) = super::super::github::destination(db, id)? else {
+        return Ok(None);
+    };
+    let live:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM commit_event WHERE project=?1 AND task=?2 AND actor='codex_live')
+        AND NOT EXISTS(SELECT 1 FROM commit_event WHERE project=?1 AND task=?2 AND actor='codex')",
+        params![id,task],|r|r.get(0))?;
+    if !live {
+        return Ok(None);
+    }
+    let key = digest(&serde_json::to_vec(&(
+        "accept-app-v1",
+        id,
+        oid,
+        task,
+        &repo,
+        &policy,
+        workspace::trash_revision(db, id)?,
+    ))?);
+    Ok(Some((repo, policy, key)))
+}
+
+pub(crate) fn release_oid(db: &Connection, id: &str, task: &str) -> Result<String> {
+    Ok(db.query_row(
+        "SELECT oid FROM preview_release WHERE project=? AND task=?",
+        params![id, task],
+        |r| r.get(0),
+    )?)
+}
+
+pub(crate) fn package(
+    db: &Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    task: &str,
+    oid: &str,
+) -> Result<Value> {
+    let (_, _, key) = target(db, id, oid, task)?.ok_or("inactive destination")?;
+    check(db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM preview_release JOIN preview_review USING(project,oid)
+         WHERE project=? AND task=? AND oid=? AND target=? AND decision='accepted')",
+        params![id, task, oid, key],
+        |r| r.get::<_, bool>(0),
+    )?)?;
+    let b = checked_file(db, root, anchor, id, oid)?;
+    check(b.task == task)?;
+    let mut files = b.docs;
+    files.insert("index.html".into(), b.html);
+    files.insert("tests.cjs".into(), b.suite);
+    Ok(json!({"files":files,"base":b.base,"created":b.created,"preview":b.branch}))
 }
 
 pub(crate) fn load(
@@ -270,7 +360,13 @@ pub(crate) fn load(
     part: usize,
 ) -> Result<Value> {
     // A full 64 KiB UTF-8 file can exceed the bridge limit after JSON escaping.
-    let (_, html, checks, a) = checked_file(db, root, anchor, id, oid)?;
+    let Checked {
+        task,
+        html,
+        checks,
+        assignment: a,
+        ..
+    } = checked_file(db, root, anchor, id, oid)?;
     let bytes = html.as_bytes().chunks(24000).nth(part).ok_or("part")?;
     let data: String = bytes
         .iter()
@@ -287,18 +383,33 @@ pub(crate) fn load(
             .map(|(e, (_, check, _))| json!({"passed":e.passed,"check":check}))
             .collect::<Vec<_>>());
         result["review"] = json!(verdict(db, id, oid)?);
+        if result["review"].is_null() {
+            if let Some((repository, _, key)) = target(db, id, oid, &task)? {
+                result["publish"] =
+                    json!({"repository":repository,"target":key,"branch":format!("atomos-{task}")});
+            }
+        }
     }
     Ok(result)
 }
 
+pub(crate) struct Decision<'a> {
+    pub commit: &'a str,
+    pub decision: &'a str,
+    pub note: &'a str,
+    pub publish: Option<&'a str>,
+}
 pub(crate) fn review(
     db: &mut Connection,
     root: &Path,
     anchor: &str,
     id: &str,
-    oid: &str,
-    decision: &str,
-    note: &str,
+    Decision {
+        commit: oid,
+        decision,
+        note,
+        publish,
+    }: Decision<'_>,
 ) -> Result<Value> {
     check(
         matches!(decision, "accepted" | "changes")
@@ -306,7 +417,13 @@ pub(crate) fn review(
             && note.len() <= 512
             && !note.chars().any(|c| c.is_control() && c != '\n'),
     )?;
-    let (task, _, _, _) = checked_file(db, root, anchor, id, oid)?;
+    let task = checked_file(db, root, anchor, id, oid)?.task;
+    let dest = if decision == "accepted" {
+        target(db, id, oid, &task)?
+    } else {
+        None
+    };
+    check(dest.as_ref().map(|(_, _, k)| k.as_str()) == publish)?;
     if let Some((prior, text)) = verdict(db, id, oid)? {
         check(prior == decision && text == note)?;
     } else {
@@ -334,6 +451,27 @@ pub(crate) fn review(
             "owner",
             format!("{label} {}. {note}", &oid[..12]).trim_end(),
         )?;
+        if let Some((repo, policy, key)) = dest {
+            tx.execute_batch("CREATE TABLE IF NOT EXISTS preview_release(
+                task TEXT PRIMARY KEY REFERENCES github_delivery(task),
+                project TEXT NOT NULL,oid TEXT NOT NULL,repository TEXT NOT NULL,target TEXT NOT NULL,
+                UNIQUE(project,oid),FOREIGN KEY(project,oid) REFERENCES preview_review(project,oid)) STRICT;")?;
+            tx.execute(
+                "INSERT INTO github_delivery(task,project,policy,state) VALUES(?,?,?,'queued')",
+                params![task, id, policy],
+            )?;
+            tx.execute(
+                "INSERT INTO preview_release VALUES(?,?,?,?,?)",
+                params![task, id, oid, repo, key],
+            )?;
+            log(
+                &tx,
+                id,
+                &task,
+                "instance",
+                &format!("Accepted build {oid} queued for {repo} on atomos-{task}."),
+            )?;
+        }
         history::commit(tx)?;
     }
     Ok(json!({"commit":oid,"decision":decision}))

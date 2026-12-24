@@ -69,6 +69,122 @@ class Publication(Work):
         self.assertEqual(self.next()["task"], task)
         return "atomos-" + task
 
+    def checked_app(self, simulated=False):
+        # Supply a disposable receipt on the private control channel. No provider or credentials.
+        request = "Please prepare instructions on how to use the report list and explain the default sort order."
+        plan = dict(objective="Report guide", assumptions=[], questions=["Which format?"],
+                    tasks=[dict(source=request, action="Write a report guide.",
+                                check="Explain the default sort order.", after=[])])
+        answer = dict(sections=[dict(task=1, title="Report order", inputs=[],
+                                    body="Open the list to see the latest reports first. Click Date to reverse the order.")])
+        receipt = dict(source="c"*64, simulated=False, verified=False, outcome="answered",
+                       input=23, output=59, plan=plan)
+        ref = self.check_discussion(request, receipt, ["Plain text"], keep=True)
+        args = self.action("outline", **ref)["build"]
+        target = self.action("design_tasks", **args)["target"]
+        task = self.action("design_tasks", **args, target=target)["task"]
+        key = dict(project=self.child, task=task)
+        scope = self.commit_control("disclosure", **key)
+        self.commit_control("authorize", **key, serial=scope["serial"], simulated=simulated)
+        self.commit_control("settle", **key, simulated=simulated, outcome="answered",
+                            text=json.dumps(answer), input=30, output=12)
+        self.commit_drain()
+        import hashlib
+        sha = lambda raw: hashlib.sha256(raw).hexdigest()
+        branch = self.git("branch", "--list").strip()
+        step = self.action("task_queue", offset=0)["items"][0]
+        self.assertEqual(step["state"], "planned")
+        document = subprocess.check_output(["/usr/bin/git", "cat-file", "blob", branch+":brief/task-1.md"],
+                                   cwd=self.checkout)
+        html = "<!doctype html><title>Report</title>" + " " * 65500
+        suite = "require('node:assert').ok(require('node:fs').readFileSync('index.html','utf8').includes('<title>Report</title>'))"
+        row = dict(ordinal=1, document=sha(document), passed=1)
+        frame = dict(project=self.child, source=int(step["plan"]), task=branch[7:],
+                     commit=self.git("rev-parse",branch).strip(), html=html, suite=suite,
+                     tested_html=sha(html.encode()), tested_suite=sha(suite.encode()), checks=[row])
+        result = subprocess.check_output([self.projects_binary(),"--checked-preview",self.project],
+                                         input=json.dumps(frame), cwd=self.root, env={},
+                                         text=True, timeout=12)
+        return json.loads(result)["commit"]
+
+    def test_publish_accepted_app(self):
+        oid = self.checked_app()
+        read = lambda: self.action("open_preview", commit=oid, part=0)
+        self.assertNotIn("publish", read())
+        self.link()
+        self.assertEqual(self.next(), {"state":"idle"})
+        offer = read()["publish"]
+        self.assertEqual(offer["repository"], self.config["repository"])
+        args = dict(commit=oid, decision="accepted", note="Keep feedback private.")
+        self.action("review_preview", 409, **args)
+        self.action("review_preview", 409, **args, publish="f"*64)
+        args["publish"] = offer["target"]
+        self.action("review_preview", 409, **dict(args, decision="changes"))
+        self.sql("CREATE TRIGGER interrupt BEFORE INSERT ON github_delivery "
+                 "BEGIN SELECT RAISE(ABORT,'fixture'); END")
+        self.action("review_preview", 409, **args)
+        self.sql("DROP TRIGGER interrupt")
+        self.assertIsNone(read()["review"])
+        self.assertEqual(self.next(), {"state":"idle"})
+        saved = self.action("review_preview", **args)
+        self.assertEqual(saved, self.action("review_preview", **args))
+        self.assertNotIn("publish", read())
+        delivery = lambda: self.page()["progress"]["preview"]["delivery"]
+        self.assertEqual(delivery(), dict(repository=offer["repository"], state="queued"))
+        job = self.channel_next()
+        self.assertTrue(job["application"])
+        self.assertEqual(job["oid"], oid)
+        self.assertNotIn(args["note"], json.dumps(job))
+        self.assertEqual(set(job["payload"]["files"]), {"index.html", "tests.cjs",
+                         "brief/task-1.md", "brief/openspec/specs/task-1/spec.md"})
+        self.assertEqual(self.deliver(), "published")
+        self.assertEqual(delivery()["state"], "published")
+        self.assertEqual(self.remote_oid(offer["branch"]), oid)
+        self.assertEqual(saved, self.action("review_preview", **args))
+        self.assertEqual(self.deliver(), "idle")
+
+    def test_publish_app_drift(self):
+        self.link()
+        oid = self.checked_app()
+        offer = self.action("open_preview", commit=oid, part=0)["publish"]
+        self.action("review_preview", commit=oid, decision="accepted", note="", publish=offer["target"])
+        job = self.next()
+        self.git("update-ref", "-d", "refs/heads/atomos-" + job["payload"]["preview"], oid)
+        self.rpc(pub.frame(self.config,"claim",task=job["task"],oid=oid),denied=True)
+        self.assertEqual(pub.deliver(self.config, self.rpc, lambda: self.fail("network")), "held")
+
+    def test_publish_app_private_only(self):
+        self.config["visibility"] = "public"
+        self.link()
+        oid = self.checked_app()
+        offer = self.action("open_preview", commit=oid, part=0)["publish"]
+        self.action("review_preview", commit=oid, decision="accepted", note="", publish=offer["target"])
+        self.assertEqual(pub.deliver(self.config, self.rpc, lambda: self.fail("network")), "held")
+
+    def test_publish_app_no_backfill(self):
+        oid = self.checked_app()
+        self.action("review_preview", commit=oid, decision="accepted", note="")
+        self.link()
+        self.assertNotIn("publish", self.action("open_preview", commit=oid, part=0))
+        self.assertNotIn("delivery", self.page()["progress"]["preview"])
+        self.assertEqual(self.next(), {"state":"idle"})
+
+    def test_publish_changes_stay_local(self):
+        self.link()
+        oid = self.checked_app()
+        review = self.action("open_preview", commit=oid, part=0)
+        self.assertIn("publish", review)
+        self.action("review_preview", commit=oid, decision="changes", note="Add an example.")
+        self.assertEqual(self.next(), {"state":"idle"})
+        self.assertNotIn("delivery", self.page()["progress"]["preview"])
+
+    def test_publish_simulated_app_stays_local(self):
+        self.link()
+        oid = self.checked_app(simulated=True)
+        self.assertNotIn("publish", self.action("open_preview", commit=oid, part=0))
+        self.action("review_preview", commit=oid, decision="accepted", note="")
+        self.assertEqual(self.next(), {"state":"idle"})
+
     def test_publish_owner_link(self):
         self.seed()
         conf=self.config
@@ -232,9 +348,12 @@ class Publication(Work):
         self.assertEqual(self.next()["state"], "idle")
 
     def test_publish_channel(self):
+        self.link()
+        self.assertEqual(self.channel_next(), {"state":"idle"})
+
+    def channel_next(self):
         import socket
         from concurrent.futures import ThreadPoolExecutor
-        self.link()
         endpoint = self.base / "catalog.sock"
         with socket.socket(socket.AF_UNIX) as s, ThreadPoolExecutor(1) as executor:
             s.bind(str(endpoint))
@@ -246,8 +365,9 @@ class Publication(Work):
                     subprocess.run([self.projects_binary(), "--publication-control", self.project, self.child],
                                    cwd=self.root, env={}, stdin=stream, stdout=stream, timeout=8, check=True)
             server = executor.submit(once)
-            self.assertEqual(pub.channel(endpoint, pub.frame(self.config, "next")), {"state":"idle"})
+            reply = pub.channel(endpoint, pub.frame(self.config, "next"))
             server.result()
+            return reply
 
     def test_publish_wrong_base(self):
         self.seed()

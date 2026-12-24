@@ -115,6 +115,7 @@ pub(super) enum Action {
         part: usize,
     },
     ReviewPreview {
+        publish: Option<String>,
         commit: String,
         decision: String,
         note: String,
@@ -286,11 +287,21 @@ pub(super) fn apply(
             implementation::commit::records::preview::load(db, root, anchor, id, &commit, part)
         }
         Action::ReviewPreview {
+            publish,
             commit,
             decision,
             note,
         } => implementation::commit::records::preview::review(
-            db, root, anchor, id, &commit, &decision, &note,
+            db,
+            root,
+            anchor,
+            id,
+            implementation::commit::records::preview::Decision {
+                commit: &commit,
+                decision: &decision,
+                note: &note,
+                publish: publish.as_deref(),
+            },
         ),
         Action::TaskQueue { offset } => queue::read(db, id, offset),
         Action::DocumentPreview { task } => {

@@ -63,7 +63,7 @@ The workspace SHALL isolate the reviewed application from owner controls and SHA
 
 #### Scenario: Save a decision
 - **WHEN** the owner accepts the current build or requests changes with feedback
-- **THEN** the decision and history appear together after reconnecting without modifying the automated checks or starting work
+- **THEN** the decision and history appear together after reconnecting without modifying the automated checks or starting a new build
 
 #### Scenario: Reject conflicting evidence
 - **WHEN** the project, ref, bytes or evidence differ or an earlier decision conflicts
@@ -79,3 +79,20 @@ The owner SHALL be able to confirm a private repository prepared by an administr
 #### Scenario: No matching connection
 - **WHEN** an offer is absent, stale, withdrawn or assigned to another project
 - **THEN** the browser cannot create a binding or supply a replacement destination
+
+### Requirement: Publish the accepted application commit
+The workspace SHALL disclose the linked destination and file categories before acceptance. An eligible acceptance SHALL record the decision and queue the exact checked commit atomically. Application delivery SHALL require a private repository policy.
+
+#### Scenario: Confirm a new branch
+- **WHEN** the owner accepts the current eligible application for the displayed destination
+- **THEN** the publisher can create one new task branch containing the checked source, tests, briefs and specifications without another owner action
+- **AND** only matching remote readback produces a verified commit link
+
+#### Scenario: Preserve the decision boundary
+- **WHEN** the owner requests changes, closes a preview, accepts locally or links after an earlier acceptance
+- **THEN** no application delivery is created
+
+#### Scenario: Prevent stale or duplicate publication
+- **WHEN** the binding or evidence changes before approval or claim
+- **THEN** no push is allowed under the stale review
+- **AND** a repeated acceptance or interrupted send cannot create another delivery or overwrite an existing branch

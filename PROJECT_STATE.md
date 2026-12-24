@@ -1,8 +1,8 @@
 # AtomOS current engineering state
 
-## Step 52 · Private preview and owner decision
+## Step 53 · Publish an accepted application
 
-The [checked build baseline](https://github.com/idmfrank/atomos/commit/0ea4e873b243312cdfc24183578ce60ee8a23590) now has a [workspace viewer and review](docs/workspace-work.md#private-browser-review). Owner feedback belongs to the exact checked commit. The project header also shows the [GitHub destination or setup instructions](docs/github-publication.md#workspace-linking). A prepared connection only covers eligible future assignments. Preview publication, automatic revision after feedback and self-service GitHub App provisioning remain outside this release. Use [offline verification](docs/resource-budget.md#writing-checks) before activation.
+The [private preview baseline](https://github.com/idmfrank/atomos/commit/20489370bce8f1fdb71296b45cbc7d15ddb8202c) supports local decisions and repository linking. With a matching publisher, [Accept and publish](docs/github-publication.md#accepted-applications) now queues the checked application commit in the same transaction as the review. Opening a preview, linking, requesting changes and previous decisions cause no delivery. Use the [offline checks](docs/resource-budget.md#github-publication-checks) before upgrading all three components. Live delivery, installation and owner acceptance require separate verification.
 
 ## Step 51 · Individual task checks
 

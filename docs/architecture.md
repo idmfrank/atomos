@@ -8,7 +8,7 @@ The authenticated entry can ask the private account service whether [server unlo
 
 ## Review a checked application
 
-The project page returns the latest checked commit and decision alongside repository status. A selected preview uses the authenticated workspace channel for bounded reads. The empty frame receives the checked HTML over a one-use channel and cannot make review decisions. The catalog records a [decision](workspace-work.md#private-browser-review) and its conversation event in one guarded transaction. A [repository offer](github-publication.md#workspace-linking) belongs to a separate policy and never transfers a GitHub credential to the browser.
+The project page returns the latest checked commit and decision alongside repository status. A selected preview uses the authenticated workspace channel for bounded reads. The empty frame receives the checked HTML over a one-use channel and cannot make review decisions. The catalog records a [decision](workspace-work.md#private-browser-review) and its conversation event in one guarded transaction. For eligible acceptance the same transaction saves a delivery and the immutable preview commit. The publisher can reconstruct this sibling of the document commit from the checked HTML, suite and regenerated task documents. The assignment identifies the destination branch. The preview digest identifies the local source branch and commit message. A [repository offer](github-publication.md#workspace-linking) belongs to a separate policy and never transfers a GitHub credential to the browser.
 
 ## Project status
 
@@ -131,7 +131,7 @@ A [bounded project session](offline-chat.md#live-chat-session) separates login f
 
 ## Project workspace
 
-The [local application worker](workspace-work.md#build-a-local-expense-tracker) joins a saved discussion to one durable commit job by project and source. It verifies the ordered rows and compares all dependencies with the original proposal. The assignment binds the answers, proposal, repository base, generation and exact package. The review also binds the current conversation head. Worker activity can advance that head without changing the assignment. A separate Git index and deterministic commit make recovery possible after the branch is created. No application job enters a provider or publication queue.
+The [local application worker](workspace-work.md#build-a-local-expense-tracker) joins a saved discussion to one durable commit job by project and source. It verifies the ordered rows and compares all dependencies with the original proposal. The assignment binds the answers, proposal, repository base, generation and exact package. The review also binds the current conversation head. Worker activity can advance that head without changing the assignment. A separate Git index and deterministic commit make recovery possible after the branch is created. The local expense tracker assignment itself enters no provider or publication queue.
 
 The [workspace entry](project-workspace.md) uses separate web and owner commands. The catalog serializes membership, Git verification, local conversation writes and grant transitions. Open tabs keep their own selection. A successful project switch or creation saves one origin-local ID for the next authenticated opening. The [boot policy](project-workspace.md#workspace-startup) starts the entry and its private sockets independently of the worker. The same private service holds at most one active grant and retains one shared journal.
 
