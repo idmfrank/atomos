@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+For [offline collections](project-workspace.md#offline-card-collections) a local recognizer offers a reviewed renderer before assisted planning. The same path handles an owner note and an adopted inbox message. Only field labels and the project name enter the fixed page as display data. The background worker runs trusted model checks, writes a standalone file, tests, instructions and four specifications to a private Git branch, then records its result. Browser acceptance stays separate.
+
 A separate [conversation build](offline-program.md#one-request-to-one-utility) uses local planning first. For a single unresolved turn or current saved plan the private supervisor can offer one source proposal through the existing project broker. The broker has no checkout. Only the catalog process may bind the proposal to a job. The checker runs after the account exchange ends and receives only project and task identifiers. Neither the browser nor an issue can submit source through this interface.
 
 The [offline program path](offline-program.md) reuses the catalog job, task binding, history and Git writer. A local App Server exchanges synthetic source with a disposable responder. The worker checks each example independently. This development path does not change deployed account or publication authority.

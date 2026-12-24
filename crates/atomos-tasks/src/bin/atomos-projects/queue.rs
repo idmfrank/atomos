@@ -29,11 +29,15 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     ];
     if workspace::exists(db, "commit_job")? {
         sources.push(
-            "SELECT 'build',state,'build',rowid,
+            "SELECT 'build',CASE state WHEN 'collection_pending' THEN 'queued' ELSE state END,'build',rowid,
          CASE WHEN change_key GLOB 'application:*' OR change_key GLOB 'records:*' OR change_key GLOB 'program:*' OR change_key GLOB 'conversation:*'
          THEN substr(change_key,instr(change_key,':')+1) END,NULL,NULL,NULL,created,task
          FROM commit_job WHERE project=?1",
         );
+    }
+    if workspace::exists(db, "collection_step")? {
+        sources.push("SELECT 'step',CASE j.state WHEN 'committed' THEN 'checked' WHEN 'collection_pending' THEN 'queued' ELSE j.state END,
+        s.action,s.source,CAST(s.source AS TEXT),s.ordinal,s.acceptance,s.dependencies,j.created,j.task FROM collection_step s JOIN commit_job j USING(task) WHERE j.project=?1");
     }
     if workspace::exists(db, "github_delivery")? {
         sources.push(

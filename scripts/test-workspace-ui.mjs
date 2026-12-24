@@ -78,6 +78,11 @@ async function fetch(path, options) {
     const p=projects.find(item=>item.id===project);
     if(request.kind==="work") {
         assert.equal(project,b);
+        if(action.kind==="build_collection"){
+            assert.deepEqual(action,{kind:"build_collection",source:"collection",target:"b".repeat(64)});
+            turns.push({kind:"commit_activity",actor:"instance",text:"Collection queued",task:action.target});
+            return Response.json({live:false,project,result:{state:"queued",task:action.target}});
+        }
         if(action.kind==="link_github"){
             assert.deepEqual(action,{kind:"link_github",ticket:"7".repeat(32)});
             progress.github={linked:true,repository:"example/assembly"};
@@ -440,6 +445,15 @@ Object.defineProperties(e.timeline, {
 const atEnd = () => assert.equal(e.timeline.scrollTop + e.timeline.clientHeight, e.timeline.scrollHeight,
     "Latest answer should be visible after layout");
 const baseline = [jobs.length,messages.length,control.length];
+turn("collection","Offline cards",{route:"collection",fields:["Title","Shelf"],target:"b".repeat(64)});
+await reconnect("Second");
+assert.equal(e.phase.textContent,"Ready to build");
+assert.equal(e["review-planning"].hidden,true);
+await choice("Build locally").onclick();
+const lines=()=>e.timeline.children.flatMap(row=>row.children.map(v=>v.textContent??""));
+assert.ok(lines().includes("Collection queued"));
+assert.deepEqual([jobs.length,messages.length,control.length],baseline);
+turns.splice(-2);
 turn("goal","Build a team calendar with shifts and alerts",{route:"assisted",state:"needs_planner"});
 for (const state of ["queued","running","completed"])
     turns.push({kind:"assignment",task:"check",operation:"check_catalog",state,actor:"instance"});
@@ -458,7 +472,7 @@ assert.equal(e["direct-chat"].open,false);
 assert.equal(e.sharing.open,false);
 assert.deepEqual(last().children.filter(x=>x.tagName==="BLOCKQUOTE").map(x=>x.textContent),
     [turns[0].text,turns[5].text]);
-const lines=()=>e.timeline.children.flatMap(row=>row.children.map(v=>v.textContent??""));
+
 assert.equal(lines().filter(t=>t.includes("Catalog check")).length,1);
 assert.ok(lines().some(t=>t.includes("didn’t build")));
 assert.ok(!lines().includes(question.question));

@@ -8,6 +8,8 @@
 
 [Watch the 30-second walkthrough](assets/atomos.mp4?raw=true) · [Read the example](#how-it-works)
 
+In a new local project, try “Build an offline browser collection of cards with title, shelf and notes fields. Add, edit and remove cards. Filter by shelf and search all fields. Save locally and reopen in the same browser.” Review the fields and choose **Build locally**. The worker checks a [standalone card app](docs/project-workspace.md#offline-card-collections) and saves it on a private branch without calling a model. It stays offline. Opening the file and confirming storage in your browser are separate steps.
+
 For progress toward general-purpose builds, see the [remaining MVP work](docs/mvp-review.md#remaining-work-for-the-project-builder-mvp) and [implementation experiments](docs/offline-program.md). A separate [conversation build](docs/offline-program.md#one-request-to-one-utility) can ask for a small command-line utility and examples in one reviewed turn. Passing those examples creates a private branch for further testing. It grants no publication rights. The [optional private issue inbox](docs/issue-inbox.md) accepts project and task requests for local review and can return fixed status comments.
 
 **GitHub is optional.** Start with a private local project. Planning, implementation, tests and preview can continue before you link a repository. Linking later shares nothing by itself. New result branches include a [project README](docs/git-projects.md#project-documentation) with requirements and check links. A reviewed interface screenshot can accompany a checked preview.

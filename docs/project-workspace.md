@@ -1,5 +1,13 @@
 # Project workspace
 
+## Offline card collections
+
+Start in a new project without a GitHub connection. Describe an offline browser collection with two to six named text fields. Write the list as “with title, shelf and notes fields”. Ask to add, edit, remove, search, filter by the second field and save locally. The title of the project names the app. A reviewed inbox request can serve as the message. Accepting that draft only adds it to the conversation.
+
+**Build locally** shows up for a supported latest message. Check the proposed scope first. The match is a limited text pattern and can miss a requirement. If any feature is absent, clarify the request instead. The four tasks cover listing, editing, finding and retaining cards. The worker runs their shared checks even if you close the workspace. A new message before execution invalidates the assignment.
+
+The conversation records the local branch and commit. From a trusted copy of that branch, open `app/index.html` directly. The page supports up to 500 cards. Test with disposable data in a regular browser profile. Save two cards, search one field, clear the search, filter by the second field, edit one card and remove the other. Close and reopen the same file in that profile. Check that only the edited card remains. File storage depends on the browser and may disappear if you move the file or clear storage. No hosted preview, automatic delivery or publication is included.
+
 ## Everyday workflow
 
 Projects, task entries and conversation events show available dates and times in the browser’s time zone. Earlier records without a trustworthy date show an unavailable date or omit the timestamp. An enrolled [private issue inbox](issue-inbox.md) adds a separate review button and labels adopted messages with the configured sender.

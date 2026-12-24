@@ -313,6 +313,13 @@ conversation = (() => {
         }
         const box = reply();
         const source = {source:event.cursor,source_revision:event.revision};
+        if (plan.route === "collection") {
+            composer();
+            part(box,"p","I can build an offline card collection here. Fields · "+plan.fields.join(", ")+".");
+            part(box,"p","Add, edit, remove and search cards. Filter by "+plan.fields[1]+". Save in this browser profile. No model call, hosting or push.");
+            choice(box,"Build locally",()=>localAction({kind:"build_collection",source:event.cursor,target:plan.target}));
+            return;
+        }
         if (plan.route === "clarify") {
             part(box,"p",question(plan));
             composer(plan.field ? {...source,field:plan.field} : undefined);
@@ -1114,6 +1121,7 @@ conversation = (() => {
             if(progress.preview.decision==="changes") return ["Changes requested","Feedback saved. Describe the next change in this conversation."];
             return ["Ready to test","Try the private preview and record your decision."];
         }
+        if (plan?.route === "collection") return ["Ready to build","Review the fields and choose Build locally."];
         if (plan?.route === "assisted") {
             switch (plan.state) {
                 case "sending": return ["Planning requested","Wait for confirmation. Don’t resend."];
@@ -1242,7 +1250,7 @@ conversation = (() => {
             !localQuestion(last) && last.planning;
         composer(plan?.field ? {source:last.cursor,source_revision:last.revision,field:plan.field} : undefined);
         if (plan?.route === "clarify" && card) card.sourceCursor = last.cursor;
-        if (current || plan?.draft || (plan?.route === "assisted" &&
+        if (current || plan?.route === "collection" || plan?.draft || (plan?.route === "assisted" &&
                 !(resumed && plan.state === "needs_planner"))) {
             proposal(last,plan);
             card.sourceCursor = last.cursor;
