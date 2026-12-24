@@ -124,6 +124,22 @@ def deliver(receipt, client):
     return True
 
 
+def implement(control, project, invoke, check):
+    """One supervised conversation assignment. Never poll or retry an uncertain send."""
+    if not re.fullmatch("[a-f0-9]{32}", project):
+        raise ValueError("invalid project")
+    scope = control(dict(kind="next", project=project))
+    if scope is None:
+        return "idle"
+    if (project_task.preview(control, project, scope["task"]) != scope
+            or not scope["prompt"].startswith("Build one small offline command-line application.")):
+        raise RuntimeError("application selection changed")
+    result = invoke(scope)
+    if result != "checking":
+        return result
+    return check(dict(project=project, task=scope["task"]))
+
+
 def design_once(release, account, *, catalog_binding, project, maintenance=None, fixture=False):
     """One queued design in this project. Do not touch the account when idle."""
     if not fixture and catalog_binding[-1] != account[2]:

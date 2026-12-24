@@ -506,6 +506,22 @@ fn run() -> Result<(Value, usize)> {
         let anchor = env::args().nth(2).ok_or("anchor")?;
         return Ok((work::assisted::worker::run(&anchor)?, history::PAGE_BYTES));
     }
+    #[cfg(feature = "conversation-build")]
+    if env::args_os().len() == 3 {
+        let anchor = env::args().nth(2).ok_or("anchor")?;
+        match env::args().nth(1).as_deref() {
+            Some("--conversation-control") => {
+                return Ok((work::assisted::worker::process(&anchor, true)?, 8192))
+            }
+            Some("--check-conversation") => {
+                return Ok((
+                    work::implementation::commit::program::conversation::build(&anchor)?,
+                    8192,
+                ))
+            }
+            _ => (),
+        }
+    }
     #[cfg(feature = "offline-program")]
     if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--program-control") {
         let anchor = env::args().nth(2).ok_or("anchor")?;

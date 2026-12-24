@@ -75,7 +75,17 @@ export async function simulateTask(account, scope, execute) {
       await assert.rejects(taskOnce({}, { ...scope, prompt }), /invalid_task_scope/);
     }
   }
-  const answer = writing ? JSON.stringify({ sections:[
+  const program = scope.prompt.startsWith('Build one small offline command-line application.');
+  if (program) {
+    const {taskOnce} = await import('../auth/chat-grant.mjs');
+    for (const prompt of [scope.prompt + ' extra', scope.prompt.replace('"request":', '"files":'),
+        scope.prompt.replace("Build one", "Deploy one")]) {
+      await assert.rejects(taskOnce({}, {...scope, prompt}), /invalid_task_scope/);
+    }
+  }
+  const answer = program ? JSON.stringify({summary:"Order the unique numbers",
+    main:"def solve(value): return sorted(set(value))", helper:"",
+    examples:[[[2,1,2],[1,2]], [[],[]], [[-1],[-1]]]}) : writing ? JSON.stringify({ sections:[
     { task:1, title:'Report order', body:'The most recent reports appear first. Sort again to see the oldest report at the top.', inputs:[] },
     { task:2, title:'Sort shortcut', body:'Use the shortcut with the report list focused. Press it twice to restore the previous order.',
       inputs:[['Sort','S','Reverse chronological order']] }

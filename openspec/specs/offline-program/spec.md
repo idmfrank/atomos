@@ -6,6 +6,21 @@ Verify a bounded source implementation against previously saved examples in disp
 
 ## Requirements
 
+### Requirement: Single-message application trial
+The opt-in supervisor SHALL offer at most one application turn for a selected unresolved message in a new, unlinked project and SHALL keep independent acceptance separate.
+
+#### Scenario: Local route
+- **WHEN** the local planner can handle the request
+- **THEN** the supervisor does not invoke the provider
+
+#### Scenario: Proposed examples pass
+- **WHEN** an approved application proposal passes the local checks and its binding is unchanged
+- **THEN** the worker records a local branch and reports independent acceptance pending without publishing
+
+#### Scenario: Ineligible or uncertain result
+- **WHEN** the message was already claimed, a proposal fails validation, usage is unknown or any check fails
+- **THEN** no new branch or automatic provider retry is allowed
+
 ### Requirement: Explicit offline review
 The experimental controller SHALL bind each simulated candidate to the selected saved plan, current review and local Git base.
 

@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Conversation to a local utility
+
+On the [offline implementation baseline](https://github.com/idmfrank/atomos/commit/393db08a36cc6bf8b73f9837dcd81e593978d61f), the separate [conversation build](docs/offline-program.md#one-request-to-one-utility) feature connects a single unresolved owner message to a supervised proposal and local checks. The ordinary workspace has no automatic access to this capability. Offline checks exercised simulated generation, a held-out input, local routing, refusal to commit on failure, blocked code, duplicate claims, pause and unknown usage. Workspace, isolation, offline program and publisher regressions passed. This is development evidence. Live generation, independent acceptance of a new application and unattended recovery remain separate gates.
+
 ## Offline implementation and optional intake
 
 Built on the [local documentation baseline](https://github.com/idmfrank/atomos/commit/56f31816690288f3cd6b6affd2179c15870b52ec). The [offline program experiment](docs/offline-program.md) binds a saved plan to simulated source, independent checks, a bounded repair and a local result branch. The development feature has no live model or publication path. No installed service changes are required. The [MVP checklist](docs/mvp-review.md#remaining-work-for-the-project-builder-mvp) lists what remains.

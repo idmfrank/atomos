@@ -42,7 +42,11 @@ pub(super) fn status(db: &Connection, id: &str, key: &str) -> Result<Option<Stri
         .optional()?)
 }
 
-pub(in crate::work) fn record(db: &Connection, id: &str, pos: i64) -> Result<Option<(String, String)>> {
+pub(in crate::work) fn record(
+    db: &Connection,
+    id: &str,
+    pos: i64,
+) -> Result<Option<(String, String)>> {
     if !workspace::exists(db, "planner_claim")? {
         return Ok(None);
     }
@@ -61,6 +65,11 @@ fn idle(action: &Action) -> Result<Value> {
 }
 
 pub(crate) fn run(anchor: &str) -> Result<Value> {
+    process(anchor, false)
+}
+pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
+    #[cfg(not(feature = "conversation-build"))]
+    check(!application)?;
     let mut frame: Value = serde_json::from_slice(&input::read_frame(16384)?)?;
     let project = frame
         .as_object_mut()
@@ -94,6 +103,26 @@ pub(crate) fn run(anchor: &str) -> Result<Value> {
     }) = selected
     else {
         return idle(&action);
+    };
+    #[cfg(feature = "conversation-build")]
+    let (key, prompt) = if application {
+        use crate::work::implementation::commit::program::conversation;
+        let head: i64 = db.query_row(
+            "SELECT max(position) FROM history WHERE project=?",
+            [id],
+            |r| r.get(0),
+        )?;
+        if earlier.is_some() || pos != head {
+            return idle(&action);
+        }
+        let prompt = conversation::prompt(&text);
+        if prompt.len() > 2048 {
+            return idle(&action);
+        }
+        let (_, _, key) = conversation::binding(&db, &root, anchor, id, pos, &prompt)?;
+        (key, prompt)
+    } else {
+        (key, prompt)
     };
     let claimed = status(&db, id, &key)?;
     if matches!(
@@ -161,6 +190,12 @@ pub(crate) fn run(anchor: &str) -> Result<Value> {
                 let raw = answer.ok_or("response")?;
                 let (i, o) = (input.ok_or("input")?, output.ok_or("output")?);
                 check((1..=922000).contains(&i) && (1..=128000).contains(&o))?;
+                #[cfg(feature = "conversation-build")]
+                if application {
+                    return crate::work::implementation::commit::program::conversation::save(
+                        &mut db, id, pos, &key, &raw, simulated, i, o,
+                    );
+                }
                 if let Ok(plan) = validate(&text, &raw) {
                     space(&root)?;
                     if simulated {

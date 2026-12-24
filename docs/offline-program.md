@@ -1,5 +1,19 @@
 # From saved tasks to a tested local program
 
+## One request to one utility
+
+The separate `conversation-build` feature supports a private, single-turn trial for a small Linux command-line application that reads one JSON value and returns one JSON result. The default browser and background services do not launch this trial.
+
+1. Start with a fresh, unlinked local project. Save the request as an owner message. The local planner gets the first chance. A local match, a request needing local clarification, an older selection or an existing claim cannot trigger a send. The operator must select a suitable single-message request. The router alone cannot determine whether its goals fit the runtime.
+2. The [supervisor](../scripts/executor/owner_service.py) checks the selected project and task through the private catalog channel. An isolated deployment supplies the service identities, account binding, idle checks and maintenance window. Only an explicit owner decision may send the reviewed fixed format and original message. No history, files, examples, tools, paid fallback or automatic retries. Preserve all prior usage holds.
+3. The account service validates the scope and saves its receipt. A single untrusted reply proposes a summary, Python entry point, optional helper and distinct input/output examples. The host validates the package and records activity. Unsupported or malformed replies stop. A paused or uncertain claim stays consumed.
+4. After service teardown, pass only the project and task to the separate [checker](../crates/atomos-tasks/src/bin/atomos-projects/conversation.rs). The worker tests each example in a fresh restricted process and checks the result outside that process. All examples must pass before it can record a private branch with a README, source, launcher, examples and OpenSpec requirement. The working tree stays unchanged. No publishing, automatic acceptance or recovery loop.
+5. From a trusted copy of that branch on a compatible isolated Linux test host, run `python3 -I -S -B program/run.py --test`. For independent testing, pipe one JSON value to the same command without `--test`. Keep acceptance cases outside the request and compare actual outputs yourself. No claim of independent correctness follows from model-proposed tests.
+
+Use the environment described under [disposable check](#disposable-check), building the project binary with `--features conversation-build` instead. Run `python3 -I -B scripts/executor/test_conversation_build.py` with external networking denied. It uses a disposable account, real local App Server and simulated provider response. No credentials or live inference are needed.
+
+## Saved plans with independent examples
+
 This is a development experiment for non-interactive Python utilities. It answers one question. Can the existing worker test a source proposal against checks that were saved before generation, reject a wrong answer and create a branch only after a passing repair?
 
 ## What runs

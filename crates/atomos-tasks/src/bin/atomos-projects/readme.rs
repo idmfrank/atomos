@@ -67,7 +67,9 @@ fn render(files: &Files) -> Result<String> {
         } else {
             "brief"
         };
-        let (title, usage) = if program {
+        let (title, usage) = if files.contains_key("program/run.py") {
+            ("Local command-line application","Use unprivileged Linux with Landlock ABI 6, Python and libseccomp. Run `python3 -I -S -B program/run.py --test` for the [examples](program/examples.json). Omit `--test` and pipe one JSON value to the command to get a JSON result. Review untrusted code before use.")
+        } else if program {
             ("Local Python program", "The entry point is `solve(value)` in [main.py](program/main.py). [Examples](program/examples.json) list input and expected output for each task. Only run untrusted source in an isolated test environment.")
         } else if app {
             (

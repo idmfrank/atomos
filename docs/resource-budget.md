@@ -1,5 +1,9 @@
 # Resource requirements and validation
 
+## Conversation builds
+
+The opt-in [utility trial](offline-program.md#one-request-to-one-utility) permits at most one reviewed provider turn per selected message and none for a local match. The prompt is limited to 2,048 bytes and the answer envelope to 4,096 bytes. Each of 3 to 8 JSON cases starts a fresh guest within a shared four-second suite deadline. Isolate the host checker from the provider services and bound the entire job. A local frame limit does not cap provider generation.
+
 ## Offline program and intake checks
 
 Use the [program test procedure](offline-program.md#disposable-check) for the development-only feature. Bound inputs, child output, execution time, attempts and files. Recheck ordinary workspace tests with the feature disabled before deployment. Run `python3 -I -B scripts/executor/test_issue_intake.py` with networking denied. It needs no account, project store or GitHub installation.
