@@ -596,6 +596,14 @@ fn planning_page(
             |r| r.get::<_, bool>(0),
         )?;
     let mut progress = json!({"saved_tasks":saved,"waiting_builds":waiting,"github_linked":linked});
+    if workspace::exists(db, "preview_check")? {
+        let checked: i64 = db.query_row(
+            "SELECT count(*) FROM preview_check WHERE project=?",
+            [id],
+            |r| r.get(0),
+        )?;
+        progress["checked_tasks"] = json!(checked);
+    }
     if workspace::exists(db, "commit_job")? {
         let latest: Option<String> = db
             .query_row(

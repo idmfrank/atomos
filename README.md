@@ -20,6 +20,8 @@ Open **Tasks** beside the conversation to see what is running or waiting. Expand
 
 A saved plan can also ask for [written work](docs/workspace-work.md#written-deliverables), such as a design and a keyboard guide. Review the scope, queue the documents and approve one draft separately. AtomOS checks the format and commits each document alongside its acceptance criteria on a local branch. Review the writing there.
 
+For a separately tested prototype, the [local preview command](docs/workspace-work.md#checked-local-previews) can attach the tested files to a new local branch. The task panel shows which checks passed. Browser acceptance and publication remain separate.
+
 When the local build cannot cover a saved plan, [review an assisted build](docs/workspace-work.md#assisted-application-builds). For example, an inventory app can list packages, calculate their total weight and print a pick list. Codex can suggest a design after one separate review. The worker builds and tests it locally. Open the branch and check the actual behavior against the plan before publishing.
 
 ## How it works
