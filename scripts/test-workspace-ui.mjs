@@ -88,7 +88,7 @@ async function fetch(path, options) {
             assert.equal(action.part,0);
             const raw=Buffer.from("<title>Preview</title>");
             return Response.json({live:false,project,result:{part:0,commit:action.commit,tests:[{check:"<test>",passed:4}],
-                publish:{repository:"example/assembly",branch:"atomos-"+"3".repeat(64),target:"4".repeat(64)},
+                publish:{screenshot:true,repository:"example/assembly",branch:"atomos-"+"3".repeat(64),target:"4".repeat(64)},
                 data:raw.toString("hex"),size:raw.length,digest:createHash("sha256").update(raw).digest("hex")}});
         }
         if(action.kind==="review_preview") {
@@ -490,6 +490,12 @@ await reconnect("Second");
 assert.equal(e["queue-title"].textContent,"Tasks · 1/17 checked");
 assert.equal(e["queue-list"].children[0].children[2].textContent,"Offline checks passed");
 assert.equal(e["queue-list"].children[1].children[2].textContent,"Planned");
+progress.github={linked:false};
+await reconnect("Second");
+e["repo-open"].onclick();
+assert.match(e["repo-info"].textContent,/Work continues.*connect GitHub later/);
+assert.equal(e["repo-connect"].hidden,true);
+e["repo-close"].onclick();
 progress.github={linked:false,repository:"example/assembly",ticket:"7".repeat(32)};
 progress.preview={commit:"e".repeat(40),decision:null};
 await reconnect("Second");
@@ -516,7 +522,7 @@ assert.equal(delivered,1);
 port.onmessage({data:"loaded"});
 assert.equal(e["app-actions"].hidden,false);
 assert.equal(e["app-pass"].textContent,"Accept and publish");
-assert.match(e["app-disclosure"].textContent,/tests, task briefs and specifications.*example\/assembly/);
+assert.match(e["app-disclosure"].textContent,/tests, task briefs and specifications.*README and screenshot.*example\/assembly/);
 await e["app-pass"].onclick();
 await tick();
 assert.equal(progress.preview.decision,"accepted");

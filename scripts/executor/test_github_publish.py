@@ -69,7 +69,7 @@ class Publication(Work):
         self.assertEqual(self.next()["task"], task)
         return "atomos-" + task
 
-    def checked_app(self, simulated=False):
+    def checked_app(self, simulated=False, png=None):
         # Supply a disposable receipt on the private control channel. No provider or credentials.
         request = "Please prepare instructions on how to use the report list and explain the default sort order."
         plan = dict(objective="Report guide", assumptions=[], questions=["Which format?"],
@@ -102,6 +102,13 @@ class Publication(Work):
         frame = dict(project=self.child, source=int(step["plan"]), task=branch[7:],
                      commit=self.git("rev-parse",branch).strip(), html=html, suite=suite,
                      tested_html=sha(html.encode()), tested_suite=sha(suite.encode()), checks=[row])
+        if png is not None:
+            for bad, pin in ((png, "0"*64), (b"bad",sha(b"bad")), (png+b"private",sha(png+b"private"))):
+                invalid = dict(frame, screenshot=dict(png_hex=bad.hex(), sha256=pin))
+                rejected = subprocess.run([self.projects_binary(),"--checked-preview",self.project],
+                    input=json.dumps(invalid),cwd=self.root,env={},text=True,capture_output=True,timeout=12)
+                self.assertEqual(rejected.returncode,1)
+            frame["screenshot"] = dict(png_hex=png.hex(), sha256=sha(png))
         result = subprocess.check_output([self.projects_binary(),"--checked-preview",self.project],
                                          input=json.dumps(frame), cwd=self.root, env={},
                                          text=True, timeout=12)
@@ -135,13 +142,39 @@ class Publication(Work):
         self.assertTrue(job["application"])
         self.assertEqual(job["oid"], oid)
         self.assertNotIn(args["note"], json.dumps(job))
-        self.assertEqual(set(job["payload"]["files"]), {"index.html", "tests.cjs",
+        self.assertEqual(set(job["payload"]["files"]), {"index.html", "tests.cjs", "README.md",
                          "brief/task-1.md", "brief/openspec/specs/task-1/spec.md"})
         self.assertEqual(self.deliver(), "published")
         self.assertEqual(delivery()["state"], "published")
         self.assertEqual(self.remote_oid(offer["branch"]), oid)
         self.assertEqual(saved, self.action("review_preview", **args))
         self.assertEqual(self.deliver(), "idle")
+
+    def test_publish_screenshot(self):
+        import zlib
+        def chunk(kind, body):
+            return (len(body).to_bytes(4, "big") + kind + body
+                    + zlib.crc32(kind+body).to_bytes(4, "big"))
+        raw = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", bytes.fromhex("00000001000000010802000000"))
+               + chunk(b"IDAT", zlib.compress(b"\0\x10\x20\x30")) + chunk(b"IEND", b""))
+        self.link()
+        oid = self.checked_app(png=raw)
+        offer = self.action("open_preview", commit=oid, part=0)["publish"]
+        self.assertTrue(offer["screenshot"])
+        self.assertIn("](preview.png)", self.git("show",oid+":README.md"))
+        self.action("review_preview", commit=oid, decision="accepted", note="", publish=offer["target"])
+        self.assertEqual(self.deliver(), "published")
+        self.assertEqual(subprocess.check_output(["/usr/bin/git", "--git-dir="+str(self.remote),
+            "cat-file","blob",oid+":preview.png"]),raw)
+
+    def test_publish_owner_readme(self):
+        (self.checkout/"README.md").write_text("Owner documentation")
+        self.git("add","README.md")
+        self.seed()
+        branch = self.schedule()
+        self.assertEqual(self.git("show",branch+":README.md"), "Owner documentation")
+        self.assertNotIn("README.md",self.next()["payload"]["files"])
+        self.assertEqual(self.deliver(),"published")
 
     def test_publish_app_drift(self):
         self.link()
@@ -162,7 +195,13 @@ class Publication(Work):
         self.assertEqual(pub.deliver(self.config, self.rpc, lambda: self.fail("network")), "held")
 
     def test_publish_app_no_backfill(self):
+        self.assertFalse(self.page()["progress"]["github_linked"])
         oid = self.checked_app()
+        doc = self.git("show", oid+":README.md")
+        self.assertIn("Write a report guide.", doc)
+        self.assertIn("brief/openspec/specs/task-1/spec.md", doc)
+        self.assertNotIn("preview.png", doc)
+        self.assertNotIn("Plain text", doc)
         self.action("review_preview", commit=oid, decision="accepted", note="")
         self.link()
         self.assertNotIn("publish", self.action("open_preview", commit=oid, part=0))
@@ -268,7 +307,8 @@ class Publication(Work):
         self.assertEqual(self.remote_oid(ref), self.git("rev-parse", ref))
         self.assertEqual(self.remote_oid("main"), self.config["base"])
         self.assertEqual(self.git("write-tree"), index)
-        self.assertEqual(len(self.git("ls-tree", "-r", "--name-only", ref).splitlines()), 6)
+        self.assertEqual(len(self.git("ls-tree", "-r", "--name-only", ref).splitlines()), 7)
+        self.assertIn("OpenSpec", self.git("show", ref+":README.md"))
         self.assertEqual(self.git("rev-parse", "HEAD"), self.config["base"])
         self.assertTrue(any("https://github.com/example/assembly/commit/" in e.get("text", "")
                             for e in self.page()["events"]))

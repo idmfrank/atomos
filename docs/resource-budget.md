@@ -485,6 +485,12 @@ Existing function updates use the same worker and interpreter. Each run accepts 
 
 Use the [browser session setup](#browser-session-controls). Run `node scripts/test-workspace-ui.mjs` and `python3 -I scripts/test-browser-session.py WebSession.test_workspace -v`. Check remembered selection, unavailable storage, stale IDs, independent tabs, logout and no send on reload. Rehearse [workspace startup](project-workspace.md#workspace-startup) using copied units with the drop-in, service manager validation and isolated boot enablement and rollback. An isolated test cannot establish a successful host reboot. Exercise two projects and an excluded checkout, duplicate creation, restart, wrong-project review and send, shared accounting, exact simulated context and withdrawal after forgetting. The catalog ceiling is 32 projects including excluded and unfinished entries. Each page reads a bounded index and one project. The existing storage, grant and context limits apply.
 
+## Project documentation checks
+
+With the [workspace prerequisites](#workspace-work-checks), run the Git project, workspace work, UI, design, browser planning and publication fixtures. Run `scripts/executor/test_preview.py` with Internet sockets denied. Cover the clean checkout, missing overview recovery, owner files, local acceptance before linking, exact branch documents, screenshot checksums and metadata rejection. Check file equality against a disposable Git remote.
+
+The README limit is 8 KiB. Allow one 24 KiB PNG with sides up to 2048 pixels, 8-bit RGB or RGBA and no interlacing or ancillary chunks. The verifier bounds decompression by the expected row size. The private checked-preview input is at most 144 KiB including hexadecimal encoding. The application publication reply stays bounded at 256 KiB. Other channels retain their limits. Use compact encoding and a smaller image if the combined payload is too large.
+
 ## GitHub publication checks
 
 The publisher fixture exercises repeated polls in Trash and after restore, wrong project and policy, rejected mutations, blocked removal during delivery, and fresh linking. Check that idle polls never construct the transport. Disable retired timers to eliminate even local wakeups. A catalog upgrade needs no new daemon or table.

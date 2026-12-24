@@ -10,6 +10,8 @@ A returning owner can see what changed, what still needs a decision and why. An 
 
 Use the [MVP review](mvp-review.md) to distinguish supported paths from the next acceptance test. Prioritize a fresh project that can reach a checked preview without an operator preparing implementation files.
 
+[Local results](git-projects.md#project-documentation) should be useful before GitHub setup. Exercise a local build and preview, then link for a subsequent publication. Treat the README, specifications and any approved screenshots as part of the result to verify.
+
 ## Application delivery
 
 [Review and accept](workspace-work.md#private-browser-review) the latest checked single-file application in its project. For an eligible linked repository, verify automatic delivery after closing the browser by comparing the [verified GitHub commit](github-publication.md#accepted-applications) with the reviewed build. Exercise a change request and an interrupted delivery independently. Publishing a branch does not deploy or host the application.

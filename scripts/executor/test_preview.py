@@ -8,6 +8,27 @@ runner = runpy.run_path(str(Path(__file__).with_name("build_preview.py")))
 
 
 class Build(unittest.TestCase):
+    def test_screenshot(self):
+        import zlib
+        def chunk(kind, body):
+            return (len(body).to_bytes(4, "big") + kind + body
+                    + zlib.crc32(kind+body).to_bytes(4, "big"))
+        start = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR",bytes.fromhex("00000001000000010802000000"))
+        end = chunk(b"IDAT", zlib.compress(b"\0\x10\x20\x30")) + chunk(b"IEND", b"")
+        raw = start+end
+        pin = runner["digest"](raw)
+        def submit(data, expected):
+            return runner["build"]([b"ok"],b"console.log('[1]')",[b"doc"],
+                expected_html=runner["digest"](b"ok"),expected_suite=runner["digest"](b"console.log('[1]')"),
+                expected_counts=[1],screenshot=data,expected_screenshot=expected)
+        self.assertEqual(submit(raw,pin)["screenshot"],dict(png_hex=raw.hex(),sha256=pin))
+        with self.assertRaises(ValueError):
+            submit(raw,None)
+        for bad in (start,raw+b"trailing",start+chunk(b"tEXt",b"private")+end,
+                    raw[:-1]+b"x",start+chunk(b"IDAT",zlib.compress(b"bad"))+end[-12:]):
+            with self.assertRaises(ValueError):
+                runner["checked_picture"](bad,runner["digest"](bad))
+
     def test_exact(self):
         parts = [b"<title>", b"Report</title>"]
         suite = b"""const fs=require('node:fs'),assert=require('node:assert/strict');

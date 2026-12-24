@@ -4,6 +4,14 @@ The optional [catalog command](../crates/atomos-tasks/src/bin/atomos-projects.rs
 
 Use [atomos-project](project-memory.md) for existing curated records. No old project is scanned, imported or implicitly bound. Every published project starts with one creation event. Explicitly [enable local conversation](project-history.md) to add owner messages and navigate that history. An upgraded catalog requires its matching recovery file. The optional [change feature](project-changes.md) needs an existing Git commit before review and a separate decision before creating any engineering files.
 
+## Project documentation
+
+Every newly provisioned project starts with a private `README.md` beside `checkout/` and `origin.git/`. This overview identifies the project and explains local work and OpenSpec before a requirement exists. The checkout stays clean. Existing externally bound repositories keep their own files. For an older, active, managed workspace project the catalog owner can run `atomos-projects --project-readme ANCHOR PROJECT` in the private catalog after checking a backup. Use the workspace-work build. This fills a missing overview only. It refuses an unrelated file, symlink, foreign project or project in Trash.
+
+Open `README.md` at the root of the generated result branch for the actual description and links. The worker derives these from the same approved rule or task specifications as the result. Rule branches link the proposal, design, tasks, scenario, implementation and tests. Application branches point to usage, checks and requirements. Writing branches link the numbered documents. A [checked preview](workspace-work.md#checked-local-previews) can also include a reviewed interface screenshot. A tracked root README takes precedence. Review any owner-maintained documentation separately.
+
+The project label and the private overview never supply publication bytes. The worker leaves the checked-out branch, untracked files, staged files and earlier commits alone. A new GitHub link affects future decisions only. A local build can finish, be inspected and receive feedback without GitHub.
+
 ## Try a disposable project
 
 Use the [offline prerequisites](resource-budget.md#git-project-checks). Run as the non-root owner. Choose a new private catalog directory on a trusted, supported local filesystem outside all repositories and other stores. Keep its path free of spaces and special characters. Use only disposable data until backup, migration and recovery are qualified.

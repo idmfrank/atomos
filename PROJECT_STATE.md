@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Local projects and documentation
+
+After the [publisher change](https://github.com/idmfrank/atomos/commit/a7cece1e044fa0a02c1899cd06aab7f9a56e8ae1), the workspace labels an unlinked project as working locally. GitHub is optional. New managed projects have a private overview. A [generated result](docs/git-projects.md#project-documentation) includes a README derived from approved material or preserves the existing root README. An independently reviewed preview may include a pinned screenshot. A link never publishes an earlier decision.
+
+Upgrade the catalog, entry, preview runner and publisher together after reconciling in-flight work. Earlier commits keep their original bytes. Run the [offline checks](docs/resource-budget.md#project-documentation-checks) before deployment. Merging or generating documentation cannot start a provider request or grant publication.
+
 ## Publisher lifecycle and MVP review
 
 The [accepted application baseline](https://github.com/idmfrank/atomos/commit/88b30549af5565567ec030b845ff9bd7b700652c) rejects every publisher request after a Trash move. The catalog now returns idle for a [matching retired publisher](docs/github-publication.md#trash-and-restore) with no queued or sending delivery. A restore cannot renew that authority. This requires a catalog upgrade. No migration or automatic change to system services is included.

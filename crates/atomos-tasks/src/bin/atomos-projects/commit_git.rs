@@ -149,11 +149,12 @@ pub(super) fn publish(
     base: &(String, String),
     task: &str,
     date: i64,
-    files: BTreeMap<String, String>,
+    mut files: BTreeMap<String, String>,
 ) -> Result<String> {
     inspect(repo)?;
     let branch = format!("refs/heads/atomos-{task}");
     check(base.0 != format!("ref: {branch}") && repository::base(repo)? == *base)?;
+    super::readme::add(repo, &base.1, None, &mut files)?;
     let stage = repo
         .parent()
         .ok_or("parent")?
@@ -188,10 +189,12 @@ pub(super) fn publish(
             .cloned()
             .collect::<std::collections::BTreeSet<_>>();
         for (path, bytes) in files {
-            let blob = git.run(
-                &["hash-object", "-w", "--stdin", "--no-filters"],
-                bytes.as_bytes(),
-            )?;
+            let raw = if path == "preview.png" {
+                super::readme::png(&bytes)?
+            } else {
+                bytes.into_bytes()
+            };
+            let blob = git.run(&["hash-object", "-w", "--stdin", "--no-filters"], &raw)?;
             git.run(
                 &[
                     "update-index",

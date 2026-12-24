@@ -8,6 +8,8 @@
 
 [Watch the 30-second walkthrough](assets/atomos.mp4?raw=true) · [Read the example](#how-it-works)
 
+**GitHub is optional.** Start with a private local project. Planning, implementation, tests and preview can continue before you link a repository. Linking later shares nothing by itself. New result branches include a [project README](docs/git-projects.md#project-documentation) with requirements and check links. A reviewed interface screenshot can accompany a checked preview.
+
 The silent illustration uses a fictional project and an already connected repository. The browser workspace is an opt-in build under development. Supported number and text rules can go all the way to a tested branch. Broader features can be planned and reviewed, but the worker cannot yet build an arbitrary application.
 
 If a Codex project task ends without confirmed usage, AtomOS keeps the full reservation. The owner can [acknowledge that uncertainty](docs/offline-executor.md#unknown-project-usage) before reviewing a new task. The interrupted task stays closed.

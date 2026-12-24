@@ -393,7 +393,7 @@ conversation = (() => {
             } else if (job) {
                 part(box,"p",job.local ? "I’ll test this rule locally and commit it on a new branch if it passes." :
                     "I’ll queue this for a separate Codex review. A tested result can be committed on a new branch.");
-                part(box,"p",job.github ? "Publish the verified branch to " + job.github + " on GitHub." : "The branch will stay local.");
+                part(box,"p",job.github ? "Publish the verified branch and its README to " + job.github + " on GitHub." : "Work continues locally. You can connect GitHub later.");
                 choice(box,"Start work",() => localAction({kind:"commit_assign",change,target:job.target}));
             } else {
                 part(box,"p",ready ? "Plan prepared. Building it requires separate work." : "Plan status · " + record.state);
@@ -719,9 +719,10 @@ conversation = (() => {
                     note.textContent="Try the app, then record your decision below.";
                     pass.textContent=publish?"Accept and publish":"Accept this build";
                     field("app-disclosure").textContent=publish?
-                        "Accept to queue the checked source, tests, task briefs and specifications on a new branch in "+
+                        "Accept to queue the checked source, tests, task briefs and specifications"+
+                        (publish.screenshot?", README and screenshot":" and any generated README")+" on a new branch in "+
                         publish.repository+". This branch may become the default in an empty repository. GitHub workflows may run. Feedback stays here. Requesting changes sends nothing.":
-                        "One decision per build. This decision stays local.";
+                        "This decision stays local. Connecting GitHub later won’t publish this decision.";
                     field("app-actions").hidden=false;
                     pass.disabled=change.disabled=false;
                     pass.onclick=()=>record("accepted");
@@ -780,10 +781,10 @@ conversation = (() => {
             const connect=field("repo-connect"), note=field("repo-note");
             field("repo-project").textContent=field("project").textContent;
             field("repo-info").textContent=link.linked?"Linked to "+link.repository:link.ticket?
-                "Available private repository · "+link.repository:"This project uses a private Git repository on this server.";
+                "Available private repository · "+link.repository:"Work continues in a private Git repository on this server. You can connect GitHub later.";
             field("repo-advice").textContent=link.linked?
                 "Eligible assignments and applications you accept for publication can create new branches. Check the conversation for confirmed pushes.":
-                link.ticket?"Eligible assignments and applications you later accept for publication can share source, tests, briefs, specifications and Git history. GitHub workflows may run. Linking alone sends nothing.":
+                link.ticket?"Work can continue locally. Linking alone sends nothing. Future publications can include source, tests, briefs, specifications, documentation, screenshots and Git history. GitHub workflows may run.":
                 "To connect, give the private GitHub App access to the selected repository in GitHub. Your administrator must then prepare the matching repository for this project. Choose Latest to see it here. Never paste a key in chat.";
             note.textContent="";
             connect.hidden=!link.ticket;
@@ -1079,7 +1080,7 @@ conversation = (() => {
         if (p) {
             part(row,"p",p.saved_tasks + (p.saved_tasks === 1 ? " saved task" : " saved tasks") +
                 " · " + (page.work_pending || page.commit_pending ? "Work pending" : "No job running") +
-                " · " + (p.github_linked ? "GitHub linked" : "GitHub not linked"));
+                " · " + (p.github_linked ? "GitHub linked" : "Working locally"));
         }
         if (prior?.length && (page.resume || prior.at(-1) !== events.at(-1))) {
             part(row,"p","Here’s what I have for planning. No Codex plan was started for these messages.");
