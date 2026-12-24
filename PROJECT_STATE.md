@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Saving sample cards in a private preview
+
+The isolated frame cannot submit native forms. A collection preview now directs the Save button and Enter in a single-line field to the original local handler after validation. Neither the application nor its download changes. Check both controls in a signed-in browser and confirm reopening starts with no samples. Test persistent data separately in the standalone file.
+
 ## Review a completed collection
 
 The workspace now delivers [tested collections](docs/project-workspace.md#offline-card-collections) from the local task branch. Earlier assignments work with the same renderer and matching files. Open the app, inspect files or download a copy without another build or model call. Temporary preview edits stay in the frame. A decision applies to one commit and cannot publish a collection. Existing independently checked previews retain their separate publication rules.

@@ -98,16 +98,25 @@ const receiver=readFileSync(new URL("../crates/atomos-entry/src/preview-frame.ht
 function preview() {
     const channel={port1:{postMessage(value){this.ack=value;},close(){}},port2:{}};
     let current;
+    const saveButton={type:"submit",click(){this.onclick();}};
     const window={get localStorage(){throw Error("opaque origin");}};
     const document={open(){},write(s){
         assert.equal(s,html);
         current=open(window.localStorage);
+        current.saveButton=saveButton;
+        current.form.querySelector=selector=>selector==="button.primary"?saveButton:null;
+        current.form.reportValidity=()=>!!current.fields.children[0].children[0].value;
+        current.form.dispatchEvent=event=>{
+            assert.equal(event.type,"submit");
+            current.form.onsubmit(event);
+            assert.ok(event.defaultPrevented);
+        };
     },close(){},getElementById:id=>current[id]};
     const parent={postMessage(kind,origin,ports){
         assert.equal(kind,"atomos-preview");
         assert.equal(ports[0],channel.port2);
     }};
-    runInNewContext(receiver,{window,parent,document,self:{origin:"null"},location:{origin:"https://example.invalid"},
+    runInNewContext(receiver,{window,parent,document,Event,self:{origin:"null"},location:{origin:"https://example.invalid"},
         MessageChannel:class{constructor(){return channel;}}},{timeout:1000});
     channel.port1.onmessage({data:{kind:"collection",html}});
     assert.equal(channel.port1.ack,"loaded");
@@ -118,8 +127,27 @@ const saved=db.get(profile.key);
 page=preview();
 assert.equal(rows().length,0);
 page.first.onclick();
-save(["A","B","C"]);
+// No native submit occurs in a script-only frame. Exercise the actual click.
+assert.equal(page.saveButton.type,"button");
+page.saveButton.click();
+assert.equal(rows().length,0);
+assert.equal(page.editor.open,true);
+const question=page.fields.children[0].children[0];
+question.value="   ";
+page.saveButton.click();
+assert.ok(page.error.textContent);
+question.value="First";
+page.saveButton.click();
+assert.equal(page.editor.open,false);
 assert.equal(rows().length,1);
+edit();
+question.value="Edited";
+const enter=tagName=>page.form.onkeydown({key:"Enter",target:{tagName},preventDefault(){}});
+enter("TEXTAREA");
+assert.equal(page.editor.open,true);
+enter("INPUT");
+assert.equal(page.editor.open,false);
+assert.equal(rows()[0].children[1].textContent,"Edited");
 page=preview();
 assert.equal(rows().length,0);
 assert.equal(db.get(profile.key),saved);
