@@ -110,6 +110,9 @@ pub(super) enum Action {
     TaskQueue {
         offset: u32,
     },
+    DocumentPreview {
+        task: String,
+    },
     PlanPreview {
         task: String,
     },
@@ -265,6 +268,9 @@ pub(super) fn apply(
     check(checkout == root.join(id).join("checkout"))?;
     match action {
         Action::TaskQueue { offset } => queue::read(db, id, offset),
+        Action::DocumentPreview { task } => {
+            implementation::commit::document_preview(db, root, anchor, id, &task)
+        }
         Action::PlanPreview { task } => {
             let (_, selection) = planning_page(
                 db,
@@ -600,6 +606,13 @@ fn planning_page(
             .optional()?;
         if let Some(state) = latest {
             progress["last_build"] = json!(state);
+        }
+    }
+    if latest && waiting == 1 {
+        if let Some(task) = db.query_row(
+            "SELECT task FROM commit_job WHERE project=? AND state='waiting' AND change_key GLOB 'records:*' AND instr(prompt,?)=1",
+            params![id, implementation::commit::records::documents::HEADER], |row| row.get::<_,String>(0)).optional()? {
+            progress["writing_task"] = json!(task);
         }
     }
     page["progress"] = progress;

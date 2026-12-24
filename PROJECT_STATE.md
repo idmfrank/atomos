@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Step 50b · Browser writing review
+
+[Queue and review documents](docs/workspace-work.md#written-deliverables) from the selected project. One owner decision covers one draft. [Offline checks](docs/resource-budget.md#writing-checks) use a disposable account and a simulated response. The [previous release](https://github.com/idmfrank/atomos/commit/43ceacfa45c2671aaf61449033d19d476c033382) supports the local worker. Deployment and content acceptance require separate verification.
+
 ## Step 50 · Written deliverables
 
 [Writing tasks](docs/workspace-work.md#written-deliverables) can share one reviewed Codex draft. The worker checks the structure and records documents and requirements on a local branch. Content review remains separate. Compare the [session baseline](https://github.com/idmfrank/atomos/commit/9235752a23cf6136063f6c5fd0a676f0a249e92f) with the [offline rehearsal](docs/resource-budget.md#writing-checks). A simulated turn cannot establish live quality or deployment.

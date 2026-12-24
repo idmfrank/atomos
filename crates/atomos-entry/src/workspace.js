@@ -527,7 +527,7 @@ conversation = (() => {
         field("plan-form").onsubmit=field("plan-send").onclick=null;
         if(review.open) review.close();
     }
-    async function reviewPlanning(task,epoch) {
+    async function reviewPlanning(task,epoch,writing=false) {
         if(epoch!==generation || review.open || !field("unlock-form").hidden) return;
         const project=selected, token=csrf, id=reviewId=key();
         const current=()=>id===reviewId && epoch===generation && project===selected && token===csrf;
@@ -535,7 +535,11 @@ conversation = (() => {
         const status=field("plan-note"), pass=field("plan-secret");
         let started=false, accepted=false, polls=0;
         cancel.textContent="Cancel";
-        field("plan-title").textContent="Plan · "+field("project").textContent;
+        field("plan-title").textContent=(writing?"Documents · ":"Plan · ")+field("project").textContent;
+        field("plan-scope").textContent=writing
+            ? "One Codex draft via OpenAI using only the text below. I’ll check the format and commit the documents locally. No tools, retries, paid fallback, software build or push."
+            : "One Codex proposal via OpenAI. Only the text below will be sent. No files, extra history, tools, retries, paid fallback or build.";
+        approve.textContent=writing?"Accept limits and request documents":"Accept limits and request plan";
         status.textContent="Checking the saved request…";
         review.showModal();
         async function exchange(action,password) {
@@ -556,7 +560,7 @@ conversation = (() => {
                     reviewTimer=setTimeout(()=>exchange("status"),1000);
                     return;
                 }
-                if(accepted && ["imported","unknown","invalid","paused"].includes(answer)) {
+                if(accepted && ["candidate","imported","unknown","invalid","paused"].includes(answer)) {
                     closePlan();
                     return show(project);
                 }
@@ -570,20 +574,20 @@ conversation = (() => {
                 const expires=Number(deadline)*1000;
                 reviewTimer=setTimeout(()=>{
                     approve.hidden=true;
-                    status.textContent="Review expired. No plan requested.";
+                    status.textContent="Review expired. Nothing sent.";
                 },Math.max(0,Math.min(120000,expires-Date.now())));
                 approve.onclick=()=>{
                     if(!current() || accepted || approve.hidden || Date.now()>=expires) return;
                     clearTimeout(reviewTimer);
                     accepted=approve.hidden=true;
                     cancel.textContent="Close";
-                    status.textContent="Requesting a plan. You can close this review and check Latest.";
+                    status.textContent=writing?"Requesting documents. Check Latest for progress.":"Requesting a plan. You can close this review and check Latest.";
                     return exchange("approve"+digest);
                 };
             } catch {
                 if(current()) status.textContent=accepted ?
                     "Result uncertain. Check Latest. Don’t resend." :
-                    "Planning unavailable. Check your account and the latest project status. No plan requested.";
+                    "Review unavailable. Check your account and Latest. Nothing sent.";
             } finally { bytes.fill(0); }
         }
         cancel.onclick=()=>{
@@ -593,7 +597,7 @@ conversation = (() => {
         };
         review.oncancel=event=>{event.preventDefault();cancel.onclick();};
         try {
-            const page=await request({kind:"work",project,action:{kind:"plan_preview",task}},token);
+            const page=await request({kind:"work",project,action:{kind:writing?"document_preview":"plan_preview",task}},token);
             if(!current()) return;
             if(page.project!==project || page.result.task!==task) throw Error();
             field("plan-text").textContent=page.result.prompt;
@@ -601,7 +605,7 @@ conversation = (() => {
             const available=await planVault.show(project,current);
             if(!current()) return;
             if(!available) {
-                status.textContent="Couldn’t check saved access. Cancel and reopen the review. No plan requested.";
+                status.textContent="Couldn’t check saved access. Cancel and reopen the review. Nothing sent.";
                 return;
             }
             status.textContent="";
@@ -619,7 +623,7 @@ conversation = (() => {
                 }
                 started=auth.hidden=true;
                 status.textContent="Checking account and model access…";
-                return exchange((saved ? "saved plan " : "plan ")+task+"\n",bytes);
+                return exchange((saved ? "saved " : "")+(writing?"text ":"plan ")+task+"\n",bytes);
             };
         } catch {
             if(current()) status.textContent="The saved request is unavailable. Check Latest.";
@@ -794,6 +798,8 @@ conversation = (() => {
             return ["Usage paused","Check available usage before a new review. Nothing will be resent."];
         if (progress?.last_build === "tool_missing")
             return ["Build blocked","A required tool is unavailable. Review the worker activity."];
+        if (progress?.writing_task)
+            return ["Documents waiting","Choose Review documents to see the exact request. Leave live chat off."];
         if (progress?.waiting_builds)
             return ["Build waiting","A separate Codex review is required. Starting chat won’t start this build."];
         const last = events.at(-1);
@@ -934,7 +940,13 @@ conversation = (() => {
         const other = active && active.id !== selected;
         const canStart = !older && !other && ["closed","expired","paused"].includes(s.phase);
         const reviewButton=field("review-planning");
-        if(local && canStart && s.phase==="closed" && plan?.state==="needs_planner" &&
+        reviewButton.textContent="Review planning";
+        if(local && canStart && s.phase==="closed" && !page.work_pending && /^[a-f0-9]{64}$/.test(page.progress?.writing_task)) {
+            const version=generation;
+            reviewButton.textContent="Review documents";
+            reviewButton.hidden=false;
+            reviewButton.onclick=()=>reviewPlanning(page.progress.writing_task,version,true);
+        } else if(local && canStart && s.phase==="closed" && plan?.state==="needs_planner" &&
            !page.work_pending && !page.commit_pending && /^[a-f0-9]{64}$/.test(page.planning_task)) {
             const version=generation;
             reviewButton.hidden=false;

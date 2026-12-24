@@ -446,6 +446,11 @@ fn run() -> Result<(Value, usize)> {
         return Ok((work::assisted::worker::run(&anchor)?, history::PAGE_BYTES));
     }
     #[cfg(feature = "workspace-work")]
+    if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--writing-control") {
+        let anchor = env::args().nth(2).ok_or("anchor")?;
+        return Ok((work::implementation::commit::writing(&anchor)?, 8192));
+    }
+    #[cfg(feature = "workspace-work")]
     if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--commit-control") {
         let anchor = env::args().nth(2).ok_or("anchor")?;
         return Ok((work::implementation::commit::control(&anchor)?, 8192));
