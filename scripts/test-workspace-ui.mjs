@@ -80,7 +80,7 @@ async function fetch(path, options) {
         assert.equal(project,b);
         if(action.kind==="task_queue") return Response.json({live:false,project,result:{
             items:taskRows.slice(action.offset,action.offset+16),more:taskRows.length>action.offset+16}});
-        if(action.kind==="plan_preview") {
+        if(action.kind==="plan_preview" || action.kind==="document_preview") {
             assert.equal(action.task,planning_task);
             return Response.json({live:false,project,result:{task:planning_task,prompt:"<svg> scope"}});
         }
@@ -508,6 +508,19 @@ assert.equal(e["plan-send"].hidden,false);
 e["plan-close"].onclick();
 assert.deepEqual(savedFrames,["saved unlock*\n","saved plan "+planning_task+"\n","cancel"]);
 assert.equal(e["plan-secret"].disabled,false);
+progress.writing_task=planning_task;
+progress.waiting_builds=1;
+await e.latest.onclick();
+assert.equal(e["review-planning"].textContent,"Review documents");
+await e["review-planning"].onclick();
+assert.equal(e["plan-send"].textContent,"Accept limits and request documents");
+e["plan-capacity"].checked=true;
+await e["plan-form"].onsubmit(event);
+assert.equal(savedFrames.at(-1),"saved text "+planning_task+"\n");
+e["plan-close"].onclick();
+assert.equal(savedFrames.at(-1),"cancel");
+delete progress.writing_task;
+progress.waiting_builds=0;
 savedVault=false;
 planning_task=planFrame=undefined;
 taskRows=[];

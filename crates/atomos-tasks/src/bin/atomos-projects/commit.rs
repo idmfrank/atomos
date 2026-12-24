@@ -461,12 +461,67 @@ enum Action {
 }
 
 pub(crate) fn control(anchor: &str) -> Result<Value> {
+    handle(anchor, false)
+}
+
+pub(crate) fn writing(anchor: &str) -> Result<Value> {
+    handle(anchor, true)
+}
+
+fn document_job(db: &Connection, anchor: &str, project: &str, task: &str) -> Result<()> {
+    workspace::member(db, anchor, project)?;
+    open(db, project)?;
+    let prompt: String = db.query_row(
+        "SELECT prompt FROM commit_job WHERE project=? AND task=? AND change_key GLOB 'records:*'",
+        params![project, task],
+        |row| row.get(0),
+    )?;
+    check(prompt.starts_with(records::documents::HEADER))
+}
+
+pub(crate) fn document_preview(
+    db: &Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    task: &str,
+) -> Result<Value> {
+    document_job(db, anchor, id, task)?;
+    disclosure(db, root, anchor, id, task, "waiting")
+}
+
+fn handle(anchor: &str, writing_only: bool) -> Result<Value> {
     use super::super::super::{acquire, input};
     let action: Action = serde_json::from_slice(&input::read_frame(8192)?)?;
     let (_lock, root, mut db, enabled) = acquire(false, false, true)?;
     check(enabled && super::super::enabled(&db, anchor)?)?;
     open(&db, anchor)?;
     space(&root)?;
+    if writing_only {
+        let (id, task) = match &action {
+            Action::Disclosure { project, task }
+            | Action::Authorize {
+                project,
+                task,
+                simulated: false,
+                ..
+            }
+            | Action::Recheck {
+                project,
+                task,
+                simulated: false,
+                ..
+            }
+            | Action::Settle {
+                project,
+                task,
+                simulated: false,
+                ..
+            } => (project, task),
+            _ => return Err("writing review only".into()),
+        };
+        document_job(&db, anchor, id, task)?;
+    }
     let (id, task, answer) = match action {
         Action::Enable {} => {
             let tx = db.transaction()?;

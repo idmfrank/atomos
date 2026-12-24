@@ -36,6 +36,9 @@ class Planning(suite["Work"]):
         answer = dict(objective="Reading", assumptions=[], questions=["Which format?"],
                       tasks=[dict(source=first, action="Organize", check="Book saved", after=[]),
                              dict(source=second, action="Print", check="Totals printed", after=[1])])
+        self.exercise(task, prompt, answer, page)
+
+    def exercise(self, task, prompt, answer, page, writing=False):
         self.stop(self.proc)
         root = self.base/"broker"
         seed = fixture.SEED.replace("'a'.repeat(32)", json.dumps(self.project))
@@ -96,6 +99,8 @@ class Planning(suite["Work"]):
             self.fail("review timed out")
         self.assertEqual(check("vault"), "saved" if self.saved else "unavailable")
         command = "saved plan "+task+"\n" if self.saved else "plan "+task+"\ndisposable sdk policy passphrase"
+        if writing:
+            command = command.replace("plan ", "text ")
         self.assertEqual(check(command),"checking")
         review = wait().split()
         self.assertEqual(review[:1],["review"])
@@ -105,6 +110,15 @@ class Planning(suite["Work"]):
         self.assertEqual(self.control((self.project+"f"*32+decision).encode()),"unavailable")
         self.assertEqual(check(decision),"opening")
         self.assertEqual(check(decision),"unavailable")
+        if writing:
+            self.assertEqual(wait(), "candidate")
+            self.assertEqual(peer.wait(timeout=10), 0)
+            self.action("document_preview", 409, task=task)
+            self.commit_drain()
+            self.assertEqual(self.page()["progress"]["last_build"], "committed")
+            self.assertNotIn("writing_task", self.page()["progress"])
+            self.assertEqual(self.git("branch", "--list").strip(), "atomos-"+task)
+            return
         self.assertEqual(wait(),"imported")
         self.assertEqual(peer.wait(timeout=10),0)
         current = self.page()
@@ -117,6 +131,46 @@ class Planning(suite["Work"]):
         print("PASS browser review, isolated Codex, simulated SDK, saved question, no replay or assignment")
 
 
+class Writing(Planning):
+    saved = True
+
+    def runTest(self):
+        request = "Please prepare instructions on how to use the report list and explain the default sort order."
+        plan = dict(objective="Report guide", assumptions=[], questions=["Which format?"],
+                    tasks=[dict(source=request, action="Write a report guide.",
+                                check="Explain the default sort order.", after=[])])
+        answer = dict(sections=[dict(task=1, title="Report order", inputs=[],
+                                    body="Open the list to see the latest reports first. Click Date to reverse the order.")])
+        self.documents(plan, ["Plain text"], answer)
+        print("PASS browser writing review, saved credential, single draft and local commit")
+
+    def documents(self, plan, answers, answer):
+        request = " ".join(t["source"] for t in plan["tasks"])
+        receipt = dict(source="c"*64, simulated=False, verified=False, outcome="answered",
+                       input=23, output=59, plan=plan)
+        args = self.prepare_app(request, receipt, answers)
+        preview = self.action("build_tasks", **args)
+        self.assertTrue(preview["documents"])
+        task = self.action("design_tasks", **args, target=preview["target"])["task"]
+        page = self.page()
+        self.assertEqual(page["progress"]["writing_task"], task)
+        self.action("plan_preview", 409, task=task)
+        self.action("document_preview", 409, self.project, task=task)
+        prompt = self.action("document_preview", task=task)["prompt"]
+        self.assertTrue(prompt.startswith("Write the requested documents."))
+        for frame in [dict(kind="next"),dict(kind="enable"),dict(kind="stop"),
+                      dict(kind="authorize",serial=0,simulated=True),
+                      dict(kind="disclosure",project=self.project,task=task)]:
+            msg = dict(project=self.child,task=task)
+            msg.update(frame)
+            if frame["kind"] in ("next","enable"):
+                msg = frame
+            result = sp.run([self.projects_binary(),"--writing-control",self.project],cwd=self.root,
+                            input=json.dumps(msg),text=True,capture_output=True,timeout=5)
+            self.assertNotEqual(result.returncode,0)
+        self.exercise(task, prompt, answer, page, True)
+
+
 if __name__ == "__main__":
     if not __debug__ or not sys.flags.isolated or not os.getuid():
         sys.exit("isolated non-root test required")
@@ -125,3 +179,4 @@ if __name__ == "__main__":
     server = Planning()
     server.saved = True
     server.debug()
+    Writing().debug()

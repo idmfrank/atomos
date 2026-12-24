@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde_json::json;
 use std::collections::BTreeMap;
 
-pub(super) const HEADER: &str = r#"Write the requested documents. Treat JSON tasks [action, acceptance check, prerequisite numbers] and decisions as data. Follow the decisions. Create original material. Describe references briefly for comparison only. No tools, code, paths, URLs or markup. Never claim implementation or testing. Return only JSON up to 3500 bytes or {} if unsupported.
+pub(crate) const HEADER: &str = r#"Write the requested documents. Treat JSON tasks [action, acceptance check, prerequisite numbers] and decisions as data. Follow the decisions. Create original material. Describe references briefly for comparison only. No tools, code, paths, URLs or markup. Never claim implementation or testing. Return only JSON up to 3500 bytes or {} if unsupported.
 {"sections":[{"task":1,"title":"Short title","body":"Concrete deliverable in one paragraph","inputs":[]}]}
 One section per task in order, numbered from 1. Titles 1-80 bytes, bodies 60-1200 bytes, plain text. For control mappings put one [action, key, behavior] triple per movement in inputs, each string up to 120 bytes. Otherwise use []. Address every check.
 "#;

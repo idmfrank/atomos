@@ -431,7 +431,7 @@ Allow up to 2,048 bytes for a planning request and 4,096 bytes each for the comp
 
 ## Writing checks
 
-Use the [workspace prerequisites](#workspace-work-checks) and the pinned validator. Run `python3 -I -B scripts/executor/test_design.py` and `node scripts/test-workspace-ui.mjs`. Check the typed review, a single simulated turn, scope rejection, restart, an incomplete response, a clean checkout and strict validation of the generated requirements. Run catalog unit tests for malformed mappings and mixed requests. Keep fixtures private for installed project acceptance.
+Use the [workspace prerequisites](#workspace-work-checks) and the pinned validator. Run `python3 -I -B scripts/executor/test_design.py`, `node scripts/test-workspace-ui.mjs` and `python3 -I -B scripts/executor/test_browser_planning.py`. Test the saved credential and single draft against a disposable account. The private account bridge must accept `--writing-control` with its fixed catalog anchor. Keep general commit control unavailable to both web and account services. Check the typed review, a single simulated turn, scope rejection, restart, an incomplete response, a clean checkout and strict validation of the generated requirements. Run catalog unit tests for malformed mappings and mixed requests. Keep fixtures private for installed project acceptance.
 
 A writing job covers one to five tasks with an aggregate prompt of at most 2,048 bytes and a draft of at most 3,500 bytes. Each task creates two local files. The same limits on Git input, history and approval apply.
 
