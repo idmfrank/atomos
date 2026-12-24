@@ -25,7 +25,26 @@ if (parent !== window && self.origin === "null") {
         document.open();
         document.write(data);
         document.close();
-        if (collection && (!document.getElementById("add") || document.getElementById("add").disabled)) return;
+        if (collection) {
+            // Native form submission is disabled in this frame. Keep it that
+            // way and run only the verified collection's local save handler.
+            const add=document.getElementById("add");
+            const form=document.getElementById("form");
+            const save=form?.querySelector("button.primary");
+            if (!add || add.disabled || !save || typeof form.onsubmit!=="function") return;
+            save.type="button";
+            save.onclick=()=>{
+                if (form.reportValidity()) {
+                    form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+                }
+            };
+            form.onkeydown=event=>{
+                if (event.key==="Enter" && !event.isComposing && event.target.tagName==="INPUT") {
+                    event.preventDefault();
+                    save.click();
+                }
+            };
+        }
         port1.postMessage("loaded");
         port1.close();
     };

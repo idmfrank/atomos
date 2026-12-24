@@ -13,6 +13,10 @@ The workspace SHALL offer the owner a private preview, downloadable offline appl
 - **WHEN** a worker has committed the application on its task branch and the default branch is empty
 - **THEN** the conversation offers the matching application, tests, instructions and requirements without another assignment
 
+#### Scenario: Save a card in an isolated preview
+- **WHEN** the owner clicks Save card or presses Enter in a single-line field with valid data
+- **THEN** the preview updates the list using temporary storage without enabling form submission or navigation
+
 #### Scenario: Owner tries the preview
 - **WHEN** the owner adds sample cards and reopens the preview
 - **THEN** the temporary cards are gone, browser storage is unchanged and no decision has been recorded
