@@ -29,7 +29,7 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     ];
     if workspace::exists(db, "commit_job")? {
         sources.push(
-            "SELECT 'build',CASE WHEN state IN ('collection_pending','revision_pending') THEN 'queued' ELSE state END,CASE WHEN change_key GLOB 'revision:*' THEN 'revision' ELSE 'build' END,rowid,
+            "SELECT 'build',CASE WHEN state IN ('collection_pending','revision_pending') THEN 'queued' ELSE state END,CASE WHEN change_key GLOB 'revision:*' OR change_key GLOB 'update:*' THEN 'revision' ELSE 'build' END,rowid,
          CASE WHEN change_key GLOB 'application:*' OR change_key GLOB 'records:*' OR change_key GLOB 'program:*' OR change_key GLOB 'conversation:*' OR change_key GLOB 'utility:*'
          THEN substr(change_key,instr(change_key,':')+1) END,NULL,NULL,NULL,created,task
          FROM commit_job WHERE project=?1",

@@ -153,3 +153,19 @@ The worker SHALL preserve the original proposal and all checks. It SHALL disting
 #### Scenario: A correction cannot pass
 - **WHEN** the new proposal fails an original check or its own examples, or the provider result is uncertain
 - **THEN** the workspace retains the outcome without another repair offer or branch
+
+### Requirement: Revise a completed workspace computation
+
+The workspace SHALL bind a new revision to the latest intact owner request and the last checked local program. It SHALL retain all prior examples and preserve the previous branch.
+
+#### Scenario: A local revision passes
+- **WHEN** the owner assigns a new example and a unique supported comparison edit satisfies the full suite
+- **THEN** the worker saves a child commit without inference and offers both versions for review
+
+#### Scenario: A revision requires assistance
+- **WHEN** local checks pass and the requested change needs a new proposal
+- **THEN** the workspace offers a separate exact review of the change and generated source before any send and checks one settled proposal against retained and new examples
+
+#### Scenario: A revision cannot advance
+- **WHEN** the request becomes stale, a check conflicts or fails, or a provider outcome is unresolved
+- **THEN** the previous tested version remains current without replay or publication

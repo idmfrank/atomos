@@ -1,5 +1,7 @@
 # Security and authority
 
+Program feedback authorizes no send by itself. A revision review includes the latest change and generated source, which may contain sensitive strings. Inspect the exact text first. Saved tests, earlier conversation and credentials are excluded from the request. The worker reads only recorded program versions, verifies the Git reference and contents, and treats all proposed code and examples as untrusted. Passing examples do not establish correctness on unseen inputs.
+
 A collection repair reads a saved owner report only to select a local diagnostic. Assignment binds the original commit, job, report, conversation position, Trash generation and renderer. Only compiled replacements and tests run. The worker refuses linked projects and open sessions. It cannot read the owner's browser data. A separate planning referral includes the report as untrusted text and requires the existing model review before transmission.
 
 ### Local collection limits

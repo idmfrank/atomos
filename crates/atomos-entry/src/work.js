@@ -342,5 +342,5 @@ function projectWork(request, key, project, refresh, available, resume, reviewPl
             button("View job", () => start(() => run({kind:"status",task:event.task}, status)), row, true);
         }
     }
-    return {reset,decorate,enable:(enabled,preview) => {build=preview; open.hidden = !enabled;}};
+    return {reset,decorate,previous:commit=>start(()=>tested(commit)),enable:(enabled,preview) => {build=preview; open.hidden = !enabled;}};
 }

@@ -93,6 +93,15 @@ async function fetch(path, options) {
             progress.github={linked:true,repository:"example/assembly"};
             return Response.json({live:false,project,result:progress.github});
         }
+        if(action.kind==="revise_program") {
+            assert.deepEqual(action,{kind:"revise_program",target:planning_task});
+            versionCalls.push(action);
+            return Response.json({live:false,project,result:{state:"checking"}});
+        }
+        if(action.kind==="tested_files" && progress.prior_files) {
+            versionCalls.push(action);
+            return Response.json({live:false,project,result:{commit:action.commit,files:["program/main.py"]}});
+        }
         if(action.kind==="tested_files") {
             assert.equal(action.commit,progress.preview.commit);
             const name="app/index.html", commit=action.commit;
@@ -744,6 +753,38 @@ progress.utility_files={commit:"b".repeat(40)};
 await e.latest.onclick();
 assert.ok(lines().includes("Tested files"));
 assert.ok(!lines().includes("Open app"));
+const versionCalls=[];
+progress.update_target=planning_task;
+await e.latest.onclick();
+assert.ok(lines().includes("Revise program"));
+assert.equal(e.phase.textContent,"Change ready");
+await choice("Revise program").onclick();
+assert.equal(versionCalls.at(-1).kind,"revise_program");
+delete progress.update_target;
+progress.update_task=planning_task;
+await e.latest.onclick();
+assert.equal(e["review-planning"].textContent,"Review revision");
+await e["review-planning"].onclick();
+assert.match(e["plan-scope"].textContent,/change and generated source/);
+assert.equal(e["plan-send"].textContent,"Accept limits and request revision");
+e["plan-capacity"].checked=true;
+await e["plan-form"].onsubmit(event);
+assert.equal(savedFrames.at(-1),"saved code "+planning_task+"\n");
+e["plan-close"].onclick();
+assert.equal(savedFrames.at(-1),"cancel");
+delete progress.update_task;
+progress.prior_files={commit:"a".repeat(40)};
+progress.update_state="committed";
+await e.latest.onclick();
+assert.ok(lines().includes("Previous files"));
+await choice("Previous files").onclick();
+assert.equal(versionCalls.at(-1).commit,progress.prior_files.commit);
+await e["work-close"].onclick();
+await choice("Tested files").onclick();
+assert.equal(versionCalls.at(-1).commit,progress.utility_files.commit);
+await e["work-close"].onclick();
+delete progress.prior_files;
+delete progress.update_state;
 delete progress.utility_files;
 savedVault=false;
 planning_task=planFrame=undefined;

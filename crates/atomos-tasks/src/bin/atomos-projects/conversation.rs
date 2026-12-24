@@ -3,6 +3,8 @@
 use super::*;
 #[path = "program_repair.rs"]
 pub(crate) mod repair;
+#[path = "program_revision.rs"]
+pub(crate) mod update;
 #[path = "utility.rs"]
 pub(crate) mod utility;
 

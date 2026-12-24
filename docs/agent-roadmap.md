@@ -1,6 +1,6 @@
 # Hybrid execution and memory roadmap
 
-[Program repair](offline-program.md#workspace-repair) covers repeatable wrong outputs during a first build. Next exercise a supervised correction and measure intervention, then address safe changes to a previously accepted program. Keep broader source editing and automatic usage recovery separate from first-build verification.
+[Program repair](offline-program.md#workspace-repair) covers repeatable wrong outputs during a first build. [Program revisions](offline-program.md#workspace-revisions) cover follow-up requests for local computations. Next run a blind revision and record each intervention, then verify delivery from the workspace. Keep broader source editing and automatic usage recovery separate from first-build verification.
 
 [Collection repair](project-workspace.md#repair-a-collection) covers a missing browser store and recurring loss after a database repair. Test the standalone file in the target browser and confirm recovery after closing and reopening the app. Broader revisions still need a way to select affected tasks, prove a failure and independently test the proposed changes across application types.
 

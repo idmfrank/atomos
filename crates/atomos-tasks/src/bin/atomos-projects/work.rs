@@ -157,6 +157,10 @@ pub(super) enum Action {
         offset: u32,
     },
     #[cfg(feature = "conversation-build")]
+    ReviseProgram {
+        target: String,
+    },
+    #[cfg(feature = "conversation-build")]
     UtilityPreview {
         task: String,
     },
@@ -375,6 +379,12 @@ pub(super) fn apply(
             },
         ),
         Action::TaskQueue { offset } => queue::read(db, id, offset),
+        #[cfg(feature = "conversation-build")]
+        Action::ReviseProgram { target } => {
+            implementation::commit::program::conversation::update::assign(
+                db, root, anchor, id, &target,
+            )
+        }
         #[cfg(feature = "conversation-build")]
         Action::UtilityPreview { task } => {
             let offer = implementation::commit::program::conversation::utility::offer(

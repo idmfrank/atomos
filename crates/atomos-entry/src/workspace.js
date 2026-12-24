@@ -598,9 +598,9 @@ conversation = (() => {
                 items.length?"No jobs queued or running.":"";
             if(!items.length) part(body,"p",offset?"No more tasks.":"No saved tasks or jobs yet.");
             const labels={check_catalog:"Check project",audit_specs:"Check requirements",publish_change:"Save requirements",
-                build:"Local build",revision:"Application repair",github:"GitHub delivery",planning:"Codex planning",implement:"Implementation",
+                build:"Local build",revision:"Application revision",github:"GitHub delivery",planning:"Codex planning",implement:"Implementation",
                 edit:"Source update",proposal:"Code proposal"};
-            const states={examples_passed:"Saved examples passed",review_needed:"Needs independent review",committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
+            const states={review:"Ready for review",superseded:"Replaced",unchanged:"Already passed",examples_passed:"Saved examples passed",review_needed:"Needs independent review",committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
                 changes:"Changes requested",retest:"Browser retest needed",checked:"Offline checks passed",planned:"Planned",unknown:"Unconfirmed",tool_missing:"Missing tool",candidate:"Ready to test"};
             for(const item of items) {
                 const row=part(body,"article","");
@@ -641,7 +641,7 @@ conversation = (() => {
         field("plan-form").onsubmit=field("plan-send").onclick=null;
         if(review.open) review.close();
     }
-    async function reviewPlanning(task,epoch,kind="plan",repair=false) {
+    async function reviewPlanning(task,epoch,kind="plan",repair=false,update=false) {
         const utility=kind==="code", writing=kind==="text";
         if(epoch!==generation || review.open || !field("unlock-form").hidden) return;
         const project=selected, token=csrf, id=reviewId=key();
@@ -650,15 +650,17 @@ conversation = (() => {
         const status=field("plan-note"), pass=field("plan-secret");
         let started=false, accepted=false, polls=0;
         cancel.textContent="Cancel";
-        field("plan-title").textContent=(repair?"Repair · ":utility?"Program · ":writing?"Documents · ":"Plan · ")+field("project").textContent;
-        field("plan-scope").textContent=repair
+        field("plan-title").textContent=(update?"Revise program \u00b7 ":repair?"Repair · ":utility?"Program · ":writing?"Documents · ":"Plan · ")+field("project").textContent;
+        field("plan-scope").textContent=update
+            ? "One Codex revision via OpenAI. Only the change and generated source shown below are shared with the standard instructions. I will check the proposal against the saved examples and keep the previous version. No retry, paid fallback or push."
+            :repair
             ? "One Codex correction via OpenAI. Only the text below is shared, including previously generated source. Saved checks stay private. I will rerun all original checks and any new examples. No retry, paid fallback or push."
             : utility
             ? "One Codex request via OpenAI for a Linux command-line tool. Only the text below is shared. I will test the proposed Python code in isolation and save a private branch if it passes. No retries, paid fallback, deployment or push."
             : writing
             ? "One Codex draft via OpenAI using only the text below. I’ll check the format and commit the documents locally. No tools, retries, paid fallback, software build or push."
             : "One Codex proposal via OpenAI. Only the text below will be sent. No files, extra history, tools, retries, paid fallback or build.";
-        approve.textContent=repair?"Accept limits and request correction":utility?"Accept limits and request program":writing?"Accept limits and request documents":"Accept limits and request plan";
+        approve.textContent=update?"Accept limits and request revision":repair?"Accept limits and request correction":utility?"Accept limits and request program":writing?"Accept limits and request documents":"Accept limits and request plan";
         status.textContent="Checking the saved request…";
         review.showModal();
         async function exchange(action,password) {
@@ -1108,11 +1110,16 @@ conversation = (() => {
             return ["Usage paused","Check available usage before a new review. Nothing will be resent."];
         if (progress?.last_build === "tool_missing")
             return ["Build blocked","A required tool is unavailable. Review the worker activity."];
+        if(progress?.update_target) return ["Change ready",s.phase==="closed"?"Choose Revise program to try your latest message locally. Your current files stay available.":"Stop live chat before revising the program."];
+        if(progress?.update_task) return ["Revision needs Codex","Choose Review revision to see the request and source. Nothing has been sent."];
+        if(progress?.update_state==="unchanged") return ["Already works","The current program passed the new example. No files changed."];
+        if(["blocked","failed","invalid","paused","unknown"].includes(progress?.update_state))
+            return ["Previous version kept","Check the revision result in the conversation. Nothing will be retried."];
         if(progress?.repair_task) return ["Correction available","Choose Review correction to see what Codex would receive. Nothing new has been sent."];
         if(progress?.utility_task) return ["Ready to build",s.phase==="closed"?"Choose Review program to check one Codex request for a local command-line tool.":"Stop live chat to review this program."];
         if(progress?.utility_state==="checking") return ["Testing program","Local checks continue even if you close this tab."];
         if(progress?.utility_state==="sending") return ["Waiting for Codex","A program request is in progress. Do not resend."];
-        if(!plan && progress?.utility_files) return ["Program ready for review","Open Tested files to review the source, examples and instructions."];
+        if(progress?.utility_files) return ["Program ready for review","Open Tested files or describe a change here. For a specific example, try: For 0, return false."];
         if((!plan || plan.state==="saved") && ["failed","blocked","invalid","unknown","paused"].includes(progress?.utility_state))
             return ["Program stopped","Check the last result. No automatic retry or publication."];
         if (progress?.writing_task)
@@ -1274,13 +1281,13 @@ conversation = (() => {
         ask.disabled = !ready || older;
         compose.hidden = older || (!local && ask.disabled);
         const last = source;
-        const plan = local && !older && last?.kind === "message" && last.actor === "owner" && !last.forgotten &&
+        const plan = !page.progress?.update_target && local && !older && last?.kind === "message" && last.actor === "owner" && !last.forgotten &&
             !localQuestion(last) && last.planning;
         composer(plan?.field ? {source:last.cursor,source_revision:last.revision,field:plan.field} : undefined);
         if (plan?.route === "clarify" && card) card.sourceCursor = last.cursor;
         const repair=page.progress?.revision;
         const repairDraft=repair?.state==="available" && storageFollowup(plan,last);
-        if (current || plan?.route === "collection" || (plan?.draft && !repairDraft) || (plan?.route === "assisted" &&
+        if ((!page.progress?.update_target && current) || plan?.route === "collection" || (plan?.draft && !repairDraft) || (plan?.route === "assisted" &&
                 !(resumed && plan.state === "needs_planner"))) {
             if(page.progress?.utility_task && plan.route==="assisted") {
                 composer();
@@ -1298,6 +1305,15 @@ conversation = (() => {
             const files=part(row,"button","Tested files");
             files.type="button";
             files.onclick=()=>{if(generation===epoch) return field("work-open").onclick();};
+            const programAction=(label,act)=>{
+                const button=part(row,"button",label);
+                button.type="button";
+                button.onclick=()=>{if(generation===epoch) return act();};
+            };
+            if(page.progress.prior_files) programAction("Previous files",()=>work.previous(page.progress.prior_files.commit));
+            const target=page.progress.update_target;
+            if(s.phase==="closed" && !page.commit_pending && !page.work_pending && /^[a-f0-9]{64}$/.test(target))
+                programAction("Revise program",()=>localAction({kind:"revise_program",target}));
         }
         if(local && !older && page.progress?.preview) {
             const build=page.progress.preview, epoch=generation;
@@ -1338,11 +1354,11 @@ conversation = (() => {
             reviewButton.hidden=false;
             reviewButton.onclick=()=>reviewPlanning(page.progress.writing_task,version,"text");
         } else if(local && canStart && s.phase==="closed" && !page.work_pending && !page.commit_pending &&
-            /^[a-f0-9]{64}$/.test(page.progress?.repair_task ?? page.progress?.utility_task)) {
-            const version=generation, repair=page.progress.repair_task;
-            reviewButton.textContent=repair?"Review correction":"Review program";
+            /^[a-f0-9]{64}$/.test(page.progress?.update_task ?? page.progress?.repair_task ?? page.progress?.utility_task)) {
+            const version=generation, repair=page.progress.repair_task, update=page.progress.update_task;
+            reviewButton.textContent=update?"Review revision":repair?"Review correction":"Review program";
             reviewButton.hidden=false;
-            reviewButton.onclick=()=>reviewPlanning(repair ?? page.progress.utility_task,version,"code",!!repair);
+            reviewButton.onclick=()=>reviewPlanning(update ?? repair ?? page.progress.utility_task,version,"code",!!repair,!!update);
         } else if(local && canStart && s.phase==="closed" && plan?.state==="needs_planner" &&
            !page.work_pending && !page.commit_pending && /^[a-f0-9]{64}$/.test(page.planning_task)) {
             const version=generation;

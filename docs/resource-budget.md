@@ -16,6 +16,8 @@ The opt-in [utility trial](offline-program.md#one-request-to-one-utility) permit
 
 ## Offline program and intake checks
 
+A [revision](offline-program.md#workspace-revisions) rechecks a single parent package, retains up to 32 examples and uses the existing four-second suite deadlines. Keep the program request within 2,048 bytes including instructions and source. The worker refuses oversized reviews and stops after one settled candidate. Run the revision suite under the same limits as the initial program tests.
+
 Use the [program test procedure](offline-program.md#disposable-check) for the development-only feature. Bound inputs, child output, execution time, attempts and files. Recheck ordinary workspace tests with the feature disabled before deployment. Run `python3 -I -B scripts/executor/test_issue_intake.py` with networking denied. It needs no account, project store or GitHub installation.
 
 Use the target Linux environment. Determine filesystem, usable/free space and operational headroom privately before quotas/model selection; public docs must not identify deployment hardware or capacity. [State](../PROJECT_STATE.md) | [Roadmap](agent-roadmap.md).

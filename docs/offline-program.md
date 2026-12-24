@@ -18,6 +18,16 @@ If no supported edit succeeds, the catalog may offer one correction for the same
 
 Use the same disposable environment to run `python3 -I -B scripts/executor/test_program_repair.py` and `python3 -I -B scripts/executor/test_browser_utility.py`. Verify the release resolves the same account module as the reviewed source, including the program request header. A browser review requires the application, account and worker versions to agree.
 
+## Workspace revisions
+
+A new owner note can target the last committed workspace program. Keep the project local, unlinked and outside Trash. The revision key binds the active project, checkout, history position, feedback, parent task and commit, Trash generation and runner. Only an explicit assignment starts work. Original builds, including repaired and saved-plan programs, retain their own receipts.
+
+The worker verifies the prior branch and file contents and replays its examples before trying a change. For a complete `For <JSON>, return <JSON>.` request it can test one new example and the same bounded local edits as a first repair. A matching result requires no new branch. A conflicting answer, ambiguous correction or unavailable check stops work. Other eligible requests can enter a separate one-use review. The standard instructions, change and previous generated source must fit in full. No saved examples are appended to the request.
+
+A proposal must demonstrate changed behavior and pass all original and additional examples. Keep at most 32 cases. The worker updates the program, examples, requirements and generated README on a child branch. It checks the recorded ref and every file digest before download. Approval to revise never authorizes publication. A new message invalidates the previous offer. Uncertain usage stays closed.
+
+In the disposable environment below run `python3 -I -B scripts/executor/test_program_revision.py`. Include independent inputs, the simulated account path, a second revision, an intervening note, conflicts, usage stops, failed checks and a missing branch. The tests stop HTTPS before running the worker. Check a worker restart separately before deployment.
+
 ## One request to one utility
 
 The separate `conversation-build` feature supports a private, single-turn trial for a small Linux command-line application that reads one JSON value and returns one JSON result. The default browser and background services do not launch this trial.

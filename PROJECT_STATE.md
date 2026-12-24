@@ -1,10 +1,16 @@
 # AtomOS current engineering state
 
+## Revise a completed workspace program
+
+The [revision workflow](docs/offline-program.md#workspace-revisions) applies to checked JSON command-line programs in unlinked workspace projects. A new owner turn can start a local comparison change or explain why a separate Codex review is needed. The worker reruns retained examples, records a new local branch on success and preserves the previous files. Independent acceptance, broader application editing and publication of revised programs remain open.
+
+On the [previous baseline](https://github.com/idmfrank/atomos/commit/c3c263bb86df2434dcffe8758fd36b1613d16007), a supervised browser check exercised local repair and inspected the proposed fallback request for a different failure. The preview alone proves no live correction. The new revision tests use synthetic responses.
+
 ## Repair a failed workspace program
 
 The [program checker](docs/offline-program.md#workspace-repair) can reproduce a wrong result and test a bounded set of local comparison edits. One successful correction must pass a full replay. A reproducible mismatch with no local solution can qualify for one separate, exact Codex review. Original checks remain mandatory. Unknown usage, stale scope, ambiguous fixes and unavailable execution do not authorize another request.
 
-The [previous release](https://github.com/idmfrank/atomos/commit/01ebdaf4f33dd70aeceda8dca90d15b8184968b8) completed a supervised unfamiliar computation and independent checks after an installed account module was reconciled. Check the entire release including its account reader before activation. The new repair route has offline fixtures only. Live correction, revision of delivered programs and broader acceptance remain open.
+The [previous release](https://github.com/idmfrank/atomos/commit/01ebdaf4f33dd70aeceda8dca90d15b8184968b8) completed a supervised unfamiliar computation and independent checks after an installed account module was reconciled. Check the entire release including its account reader before activation. Live correction still needs independent acceptance.
 
 ## Build a utility from the conversation
 
