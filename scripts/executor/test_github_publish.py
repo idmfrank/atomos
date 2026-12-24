@@ -69,6 +69,37 @@ class Publication(Work):
         self.assertEqual(self.next()["task"], task)
         return "atomos-" + task
 
+    def test_publish_owner_link(self):
+        self.seed()
+        conf=self.config
+        offer=pub.frame(conf,"offer",repository=conf["repository"],base=conf["base"])
+        self.rpc(offer,denied=True)
+        self.rpc(offer,admin=True)
+        self.assertFalse(self.page()["progress"]["github_linked"])
+        offered=self.page()["progress"]["github"]
+        self.assertEqual(offered["repository"],conf["repository"])
+        self.assertNotIn("policy",offered)
+        ticket=offered["ticket"]
+        self.action("link_github",409,self.project,ticket=ticket)
+        self.action("link_github",409,ticket=ticket,repository="example/other")
+        self.rpc(pub.frame(conf,"withdraw"),admin=True)
+        self.action("link_github",409,ticket=ticket)
+        self.rpc(offer,admin=True)
+        self.action("link_github",409,ticket=ticket)
+        new=self.page()["progress"]["github"]["ticket"]
+        self.action("link_github",ticket=new)
+        self.assertEqual(self.page()["progress"]["github"],dict(linked=True,repository=conf["repository"]))
+        self.action("link_github",409,ticket=new)
+        self.assertEqual(self.next(),{"state":"idle"})
+        self.assertEqual(self.remote_oid("main"),conf["base"])
+
+    def test_publish_offer_base_drift(self):
+        self.rpc(pub.frame(self.config,"offer",repository=self.config["repository"],base="empty"),admin=True)
+        ticket=self.page()["progress"]["github"]["ticket"]
+        self.git("commit","--allow-empty","-qm","changed")
+        self.action("link_github",409,ticket=ticket)
+        self.assertFalse(self.page()["progress"]["github_linked"])
+
     def test_publish_planned_rule(self):
         self.seed()
         self.link()

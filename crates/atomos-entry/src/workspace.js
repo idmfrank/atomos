@@ -630,7 +630,175 @@ conversation = (() => {
         }
     }
 
+    // The parent owns all review controls. Only verified HTML crosses the
+    // one-use port. The app has no message protocol for project actions.
+    let disposePreview;
+    const app=field("app-review"), repo=field("repo-dialog");
+    function closePreview() {
+        disposePreview?.();
+        disposePreview=undefined;
+        field("app-stage").replaceChildren();
+        field("app-tests").replaceChildren();
+        field("app-feedback").value="";
+        field("app-actions").hidden=true;
+        field("app-pass").onclick=field("app-change").onclick=null;
+        if(app.open) app.close();
+    }
+    field("app-close").onclick=closePreview;
+    app.oncancel=closePreview;
+    field("repo-close").onclick=()=>repo.close();
+
+    async function openPreview(commit,epoch) {
+        if(epoch!==generation || app.open || pending) return;
+        const project=selected, token=csrf;
+        const stage=field("app-stage"), note=field("app-status");
+        const pass=field("app-pass"), change=field("app-change"), feedback=field("app-feedback");
+        const current=()=>app.open && generation===epoch && selected===project && token===csrf && disposePreview===dispose;
+        let timer, port, delivered=false;
+        const dispose=()=>{
+            clearTimeout(timer);
+            window.removeEventListener("message",receive);
+            port?.close();
+        };
+        disposePreview=dispose;
+        field("app-title").textContent=field("project").textContent+" · "+commit.slice(0,12);
+        field("app-criteria").open=false;
+        note.textContent="Checking the saved build…";
+        app.showModal();
+        const call=async action=>{
+            const reply=await request({kind:"work",project,action},token);
+            if(!current() || reply.project!==project || reply.result.commit!==commit) throw Error();
+            return reply.result;
+        };
+        async function record(decision) {
+            if(!current() || pass.disabled || !delivered) return;
+            const text=feedback.value.trim();
+            if(decision==="changes" && !text) {
+                note.textContent="Describe what should change first.";
+                feedback.focus();
+                return;
+            }
+            if(new TextEncoder().encode(text).length>512) {
+                note.textContent="Shorten the feedback to 512 bytes.";
+                return;
+            }
+            pass.disabled=change.disabled=true;
+            note.textContent="Saving your decision…";
+            try {
+                const saved=await call({kind:"review_preview",commit,decision,note:text});
+                if(!current() || saved.decision!==decision) throw Error();
+                closePreview();
+                await show(project);
+            } catch {
+                if(current()) note.textContent="Decision unconfirmed. Close and choose Latest before doing anything else.";
+            }
+        }
+        const frame=document.createElement("iframe");
+        let html, review;
+        function unavailable(){
+            if(!current()) return;
+            dispose();
+            stage.replaceChildren();
+            note.textContent="Couldn’t verify or open this build. Close and choose Latest.";
+        }
+        function receive(event) {
+            if(!current() || !frame.contentWindow || event.source!==frame.contentWindow ||
+                event.origin!=="null" || event.data!=="atomos-preview" || event.ports.length!==1) return;
+            window.removeEventListener("message",receive);
+            port=event.ports[0];
+            port.onmessage=({data})=>{
+                if(!current() || data!=="loaded") return;
+                dispose();
+                delivered=true;
+                if(review) {
+                    note.textContent=(review[0]==="accepted"?"Accepted":"Changes requested")+" · "+(review[1]||"Decision saved.");
+                } else {
+                    note.textContent="Try the app, then record your decision below.";
+                    field("app-actions").hidden=false;
+                    pass.disabled=change.disabled=false;
+                    pass.onclick=()=>record("accepted");
+                    change.onclick=()=>record("changes");
+                }
+                frame.focus();
+            };
+            port.postMessage(html);
+            html=undefined;
+        }
+        try {
+            const first=await call({kind:"open_preview",commit,part:0});
+            const {size,digest,tests}=first;
+            if(!Number.isInteger(size) || size<1 || size>65536 || !tests.length) throw Error();
+            const bytes=new Uint8Array(size);
+            for(let i=0;i*24000<size;i++) {
+                const chunk=i===0?first:await call({kind:"open_preview",commit,part:i});
+                const raw=chunk.data;
+                if(!current() || chunk.size!==size || chunk.part!==i || chunk.digest!==digest ||
+                    raw.length!==Math.min(size-i*24000,24000)*2 || !/^[0-9a-f]+$/.test(raw)) throw Error();
+                for(let j=0;j<raw.length;j+=2) bytes[i*24000+j/2]=parseInt(raw.slice(j,j+2),16);
+            }
+            const sum=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+            if(!current() || Array.from(sum,b=>b.toString(16).padStart(2,"0")).join("")!==digest) throw Error();
+            html=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+            review=first.review;
+            for(const t of tests) part(field("app-tests"),"li",t.check+" · "+t.passed+" passed");
+            note.textContent="Opening the private preview…";
+            frame.title="Application preview";
+            frame.setAttribute("sandbox","allow-scripts");
+            frame.setAttribute("referrerpolicy","no-referrer");
+            window.addEventListener("message",receive);
+            timer=setTimeout(unavailable,10000);
+            frame.src="/preview-frame";
+            stage.append(frame);
+        } catch { unavailable(); }
+    }
+
+    function projectTools(progress) {
+        const epoch=generation, project=selected;
+        const open=field("preview-open"), github=field("repo-open");
+        const build=progress?.preview, link=progress?.github;
+        if(build) {
+            open.hidden=false;
+            open.textContent=build.decision?"Reopen preview":"Preview app";
+            open.onclick=()=>openPreview(build.commit,epoch);
+        }
+        if(!link) return;
+        github.hidden=false;
+        github.textContent=link.linked?"GitHub · "+link.repository:link.ticket?"Link GitHub repository":"GitHub · Local only";
+        github.onclick=()=>{
+            if(epoch!==generation || pending) return;
+            const connect=field("repo-connect"), note=field("repo-note");
+            field("repo-project").textContent=field("project").textContent;
+            field("repo-info").textContent=link.linked?"Linked to "+link.repository:link.ticket?
+                "Available private repository · "+link.repository:"This project uses a private Git repository on this server.";
+            field("repo-advice").textContent=link.linked?
+                "Only eligible new assignments can publish a verified task branch. Previews remain local. Check the conversation for confirmed pushes.":
+                link.ticket?"Linking permits future eligible assignments to publish task branches containing specifications, source, tests and Git history. GitHub workflows may run. No existing work or previews will be sent.":
+                "To connect, give the private GitHub App access to the selected repository in GitHub. Your administrator must then prepare the matching repository for this project. Choose Latest to see it here. Never paste a key in chat.";
+            note.textContent="";
+            connect.hidden=!link.ticket;
+            connect.disabled=false;
+            connect.onclick=async()=>{
+                if(!link.ticket || !repo.open || epoch!==generation || connect.disabled) return;
+                connect.disabled=true;
+                try {
+                    const r=await request({kind:"work",project,action:{kind:"link_github",ticket:link.ticket}},csrf);
+                    if(epoch!==generation || r.project!==project || !r.result.linked || r.result.repository!==link.repository) throw Error();
+                    repo.close();
+                    await show(project);
+                } catch {
+                    if(epoch===generation) note.textContent="Link unconfirmed. Close and choose Latest to check.";
+                }
+            };
+            repo.showModal();
+        };
+    }
+
     function resetThread() {
+        closePreview();
+        if(repo.open) repo.close();
+        field("preview-open").hidden=field("repo-open").hidden=true;
+        field("preview-open").onclick=field("repo-open").onclick=field("repo-connect").onclick=null;
+        field("repo-info").textContent=field("repo-project").textContent=field("app-title").textContent=field("app-status").textContent="";
         closePlan();
         field("review-planning").hidden=field("queue").hidden=true;
         field("review-planning").onclick=null;
@@ -823,6 +991,11 @@ conversation = (() => {
                 default: return ["Check status","Check the saved result before continuing."];
             }
         }
+        if(progress?.preview && (last?.kind==="commit_activity" || plan?.build_state==="committed")) {
+            if(progress.preview.decision==="accepted") return ["Preview accepted","Decision saved. The preview stays private."];
+            if(progress.preview.decision==="changes") return ["Changes requested","Feedback saved. Describe the next change in this conversation."];
+            return ["Ready to test","Try the private preview and record your decision."];
+        }
         if (plan?.route === "discussion") {
             if (plan.question) return ["Waiting for you",plan.question];
             if (plan.state === "review") return ["Review the plan","Check the proposed tasks and decisions before saving."];
@@ -955,6 +1128,7 @@ conversation = (() => {
         if (page.planning_task && plan?.state==="needs_planner" && !older && other)
             field("next-step").textContent="Stop live chat in "+active.name+" before starting this planning review.";
         if(page.work_enabled) {
+            if(!older) projectTools(page.progress);
             const count=page.progress?.saved_tasks??0;
             const checked=page.progress?.checked_tasks??0;
             field("queue-title").textContent="Tasks"+(checked?" · "+checked+"/"+count+" checked":count?" · "+count+" planned":"");
@@ -975,7 +1149,7 @@ conversation = (() => {
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
         if ((waiting || page.work_pending || page.commit_pending || plan?.state==="sending") && !older && reads > 0 && !draft.value && !field("work-panel").open)
             poll = setTimeout(() => {
-                if (!draft.value && !review.open && !field("work-panel").open && field("unlock-form").hidden &&
+                if (!draft.value && !app.open && !repo.open && !review.open && !field("work-panel").open && field("unlock-form").hidden &&
                     !manage.open && create.hidden) return show(selected, null, reads-1);
             }, 1500);
         if ((waiting || page.work_pending || page.commit_pending) && !reads) notice.textContent = "Choose Latest to check progress. Do not resend.";

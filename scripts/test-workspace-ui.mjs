@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {webcrypto} from "node:crypto";
+import {webcrypto,createHash} from "node:crypto";
 
 const icons=[];
 function el() {
     return {naturalWidth:96,naturalHeight:96,decode(){icons.push(this.src);return Promise.resolve();},
         getContext(){return {drawImage:image=>{this.src=image.src;}};},
-        children:[],value:"",hidden:true,scrollIntoView(){},showModal(){this.open=true;},close(){this.open=false;},focus(){},addEventListener(name,fn){this[name]=fn;},
+        children:[],value:"",hidden:true,scrollIntoView(){},showModal(){this.open=true;},close(){this.open=false;},focus(){},removeEventListener(name,fn){if(this[name]===fn)delete this[name];},addEventListener(name,fn){this[name]=fn;},
         append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},
         setAttribute(name,val){this[name]=val;},set innerHTML(_){throw Error("unsafe content");}};
 }
@@ -78,6 +78,23 @@ async function fetch(path, options) {
     const p=projects.find(item=>item.id===project);
     if(request.kind==="work") {
         assert.equal(project,b);
+        if(action.kind==="link_github"){
+            assert.deepEqual(action,{kind:"link_github",ticket:"7".repeat(32)});
+            progress.github={linked:true,repository:"example/assembly"};
+            return Response.json({live:false,project,result:progress.github});
+        }
+        if(action.kind==="open_preview") {
+            assert.equal(action.commit,progress.preview.commit);
+            assert.equal(action.part,0);
+            const raw=Buffer.from("<title>Preview</title>");
+            return Response.json({live:false,project,result:{part:0,commit:action.commit,tests:[{check:"<test>",passed:4}],
+                data:raw.toString("hex"),size:raw.length,digest:createHash("sha256").update(raw).digest("hex")}});
+        }
+        if(action.kind==="review_preview") {
+            assert.deepEqual(action,{kind:"review_preview",commit:progress.preview.commit,decision:"accepted",note:""});
+            progress.preview.decision=action.decision;
+            return Response.json({live:false,project,result:progress.preview});
+        }
         if(action.kind==="task_queue") return Response.json({live:false,project,result:{
             items:taskRows.slice(action.offset,action.offset+16),more:taskRows.length>action.offset+16}});
         if(action.kind==="plan_preview" || action.kind==="document_preview") {
@@ -163,7 +180,7 @@ async function fetch(path, options) {
             text:"Verified GitHub branch atomos-"+"a".repeat(64)+". https://github.com/example/assembly/commit/"+"b".repeat(40)}))] : project===b?turns:[])],
         chat_session:{grant,phase:p.phase,remaining:2,expires:2000000000}});
 }
-const context={document,window,fetch,crypto:webcrypto,TextEncoder,setTimeout(){},clearTimeout(){}};
+const context={document,window,fetch,crypto:webcrypto,TextEncoder,TextDecoder,setTimeout(){},clearTimeout(){}};
 runInNewContext(["owner.js","unlock.js","work.js","workspace.js"].map(file).join("\n"),context);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const event={preventDefault(){}};
@@ -471,6 +488,38 @@ await reconnect("Second");
 assert.equal(e["queue-title"].textContent,"Tasks · 1/17 checked");
 assert.equal(e["queue-list"].children[0].children[2].textContent,"Offline checks passed");
 assert.equal(e["queue-list"].children[1].children[2].textContent,"Planned");
+progress.github={linked:false,repository:"example/assembly",ticket:"7".repeat(32)};
+progress.preview={commit:"e".repeat(40),decision:null};
+await reconnect("Second");
+assert.equal(e["repo-open"].textContent,"Link GitHub repository");
+e["repo-open"].onclick();
+assert.match(e["repo-info"].textContent,/example\/assembly/);
+await e["repo-connect"].onclick();
+assert.equal(e["repo-open"].textContent,"GitHub · example/assembly");
+await e["preview-open"].onclick();
+const preview=e["app-stage"].children[0];
+assert.equal(preview.sandbox,"allow-scripts");
+assert.equal(preview.src,"/preview-frame");
+assert.equal(e["app-actions"].hidden,true);
+assert.equal(e["app-tests"].children[0].textContent,"<test> · 4 passed");
+preview.contentWindow={};
+let delivered=0;
+const port={close(){},postMessage(text){assert.equal(text,"<title>Preview</title>");delivered++;}};
+const hello={source:preview.contentWindow,origin:"null",data:"atomos-preview",ports:[port]};
+window.message({...hello,origin:"https://example.invalid"});
+window.message({...hello,source:{}});
+assert.equal(delivered,0);
+window.message(hello);
+assert.equal(delivered,1);
+port.onmessage({data:"loaded"});
+assert.equal(e["app-actions"].hidden,false);
+await e["app-pass"].onclick();
+await tick();
+assert.equal(progress.preview.decision,"accepted");
+assert.equal(e["preview-open"].textContent,"Reopen preview");
+assert.equal(e["app-stage"].children.length,0);
+delete progress.github;
+delete progress.preview;
 delete progress.checked_tasks;
 progress.saved_tasks=0;
 await e["queue-next"].onclick();

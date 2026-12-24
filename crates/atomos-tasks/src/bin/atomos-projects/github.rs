@@ -21,6 +21,11 @@ enum Action {
     Link {
         repository: String,
     },
+    Offer {
+        repository: String,
+        base: String,
+    },
+    Withdraw,
     Revoke,
     Next,
     Claim {
@@ -130,6 +135,65 @@ fn package(
     Ok(json!({"files":files,"base":job.plan.base.1,"created":created}))
 }
 
+fn check_base(path: &Path, base: &str) -> Result<()> {
+    super::git::inspect(path)?;
+    let head = repository::base(path)?.1;
+    check(if base == "empty" {
+        head == "unborn"
+    } else {
+        base.len() == 40 && base == head
+    })
+}
+
+pub(crate) fn status(db: &Connection, id: &str) -> Result<Value> {
+    if let Some((repo, _)) = destination(db, id)? {
+        return Ok(json!({"linked":true,"repository":repo}));
+    }
+    if workspace::exists(db, "github_offer")? {
+        if let Some((repo, ticket)) = db
+            .query_row(
+                "SELECT repository,ticket FROM github_offer WHERE project=? AND revision=?",
+                params![id, workspace::trash_revision(db, id)?],
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+            )
+            .optional()?
+        {
+            return Ok(json!({"linked":false,"repository":repo,"ticket":ticket}));
+        }
+    }
+    Ok(json!({"linked":false}))
+}
+
+// The browser can consume one preconfigured destination. It never supplies a URL or policy.
+pub(crate) fn connect(
+    db: &mut Connection,
+    root: &Path,
+    path: &Path,
+    id: &str,
+    ticket: &str,
+) -> Result<Value> {
+    crate::key(ticket)?;
+    space(root)?;
+    let rev = workspace::trash_revision(db, id)?;
+    let tx = db.transaction()?;
+    let (repo, base): (String, String) = tx.query_row(
+        "SELECT repository,base FROM github_offer WHERE project=? AND ticket=? AND revision=?",
+        params![id, ticket, rev],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    check_base(path, &base)?;
+    check(tx.execute("INSERT INTO github_binding SELECT project,repository,policy,revision FROM github_offer WHERE project=? AND ticket=? AND revision=?",
+        params![id,ticket,rev])?==1)?;
+    check(
+        tx.execute(
+            "DELETE FROM github_offer WHERE project=? AND ticket=?",
+            params![id, ticket],
+        )? == 1,
+    )?;
+    history::commit(tx)?;
+    Ok(json!({"linked":true,"repository":repo}))
+}
+
 pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> {
     use super::super::super::super::{acquire, input};
     let Request {
@@ -137,11 +201,13 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
         policy,
         action,
     } = serde_json::from_slice(&input::read_frame(2048)?)?;
+    let admin_action = matches!(
+        action,
+        Action::Link { .. } | Action::Revoke | Action::Offer { .. } | Action::Withdraw
+    );
     match assigned {
-        Some(only) => {
-            check(*only == id && !matches!(action, Action::Link { .. } | Action::Revoke))?
-        }
-        None => check(matches!(action, Action::Link { .. } | Action::Revoke))?,
+        Some(only) => check(*only == id && !admin_action)?,
+        None => check(admin_action)?,
     }
     check(policy.len() == 64 && policy.bytes().all(|b| b.is_ascii_hexdigit()))?;
     let (_lock, root, mut db, enabled) = acquire(false, false, true)?;
@@ -155,7 +221,46 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
     workspace::member(&db, anchor, &id)?;
     space(&root)?;
     let revision = workspace::trash_revision(&db, &id)?;
+    if let Action::Offer { repository, base } = action {
+        check(valid_repository(&repository) && !repository.contains(".."))?;
+        check_base(&root.join(&id).join("checkout"), &base)?;
+        let tx = db.transaction()?;
+        tx.execute_batch(SCHEMA)?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS github_offer(
+          project TEXT PRIMARY KEY REFERENCES project(id), repository TEXT UNIQUE COLLATE NOCASE NOT NULL,
+          policy TEXT NOT NULL, revision INTEGER NOT NULL, base TEXT NOT NULL,
+          ticket TEXT UNIQUE NOT NULL DEFAULT (lower(hex(randomblob(16))))) STRICT;")?;
+        check(!tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM github_binding WHERE project=? OR repository=?)",
+            params![id, repository],
+            |r| r.get::<_, bool>(0),
+        )?)?;
+        tx.execute(
+            "INSERT INTO github_offer(project,repository,policy,revision,base) VALUES(?,?,?,?,?)",
+            params![id, repository, policy, revision, base],
+        )?;
+        history::commit(tx)?;
+        return Ok(json!({"state":"offered"}));
+    }
+    if let Action::Withdraw = action {
+        let tx = db.transaction()?;
+        check(
+            tx.execute(
+                "DELETE FROM github_offer WHERE project=? AND policy=?",
+                params![id, policy],
+            )? == 1,
+        )?;
+        history::commit(tx)?;
+        return Ok(json!({"state":"withdrawn"}));
+    }
     if let Action::Link { repository } = action {
+        if workspace::exists(&db, "github_offer")? {
+            check(!db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM github_offer WHERE project=? OR repository=?)",
+                params![id, repository],
+                |r| r.get::<_, bool>(0),
+            )?)?;
+        }
         check(valid_repository(&repository))?;
         let tx = db.transaction()?;
         tx.execute_batch(SCHEMA)?;

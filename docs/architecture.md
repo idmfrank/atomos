@@ -6,6 +6,10 @@
 
 The authenticated entry can ask the private account service whether [server unlock](server-vault.md) is configured. A capability query starts no worker. An explicit saved review sends only its action and scope, with no passphrase. The disposable account worker reads one named service credential. It returns the same review and expiry as manual entry. Chat and planning still share one review slot.
 
+## Review a checked application
+
+The project page returns the latest checked commit and decision alongside repository status. A selected preview uses the authenticated workspace channel for bounded reads. The empty frame receives the checked HTML over a one-use channel and cannot make review decisions. The catalog records a [decision](workspace-work.md#private-browser-review) and its conversation event in one guarded transaction. A [repository offer](github-publication.md#workspace-linking) belongs to a separate policy and never transfers a GitHub credential to the browser.
+
 ## Project status
 
 The authenticated project page supplies counts of saved tasks and waiting builds, the last build state and whether a GitHub binding exists. Existing queue flags describe pending work. Assignments carry the operation so a catalog check is distinct from implementation. No credentials or additional provider authority travel with these fields.

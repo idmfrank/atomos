@@ -153,8 +153,188 @@ pub(crate) fn control(anchor: &str) -> Result<Value> {
         }
     }
     if prior == 0 {
-        log(&tx,id,&job.task,"instance",&format!("Local preview ready on atomos-{branch} at {commit}. Open index.html separately. Browser acceptance is still pending. No push or deployment."))?;
+        log(&tx,id,&job.task,"instance",&format!("Local preview ready on atomos-{branch} at {commit}. Open Preview in this project to review the build. No push or deployment."))?;
         history::commit(tx)?;
     }
     Ok(json!({"branch":format!("atomos-{branch}"),"commit":commit,"checked":p.checks.len()}))
+}
+
+// Only the latest checked build for this project can receive a decision.
+// The browser never supplies a path, branch, repository or executable bytes.
+fn latest(db: &Connection, id: &str) -> Result<Option<(i64, String, String, String)>> {
+    if !workspace::exists(db, "preview_check")? {
+        return Ok(None);
+    }
+    Ok(db.query_row("SELECT source,task,branch,oid FROM preview_check WHERE project=? AND ordinal=1 ORDER BY source DESC LIMIT 1",
+        [id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional()?)
+}
+
+fn verdict(db: &Connection, id: &str, oid: &str) -> Result<Option<(String, String)>> {
+    if !workspace::exists(db, "preview_review")? {
+        return Ok(None);
+    }
+    Ok(db
+        .query_row(
+            "SELECT decision,note FROM preview_review WHERE project=? AND oid=?",
+            params![id, oid],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?)
+}
+
+pub(crate) fn summary(db: &Connection, id: &str) -> Result<Value> {
+    let Some((_, _, _, oid)) = latest(db, id)? else {
+        return Ok(Value::Null);
+    };
+    let decision = verdict(db, id, &oid)?.map(|r| r.0);
+    Ok(json!({"commit":oid,"decision":decision}))
+}
+
+fn checked_file(
+    db: &Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    oid: &str,
+) -> Result<(String, String, Vec<Evidence>, Assignment)> {
+    let (source, task, branch, expected) = latest(db, id)?.ok_or("missing preview")?;
+    check(oid == expected && oid.len() == 40 && oid.bytes().all(|b| b.is_ascii_hexdigit()))?;
+    check(branch.len() == 64 && branch.bytes().all(|b| b.is_ascii_hexdigit()))?;
+    let a = assignment(db, id, source)?;
+    let job = resolve(db, root, anchor, id, source, &a)?;
+    check(job.documents && job.task == task)?;
+    let (raw,parent):(String,String)=db.query_row("SELECT answer,oid FROM commit_job WHERE project=? AND task=? AND state='committed' AND prompt=? AND change_key=?",
+        params![id,task,job.prompt,format!("records:{source}")],|r|Ok((r.get(0)?,r.get(1)?)))?;
+    let docs = documents::package(&a, &raw)?;
+    let reference = format!("refs/heads/atomos-{branch}");
+    let read = |name: &str, n| {
+        repository::output(
+            &job.path,
+            &[
+                "--no-replace-objects",
+                "cat-file",
+                "blob",
+                &format!("{oid}:{name}"),
+            ],
+            Some(n),
+        )
+    };
+    check(
+        repository::output(
+            &job.path,
+            &["show-ref", "--verify", "--hash", &reference],
+            Some(42),
+        )?
+        .trim_end()
+            == oid,
+    )?;
+    let html = read("index.html", 65536)?;
+    let suite = read("tests.cjs", 16384)?;
+    let mut checks = vec![];
+    let mut q=db.prepare("SELECT ordinal,passed FROM preview_check WHERE project=? AND source=? AND task=? AND branch=? AND oid=? ORDER BY ordinal LIMIT 13")?;
+    let mut rows = q.query(params![id, source, task, branch, oid])?;
+    while let Some(row) = rows.next()? {
+        let ordinal: usize = row.get(0)?;
+        check(ordinal == checks.len() + 1)?;
+        let name = format!("brief/task-{ordinal}.md");
+        let doc = docs.get(&name).ok_or("missing document")?;
+        check(read(&name, 4096)? == *doc)?;
+        checks.push(Evidence {
+            ordinal,
+            passed: row.get(1)?,
+            document: digest(doc.as_bytes()),
+        });
+    }
+    check(
+        !checks.is_empty()
+            && checks.len() == a.actions.len()
+            && branch
+                == digest(&serde_json::to_vec(&(
+                    "preview-v1",
+                    &task,
+                    &parent,
+                    digest(html.as_bytes()),
+                    digest(suite.as_bytes()),
+                    &checks,
+                ))?),
+    )?;
+    Ok((task, html, checks, a))
+}
+
+pub(crate) fn load(
+    db: &Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    oid: &str,
+    part: usize,
+) -> Result<Value> {
+    // A full 64 KiB UTF-8 file can exceed the bridge limit after JSON escaping.
+    let (_, html, checks, a) = checked_file(db, root, anchor, id, oid)?;
+    let bytes = html.as_bytes().chunks(24000).nth(part).ok_or("part")?;
+    let data: String = bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
+            use std::fmt::Write;
+            write!(s, "{b:02x}").unwrap();
+            s
+        });
+    let mut result = json!({"commit":oid,"part":part,"data":data,"size":html.len(),"digest":digest(html.as_bytes())});
+    if part == 0 {
+        result["tests"] = json!(checks
+            .iter()
+            .zip(a.actions)
+            .map(|(e, (_, check, _))| json!({"passed":e.passed,"check":check}))
+            .collect::<Vec<_>>());
+        result["review"] = json!(verdict(db, id, oid)?);
+    }
+    Ok(result)
+}
+
+pub(crate) fn review(
+    db: &mut Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    oid: &str,
+    decision: &str,
+    note: &str,
+) -> Result<Value> {
+    check(
+        matches!(decision, "accepted" | "changes")
+            && (decision == "accepted" || !note.trim().is_empty())
+            && note.len() <= 512
+            && !note.chars().any(|c| c.is_control() && c != '\n'),
+    )?;
+    let (task, _, _, _) = checked_file(db, root, anchor, id, oid)?;
+    if let Some((prior, text)) = verdict(db, id, oid)? {
+        check(prior == decision && text == note)?;
+    } else {
+        space(root)?;
+        let tx = db.transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS preview_review(
+             project TEXT NOT NULL REFERENCES project(id),oid TEXT NOT NULL,
+             decision TEXT NOT NULL CHECK(decision IN ('accepted','changes')),note TEXT NOT NULL,
+             PRIMARY KEY(project,oid)) STRICT;",
+        )?;
+        tx.execute(
+            "INSERT INTO preview_review VALUES(?,?,?,?)",
+            params![id, oid, decision, note],
+        )?;
+        let label = if decision == "accepted" {
+            "Accepted preview"
+        } else {
+            "Requested changes to preview"
+        };
+        log(
+            &tx,
+            id,
+            &task,
+            "owner",
+            format!("{label} {}. {note}", &oid[..12]).trim_end(),
+        )?;
+        history::commit(tx)?;
+    }
+    Ok(json!({"commit":oid,"decision":decision}))
 }
