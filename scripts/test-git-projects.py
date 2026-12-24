@@ -58,6 +58,9 @@ class Catalog(unittest.TestCase):
         first = self.request(**CREATE)
         self.assertEqual(first["state"], "verified")
         project = self.root / first["id"]
+        readme = (project / "README.md").read_text()
+        self.assertIn("Sample", readme)
+        self.assertIn("OpenSpec", readme)
         work = project / "checkout"
         origin = project / "origin.git"
         self.assertEqual(git(work, "rev-parse", "--show-toplevel"), str(work))

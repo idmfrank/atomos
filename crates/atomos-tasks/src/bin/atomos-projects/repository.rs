@@ -56,6 +56,10 @@ fn git_output(root: &Path, args: &[&str], capture: bool) -> Result<String> {
 
 // Drain as we go. Waiting for exit first deadlocks on trees larger than a pipe.
 pub(super) fn output(root: &Path, args: &[&str], limit: Option<usize>) -> Result<String> {
+    Ok(String::from_utf8(output_bytes(root, args, limit)?)?)
+}
+
+pub(super) fn output_bytes(root: &Path, args: &[&str], limit: Option<usize>) -> Result<Vec<u8>> {
     use rustix::fs::{fcntl_setfl, OFlags};
     let mut child = Command::new("/usr/bin/git")
         .env_clear()
@@ -83,7 +87,7 @@ pub(super) fn output(root: &Path, args: &[&str], limit: Option<usize>) -> Result
         .stderr(Stdio::null())
         .spawn()?;
     let deadline = Instant::now() + Duration::from_secs(2);
-    let mut read = || -> Result<String> {
+    let mut read = || -> Result<Vec<u8>> {
         let mut bytes = Vec::new();
         let mut buf = [0u8; 8192];
         if let Some(mut pipe) = child.stdout.take() {
@@ -106,7 +110,7 @@ pub(super) fn output(root: &Path, args: &[&str], limit: Option<usize>) -> Result
         while Instant::now() < deadline {
             if let Some(status) = child.try_wait()? {
                 check(status.success())?;
-                return Ok(String::from_utf8(bytes)?);
+                return Ok(bytes);
             }
             std::thread::sleep(Duration::from_millis(3));
         }

@@ -196,11 +196,21 @@ class Publisher:
             self.git("read-tree", base)
             parents = ["-p", base]
         files = spec["files"]
+        files = dict(files)
+        if "README.md" in files:
+            doc = files.pop("README.md")
+            require(type(doc) is str and 0 < len(doc.encode()) <= 8192)
+            require(not self.git("ls-files", "--", "README.md"))
         application = job.get("application", False)
         commit_key = job["task"]
         if application:
             commit_key = spec["preview"]
             require(valid_hex(commit_key, 64))
+            if "preview.png" in files:
+                require("README.md" in spec["files"] and not self.git("ls-files", "--", "preview.png"))
+                picture = files.pop("preview.png")
+                require(type(picture) is str and 114 <= len(picture) <= 49152
+                        and re.fullmatch(r"89504e470d0a1a0a0000000d49484452[0-9a-f]+0000000049454e44ae426082", picture))
             count = (len(files) - 2) // 2
             require(1 <= count <= 5)
             limits = {"index.html": 65536, "tests.cjs": 16384}
@@ -215,8 +225,9 @@ class Publisher:
             for path in files:
                 require(re.fullmatch(r"(?:rule_[a-z0-9_]+/(?:__init__|tests)\.py|"
                                      r"openspec/changes/add-[a-z0-9-]+/(?:design|proposal|tasks|specs/[a-z0-9-]+/spec)\.md)", path))
-        for path, text in sorted(files.items()):
-            blob = self.git("hash-object", "-w", "--no-filters", "--stdin", data=text.encode())
+        for path, text in sorted(spec["files"].items()):
+            raw = bytes.fromhex(text) if path == "preview.png" else text.encode()
+            blob = self.git("hash-object", "-w", "--no-filters", "--stdin", data=raw)
             self.git("update-index", "--add", "--cacheinfo", "100644", blob, path)
         tree = self.git("write-tree")
         for who in ("AUTHOR", "COMMITTER"):

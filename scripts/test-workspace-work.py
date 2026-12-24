@@ -242,7 +242,8 @@ class Work(web["WebSession"]):
         self.assertIsNone(self.commit_control("next"))
         # Check exact packaged bytes before running the trusted suite separately.
         files = self.git("ls-tree","-r","--name-only",oid).splitlines()
-        self.assertEqual(len(files),7)
+        self.assertEqual(len(files),8)
+        self.assertIn("expense-tracker/openspec/specs/ledger/spec.md", self.git("show",oid+":README.md"))
         out = self.base/"generated"
         out.mkdir()
         for name in ("index.html","ledger.js","ui.js","tests.js","style.css","README.md"):
@@ -506,6 +507,32 @@ class Work(web["WebSession"]):
         self.assertEqual(self.action("commit_plan",change=change)["state"], "waiting")
         self.assertFalse(any(e["actor"]=="codex" for e in self.page()["events"]))
 
+    def test_project_readme(self):
+        path = self.checkout.parent/"README.md"
+        initial = path.read_text()
+        self.assertIn("Reading",initial)
+        self.assertIn("OpenSpec",initial)
+        self.assertEqual(self.git("status","--porcelain"),"")
+        def ensure(ok):
+            r = subprocess.run([self.projects_binary(),"--project-readme",self.project,self.child],
+                               cwd=self.root,env={},capture_output=True,timeout=10)
+            self.assertEqual(r.returncode, int(not ok),r.stderr)
+        path.unlink()
+        ensure(True)
+        ensure(True)
+        self.assertEqual(path.read_text(),initial)
+        path.write_text("Owner documentation")
+        ensure(False)
+        self.assertEqual(path.read_text(),"Owner documentation")
+        path.unlink()
+        path.symlink_to(self.base/"absent")
+        ensure(False)
+        self.assertFalse((self.base/"absent").exists())
+        path.unlink()
+        self.chat(dict(kind="delete_project",project=self.child,name="Reading",expected=0))
+        ensure(False)
+        self.assertFalse(path.exists())
+
     def test_local_commit(self):
         score, wrong = self.publish_rules(self.score, ("wrong", "numbers add 2", "1, 2", "3, 5"))
         self.action("commit_plan",409,change=score)
@@ -523,7 +550,11 @@ class Work(web["WebSession"]):
         self.assertFalse(any(e["actor"]=="codex" for e in events))
         self.assertEqual(self.git("branch","--list").strip(), "atomos-"+good)
         self.assertEqual(self.git("rev-parse","atomos-"+good).strip(), result["commit"])
-        self.assertEqual(len(self.git("ls-tree","-r","--name-only",result["commit"]).splitlines()),6)
+        self.assertEqual(len(self.git("ls-tree","-r","--name-only",result["commit"]).splitlines()),7)
+        readme = self.git("show",result["commit"]+":README.md")
+        self.assertIn("OpenSpec",readme)
+        self.assertIn("openspec/changes/add-score/specs/score/spec.md",readme)
+        self.assertNotIn("Reading",readme)
         self.assertFalse((self.checkout/".git/index").exists())
         self.assertFalse((self.checkout/"rule_score").exists())
         self.assertEqual(self.action("inspect",offset=0)["commit"],"unborn")
@@ -1307,7 +1338,7 @@ class Combo(web["WebSession"]):
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite([Work("test_application"), Work("test_application_scope"), Work("test_application_drift"), Work("test_plan_without_questions"), Work("test_discussion"), Work("test_assisted_plan"), Work("test_project_thread"), Work("test_planning_dialogue"), Work("test_outline"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
+    return unittest.TestSuite([Work("test_application"), Work("test_application_scope"), Work("test_application_drift"), Work("test_plan_without_questions"), Work("test_discussion"), Work("test_assisted_plan"), Work("test_project_thread"), Work("test_planning_dialogue"), Work("test_outline"), Work("test_project_readme"), Work("test_local_commit"), Work("test_commit_drift"), Work("test_commit_codex"), Work("test_commit_recovery"), Work("test_commit_reuse"), Work("test_commit_boundary"), Work("test_project_disclosure"), Work("test_edit_prior_proposal"), Work("test_edit_tracked"), Work("test_edit_conflicts"), Work("test_edit_proposal"), Work("test_edit_recovery"), Work("test_proposals"), Work("test_proposal_stop_and_drift"), Work("test_inspection"), Work("test_layout"), Work("test_worker"), Work("test_trash"), Work("test_implement"), Work("test_implementation_conflicts"), Work("test_implementation_restart"), Work("test_rule_base"), Combo("test_workspace")])
 
 
 if __name__ == "__main__":

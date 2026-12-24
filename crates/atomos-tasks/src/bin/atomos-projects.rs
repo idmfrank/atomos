@@ -274,6 +274,37 @@ fn mkdir(path: &Path) -> Result<()> {
     Ok(())
 }
 
+// Keep the local project overview outside Git. The worker builds branch
+// documentation separately from the approved files, never from this label.
+fn starter(project: &Path, name: &str) -> Result<()> {
+    let path = project.join("README.md");
+    let body = format!("# Project overview\n\n    {name}\n\nThe private working repository is in `checkout/`. Describe the first goal in the project conversation. You can plan and build locally before connecting GitHub.\n\n## OpenSpec\n\nEach generated branch documents its behavior, acceptance scenarios and relevant specifications in its README. Review interface examples using sample data.\n");
+    match File::options()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)
+    {
+        Ok(mut file) => {
+            file.write_all(body.as_bytes())?;
+            file.sync_all()?;
+        }
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            let m = path.symlink_metadata()?;
+            check(
+                m.is_file()
+                    && m.nlink() == 1
+                    && m.uid() == rustix::process::geteuid().as_raw()
+                    && m.len() == body.len() as u64
+                    && fs::read(&path)? == body.as_bytes(),
+            )?;
+        }
+        Err(e) => return Err(e.into()),
+    }
+    File::open(project)?.sync_all()?;
+    Ok(())
+}
+
 fn create(
     db: &mut Connection,
     root: &Path,
@@ -406,6 +437,7 @@ fn create(
         )?;
         observed
     };
+    starter(&project, name)?;
     let tx = db.transaction()?;
     publish(&tx, &id, &binding)?;
     tx.commit()?;
@@ -413,6 +445,29 @@ fn create(
 }
 
 fn run() -> Result<(Value, usize)> {
+    // Explicit local maintenance only. Reads and restores never modify a project.
+    #[cfg(feature = "workspace-work")]
+    if env::args_os().len() == 4 && env::args().nth(1).as_deref() == Some("--project-readme") {
+        let anchor = env::args().nth(2).ok_or("anchor")?;
+        let id = env::args().nth(3).ok_or("project")?;
+        let (_lock, root, db, enabled) = acquire(false, false, true)?;
+        check(enabled && work::enabled(&db, &anchor)?)?;
+        open(&db, &anchor)?;
+        workspace::member(&db, &anchor, &id)?;
+        let project = open(&db, &id)?;
+        let dir = root.join(&id);
+        repository::directory(&dir)?;
+        let (checkout,origin):(String,String)=db.query_row(
+            "SELECT checkout,origin FROM project WHERE id=? AND stage IS NOT NULL AND candidate IS NOT NULL",
+            [&id],|r|Ok((r.get(0)?,r.get(1)?)))?;
+        check(
+            dir.join("checkout") == Path::new(&checkout)
+                && dir.join("origin.git") == Path::new(&origin),
+        )?;
+        space(&root)?;
+        starter(&dir, project["name"].as_str().ok_or("name")?)?;
+        return Ok((json!({"state":"documented"}), 8192));
+    }
     #[cfg(feature = "workspace-work")]
     if matches!(
         env::args().nth(1).as_deref(),

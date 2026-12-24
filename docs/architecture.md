@@ -2,6 +2,10 @@
 
 [Roadmap](agent-roadmap.md) · [Current state](../PROJECT_STATE.md) · [Contract](mvp-contract.md)
 
+## Project documentation
+
+A new managed project gets a local overview outside its checkout. The [branch README](git-projects.md#project-documentation) derives from the specification files selected for the result. The catalog and publisher reproduce the same Git tree, preserving inherited documentation and historical file lists. A reviewed screenshot is optional input to the checked preview. The offline runner validates the image and its digest. The digest contributes to the branch identity and the image bytes to the commit. No new provider or network step is involved.
+
 ## Optional server vault
 
 The authenticated entry can ask the private account service whether [server unlock](server-vault.md) is configured. A capability query starts no worker. An explicit saved review sends only its action and scope, with no passphrase. The disposable account worker reads one named service credential. It returns the same review and expiry as manual entry. Chat and planning still share one review slot.

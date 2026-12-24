@@ -1,5 +1,6 @@
 //! Operator-only handoff from an independent offline verifier. The workspace,
 //! the provider and the repository cannot submit checks or choose filenames.
+use super::super::readme;
 use super::*;
 use crate::{acquire, input};
 
@@ -23,6 +24,18 @@ struct Preview {
     tested_html: String,
     tested_suite: String,
     checks: Vec<Evidence>,
+    screenshot: Option<Picture>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Picture {
+    png_hex: String,
+    sha256: String,
+}
+
+fn with_image(original: String, hash: &str) -> String {
+    digest(format!("preview-image-v1:{original}:{hash}").as_bytes())
 }
 
 fn validate(p: &Preview, docs: &BTreeMap<String, String>, a: &Assignment) -> Result<()> {
@@ -52,7 +65,7 @@ fn validate(p: &Preview, docs: &BTreeMap<String, String>, a: &Assignment) -> Res
 }
 
 pub(crate) fn control(anchor: &str) -> Result<Value> {
-    let p: Preview = serde_json::from_slice(&input::read_frame(98304)?)?;
+    let p: Preview = serde_json::from_slice(&input::read_frame(147456)?)?;
     let (_lock, root, mut db, enabled) = acquire(false, false, true)?;
     check(enabled && crate::work::enabled(&db, anchor)?)?;
     crate::open(&db, anchor)?;
@@ -100,6 +113,18 @@ pub(crate) fn control(anchor: &str) -> Result<Value> {
         &p.tested_suite,
         &p.checks,
     ))?);
+    let branch = if let Some(image) = p.screenshot {
+        let bytes = readme::png(&image.png_hex)?;
+        check(digest(&bytes) == image.sha256)?;
+        for name in ["README.md", "preview.png"] {
+            check(super::super::artifacts::missing(&path.join(name))?)?;
+            repository::untracked(path, name, name)?;
+        }
+        files.insert("preview.png".into(), image.png_hex);
+        with_image(branch, &image.sha256)
+    } else {
+        branch
+    };
     let tx = db.transaction()?;
     tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS preview_check(
@@ -226,7 +251,7 @@ fn checked_file(
     check(job.documents && job.task == task)?;
     let (raw,parent,created):(String,String,i64)=db.query_row("SELECT answer,oid,created FROM commit_job WHERE project=? AND task=? AND state='committed' AND prompt=? AND change_key=?",
         params![id,task,job.prompt,format!("records:{source}")],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
-    let docs = documents::package(&a, &raw)?;
+    let mut docs = documents::package(&a, &raw)?;
     let reference = format!("refs/heads/atomos-{branch}");
     let read = |name: &str, n| {
         repository::output(
@@ -266,19 +291,37 @@ fn checked_file(
             document: digest(doc.as_bytes()),
         });
     }
-    check(
-        !checks.is_empty()
-            && checks.len() == a.actions.len()
-            && branch
-                == digest(&serde_json::to_vec(&(
-                    "preview-v1",
-                    &task,
-                    &parent,
-                    digest(html.as_bytes()),
-                    digest(suite.as_bytes()),
-                    &checks,
-                ))?),
-    )?;
+    check(!checks.is_empty() && checks.len() == a.actions.len())?;
+    let plain = digest(&serde_json::to_vec(&(
+        "preview-v1",
+        &task,
+        &parent,
+        digest(html.as_bytes()),
+        digest(suite.as_bytes()),
+        &checks,
+    ))?);
+    if branch != plain {
+        let bytes = repository::output_bytes(
+            &job.path,
+            &[
+                "--no-replace-objects",
+                "cat-file",
+                "blob",
+                &format!("{oid}:preview.png"),
+            ],
+            Some(24576),
+        )?;
+        check(branch == with_image(plain, &digest(&bytes)))?;
+        let encoded = bytes
+            .iter()
+            .fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
+                use std::fmt::Write;
+                write!(s, "{b:02x}").unwrap();
+                s
+            });
+        readme::png(&encoded)?;
+        docs.insert("preview.png".into(), encoded);
+    }
     Ok(Checked {
         task,
         branch,
@@ -348,6 +391,12 @@ pub(crate) fn package(
     let mut files = b.docs;
     files.insert("index.html".into(), b.html);
     files.insert("tests.cjs".into(), b.suite);
+    super::super::readme::add(
+        &root.join(id).join("checkout"),
+        &b.base,
+        Some(oid),
+        &mut files,
+    )?;
     Ok(json!({"files":files,"base":b.base,"created":b.created,"preview":b.branch}))
 }
 
@@ -365,6 +414,7 @@ pub(crate) fn load(
         html,
         checks,
         assignment: a,
+        docs,
         ..
     } = checked_file(db, root, anchor, id, oid)?;
     let bytes = html.as_bytes().chunks(24000).nth(part).ok_or("part")?;
@@ -385,8 +435,7 @@ pub(crate) fn load(
         result["review"] = json!(verdict(db, id, oid)?);
         if result["review"].is_null() {
             if let Some((repository, _, key)) = target(db, id, oid, &task)? {
-                result["publish"] =
-                    json!({"repository":repository,"target":key,"branch":format!("atomos-{task}")});
+                result["publish"] = json!({"repository":repository,"target":key,"branch":format!("atomos-{task}"),"screenshot":docs.contains_key("preview.png")});
             }
         }
     }

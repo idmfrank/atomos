@@ -97,7 +97,13 @@ def exercise(plan, answers, folder, verify, failure=None, *, writing=False):
             self.assertFalse(any(e["actor"] == "codex_live" for e in events))
             app = self.base / "generated"
             app.mkdir()
+            guide = self.git("show", branch+":README.md")
+            self.assertIn("OpenSpec", guide)
+            for i in range(1,len(plan["tasks"])+1):
+                self.assertIn(f"{prefix}/openspec/specs/task-{i}/spec.md",guide)
             for name in self.git("ls-tree", "-r", "--name-only", branch).splitlines():
+                if name == "README.md":
+                    continue
                 self.assertTrue(name.startswith(prefix+"/") and ".." not in name)
                 file = app/name[len(prefix)+1:]
                 file.parent.mkdir(parents=True, exist_ok=True)

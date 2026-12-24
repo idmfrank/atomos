@@ -19,6 +19,8 @@ pub(crate) mod records;
 
 #[path = "commit_git.rs"]
 mod git;
+#[path = "readme.rs"]
+mod readme;
 
 #[path = "github.rs"]
 pub(crate) mod github;

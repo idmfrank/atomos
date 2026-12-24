@@ -6,6 +6,25 @@ Turn saved tasks into a local application while keeping provider access and file
 
 ## Requirements
 
+### Requirement: Continue work without a hosted repository
+The workspace SHALL allow supported project work and private review using local Git before a GitHub link exists.
+
+#### Scenario: Connect after local acceptance
+- **WHEN** an owner builds and accepts locally and later links a repository
+- **THEN** the original acceptance stays local and the publisher remains idle until eligible new work is authorized
+
+### Requirement: Document project outcomes
+A new managed project SHALL have a private overview. Generated result branches SHALL include a root README describing the work and linking its OpenSpec requirements unless the base already supplies a README.
+
+#### Scenario: Preserve existing content
+- **WHEN** the base includes a root README
+- **THEN** the worker preserves it and never substitutes working-copy content
+
+#### Scenario: Include a reviewed interface image
+- **WHEN** the offline runner supplies a valid reviewed screenshot with its matching digest for a new preview
+- **THEN** the README references that image and the publisher reproduces the verified bytes
+- **AND** a missing image creates no broken link and a mismatched digest prevents admission
+
 ### Requirement: Project assignment
 
 The workspace SHALL prefer supported local implementations and bind each assisted assignment to one current saved plan and repository.

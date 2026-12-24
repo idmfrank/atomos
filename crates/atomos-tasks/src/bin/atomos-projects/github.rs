@@ -132,6 +132,7 @@ fn package(
     for (name, bytes) in job.plan.code.files {
         files.insert(format!("{}/{name}", job.plan.package), bytes);
     }
+    super::readme::add(&job.path, &job.plan.base.1, Some(oid), &mut files)?;
     Ok(json!({"files":files,"base":job.plan.base.1,"created":created}))
 }
 
