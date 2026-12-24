@@ -640,6 +640,7 @@ conversation = (() => {
         field("app-stage").replaceChildren();
         field("app-tests").replaceChildren();
         field("app-feedback").value="";
+        field("app-disclosure").textContent="";
         field("app-actions").hidden=true;
         field("app-pass").onclick=field("app-change").onclick=null;
         if(app.open) app.close();
@@ -685,7 +686,9 @@ conversation = (() => {
             pass.disabled=change.disabled=true;
             note.textContent="Saving your decision…";
             try {
-                const saved=await call({kind:"review_preview",commit,decision,note:text});
+                const action={kind:"review_preview",commit,decision,note:text};
+                if(publish && decision==="accepted") action.publish=publish.target;
+                const saved=await call(action);
                 if(!current() || saved.decision!==decision) throw Error();
                 closePreview();
                 await show(project);
@@ -694,7 +697,7 @@ conversation = (() => {
             }
         }
         const frame=document.createElement("iframe");
-        let html, review;
+        let html, review, publish;
         function unavailable(){
             if(!current()) return;
             dispose();
@@ -714,6 +717,11 @@ conversation = (() => {
                     note.textContent=(review[0]==="accepted"?"Accepted":"Changes requested")+" · "+(review[1]||"Decision saved.");
                 } else {
                     note.textContent="Try the app, then record your decision below.";
+                    pass.textContent=publish?"Accept and publish":"Accept this build";
+                    field("app-disclosure").textContent=publish?
+                        "Accept to queue the checked source, tests, task briefs and specifications on a new branch in "+
+                        publish.repository+". This branch may become the default in an empty repository. GitHub workflows may run. Feedback stays here. Requesting changes sends nothing.":
+                        "One decision per build. This decision stays local.";
                     field("app-actions").hidden=false;
                     pass.disabled=change.disabled=false;
                     pass.onclick=()=>record("accepted");
@@ -740,6 +748,9 @@ conversation = (() => {
             if(!current() || Array.from(sum,b=>b.toString(16).padStart(2,"0")).join("")!==digest) throw Error();
             html=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
             review=first.review;
+            publish=first.publish;
+            if(publish && (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(publish.repository) ||
+                !/^atomos-[0-9a-f]{64}$/.test(publish.branch) || !/^[0-9a-f]{64}$/.test(publish.target))) throw Error();
             for(const t of tests) part(field("app-tests"),"li",t.check+" · "+t.passed+" passed");
             note.textContent="Opening the private preview…";
             frame.title="Application preview";
@@ -771,8 +782,8 @@ conversation = (() => {
             field("repo-info").textContent=link.linked?"Linked to "+link.repository:link.ticket?
                 "Available private repository · "+link.repository:"This project uses a private Git repository on this server.";
             field("repo-advice").textContent=link.linked?
-                "Only eligible new assignments can publish a verified task branch. Previews remain local. Check the conversation for confirmed pushes.":
-                link.ticket?"Linking permits future eligible assignments to publish task branches containing specifications, source, tests and Git history. GitHub workflows may run. No existing work or previews will be sent.":
+                "Eligible assignments and applications you accept for publication can create new branches. Check the conversation for confirmed pushes.":
+                link.ticket?"Eligible assignments and applications you later accept for publication can share source, tests, briefs, specifications and Git history. GitHub workflows may run. Linking alone sends nothing.":
                 "To connect, give the private GitHub App access to the selected repository in GitHub. Your administrator must then prepare the matching repository for this project. Choose Latest to see it here. Never paste a key in chat.";
             note.textContent="";
             connect.hidden=!link.ticket;
@@ -971,6 +982,25 @@ conversation = (() => {
         if (progress?.waiting_builds)
             return ["Build waiting","A separate Codex review is required. Starting chat won’t start this build."];
         const last = events.at(-1);
+        if(progress?.preview && (last?.kind==="commit_activity" || plan?.build_state==="committed" ||
+            ["queued","sending"].includes(progress.preview.delivery?.state))) {
+            if(progress.preview.decision==="accepted") {
+                const delivery=progress.preview.delivery;
+                if(!delivery) return ["Preview accepted","Decision saved locally."];
+                const repo=delivery.repository;
+                switch(delivery.state) {
+                    case "queued": return ["Publication queued","Accepted. Waiting for the publisher for "+repo+"."];
+                    case "sending": return ["Publishing","Waiting for confirmation from "+repo+"."];
+                    case "published": return ["Published","Verified the accepted commit in "+repo+". See the conversation for the link."];
+                    case "cancelled": return ["Publication cancelled","The accepted build stays local."];
+                    case "conflict": return ["Branch conflict","Check the existing branch in "+repo+". Nothing was overwritten."];
+                    case "held": return ["Publication held","Check the repository connection and build. Nothing was pushed."];
+                    default: return ["Publication unconfirmed","Inspect the branch in "+repo+" before taking action."];
+                }
+            }
+            if(progress.preview.decision==="changes") return ["Changes requested","Feedback saved. Describe the next change in this conversation."];
+            return ["Ready to test","Try the private preview and record your decision."];
+        }
         if (plan?.route === "assisted") {
             switch (plan.state) {
                 case "sending": return ["Planning requested","Wait for confirmation. Don’t resend."];
@@ -990,11 +1020,6 @@ conversation = (() => {
                 case "simulated": return ["Preview only","No assignment is running from this preview."];
                 default: return ["Check status","Check the saved result before continuing."];
             }
-        }
-        if(progress?.preview && (last?.kind==="commit_activity" || plan?.build_state==="committed")) {
-            if(progress.preview.decision==="accepted") return ["Preview accepted","Decision saved. The preview stays private."];
-            if(progress.preview.decision==="changes") return ["Changes requested","Feedback saved. Describe the next change in this conversation."];
-            return ["Ready to test","Try the private preview and record your decision."];
         }
         if (plan?.route === "discussion") {
             if (plan.question) return ["Waiting for you",plan.question];
@@ -1147,12 +1172,14 @@ conversation = (() => {
                 labels[s.phase] ?? "Live chat unavailable.";
         if (canStart && local && s.phase === "closed") note.textContent = "";
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
-        if ((waiting || page.work_pending || page.commit_pending || plan?.state==="sending") && !older && reads > 0 && !draft.value && !field("work-panel").open)
+        const publishing=["queued","sending"].includes(page.progress?.preview?.delivery?.state);
+        const fast=waiting || page.work_pending || page.commit_pending || plan?.state==="sending";
+        if ((fast || publishing) && !older && reads > 0 && !draft.value && !field("work-panel").open)
             poll = setTimeout(() => {
                 if (!draft.value && !app.open && !repo.open && !review.open && !field("work-panel").open && field("unlock-form").hidden &&
                     !manage.open && create.hidden) return show(selected, null, reads-1);
-            }, 1500);
-        if ((waiting || page.work_pending || page.commit_pending) && !reads) notice.textContent = "Choose Latest to check progress. Do not resend.";
+            }, fast ? 1500 : 5000);
+        if ((fast || publishing) && !reads) notice.textContent = "Choose Latest to check progress. Do not resend.";
     }
 
     async function show(chosen, action, reads = 35) {

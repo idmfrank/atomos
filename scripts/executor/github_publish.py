@@ -51,9 +51,12 @@ def channel(path, request, timeout=12):
         client.sendall(json.dumps(request).encode() + b"\n")
         client.shutdown(socket.SHUT_WR)
         with client.makefile("rb") as pipe:
-            data = pipe.read(65537)
-            require(0 < len(data) <= 65536)
-            return json.loads(data)
+            limit = 262144 if request.get("action", {}).get("op") == "next" else 65536
+            data = pipe.read(limit + 1)
+            require(0 < len(data) <= limit)
+            result = json.loads(data)
+            require(len(data) <= 65536 or result.get("application") is True)
+            return result
 
 
 def api(path, bearer, body=None):
@@ -193,10 +196,26 @@ class Publisher:
             self.git("read-tree", base)
             parents = ["-p", base]
         files = spec["files"]
-        require(len(files) == 6)
+        application = job.get("application", False)
+        commit_key = job["task"]
+        if application:
+            commit_key = spec["preview"]
+            require(valid_hex(commit_key, 64))
+            count = (len(files) - 2) // 2
+            require(1 <= count <= 5)
+            limits = {"index.html": 65536, "tests.cjs": 16384}
+            for n in range(1, count + 1):
+                limits[f"brief/task-{n}.md"] = 4096
+                limits[f"brief/openspec/specs/task-{n}/spec.md"] = 4096
+            require(set(files) == set(limits))
+            require(all(type(text) is str and 0 < len(text.encode()) <= limits[path]
+                        for path, text in files.items()))
+        else:
+            require(len(files) == 6 and "preview" not in spec)
+            for path in files:
+                require(re.fullmatch(r"(?:rule_[a-z0-9_]+/(?:__init__|tests)\.py|"
+                                     r"openspec/changes/add-[a-z0-9-]+/(?:design|proposal|tasks|specs/[a-z0-9-]+/spec)\.md)", path))
         for path, text in sorted(files.items()):
-            require(re.fullmatch(r"(?:rule_[a-z0-9_]+/(?:__init__|tests)\.py|"
-                                 r"openspec/changes/add-[a-z0-9-]+/(?:design|proposal|tasks|specs/[a-z0-9-]+/spec)\.md)", path))
             blob = self.git("hash-object", "-w", "--no-filters", "--stdin", data=text.encode())
             self.git("update-index", "--add", "--cacheinfo", "100644", blob, path)
         tree = self.git("write-tree")
@@ -204,7 +223,7 @@ class Publisher:
             self.env["GIT_" + who + "_NAME"] = "AtomOS"
             self.env["GIT_" + who + "_EMAIL"] = "worker@atomos.invalid"
             self.env["GIT_" + who + "_DATE"] = "@%d +0000" % spec["created"]
-        message = "Implement approved project task " + job["task"] + "\n"
+        message = "Implement approved project task " + commit_key + "\n"
         require(self.git("commit-tree", tree, *parents, data=message.encode()) == job["oid"])
 
     def create(self, ref, oid):
@@ -230,6 +249,8 @@ def deliver(config, rpc, connect):
         return control("finish", **key, outcome=outcome)["state"]
 
     try:
+        if job.get("application"):
+            require(config["visibility"] == "private")
         remote = connect()
         found = remote.lookup(ref)
         if state == "queued" and not found:

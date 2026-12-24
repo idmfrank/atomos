@@ -294,7 +294,7 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
     check(revision == rev && valid_repository(&repo))?;
     let row = db
         .query_row(
-            "SELECT d.task,d.state,j.oid FROM github_delivery d JOIN commit_job j ON d.task=j.task
+            "SELECT d.task,d.state,j.oid,j.change_key FROM github_delivery d JOIN commit_job j ON d.task=j.task
         WHERE d.project=? AND j.project=d.project AND d.policy=? AND j.state='committed'
         AND d.state IN ('queued','sending') ORDER BY d.state='sending' DESC,d.rowid LIMIT 1",
             params![id, policy],
@@ -303,18 +303,37 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
                     r.get::<_, String>(0)?,
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
                 ))
             },
         )
         .optional()?;
-    let Some((task, state, oid)) = row else {
+    let Some((task, state, original, change)) = row else {
         check(matches!(action, Action::Next))?;
         return Ok(json!({"state":"idle"}));
     };
+    // A document task and its tested application are sibling commits.
+    // Use the saved release even during recovery, never a newer preview.
+    let app = change.starts_with("records:");
+    let oid = if app {
+        super::records::preview::release_oid(&db, &id, &task)?
+    } else {
+        original
+    };
+    let payload = || {
+        if app {
+            super::records::preview::package(&db, root.as_path(), anchor, &id, &task, &oid)
+        } else {
+            package(&db, &root, anchor, &id, &task, &oid)
+        }
+    };
     let mut result = json!({"state":state,"task":task,"oid":oid,"repository":repo});
+    if app {
+        result["application"] = json!(true);
+    }
     let (next, message) = match action {
         Action::Next if state == "sending" => return Ok(result),
-        Action::Next => match package(&db, &root, anchor, &id, &task, &oid) {
+        Action::Next => match payload() {
             Ok(payload) => {
                 result["payload"] = payload;
                 return Ok(result);
@@ -327,7 +346,7 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
         },
         Action::Claim { task: t, oid: o } => {
             check(state == "queued" && task == t && o == oid)?;
-            package(&db, &root, anchor, &id, &task, &oid)?;
+            payload()?;
             (
                 "sending",
                 format!("Publishing tested commit {oid} to {repo} on atomos-{task}."),

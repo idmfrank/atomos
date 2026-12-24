@@ -8,6 +8,10 @@ Today an owner can reach a Linux host from an authorized ChatGPT or Codex sessio
 
 A returning owner can see what changed, what still needs a decision and why. An authorized session can recover the last verified result without replaying work. Accepted tasks and scheduled work continue after the last browser disconnects. Assigned repository and host work should require zero routine access prompts. An uncovered outside effect waits for one scoped decision. Local operations must remain useful with inference disconnected. Evaluate the proposed workspace separately from the current [release gates](mvp-contract.md#acceptance-gates).
 
+## Application delivery
+
+[Review and accept](workspace-work.md#private-browser-review) the latest checked single-file application in its project. For an eligible linked repository, verify automatic delivery after closing the browser by comparing the [verified GitHub commit](github-publication.md#accepted-applications) with the reviewed build. Exercise a change request and an interrupted delivery independently. Publishing a branch does not deploy or host the application.
+
 ## Delivery stages
 
 These are source capabilities. Installation and release acceptance require separate evidence.
