@@ -2,13 +2,13 @@
 
 ## Conversation to a local utility
 
-On the [offline implementation baseline](https://github.com/idmfrank/atomos/commit/393db08a36cc6bf8b73f9837dcd81e593978d61f), the separate [conversation build](docs/offline-program.md#one-request-to-one-utility) feature connects a single unresolved owner message or the current saved requirements and owner decisions to a supervised proposal and local checks. The ordinary workspace has no automatic access to this capability. Offline checks exercised simulated generation, a held-out input, local routing, refusal to commit on failure, blocked code, duplicate claims, pause and unknown usage. Workspace, isolation, offline program and publisher regressions passed. This is development evidence. Live generation, independent acceptance of a new application and unattended recovery remain separate gates.
+On the [offline implementation baseline](https://github.com/idmfrank/atomos/commit/393db08a36cc6bf8b73f9837dcd81e593978d61f), the separate [conversation build](docs/offline-program.md#one-request-to-one-utility) feature connects a single unresolved owner message or the current saved requirements and owner decisions to a supervised proposal and local checks. The ordinary workspace has no automatic access to this capability. Offline checks exercised simulated generation, a held-out input, local routing, refusal to commit on failure, blocked code, duplicate claims, pause and unknown usage. Workspace, isolation, offline program and publisher regressions passed. This is development evidence. A supervised utility trial reached a local branch and passed independent checks. Unattended recovery and the full browser delivery path remain open.
 
 ## Offline implementation and optional intake
 
 Built on the [local documentation baseline](https://github.com/idmfrank/atomos/commit/56f31816690288f3cd6b6affd2179c15870b52ec). The [offline program experiment](docs/offline-program.md) binds a saved plan to simulated source, independent checks, a bounded repair and a local result branch. The development feature has no live model or publication path. No installed service changes are required. The [MVP checklist](docs/mvp-review.md#remaining-work-for-the-project-builder-mvp) lists what remains.
 
-[Optional private issue intake](openspec/changes/add-private-issue-inbox/proposal.md) has an offline draft validator and a proposed review flow. There is no installed integration, background polling or automatic reply.
+[Optional private issue intake](docs/issue-inbox.md) adds a separate adapter, catalog channel, review flow and fixed replies. The default installation stays local. Offline fixtures exercise interrupted delivery, identity and scope, project and task drafts, clarification and restart. Deployment and a private round trip remain installation-specific checks.
 
 ## Local projects and documentation
 
@@ -136,7 +136,7 @@ Compare the [previous workspace](https://github.com/idmfrank/atomos/commit/f28a9
 
 ## Reversible project deletion
 
-The [work-enabled workspace](docs/project-workspace.md#delete-and-restore) adds a confirmed move to Trash and a restore operation for eligible workspace projects. The original account project stays available. Deleted entries retain their Git binding, name, history and usage counters. There is no permanent erase or automatic cleanup. Compare with the [local work baseline](https://github.com/idmfrank/atomos/commit/9692f6e84d906b3dcda9bb91407f2e75636aef2c). The [offline checks](docs/resource-budget.md#workspace-work-checks) exercise deletion and restore with disposable projects. Installation and owner browser verification remain separate.
+The [work-enabled workspace](docs/project-workspace.md#delete-and-restore) adds a confirmed move to Trash and a restore operation for eligible workspace projects. The original account project can move to Trash while another project remains available. The trust record survives that move. Deleted entries retain their Git binding, name, history and usage counters. There is no permanent erase or automatic cleanup. Compare with the [local work baseline](https://github.com/idmfrank/atomos/commit/9692f6e84d906b3dcda9bb91407f2e75636aef2c). The [offline checks](docs/resource-budget.md#workspace-work-checks) exercise deletion and restore with disposable projects. Installation and owner browser verification remain separate.
 
 ## Local project work candidate
 

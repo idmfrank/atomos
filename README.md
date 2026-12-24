@@ -8,7 +8,7 @@
 
 [Watch the 30-second walkthrough](assets/atomos.mp4?raw=true) · [Read the example](#how-it-works)
 
-For progress toward general-purpose builds, see the [remaining MVP work](docs/mvp-review.md#remaining-work-for-the-project-builder-mvp) and [implementation experiments](docs/offline-program.md). A separate [conversation build](docs/offline-program.md#one-request-to-one-utility) can ask for a small command-line utility and examples in one reviewed turn. Passing those examples creates a private branch for further testing. It grants no publication rights. The [optional private issue inbox](openspec/changes/add-private-issue-inbox/proposal.md) is a proposal with offline validation only.
+For progress toward general-purpose builds, see the [remaining MVP work](docs/mvp-review.md#remaining-work-for-the-project-builder-mvp) and [implementation experiments](docs/offline-program.md). A separate [conversation build](docs/offline-program.md#one-request-to-one-utility) can ask for a small command-line utility and examples in one reviewed turn. Passing those examples creates a private branch for further testing. It grants no publication rights. The [optional private issue inbox](docs/issue-inbox.md) accepts project and task requests for local review and can return fixed status comments.
 
 **GitHub is optional.** Start with a private local project. Planning, implementation, tests and preview can continue before you link a repository. Linking later shares nothing by itself. New result branches include a [project README](docs/git-projects.md#project-documentation) with requirements and check links. A reviewed interface screenshot can accompany a checked preview.
 
@@ -53,7 +53,7 @@ For a broader goal, try “Build a reading tracker”. Answer what happens and w
 
 | Component | Responsibility |
 | --- | --- |
-| [Browser workspace](docs/project-workspace.md) | Sign in with the configured Linux account, switch projects, follow the activity log, inspect committed files and review changes. The browser remembers your last project. Work-enabled installations support Trash and Restore. |
+| [Browser workspace](docs/project-workspace.md) | Sign in with the configured Linux account, switch projects, follow the activity log, inspect committed files and review changes. The browser remembers your last project. Check local dates in the conversation, task panel and sidebar. Work-enabled installations support Trash and Restore, including the original project when another remains. |
 | [Local planner and worker](docs/workspace-work.md) | Ask for missing details, suggest a plan, test supported rules and commit on a separate branch. Supported updates to existing functions include regression checks and rollback. |
 | [Codex](docs/offline-executor.md#one-project-task) | An eligible transformation beyond the local compiler can wait for a separately authorized proposal. The worker checks the response against the approved rule and examples. A model reply alone is unverified. |
 | [Optional ChatGPT session](docs/offline-chat.md#browser-session-controls) | Review and start a bounded session before sending. A send can include up to two recent live exchanges. ChatGPT has no direct tool access. Stopping the session is separate from closing the tab. |

@@ -18,10 +18,10 @@ const e = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],el
 const window=el(), login=el();
 const document = {getElementById:id=>e[id],querySelector:()=>login,querySelectorAll:()=>[],createElement:tag=>Object.assign(el(),{tagName:tag.toUpperCase()})};
 const a="a".repeat(32), b="b".repeat(32);
-const projects=[{name:"First",id:a,phase:"closed"}];
+const projects=[{name:"First",id:a,phase:"closed",created_s:1700000000}];
 const messages=[], control=[];
 let grant, blocked=false, mismatch=false, workEnabled=false, record;
-let published=false, assistedBuild=false;
+let published=false, assistedBuild=false, inbox;
 const turns=[];
 let resume, planning_task, planFrame, savedVault=false, probes=0;
 let taskRows=[];
@@ -60,7 +60,7 @@ async function fetch(path, options) {
         return new Response("unavailable");
     }
     const request=JSON.parse(options.body);
-    if(request.kind==="projects") return Response.json({live:false,projects,trash:removed});
+    if(request.kind==="projects") return Response.json({live:false,projects,trash:removed,inbox});
     if(["delete_project","restore_project"].includes(request.kind)) {
         moves.push(request);
         const deleting=request.kind==="delete_project";
@@ -177,7 +177,7 @@ async function fetch(path, options) {
     }
     if(action.kind==="stop_session") p.phase="closed";
     return Response.json({live:false,more:!action.before,progress,resume,planning_task,work_pending:pendingWork,work_enabled:workEnabled,commit_enabled:workEnabled,name:p.name,project:mismatch?a:project,events:[
-        {kind:"message",cursor:"existing",revision:2,actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"},{kind:"commit_activity",actor:"codex_live",task:"abc12346",text:"<result>"},
+        {kind:"message",cursor:"existing",revision:2,recorded_s:1700000001,actor:"owner",text:p.name},{kind:"browser_answer",text:"<img src=x>"},...(published ? [{kind:"change_published",actor:"instance",revision:1,change:record.change}, {kind:"commit_activity",actor:"codex",task:"abc12345",text:"<test>"},{kind:"commit_activity",actor:"codex_live",task:"abc12346",text:"<result>"},
         ...["instance","codex_live"].map(actor=>({kind:"commit_activity",actor,task:"a".repeat(64),
             text:"Verified GitHub branch atomos-"+"a".repeat(64)+". https://github.com/example/assembly/commit/"+"b".repeat(40)}))] : project===b?turns:[])],
         chat_session:{grant,phase:p.phase,remaining:2,expires:2000000000}});
@@ -190,6 +190,9 @@ await window.pageshow();
 await tick();
 assert.equal(e.project.textContent,"First");
 assert.equal(e.compose.hidden,true);
+assert.equal(e.projects.children[0].children.at(-1).dateTime,"2023-11-14T22:13:20.000Z");
+assert.equal(e.timeline.children[0].children[0].children.at(-1).dateTime,"2023-11-14T22:13:21.000Z");
+assert.equal(e.timeline.children[1].children[0].children.at(-1).textContent,"Date unavailable");
 e["new-project"].onclick();
 e.name.value="Second";
 await e.create.onsubmit(event);
@@ -477,9 +480,10 @@ atEnd();
 assert.equal(e.phase.textContent,"Ready for planning");
 assert.deepEqual([jobs.length,messages.length,control.length],baseline);
 planning_task="d".repeat(64);
-taskRows=Array.from({length:17},(_,i)=>({label:"<svg> "+i,number:i+1,plan:"2",kind:"step",state:"planned",check:"Output",after:i?[1]:[]}));
+taskRows=Array.from({length:17},(_,i)=>({created_s:1700000002,label:"<svg> "+i,number:i+1,plan:"2",kind:"step",state:"planned",check:"Output",after:i?[1]:[]}));
 await reconnect("Second");
 assert.equal(e["queue-list"].children.length,16);
+assert.equal(e["queue-list"].children[0].children.at(-1).dateTime,"2023-11-14T22:13:22.000Z");
 assert.equal(e["queue-status"].textContent,"No jobs queued or running.");
 assert.match(file("workspace.css"),/#queue \{ grid-column:3; grid-row:1/);
 assert.equal(e["queue-list"].children[1].children[1].children[1].textContent,"After task 1");
@@ -797,6 +801,16 @@ await e.ask.onclick();
 assert.equal(messages.length,3);
 assert.equal(messages.at(-1).action.kind,"ask");
 assert.equal(messages.at(-1).action.text,"Explicit synthetic chat");
+inbox={repository:"example/mail",alias:"Assistant",items:[{name:"Library",number:4,actor:7,body:"<request>",state:"pending",receipt:"a".repeat(64)}]};
+await e.latest.onclick();
+assert.equal(e["inbox-open"].hidden,false);
+e["inbox-open"].onclick();
+const received=e["inbox-list"].children.at(-1);
+assert.equal(received.children[0].children.at(-1),"Assistant · #4 · New project · Library");
+assert.equal(received.children[0].children[0].textContent,"✿");
+assert.ok(received.children.some(x=>x.textContent==="<request>"));
+e["inbox-close"].onclick();
+assert.equal(e["inbox-list"].children.length,0);
 await e.logout.onclick();
 assert.equal(e["work-panel"].open,false);
 assert.equal(e.projects.children.length,0);

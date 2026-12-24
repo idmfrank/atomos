@@ -277,7 +277,7 @@ fn files(request: &str, p: Package) -> Result<BTreeMap<String, String>> {
         .collect::<Vec<_>>()
         .join("\n");
     result.insert("program/openspec/specs/task-1/spec.md".into(),format!(
-        "# Application\n\n## Purpose\n\nImplement the requested command-line behavior.\n\n## Requirements\n\n### Requirement: Local utility\nThe application SHALL satisfy this request.\n\n    {}\n\n{request}\n\n#### Scenario: Example checks\n- **WHEN** given each saved JSON input\n- **THEN** the returned JSON equals the corresponding expected result\n",p.summary));
+        "# Application\n\n## Purpose\n\nProcess one JSON input locally and return the requested result on standard output.\n\n    {}\n\n{request}\n\n## Requirements\n\n### Requirement: Local utility\nThe application SHALL read one JSON value from standard input and produce the result described above as JSON.\n\n#### Scenario: Example checks\n- **WHEN** given each saved JSON input\n- **THEN** the returned JSON equals the corresponding expected result\n",p.summary));
     Ok(result)
 }
 

@@ -16,10 +16,55 @@ conversation = (() => {
         return /^[a-z][a-z0-9-]{0,31}$/i.test(host) && host !== "localhost"
             ? host[0].toUpperCase() + host.slice(1) : "AtomOS";
     }
+    // Local portrait for the configured inbox sender. No remote images or user markup.
+    function paintInbox(icon) {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 96;
+        const c = canvas.getContext?.("2d");
+        if (!c?.ellipse) { icon.textContent = "✿"; return; }
+        const oval = (x,y,w,h,fill,tilt=0) => {
+            c.beginPath();
+            c.ellipse(x,y,w,h,tilt,0,2*Math.PI);
+            c.fillStyle = fill;
+            c.fill();
+        };
+        c.fillStyle = "#fff3df";
+        c.fillRect(0,0,96,96);
+        const fur = c.createRadialGradient(36,32,4,48,55,44);
+        fur.addColorStop(0,"#ffdfeb");
+        fur.addColorStop(.65,"#ff92bf");
+        fur.addColorStop(1,"#da427c");
+        for (let n=0;n<84;n++) {
+            const a=n*Math.PI/42;
+            oval(48+38*Math.cos(a),53+37*Math.sin(a),5+n%4,3,fur,a+.28);
+        }
+        oval(48,53,40,39,fur);
+        for (const x of [31,65]) {
+            oval(x,51,5.7,8,"#32162d");
+            oval(x-1,48,2,2,"white");
+            oval(x===31?21:75,62,8,4,"#f45482");
+        }
+        c.lineCap="round";
+        c.strokeStyle="#441634";
+        c.lineWidth=3.4;
+        c.beginPath();
+        c.arc(48,58,7,.22,Math.PI-.22);
+        c.stroke();
+        oval(60,15,9,13,"#66329b",-.15);
+        oval(79,24,12,9,"#66329b",.68);
+        oval(68,20,6,6,"#ffce51");
+        oval(66,18,2,2,"#fff9d3");
+        icon.append(canvas);
+    }
     function speaker(role, label) {
         const author = document.createElement("strong"), icon = document.createElement("span");
         icon.className = "speaker";
         icon.setAttribute("aria-hidden","true");
+        if (role === "inbox") {
+            paintInbox(icon);
+            author.append(icon,label);
+            return author;
+        }
         icon.textContent = role === "owner" ? "●" : role === "codex" ? ">_" :
             role === "instance" ? instanceName()[0] : "✳";
         author.append(icon,label);
@@ -80,6 +125,18 @@ conversation = (() => {
         item.textContent = text;
         parent.append(item);
         return item;
+    }
+    const clock = new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+    function timestamp(parent,seconds,created=false) {
+        const date = Number.isSafeInteger(seconds) ? new Date(seconds*1000) : null;
+        if (!date || !Number.isFinite(date.getTime())) {
+            part(parent,"small","Date unavailable").className="when";
+            return;
+        }
+        const stamp=part(parent,"time",(created?"Created ":"")+clock.format(date));
+        stamp.className="when";
+        stamp.dateTime=date.toISOString();
+        stamp.title=date.toLocaleString(undefined,{timeZoneName:"short"});
     }
     function reply(author = planner()) {
         if (card) {
@@ -413,7 +470,51 @@ conversation = (() => {
     }
     field("cancel-project").onclick = dismiss;
     manage.oncancel = event => {event.preventDefault(); dismiss();};
+    const inbox=field("inbox-review"), inboxButton=field("inbox-open"), inboxList=field("inbox-list");
+    function closeInbox() {
+        if (inbox.open) inbox.close();
+        inboxList.replaceChildren();
+    }
+    field("inbox-close").onclick=closeInbox;
+    inbox.oncancel=event=>{event.preventDefault();closeInbox();};
     function management(index) {
+        inboxButton.hidden=!index.inbox;
+        const drafts=index.inbox?.items ?? [];
+        const count=drafts.length;
+        inboxButton.textContent=count?"Inbox · Review requests":"Inbox";
+        inboxButton.onclick=()=>{
+            if(!index.inbox || !ready()) return;
+            inboxList.replaceChildren();
+            part(inboxList,"small",index.inbox.repository);
+            if(!count) part(inboxList,"p","No requests waiting for review.");
+            const current=index.projects.find(p=>p.id===selected);
+            if(current) part(inboxList,"p","For a task in "+current.name+", use project ID "+current.id);
+            for(const request of drafts) {
+                const row=part(inboxList,"article","");
+                const project=index.projects.find(p=>p.id===request.project);
+                row.append(speaker("inbox",index.inbox.alias+" · #"+request.number+" · "+(request.name?"New project · "+request.name:project?.name??"Project unavailable")));
+                part(row,"small","GitHub user "+request.actor+" · Revision "+request.receipt.slice(0,10));
+                timestamp(row,request.created_s);
+                part(row,"p",request.body);
+                const options=part(row,"div","");
+                options.className="actions";
+                function choose(label,decision) {
+                    const button=part(options,"button",label);
+                    button.type="button";
+                    button.onclick=()=>{
+                        if(!inbox.open || !ready()) return;
+                        closeInbox();
+                        return show(undefined,{kind:"review_issue",receipt:request.receipt,decision});
+                    };
+                }
+                if(request.state==="question") part(row,"p","Waiting for a clarification on GitHub.");
+                else if(project || request.name)
+                    choose(request.state==="accepting"?"Resume":request.name?"Create project and add request":"Add to conversation","accept");
+                if(request.state==="pending") choose("Ask for more detail","ask");
+                if(request.state!=="accepting") choose("Dismiss","dismiss");
+            }
+            inbox.showModal();
+        };
         const current = index.projects.find(p => p.id === selected);
         del.hidden = !Number.isInteger(current?.revision);
         trash.hidden = !index.trash?.length;
@@ -437,6 +538,10 @@ conversation = (() => {
         }
         del.onclick = () => {
             if (del.hidden || !ready()) return;
+            if (current.last_project) {
+                notice.textContent = "Create or restore another project before moving the last one to Trash.";
+                return;
+            }
             if (current.phase !== "closed") {
                 notice.textContent = "Close live chat before deleting this project.";
                 return;
@@ -454,6 +559,7 @@ conversation = (() => {
                 const restore = document.createElement("button");
                 restore.type = "button";
                 restore.textContent = "Restore " + p.name;
+                timestamp(restore,p.created_s,true);
                 restore.onclick = () => change(p,"restore_project");
                 bin.append(restore);
             }
@@ -503,6 +609,7 @@ conversation = (() => {
                 if(["failed","paused","held","invalid","interrupted","unknown","waiting","tool_missing","conflict"].includes(item.state))
                     row.className="attention";
                 part(row,"strong",states[item.state]??item.state[0].toUpperCase()+item.state.slice(1).replaceAll("_"," "));
+                timestamp(row,item.created_s,true);
             }
             prev.hidden=!offset;
             next.hidden=!more;
@@ -837,6 +944,9 @@ conversation = (() => {
     }
     function clear() {
         queueProject=undefined;
+        closeInbox();
+        inboxButton.hidden=true;
+        inboxButton.onclick=null;
         portraits.clear();
         generation++;
         resetThread();
@@ -868,11 +978,11 @@ conversation = (() => {
         const row = document.createElement("li");
         const text = document.createElement("div");
         const live = event.kind === "browser_answer";
-        const owner = event.actor === "owner", codex = event.actor === "codex" || event.actor === "codex_live";
+        const owner = !event.inbox_sender && event.actor === "owner", codex = event.actor === "codex" || event.actor === "codex_live";
         row.className = owner ? "mine" : codex ? "codex" : live ? "answer" : "activity";
-        const role = owner ? "owner" : codex ? "codex" : live || event.actor === "provider" ? "provider" : "instance";
-        const author = speaker(role, owner ? "You" : event.actor === "codex_live" ? "Codex · unverified" : codex ? "Codex · offline simulation" :
-            live ? "ChatGPT · unverified" : event.actor === "provider" ? "Simulation" : instanceName());
+        const role = event.inbox_sender ? "inbox" : owner ? "owner" : codex ? "codex" : live || event.actor === "provider" ? "provider" : "instance";
+        const author = speaker(role, event.inbox_sender || (owner ? "You" : event.actor === "codex_live" ? "Codex · unverified" : codex ? "Codex · offline simulation" :
+            live ? "ChatGPT · unverified" : event.actor === "provider" ? "Simulation" : instanceName()));
         if (event.kind === "commit_activity") {
             const job = document.createElement("small");
             job.textContent = "Task " + event.task.slice(0,8);
@@ -894,6 +1004,7 @@ conversation = (() => {
                 text.append(link);
             }
         }
+        timestamp(author,event.recorded_s);
         row.append(author,text);
         work.decorate(event, row, text);
         list.append(row);
@@ -925,6 +1036,7 @@ conversation = (() => {
             button.type = "button";
             button.title = p.name;
             button.textContent = p.name + (p === active ? " · Live" : "");
+            timestamp(button,p.created_s,true);
             button.setAttribute("aria-current", String(p.id === selected));
             button.onclick = () => {
                 if (p.id === selected || pending) return;
@@ -1178,7 +1290,7 @@ conversation = (() => {
         if ((fast || publishing) && !older && reads > 0 && !draft.value && !field("work-panel").open)
             poll = setTimeout(() => {
                 if (!draft.value && !app.open && !repo.open && !review.open && !field("work-panel").open && field("unlock-form").hidden &&
-                    !manage.open && create.hidden) return show(selected, null, reads-1);
+                    !manage.open && !inbox.open && create.hidden) return show(selected, null, reads-1);
             }, fast ? 1500 : 5000);
         if ((fast || publishing) && !reads) notice.textContent = "Choose Latest to check progress. Do not resend.";
     }
@@ -1193,7 +1305,11 @@ conversation = (() => {
         pending = field("chat").inert = true;
         resetThread();
         try {
-            if (moving) {
+            if(action?.kind==="review_issue") {
+                const result=await request(action,token);
+                if(epoch!==generation) return;
+                chosen=result.project??selected;
+            } else if (moving) {
                 const result = await request(action,token);
                 if (epoch !== generation) return;
                 if (result.project !== action.project || result.revision !== action.expected+1 ||
@@ -1226,7 +1342,7 @@ conversation = (() => {
             // Scroll once, after both changes, including on reload and local checks.
             list.scrollTop = list.scrollHeight;
             // Other tabs can poll or finish sends without overwriting the owner's choice.
-            if (adding || switching) {
+            if (adding || switching || action?.kind==="review_issue") {
                 try { window.localStorage.setItem(preference,selected); }
                 catch { /* A blocked preference must not turn a successful create into a retry. */ }
             }

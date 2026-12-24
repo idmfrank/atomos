@@ -19,6 +19,11 @@ nav { overflow:auto; min-height:3rem }
 #signed #new-project, #local-send, #ask, #create button:first-child { background:var(--accent); color:white }
 #logout { position:absolute; left:1.1rem; bottom:1rem }
 #project-actions { grid-column:1/-1 }
+#inbox-review { width:min(94vw,36rem); max-height:86vh; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:1rem; padding:1.4rem; overflow-wrap:anywhere }
+#inbox-review::backdrop { background:#091c32a6 }
+#inbox-list article { border-top:1px solid var(--line); padding:1rem 0 }
+#inbox-list small { display:block; margin-top:.3rem }
+#inbox-list p { white-space:pre-wrap }
 #project-dialog { width:min(92vw,26rem); color:var(--ink); background:var(--panel); padding:1.25rem; border:1px solid var(--line); border-radius:1rem; overflow-wrap:anywhere }
 #project-dialog::backdrop { background:#091c32a6 }
 #project-dialog .actions, #project-dialog label { margin-top:1rem }
@@ -45,7 +50,9 @@ li strong { font-size:.8rem; color:var(--accent) }
 .mine { width:fit-content; max-width:86%; margin-left:auto; padding:.7rem 1.1rem; background:var(--panel); border-radius:1rem 1rem .2rem 1rem }
 .mine strong { color:var(--ink) }
 .activity { font-size:.9rem }
-#timeline strong { display:flex; align-items:center; gap:.55rem; margin-bottom:.35rem }
+#signed .when { display:block; font-size:.75rem; line-height:1.4; font-weight:400; color:inherit; opacity:.82; margin-top:.18rem }
+#timeline strong .when { margin:0 0 0 auto }
+#timeline strong { flex-wrap:wrap; display:flex; align-items:center; gap:.55rem; margin-bottom:.35rem }
 #timeline strong small { color:var(--ink); font-weight:400; opacity:.75 }
 .speaker { position:relative; display:inline-grid; place-items:center; border-radius:50%; width:1.85rem; height:1.85rem; background:#12665d; color:white; font:600 1.15rem system-ui }
 #work-content strong { display:flex; align-items:center; gap:.55rem }

@@ -8,7 +8,7 @@ Enable [conversation builds](offline-program.md#one-request-to-one-utility) only
 
 Use the [program experiment](offline-program.md) only on synthetic catalogs under an unprivileged development identity. A fixture supplies both candidate source files. Only the worker controls file names, examples, isolation, limits, branch creation and receipt. A passing example cannot establish correctness for unseen inputs or safety outside the runner. Treat the resulting branch as untrusted. Keep the experimental build and catalogs away from owner data and services.
 
-The [inbox validator](../scripts/executor/issue_intake.py) has no transport. It relies on a trusted caller for origin, immutable IDs, current questions and project membership. Recheck these under catalog lock at import. A digest identifies content and cannot authenticate a submitter. Require separate enrollment, revocation, reconciliation and disclosure tests before adding any external effects.
+The [inbox adapter](issue-inbox.md) supplies verified GitHub identity facts to the [validator](../scripts/executor/issue_intake.py). Trust the local adapter and its private socket. The display alias and message digest grant no authority. The catalog checks membership and the Trash revision before adoption. A compromised adapter could forge drafts or write comments within the app scope. Keep the application separate, maintain the review boundary and stop polling before rotating credentials. Never interpret issue text as a command.
 
 Current boundaries and target controls, not production security certification. [State](../PROJECT_STATE.md) | [Roadmap](agent-roadmap.md).
 

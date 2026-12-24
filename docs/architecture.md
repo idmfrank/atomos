@@ -4,7 +4,7 @@ A separate [conversation build](offline-program.md#one-request-to-one-utility) u
 
 The [offline program path](offline-program.md) reuses the catalog job, task binding, history and Git writer. A local App Server exchanges synthetic source with a disposable responder. The worker checks each example independently. This development path does not change deployed account or publication authority.
 
-The [proposed private issue adapter](../openspec/changes/add-private-issue-inbox/design.md) is an optional installation choice. Its validator accepts verified origin facts and an active project snapshot. A later adapter must fetch those facts independently of issue text. The catalog remains authoritative.
+The optional [private issue adapter](issue-inbox.md) checks the enrolled installation, selected private repository and sender through GitHub. A socket handler with no network access checks project membership under the catalog lock. Only the signed-in workspace can adopt a saved revision. The publisher rejects the inbox as a destination.
 
 [Roadmap](agent-roadmap.md) · [Current state](../PROJECT_STATE.md) · [Contract](mvp-contract.md)
 

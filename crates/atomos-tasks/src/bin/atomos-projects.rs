@@ -30,6 +30,9 @@ mod dialog;
 mod execution;
 #[path = "atomos-projects/history.rs"]
 mod history;
+#[cfg(feature = "workspace-work")]
+#[path = "atomos-projects/inbox.rs"]
+mod inbox;
 #[path = "shared/input.rs"]
 mod input;
 #[cfg(feature = "provider-replay")]
@@ -445,6 +448,17 @@ fn create(
 }
 
 fn run() -> Result<(Value, usize)> {
+    #[cfg(feature = "workspace-work")]
+    if let [flag, anchor, repo, repository, alias] =
+        env::args().skip(1).collect::<Vec<_>>().as_slice()
+    {
+        if flag == "--issue-inbox" {
+            return Ok((
+                inbox::control(anchor, repo.parse()?, repository, alias)?,
+                8192,
+            ));
+        }
+    }
     // Explicit local maintenance only. Reads and restores never modify a project.
     #[cfg(feature = "workspace-work")]
     if env::args_os().len() == 4 && env::args().nth(1).as_deref() == Some("--project-readme") {

@@ -1,0 +1,31 @@
+[Unit]
+Description=Read private requests and reconcile fixed replies
+Requires=atomos-inbox.socket
+After=atomos-inbox.socket network-online.target
+
+[Service]
+Type=oneshot
+User=atomos-inbox
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/atomos-inbox/issue_adapter.py
+StateDirectory=atomos-inbox
+StateDirectoryMode=0700
+Environment=INBOX_SOCKET=/run/atomos-inbox.sock
+LoadCredentialEncrypted=registration:/etc/atomos-inbox/registration.cred
+LoadCredential=policy:/etc/atomos-inbox/policy
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=@CATALOG@ /etc/atomos-inbox
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+UMask=0077
+LimitCORE=0
+TimeoutStartSec=90s
+MemoryMax=96M
+TasksMax=6
+StandardError=null

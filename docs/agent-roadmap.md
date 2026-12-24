@@ -1,6 +1,6 @@
 # Hybrid execution and memory roadmap
 
-Follow the [project-builder acceptance order](mvp-review.md#remaining-work-for-the-project-builder-mvp). Validate the [single-request utility path](offline-program.md#one-request-to-one-utility) against unfamiliar inputs before extending it to multi-task projects, repair and recovery. Keep [issue intake](../openspec/changes/add-private-issue-inbox/proposal.md) optional and separate from publishing.
+Follow the [project-builder acceptance order](mvp-review.md#remaining-work-for-the-project-builder-mvp). Validate the [single-request utility path](offline-program.md#one-request-to-one-utility) against unfamiliar inputs before extending it to multi-task projects, repair and recovery. Keep [issue intake](issue-inbox.md) optional and separate from publishing.
 
 Today an owner can reach a Linux host from an authorized ChatGPT or Codex session over SSH. The opt-in [browser workspace](project-workspace.md) implements parts of the [project conversation design](../openspec/changes/design-project-conversation/design.md). A project has one conversation across devices and provider sessions. Keep the existing command path available for maintenance and recovery.
 

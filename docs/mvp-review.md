@@ -14,7 +14,7 @@ The private GitHub inbox is optional. Keep it off the critical path. Start a pro
 | 4 | Finish delivery from the workspace | Link after local work, reconnect and publish a second accepted change from the current remote base. Verify exact branch, files and commit. Block conflicts and projects in Trash. |
 | 5 | Run the independent acceptance trial | Complete a new uncoached project from one message to delivery, record all interventions and demonstrate recovery and the required resource run. Assess each release gate separately. |
 
-The [offline program experiment](offline-program.md) exercises part of items 1 and 2. The provider replies and structured checks are fixtures. The normal workspace cannot generate arbitrary applications yet. [Private issue intake](../openspec/changes/add-private-issue-inbox/proposal.md) can reuse these stages as a second source of requests once reviewed.
+The [offline program experiment](offline-program.md) exercises part of items 1 and 2. The provider replies and structured checks are fixtures. The normal workspace cannot generate arbitrary applications yet. A supervised unfamiliar command-line application passed independent checks on a private branch. It still required an operator to start the build. [Private issue intake](issue-inbox.md) adds a second source of planning messages after review.
 
 ## What the owner can rely on
 

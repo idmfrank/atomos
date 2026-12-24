@@ -1,0 +1,25 @@
+[Unit]
+Description=Process one private inbox record
+StartLimitIntervalSec=0
+
+[Service]
+User=@OWNER@
+WorkingDirectory=@CATALOG@
+ExecStart=/usr/local/lib/atomos-inbox/atomos-projects --issue-inbox @ANCHOR@ @REPOSITORY_ID@ @REPOSITORY@ @ALIAS@
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=@CATALOG@
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+UMask=0077
+LimitCORE=0
+MemoryMax=160M
+TasksMax=8
+RuntimeMaxSec=12s

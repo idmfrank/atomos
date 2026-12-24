@@ -76,7 +76,27 @@ fn move_project(
     expected: i64,
     restore: bool,
 ) -> Result<Value> {
-    check(id != anchor && super::work::enabled(db, anchor)?)?;
+    check(super::work::enabled(db, anchor)?)?;
+    // Move only the visible project. The original identity still scopes the
+    // workspace, account and child memberships. Keep one project selectable.
+    if !restore {
+        let mut other = id != anchor && trash_revision(db, anchor)? % 2 == 0;
+        if !other && exists(db, "workspace_member")? {
+            let mut q=db.prepare("SELECT w.project FROM workspace_member w JOIN project p ON p.id=w.project WHERE w.anchor=? AND w.project!=? AND p.binding IS NOT NULL")?;
+            for row in q.query_map(params![anchor, id], |r| r.get::<_, String>(0))? {
+                if trash_revision(db, &row?)? % 2 == 0 {
+                    other = true;
+                    break;
+                }
+            }
+        }
+        check(other)?;
+    }
+    for table in ["planner_claim", "utility_claim"] {
+        if exists(db, table)? {
+            check(!db.query_row(&format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE project=? AND state IN ('sending','checking'))"),[id],|r|r.get::<_,bool>(0))?)?;
+        }
+    }
     registered(db, anchor, id)?;
     check(open(db, id)?["name"] == name)?;
     let revision = trash_revision(db, id)?;
@@ -113,6 +133,11 @@ fn move_project(
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Web {
     #[cfg(feature = "workspace-work")]
+    ReviewIssue {
+        receipt: String,
+        decision: String,
+    },
+    #[cfg(feature = "workspace-work")]
     DeleteProject {
         project: String,
         name: String,
@@ -142,6 +167,10 @@ enum Web {
 
 fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Value> {
     match action {
+        #[cfg(feature = "workspace-work")]
+        Web::ReviewIssue { receipt, decision } => {
+            crate::inbox::review(db, root, anchor, receipt, decision)
+        }
         #[cfg(feature = "workspace-work")]
         Web::DeleteProject {
             project,
@@ -186,7 +215,13 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
                 let phase = dialog::describe(db, &id)?["phase"].clone();
                 let revision = trash_revision(db, &id)?;
                 let mut item = json!({"id":id,"name":name,"phase":phase});
-                if changes && id != anchor {
+                if changes {
+                    let created: Option<i64> = db.query_row(
+                        "SELECT recorded_s FROM history WHERE project=? AND position=1",
+                        [&id],
+                        |r| r.get(0),
+                    )?;
+                    item["created_s"] = json!(created);
                     item["revision"] = json!(revision);
                 }
                 if revision % 2 == 0 {
@@ -195,9 +230,16 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
                     trash.push(item);
                 }
             }
+            if changes && projects.len() == 1 {
+                projects[0]["last_project"] = json!(true);
+            }
             let mut result = json!({"live":false,"projects":projects});
             if changes {
                 result["trash"] = json!(trash);
+                #[cfg(feature = "workspace-work")]
+                if let Some(data) = crate::inbox::list(db, anchor)? {
+                    result["inbox"] = data;
+                }
             }
             Ok(result)
         }
@@ -227,6 +269,7 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
                     let mut page = history::apply(db, root, &project, read)?;
                     #[cfg(feature = "workspace-work")]
                     if enabled {
+                        crate::inbox::annotate(db, anchor, &project, &mut page)?;
                         page["work_enabled"] = json!(true);
                         if exists(&db, "commit_job")? {
                             page["commit_enabled"] = json!(true);

@@ -10,12 +10,19 @@
       <p>Creates a private Git repository on this server.</p>
       <div class="actions"><button>Create</button><button type="button" id="dismiss">Cancel</button></div>
     </form>
+    <button type="button" id="inbox-open" hidden>Inbox</button>
     <details id="project-actions" hidden>
       <summary>Manage projects</summary>
       <button type="button" id="delete-project" hidden>Delete project</button>
       <button type="button" id="trash" hidden>Trash</button>
     </details>
   </aside>
+  <dialog id="inbox-review" aria-labelledby="inbox-title">
+    <h2 id="inbox-title">Inbox</h2>
+    <p>Accepting adds a request to the conversation. No build or AI request starts. Only status and a standard clarification question go back to GitHub.</p>
+    <div id="inbox-list"></div>
+    <button type="button" id="inbox-close">Close</button>
+  </dialog>
   <dialog id="project-dialog" aria-labelledby="project-dialog-title">
     <h2 id="project-dialog-title"></h2>
     <p>Trash keeps the repository, history and name on this server. Restore a project to use it again.</p>

@@ -1,5 +1,9 @@
 # Resource requirements and validation
 
+## Optional issue intake
+
+A scheduled invocation reads one page of up to five issues and one page of up to five comments, rotates full pages and attempts at most one fixed reply. Individual API responses are capped at 512 KiB. The example timer waits at least three minutes between completions. The catalog stops at 2,048 draft revisions. Check disk usage and receipts before reaching this limit. Run `python3 -I -B scripts/executor/test_issue_adapter.py` and `python3 -I -B scripts/executor/test_issue_intake.py` offline. With the workspace test environment, also run `python3 -I -B scripts/executor/test_inbox_catalog.py` and `node scripts/test-workspace-ui.mjs`.
+
 ## Conversation builds
 
 The opt-in [utility trial](offline-program.md#one-request-to-one-utility) permits at most one reviewed provider turn per selected message and none for a local match. The prompt is limited to 2,048 bytes and the answer envelope to 4,096 bytes. Each of 3 to 8 JSON cases starts a fresh guest within a shared four-second suite deadline. Isolate the host checker from the provider services and bound the entire job. A local frame limit does not cap provider generation.

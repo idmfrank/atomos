@@ -208,6 +208,7 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
                     params![id, pos, key, serial, simulated],
                 )? == 1,
             )?;
+            crate::work::queue::stamp(&tx, id, "planning", &key)?;
             if let Some(first) = earlier {
                 resume::link(&tx, id, pos, first)?;
             }

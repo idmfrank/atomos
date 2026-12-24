@@ -509,6 +509,7 @@ pub(crate) fn review(
                 "INSERT INTO github_delivery(task,project,policy,state) VALUES(?,?,?,'queued')",
                 params![task, id, policy],
             )?;
+            crate::work::queue::stamp(&tx, id, "delivery", &task)?;
             tx.execute(
                 "INSERT INTO preview_release VALUES(?,?,?,?,?)",
                 params![task, id, oid, repo, key],
