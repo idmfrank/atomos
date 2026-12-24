@@ -1,6 +1,6 @@
 <h1><img src="assets/atomos.svg" width="320" alt="AtomOS"></h1>
 
-**AtomOS is a self-hosted workspace where one owner can plan work in conversation, assign it to a Linux worker and review the results in Git.** Each project has its own repository and a conversation that survives closing the browser. You describe the behavior you want. AtomOS keeps the plan, the decisions and the evidence of what actually ran.
+**AtomOS is a self-hosted workspace where one owner can plan work in conversation, assign it to a Linux worker and review tested results in the workspace and in Git.** Each project has its own repository and a conversation that survives closing the browser. You describe the behavior you want. AtomOS keeps the plan, the decisions and the evidence of what actually ran.
 
 [How it works](#how-it-works) · [Try it offline](#try-it-offline) · [Current scope](PROJECT_STATE.md) · [Roadmap](docs/agent-roadmap.md) · [Architecture](docs/architecture.md)
 
@@ -20,7 +20,7 @@ Open **Tasks** beside the conversation to see what is running or waiting. Expand
 
 A saved plan can also ask for [written work](docs/workspace-work.md#written-deliverables), such as a design and a keyboard guide. Review the scope, queue the documents and approve one draft separately. AtomOS checks the format and commits each document alongside its acceptance criteria on a local branch. Review the writing there.
 
-For a separately tested prototype, the [local preview command](docs/workspace-work.md#checked-local-previews) can attach the tested files to a new local branch. The task panel shows which checks passed. Browser acceptance and publication remain separate.
+When a tested single-file app is ready, choose **Preview app** to try it privately. Expand **What to test** to see the checks for each task. **Accept this build** or **Request changes** records one decision in the conversation. You can also close the preview without deciding. [How private previews work](docs/workspace-work.md#private-browser-review).
 
 When the local build cannot cover a saved plan, [review an assisted build](docs/workspace-work.md#assisted-application-builds). For example, an inventory app can list packages, calculate their total weight and print a pick list. Codex can suggest a design after one separate review. The worker builds and tests it locally. Open the branch and check the actual behavior against the plan before publishing.
 
@@ -53,7 +53,7 @@ For a broader goal, try “Build a reading tracker”. Answer what happens and w
 | [Local planner and worker](docs/workspace-work.md) | Ask for missing details, suggest a plan, test supported rules and commit on a separate branch. Supported updates to existing functions include regression checks and rollback. |
 | [Codex](docs/offline-executor.md#one-project-task) | An eligible transformation beyond the local compiler can wait for a separately authorized proposal. The worker checks the response against the approved rule and examples. A model reply alone is unverified. |
 | [Optional ChatGPT session](docs/offline-chat.md#browser-session-controls) | Review and start a bounded session before sending. A send can include up to two recent live exchanges. ChatGPT has no direct tool access. Stopping the session is separate from closing the tab. |
-| [GitHub publisher](docs/github-publication.md) | An operator connects a selected repository through a private GitHub App. The isolated publisher checks the binding, base and tested commit before creating a task branch. Publication starts disabled. |
+| [GitHub publisher](docs/github-publication.md) | Select GitHub under the project name to see setup guidance or confirm a repository prepared by the administrator through a private GitHub App. The isolated publisher checks the binding, base and tested commit before creating a task branch. Publication starts disabled. |
 
 **Planning starts locally.** A project can have a conversation without a running model. Saving a note, reviewing a draft or starting the workspace does not send a prompt. A provider limit or uncertain receipt is a reason to check the saved state before proceeding. General unattended resumption after a usage limit is still a [release goal](docs/workspace-release.md).
 

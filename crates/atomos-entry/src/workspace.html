@@ -43,6 +43,27 @@
       <button type="button" class="work-link" id="queue-next" hidden>More</button>
     </div>
   </details>
+  <dialog id="app-review" aria-labelledby="app-title">
+    <div class="actions"><div><span class="label">Private preview</span><h2 id="app-title"></h2></div>
+      <button type="button" id="app-close">Close</button></div>
+    <p id="app-status" role="status"></p>
+    <div id="app-stage"></div>
+    <details id="app-criteria"><summary>What to test</summary><ol id="app-tests"></ol></details>
+    <div id="app-actions" hidden>
+      <label for="app-feedback">Feedback <small>Required for changes · saved in this project</small></label>
+      <textarea id="app-feedback" maxlength="512" rows="2" autocomplete="off"></textarea>
+      <div class="actions"><button type="button" id="app-pass">Accept this build</button>
+        <button type="button" id="app-change">Request changes</button></div>
+      <p>One decision per build. Neither choice starts work or publishes anything.</p>
+    </div>
+  </dialog>
+  <dialog id="repo-dialog" aria-labelledby="repo-heading">
+    <div class="actions"><h2 id="repo-heading">GitHub repository</h2><button type="button" id="repo-close">Close</button></div>
+    <h3 id="repo-project"></h3><p id="repo-info"></p>
+    <p id="repo-advice"></p>
+    <button type="button" id="repo-connect" hidden>Link repository</button>
+    <p role="status" id="repo-note"></p>
+  </dialog>
   <dialog id="plan-dialog" aria-labelledby="plan-title">
     <div class="actions"><h2 id="plan-title">Review planning</h2><button id="plan-close" type="button">Cancel</button></div>
     <p id="plan-scope">One Codex proposal via OpenAI. Only the text below will be sent. No files, extra history, tools, retries, paid fallback or build.</p>
@@ -61,11 +82,13 @@
     <button id="plan-send" type="button" hidden>Accept limits and request plan</button>
   </dialog>
   <div class="thread">
-    <header><div><span class="label">Project</span><h2 id="project">Opening…</h2></div>
+    <header><div><span class="label">Project</span><h2 id="project">Opening…</h2>
+      <button type="button" id="repo-open" hidden>GitHub</button></div>
       <div class="actions"><button type="button" id="older" hidden>Earlier</button><button type="button" id="latest">Latest</button><button type="button" id="work-open" hidden>Files</button></div>
     </header>
     <div id="project-status" role="status" hidden>
       <strong id="phase"></strong><span id="next-step"></span>
+      <button type="button" id="preview-open" hidden>Preview app</button>
       <button type="button" id="review-planning" hidden>Review planning</button>
     </div>
     <ol id="timeline" aria-label="Saved conversation"></ol>

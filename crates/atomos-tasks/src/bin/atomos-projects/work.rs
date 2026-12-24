@@ -107,6 +107,18 @@ pub(super) fn step(anchor: &str) -> Result<bool> {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(super) enum Action {
+    LinkGithub {
+        ticket: String,
+    },
+    OpenPreview {
+        commit: String,
+        part: usize,
+    },
+    ReviewPreview {
+        commit: String,
+        decision: String,
+        note: String,
+    },
     TaskQueue {
         offset: u32,
     },
@@ -267,6 +279,19 @@ pub(super) fn apply(
     )?);
     check(checkout == root.join(id).join("checkout"))?;
     match action {
+        Action::LinkGithub { ticket } => {
+            implementation::commit::github::connect(db, root, &checkout, id, &ticket)
+        }
+        Action::OpenPreview { commit, part } => {
+            implementation::commit::records::preview::load(db, root, anchor, id, &commit, part)
+        }
+        Action::ReviewPreview {
+            commit,
+            decision,
+            note,
+        } => implementation::commit::records::preview::review(
+            db, root, anchor, id, &commit, &decision, &note,
+        ),
         Action::TaskQueue { offset } => queue::read(db, id, offset),
         Action::DocumentPreview { task } => {
             implementation::commit::document_preview(db, root, anchor, id, &task)
@@ -589,13 +614,8 @@ fn planning_page(
     } else {
         0
     };
-    let linked = workspace::exists(db, "github_binding")?
-        && db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM github_binding WHERE project=?)",
-            [id],
-            |r| r.get::<_, bool>(0),
-        )?;
-    let mut progress = json!({"saved_tasks":saved,"waiting_builds":waiting,"github_linked":linked});
+    let github = implementation::commit::github::status(db, id)?;
+    let mut progress = json!({"saved_tasks":saved,"waiting_builds":waiting,"github_linked":github["linked"],"github":github});
     if workspace::exists(db, "preview_check")? {
         let checked: i64 = db.query_row(
             "SELECT count(*) FROM preview_check WHERE project=?",
@@ -603,6 +623,7 @@ fn planning_page(
             |r| r.get(0),
         )?;
         progress["checked_tasks"] = json!(checked);
+        progress["preview"] = implementation::commit::records::preview::summary(db, id)?;
     }
     if workspace::exists(db, "commit_job")? {
         let latest: Option<String> = db

@@ -266,7 +266,11 @@ def main():
         require(len(raw) <= 4096)
         config = json.loads(raw)
     policy(config)
-    if mode in ("link", "revoke"):
+    if mode == "offer":
+        require(config["visibility"] == "private")
+        print(json.dumps(frame(config, mode, repository=config["repository"], base=config["base"])))
+        return
+    if mode in ("link", "revoke", "withdraw"):
         args = {"repository": config["repository"]} if mode == "link" else {}
         print(json.dumps(frame(config, mode, **args)))
         return

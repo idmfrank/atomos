@@ -187,6 +187,43 @@ class Writing(Planning):
         self.assertFalse((self.checkout/"index.html").exists())
         print("PASS offline check scope, exact bytes, task status, replay and original branch")
 
+        oid=receipt["commit"]
+        self.assertEqual(current["progress"]["preview"],dict(commit=oid,decision=None))
+        read=lambda part:self.action("open_preview",commit=oid,part=part)
+        first,second=read(0),read(1)
+        self.assertEqual(bytes.fromhex(first["data"]+second["data"]),html.encode())
+        self.assertEqual(first["digest"],frame["tested_html"])
+        self.assertIsNone(first["review"])
+        self.assertEqual(first["tests"][0]["passed"],1)
+        for bad in [dict(part=2),dict(commit=frame["commit"]),dict(path="tests.cjs")]:
+            self.action("open_preview",409,**dict(dict(part=0,commit=oid),**bad))
+        self.action("open_preview",409,self.project,part=0,commit=oid)
+        args=dict(commit=oid,decision="changes",note="Make the report easier to read.")
+        for bad in [dict(note=" "),dict(note="x"*513),dict(commit="b"*40),dict(decision="publish")]:
+            self.action("review_preview",409,**dict(args,**bad))
+        ref="refs/heads/"+receipt["branch"]
+        # Match the worker's ref-only writes. Creating a reflog also
+        # invalidates an unborn base and would mask the branch check.
+        self.git("-c","core.logAllRefUpdates=false","update-ref",ref,frame["commit"],oid)
+        self.action("open_preview",409,commit=oid,part=0)
+        self.action("review_preview",409,**args)
+        self.git("-c","core.logAllRefUpdates=false","update-ref",ref,oid,frame["commit"])
+        self.assertEqual(read(0)["digest"],first["digest"])
+        self.assertEqual(self.page()["events"],current["events"])
+        self.action("review_preview",**args)
+        self.stop(self.proc)
+        self.start()
+        self.login()
+        saved=self.page()
+        self.assertEqual(saved["progress"]["preview"]["decision"],"changes")
+        self.assertEqual(saved["events"][-1]["actor"],"owner")
+        self.assertIn(args["note"],saved["events"][-1]["text"])
+        self.action("review_preview",**args)
+        self.action("review_preview",409,**dict(args,decision="accepted"))
+        self.assertEqual(read(0)["review"],["changes",args["note"]])
+        self.assertEqual(self.page()["events"],saved["events"])
+        self.assertEqual(self.action("task_queue",offset=0)["items"][0]["state"],"checked")
+        print("PASS exact private preview, branch drift, scoped durable feedback and replay")
         print("PASS browser writing review, saved credential, single draft and local commit")
 
     def documents(self, plan, answers, answer):

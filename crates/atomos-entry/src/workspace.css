@@ -141,3 +141,14 @@ textarea { background:transparent; border:none; font:inherit; color:inherit; wid
   #signed { --line:#35485e; --panel:#182d43; --ink:#edf6ff; --accent:#62dfc6; --tint:#153c40 }
   #signed #new-project, #local-send, #ask, #create button:first-child { color:#092d31 }
 }
+
+#app-review, #repo-dialog { box-sizing:border-box; width:min(96vw,68rem); max-height:96dvh; overflow:auto; background:var(--panel); color:var(--ink); padding:1rem; border:1px solid var(--line); border-radius:1rem; overflow-wrap:anywhere }
+#repo-dialog { width:min(94vw,31rem); line-height:1.5 }
+#app-review::backdrop, #repo-dialog::backdrop { background:#071829bf }
+#app-review > .actions, #repo-dialog > .actions { justify-content:space-between; align-items:center }
+#app-stage iframe { display:block; width:100%; height:min(65dvh,41rem); background:white; border:0; border-radius:.7rem }
+#app-feedback { box-sizing:border-box; display:block; width:100%; resize:vertical; padding:.55rem; margin:.4rem 0; border-radius:.5rem; border:1px solid var(--line); font:inherit }
+#app-criteria { padding:.45rem 0; line-height:1.45 }
+#signed #app-pass, #signed #preview-open, #signed #repo-connect { background:var(--accent); color:white }
+#signed #repo-open { text-align:left; color:var(--accent); background:transparent; padding:.18rem 0; font-size:.8rem; overflow-wrap:anywhere }
+#signed #repo-open:hover { text-decoration:underline }

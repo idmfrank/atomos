@@ -9,9 +9,24 @@ An owner can give one project standing permission to publish future branch tasks
 - Register a **private GitHub App** for the owning account. Disable webhooks. Grant repository Contents read and write plus the required Metadata read. Grant no other permissions. Install with **Only select repositories**. Add projects to this installation as needed. Confirm the app ID, installation ID, repository ID, canonical owner/name and visibility independently in GitHub. The private app setting is an operator check. The issuer rejects all-repository installations, suspended installations, unexpected permissions and repository mismatches.
 - Keep the app signing key in a protected administrator-only file outside the catalog, release and repositories. Only the isolated issuer receives that key through systemd. It requests a [short-lived installation token](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) for exactly one numeric repository ID. Before releasing it the issuer checks the accessible repository list, ID, owner/name, visibility and availability. Git uses a private temporary HTTPS configuration scoped to that repository. Neither users nor workers need a personal access token, an account SSH key or an interactive login for each push.
 
+## Workspace linking
+
+Select the GitHub status under the project name. **GitHub · Local only** means this project has no active connection. Add the destination to the private app's selected repositories in GitHub, then have the administrator complete the checks below and prepare the project services and policy. Do not enter a key in chat.
+
+For browser confirmation, replace the direct link command in step 3 below with the following command. Run it as the catalog owner in the private catalog directory. Only offer a verified private repository. The offer stores one inactive choice for this project. No remote discovery or verification takes place in the browser.
+
+```sh
+python3 -I -B "$PUBLISHER_SCRIPT" offer "$POLICY" |
+  "$PROJECTS_BINARY" --publication-admin "$ANCHOR"
+```
+
+Choose **Latest** and **Link GitHub repository**. Check the project, exact destination and future disclosure before choosing **Link repository**. The server consumes one ticket for the current project revision after rechecking the local base. A link queues no existing work. Confirm the name after reconnecting, then complete step 4. The displayed name indicates a saved binding. Verify remote delivery separately.
+
+To cancel an unused offer, use the same command with `withdraw` in place of `offer`. Withdraw stale offers before reconfiguring a project. After a completed link use the existing revocation process. A moved base, different project, replacement ticket or Trash cycle invalidates an open confirmation.
+
 ## Private configuration
 
-This version uses an operator setup. The browser shows a linked destination but has no installation or repository picker. Provision a root-owned JSON policy at an absolute path under protected parent directories. Limit read access to the operator, catalog owner, issuer and publisher. Replace the sample identifiers and use the exact case of the GitHub name.
+An operator prepares the private GitHub App and per-project policy. The owner can then confirm that specific repository in the browser. Provision a root-owned JSON policy at an absolute path under protected parent directories. Limit read access to the operator, catalog owner, issuer and publisher. Replace the sample identifiers and use the exact case of the GitHub name.
 
 ```json
 {

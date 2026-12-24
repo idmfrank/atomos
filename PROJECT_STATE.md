@@ -1,8 +1,12 @@
 # AtomOS current engineering state
 
+## Step 52 · Private preview and owner decision
+
+The [checked build baseline](https://github.com/idmfrank/atomos/commit/0ea4e873b243312cdfc24183578ce60ee8a23590) now has a [workspace viewer and review](docs/workspace-work.md#private-browser-review). Owner feedback belongs to the exact checked commit. The project header also shows the [GitHub destination or setup instructions](docs/github-publication.md#workspace-linking). A prepared connection only covers eligible future assignments. Preview publication, automatic revision after feedback and self-service GitHub App provisioning remain outside this release. Use [offline verification](docs/resource-budget.md#writing-checks) before activation.
+
 ## Step 51 · Individual task checks
 
-The [writing review baseline](https://github.com/idmfrank/atomos/commit/46f2b244be00fbec097214d04d4da323452b6e73) records a whole document job. A trusted operator can now [record a checked local preview](docs/workspace-work.md#checked-local-previews) and per-task evidence without changing the saved plan. The catalog does not generate a program from prose, run submitted scripts or serve the preview. [Offline checks](docs/resource-budget.md#writing-checks) cover the handoff. A release still needs review before installation.
+The [writing review baseline](https://github.com/idmfrank/atomos/commit/46f2b244be00fbec097214d04d4da323452b6e73) records a whole document job. A trusted operator can now [record a checked local preview](docs/workspace-work.md#checked-local-previews) and per-task evidence without changing the saved plan. The catalog does not generate a program from prose or execute submitted scripts. [Offline checks](docs/resource-budget.md#writing-checks) cover the handoff. A release still needs review before installation.
 
 ## Step 50b · Browser writing review
 

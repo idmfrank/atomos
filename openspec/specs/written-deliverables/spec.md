@@ -53,3 +53,29 @@ The catalog SHALL accept a tested preview only from the operator channel for a m
 #### Scenario: Lost reply
 - **WHEN** the operator submits identical evidence again
 - **THEN** the same local commit is returned without a duplicate activity entry
+
+### Requirement: Review an exact local build
+The workspace SHALL isolate the reviewed application from owner controls and SHALL record at most one owner decision per project and checked commit.
+
+#### Scenario: Preview without deciding
+- **WHEN** an owner opens and closes the latest checked single-file app
+- **THEN** the owner can see each criterion and check count and no decision or delivery is created
+
+#### Scenario: Save a decision
+- **WHEN** the owner accepts the current build or requests changes with feedback
+- **THEN** the decision and history appear together after reconnecting without modifying the automated checks or starting work
+
+#### Scenario: Reject conflicting evidence
+- **WHEN** the project, ref, bytes or evidence differ or an earlier decision conflicts
+- **THEN** the catalog refuses the action and preserves the earlier result
+
+### Requirement: Separate repository linking from acceptance
+The owner SHALL be able to confirm a private repository prepared by an administrator without sharing a credential or publishing the preview.
+
+#### Scenario: One prepared connection
+- **WHEN** the signed-in owner confirms an unused offer for the same project revision and local base
+- **THEN** the project displays the linked repository and no historical job is queued
+
+#### Scenario: No matching connection
+- **WHEN** an offer is absent, stale, withdrawn or assigned to another project
+- **THEN** the browser cannot create a binding or supply a replacement destination
