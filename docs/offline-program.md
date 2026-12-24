@@ -1,5 +1,15 @@
 # From saved tasks to a tested local program
 
+## Workspace builds
+
+Enable `conversation-build` explicitly on the trusted project catalog and worker, alongside the browser session feature on the web entry. Keep the catalog out of the account service. Permit only the fixed anchor and `--utility-control` on the private account bridge in addition to existing session controls. Keep private trial commands inaccessible there. Use the same reviewed binary for the worker and catalog. Run the worker without account credentials, network access or root privileges. Confirm the Linux guest controls work under the actual service restrictions before admitting a live task.
+
+A single current, unedited message may skip planning if local routing has no match and the request explicitly describes a JSON tool and its output. The alternative is an eligible current saved plan with all decisions recorded. The matching heuristic can be wrong. The owner reviews the interface and exact disclosure before any send. This path excludes existing builds, linked repositories, joined fragments, supported local application plans and written deliverables.
+
+The account sees the fixed program instructions, requirement text and any saved clarification pairs. It cannot select files, supply a test command or approve its own request. The worker checks any pre-existing task criteria of the form `Examples [[input,expected], ...]` first. Those criteria stay outside the implementation prompt. They can come from prior planning and are not necessarily independent of the provider. Duplicate or malformed structured cases block the offer. The worker also checks each proposed example. A prose check always needs separate review. A mismatch or unavailable isolation prevents a successful result. A restart can repeat local verification from the durable proposal. No second provider request follows.
+
+Run `python3 -I -B scripts/executor/test_browser_utility.py` with the disposable environment below. This exercises the browser session protocol with a simulated SDK response, the isolated local client and the workspace worker with HTTPS stopped. It checks scope separation, stale work, denied imports, an incorrect implementation that passes its own examples, exact tested files, independent inputs and branch drift. The direct route uses a simulated catalog reply.
+
 ## One request to one utility
 
 The separate `conversation-build` feature supports a private, single-turn trial for a small Linux command-line application that reads one JSON value and returns one JSON result. The default browser and background services do not launch this trial.

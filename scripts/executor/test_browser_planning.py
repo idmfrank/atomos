@@ -38,7 +38,7 @@ class Planning(suite["Work"]):
                              dict(source=second, action="Print", check="Totals printed", after=[1])])
         self.exercise(task, prompt, answer, page)
 
-    def exercise(self, task, prompt, answer, page, writing=False):
+    def exercise(self, task, prompt, answer, page, writing=False, utility=False):
         self.stop(self.proc)
         root = self.base/"broker"
         seed = fixture.SEED.replace("'a'.repeat(32)", json.dumps(self.project))
@@ -101,6 +101,8 @@ class Planning(suite["Work"]):
         command = "saved plan "+task+"\n" if self.saved else "plan "+task+"\ndisposable sdk policy passphrase"
         if writing:
             command = command.replace("plan ", "text ")
+        if utility:
+            command = command.replace("plan ", "code ")
         self.assertEqual(check(command),"checking")
         review = wait().split()
         self.assertEqual(review[:1],["review"])
@@ -110,6 +112,12 @@ class Planning(suite["Work"]):
         self.assertEqual(self.control((self.project+"f"*32+decision).encode()),"unavailable")
         self.assertEqual(check(decision),"opening")
         self.assertEqual(check(decision),"unavailable")
+        if utility:
+            self.assertEqual(wait(),"candidate")
+            self.assertEqual(peer.wait(timeout=10),0)
+            self.action("utility_preview",409,task=task)
+            self.assertTrue(self.page()["commit_pending"])
+            return
         if writing:
             self.assertEqual(wait(), "candidate")
             self.assertEqual(peer.wait(timeout=10), 0)

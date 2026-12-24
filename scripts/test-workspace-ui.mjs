@@ -126,7 +126,7 @@ async function fetch(path, options) {
         }
         if(action.kind==="task_queue") return Response.json({live:false,project,result:{
             items:taskRows.slice(action.offset,action.offset+16),more:taskRows.length>action.offset+16}});
-        if(action.kind==="plan_preview" || action.kind==="document_preview") {
+        if(action.kind==="plan_preview" || action.kind==="utility_preview" || action.kind==="document_preview") {
             assert.equal(action.task,planning_task);
             return Response.json({live:false,project,result:{task:planning_task,prompt:"<svg> scope"}});
         }
@@ -715,6 +715,22 @@ e["plan-close"].onclick();
 assert.equal(savedFrames.at(-1),"cancel");
 delete progress.writing_task;
 progress.waiting_builds=0;
+progress.utility_task=planning_task;
+await e.latest.onclick();
+assert.equal(e["review-planning"].textContent,"Review program");
+await e["review-planning"].onclick();
+assert.match(e["plan-scope"].textContent,/test the proposed Python code in isolation/);
+e["plan-capacity"].checked=true;
+await e["plan-form"].onsubmit(event);
+assert.equal(savedFrames.at(-1),"saved code "+planning_task+"\n");
+e["plan-close"].onclick();
+assert.equal(savedFrames.at(-1),"cancel");
+delete progress.utility_task;
+progress.utility_files={commit:"b".repeat(40)};
+await e.latest.onclick();
+assert.ok(lines().includes("Tested files"));
+assert.ok(!lines().includes("Open app"));
+delete progress.utility_files;
 savedVault=false;
 planning_task=planFrame=undefined;
 taskRows=[];

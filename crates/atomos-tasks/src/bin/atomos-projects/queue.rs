@@ -30,7 +30,7 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     if workspace::exists(db, "commit_job")? {
         sources.push(
             "SELECT 'build',CASE WHEN state IN ('collection_pending','revision_pending') THEN 'queued' ELSE state END,CASE WHEN change_key GLOB 'revision:*' THEN 'revision' ELSE 'build' END,rowid,
-         CASE WHEN change_key GLOB 'application:*' OR change_key GLOB 'records:*' OR change_key GLOB 'program:*' OR change_key GLOB 'conversation:*'
+         CASE WHEN change_key GLOB 'application:*' OR change_key GLOB 'records:*' OR change_key GLOB 'program:*' OR change_key GLOB 'conversation:*' OR change_key GLOB 'utility:*'
          THEN substr(change_key,instr(change_key,':')+1) END,NULL,NULL,NULL,created,task
          FROM commit_job WHERE project=?1",
         );
@@ -69,7 +69,7 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     };
     let sql = format!(
         "SELECT q.*,{stamped} FROM ({}) q ORDER BY CASE
-        WHEN state IN ('running','claimed','sending','publishing','rehearsing','candidate') THEN 0
+        WHEN state IN ('running','claimed','sending','publishing','rehearsing','candidate','checking') THEN 0
         WHEN state='queued' THEN 1 WHEN state IN ('waiting','paused','tool_missing') THEN 2
         WHEN kind='step' THEN 3 ELSE 4 END, seq DESC,kind,ordinal LIMIT ?2 OFFSET ?3",
         sources.join(" UNION ALL ")
@@ -77,6 +77,17 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     let mut stmt = db.prepare(&sql)?;
     let mut rows = stmt.query(params![id, PAGE + 1, offset])?;
     let revision = implementation::commit::revision::status(db, id)?;
+    // A passing utility suite covers only the saved machine-readable checks.
+    // Prose requirements still need independent acceptance.
+    let tested: Option<String> = if workspace::exists(db, "commit_job")?
+        && workspace::exists(db, "utility_claim")?
+    {
+        db.query_row("SELECT CAST(c.position AS TEXT) FROM utility_claim c JOIN commit_job j USING(project,task)
+         WHERE c.project=? AND j.state='committed' AND c.state='committed' AND j.change_key='utility:'||c.position
+         ORDER BY j.rowid DESC LIMIT 1",[id],|r|r.get(0)).optional()?
+    } else {
+        None
+    };
     let mut items = Vec::new();
     while let Some(row) = rows.next()? {
         let mut item = json!({"kind":row.get::<_,String>(0)?,"state":row.get::<_,String>(1)?,
@@ -84,6 +95,19 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
         if let Some(n) = row.get::<_, Option<i64>>(5)? {
             item["number"] = json!(n);
             item["check"] = json!(row.get::<_, String>(6)?);
+            if tested.is_some()
+                && item["plan"].as_str() == tested.as_deref()
+                && item["state"] == "planned"
+            {
+                item["state"] = json!(if item["check"]
+                    .as_str()
+                    .is_some_and(|v| v.starts_with("Examples "))
+                {
+                    "examples_passed"
+                } else {
+                    "review_needed"
+                });
+            }
             item["after"] = json!(serde_json::from_str::<Vec<usize>>(
                 &row.get::<_, String>(7)?
             )?);

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Turn a reviewed project plan into one locally tested application on a new Git branch without requiring an open browser or a model request.
+Turn a reviewed project plan into one locally tested application on a new Git branch without requiring an open browser. Prefer supported local implementations and require a scoped review for any model request.
 
 ## Requirements
 
@@ -115,3 +115,22 @@ The worker SHALL bind the saved proposal, ordered tasks, answers, scope and cand
 #### Scenario: Receipt interrupted
 - **WHEN** a restart finds the identical deterministic branch for the job
 - **THEN** recovery records its commit without creating a second commit
+
+### Requirement: Build a small program without a project template
+The workspace SHALL offer one reviewed program request for eligible JSON computations in a fresh local project and run the settled proposal through the restricted worker.
+
+#### Scenario: One clear computation
+- **WHEN** an owner describes an unsupported JSON command-line tool and its expected output
+- **THEN** the owner can review a single source request without a separate planning call
+
+#### Scenario: Saved evidence disagrees with generated examples
+- **WHEN** an implementation passes its own examples but fails a saved check
+- **THEN** the worker records failure without creating a branch or making another request
+
+#### Scenario: Browser closes after settlement
+- **WHEN** the browser closes after a valid proposal is saved
+- **THEN** the worker can finish locally and expose the checked source, tests and requirements only for the recorded commit
+
+#### Scenario: The task changes
+- **WHEN** the current request changes during checks or the branch changes before readback
+- **THEN** the worker blocks stale work or the workspace refuses to serve the changed files

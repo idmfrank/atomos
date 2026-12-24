@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Build a utility from the conversation
+
+On the [file storage baseline](https://github.com/idmfrank/atomos/commit/4e565547d5fba8f1f9e0229e6a043cc644042983), the optional [program workflow](docs/project-workspace.md#command-line-programs) connects one scoped source proposal to the background worker. It accepts an eligible current request or a saved plan and decisions. The source implements the requested computation without a project-specific renderer. The local harness supplies the JSON interface, resource limits, tests and Git packaging. The conversation exposes verified files after a passing run.
+
+Rehearse the full service boundary before enabling this feature. The new browser tests use simulated answers. A live uncoached build, independent acceptance, repair of arbitrary source and deployment remain open. The [MVP review](docs/mvp-review.md) tracks the broader gaps.
+
 ## Revisit a rejected local application
 
 New offline card collections normally save a separate JSON document. Existing browser builds retain their original files and storage identity. If an owner reports that the first [local revision](docs/project-workspace.md#repair-a-collection) still loses data, the worker can simulate missing browser storage and test a second revision with file readback. The previous commits and reviews stay intact. Only acceptance restores the fourth check. Uncovered changes and a failed file revision need a separate planning review. No automatic model call, retry or push.

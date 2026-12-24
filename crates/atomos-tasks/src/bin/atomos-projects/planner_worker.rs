@@ -68,6 +68,13 @@ pub(crate) fn run(anchor: &str) -> Result<Value> {
     process(anchor, false)
 }
 pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
+    handle(anchor, application, false)
+}
+#[cfg(feature = "conversation-build")]
+pub(crate) fn browser_utility(anchor: &str) -> Result<Value> {
+    handle(anchor, true, true)
+}
+fn handle(anchor: &str, application: bool, browser: bool) -> Result<Value> {
     #[cfg(not(feature = "conversation-build"))]
     check(!application)?;
     let mut frame: Value = serde_json::from_slice(&input::read_frame(16384)?)?;
@@ -104,6 +111,9 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
     };
     #[cfg(not(feature = "conversation-build"))]
     let plan: Option<(i64, String, String)> = None;
+    if browser {
+        check(!matches!(action, Action::Next))?;
+    }
     let table = if plan.is_some() {
         "utility_claim"
     } else {
@@ -141,7 +151,11 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
         if earlier.is_some() || (plan.is_none() && pos != head) {
             return idle(&action);
         }
-        let prompt = conversation::prompt(&text);
+        let prompt = if browser {
+            conversation::utility::request(&db, id, pos, &text, plan.is_some())?
+        } else {
+            conversation::prompt(&text)
+        };
         if prompt.len() > 2048 {
             return idle(&action);
         }
@@ -153,6 +167,7 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
             pos,
             &prompt,
             plan.as_ref().map(|p| p.2.as_str()),
+            browser,
         )?;
         (key, prompt)
     } else {
@@ -239,7 +254,7 @@ pub(crate) fn process(anchor: &str, application: bool) -> Result<Value> {
                 #[cfg(feature = "conversation-build")]
                 if application {
                     return crate::work::implementation::commit::program::conversation::save(
-                        &mut db, id, pos, &key, &raw, simulated, i, o,
+                        &mut db, id, pos, &key, &raw, simulated, i, o, browser,
                     );
                 }
                 if let Ok(plan) = validate(&text, &raw) {
