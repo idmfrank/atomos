@@ -9,8 +9,10 @@ import time
 import services as svc
 
 
-def catalog_channel(binary, catalog, uid, gid, anchor, *, planning=False):
+def catalog_channel(binary, catalog, uid, gid, anchor, *, planning=False, application=False):
     """Trusted release paths only. The caller pins the installed binary and catalog."""
+    if application and not planning:
+        raise ValueError("application needs planning control")
     if (min(uid, gid) <= 0 or not re.fullmatch("[0-9a-f]{32}", anchor)
             or not binary.is_absolute() or binary.resolve(strict=True) != binary
             or binary.stat().st_uid != 0 or binary.stat().st_mode & 0o022
@@ -25,7 +27,8 @@ def catalog_channel(binary, catalog, uid, gid, anchor, *, planning=False):
         raw = json.dumps(frame, ensure_ascii=False, separators=(",", ":")).encode()
         if len(raw) > 8192:
             raise ValueError("invalid control frame")
-        result = sp.run([binary, "--planner-control" if planning else "--commit-control", anchor], input=raw, cwd=catalog, env={},
+        port = "--conversation-control" if application else "--planner-control" if planning else "--commit-control"
+        result = sp.run([binary, port, anchor], input=raw, cwd=catalog, env={},
                         user=uid, group=gid, extra_groups=(), umask=0o077,
                         capture_output=True, timeout=10)
         if result.returncode or not 0 < len(result.stdout) <= 8192:
@@ -68,7 +71,10 @@ def decision(review):
     planning = prompt.startswith("Plan only.")
     design = prompt.startswith("Design one offline records app.")
     writing = prompt.startswith("Write the requested documents.")
-    if planning:
+    application = prompt.startswith("Build one small offline command-line application.")
+    if application:
+        print("One application proposal with source and examples. Local isolated tests and private branch only. No push.")
+    elif planning:
         print("One planning turn. Save a private proposal only. No execution or push.")
     elif writing:
         print("One writing turn. The worker may check and commit local documents. No software build or push.")
@@ -76,7 +82,7 @@ def decision(review):
         print("One app design. The local worker may validate, test and commit a private branch. No push.")
     else:
         print("One project turn. A valid expression can be tested and committed locally. No push.")
-    phrase = ("PLAN " if planning else "WRITE " if writing else "BUILD " if design else "TASK ") + review["decision"][:16]
+    phrase = ("APP " if application else "PLAN " if planning else "WRITE " if writing else "BUILD " if design else "TASK ") + review["decision"][:16]
     return input("Within two minutes type " + phrase + " to send once. Enter declines. ") == phrase
 
 

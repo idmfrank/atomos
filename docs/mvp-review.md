@@ -1,6 +1,6 @@
 # Project-builder MVP review
 
-**Verdict: working pilot for supported projects.** An owner can describe work, answer questions, inspect a private preview and accept an eligible build for publication. The missing link for a new kind of project is getting from the agreed tasks to tested source without someone preparing that source and its checks outside the workspace.
+**Verdict: working pilot for supported projects.** An owner can describe work, answer questions, inspect a private preview and accept an eligible build for publication. The [utility trial](offline-program.md#one-request-to-one-utility) can obtain both source and examples from one unresolved request. It still needs independent acceptance, durable recovery and integration with the ordinary workspace. A model passing its own examples is insufficient evidence for general-purpose delivery.
 
 ## Remaining work for the project-builder MVP
 

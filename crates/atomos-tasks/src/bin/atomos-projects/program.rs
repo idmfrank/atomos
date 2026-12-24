@@ -39,6 +39,10 @@ struct Simulation {
     code: Code,
 }
 
+#[cfg(feature = "conversation-build")]
+#[path = "conversation.rs"]
+pub(crate) mod conversation;
+
 type Examples = Vec<Vec<(Value, Value)>>;
 struct Job {
     path: PathBuf,

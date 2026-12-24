@@ -8,7 +8,7 @@
 
 [Watch the 30-second walkthrough](assets/atomos.mp4?raw=true) · [Read the example](#how-it-works)
 
-For progress toward general-purpose builds, see the [remaining MVP work](docs/mvp-review.md#remaining-work-for-the-project-builder-mvp) and [offline implementation experiment](docs/offline-program.md). The [optional private issue inbox](openspec/changes/add-private-issue-inbox/proposal.md) is a proposal with offline validation only.
+For progress toward general-purpose builds, see the [remaining MVP work](docs/mvp-review.md#remaining-work-for-the-project-builder-mvp) and [implementation experiments](docs/offline-program.md). A separate [conversation build](docs/offline-program.md#one-request-to-one-utility) can ask for a small command-line utility and examples in one reviewed turn. Passing those examples creates a private branch for further testing. It grants no publication rights. The [optional private issue inbox](openspec/changes/add-private-issue-inbox/proposal.md) is a proposal with offline validation only.
 
 **GitHub is optional.** Start with a private local project. Planning, implementation, tests and preview can continue before you link a repository. Linking later shares nothing by itself. New result branches include a [project README](docs/git-projects.md#project-documentation) with requirements and check links. A reviewed interface screenshot can accompany a checked preview.
 

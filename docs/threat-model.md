@@ -1,5 +1,9 @@
 # Security and authority
 
+## Supervised utility proposals
+
+Enable [conversation builds](offline-program.md#one-request-to-one-utility) only for an isolated trial. A trusted operator pins the release and project, excludes concurrent account use and reviews the exact disclosure. Both code and suggested tests are untrusted. An implementation can fit its examples or contain defects. Run a separate blind suite before accepting it. Never import proposed modules directly. Use the restricted runner without credentials or network access, with a separate operating-system resource limit. Neither a passing suite nor a response authorizes deployment. Retain uncertain claims for review.
+
 ## Offline source and optional issue intake
 
 Use the [program experiment](offline-program.md) only on synthetic catalogs under an unprivileged development identity. A fixture supplies both candidate source files. Only the worker controls file names, examples, isolation, limits, branch creation and receipt. A passing example cannot establish correctness for unseen inputs or safety outside the runner. Treat the resulting branch as untrusted. Keep the experimental build and catalogs away from owner data and services.
