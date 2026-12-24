@@ -1,4 +1,5 @@
 """Use the actual workspace API and a disposable local repository."""
+import hashlib
 import json
 from pathlib import Path
 import runpy
@@ -79,6 +80,79 @@ class Collection(fixture["Work"]):
             subprocess.run(["node","-"],cwd=root,timeout=6,check=True,text=True,
                            input=self.git("show",ref+":app/tests.js"))
 
+    def test_delivery(self):
+        task=self.assign_card()
+        self.assertTrue(self.once(task))
+        ref="refs/heads/atomos-"+task
+        commit=self.git("rev-parse",ref)
+        page=self.page()
+        self.assertFalse(any("planning" in e for e in page["events"]))
+        self.assertEqual(page["progress"]["preview"],dict(commit=commit,decision=None,collection=True))
+        manifest=self.action("tested_files",commit=commit)
+        self.assertEqual(manifest["files"],self.git("ls-tree","-r","--name-only",commit).splitlines())
+        self.assertEqual(len(manifest["files"]),8)
+        for slot,name in enumerate(manifest["files"]):
+            result=self.action("tested_files",commit=commit,slot=slot,part=0)
+            data=bytes.fromhex(result["data"])
+            self.assertEqual(data,subprocess.check_output(["git","show",commit+":"+name],cwd=self.checkout))
+            self.assertEqual(result["name"],name)
+            self.assertEqual(result["digest"],hashlib.sha256(data).hexdigest())
+            if name=="app/index.html":
+                html=result["data"]
+        self.action("tested_files",409,commit=commit,path="../../outside")
+        self.action("tested_files",409,commit=commit,slot=8,part=0)
+        self.action("tested_files",409,commit=commit,part=0)
+        self.action("tested_files",409,commit=commit,project=self.project)
+        self.action("open_preview",409,commit="0"*40,part=0)
+        self.action("open_preview",409,commit=commit,part=3)
+        preview=self.action("open_preview",commit=commit,part=0)
+        self.assertEqual(preview["data"],html)
+        self.assertNotIn("publish",preview)
+        self.assertIsNone(preview["review"])
+        self.assertEqual(len(preview["tests"]),4)
+        self.assertEqual(page["events"],self.page()["events"])
+        args=dict(commit=commit,note="",decision="accepted")
+        self.action("review_preview",409,**args)
+        self.action("review_preview",409,scope="0"*64,**args)
+        args["scope"]=preview["collection_scope"]
+        self.action("review_preview",409,publish="1"*64,**args)
+        self.git("update-ref","-d",ref)
+        self.action("open_preview",409,commit=commit,part=0)
+        self.action("tested_files",409,commit=commit)
+        self.action("review_preview",409,**args)
+        self.git("update-ref",ref,commit)
+        for _ in range(2):
+            self.action("review_preview",**args)
+        self.stop(self.proc)
+        self.start()
+        self.login()
+        after=self.page()
+        self.assertEqual(after["progress"]["preview"]["decision"],"accepted")
+        self.assertNotIn("delivery",after["progress"]["preview"])
+        self.assertEqual(len(after["events"]),len(page["events"])+1)
+        self.assertEqual(self.action("open_preview",commit=commit,part=0)["review"],["accepted",""])
+        self.action("review_preview",409,**dict(args,note="Changed"))
+
+    def test_changes(self):
+        task=self.assign_card()
+        self.assertTrue(self.once(task))
+        commit=self.git("rev-parse","atomos-"+task)
+        preview=self.action("open_preview",commit=commit,part=0)
+        args=dict(commit=commit,scope=preview["collection_scope"],decision="changes")
+        self.action("review_preview",409,note=" ",**args)
+        move=dict(kind="delete_project",project=self.child,name="Reading",expected=0)
+        self.chat(move)
+        self.action("tested_files",409,commit=commit)
+        self.chat(dict(move,kind="restore_project",expected=1))
+        self.action("review_preview",409,note="Outdated",**args)
+        restored=self.action("open_preview",commit=commit,part=0)
+        self.assertNotEqual(restored["collection_scope"],args["scope"])
+        args["scope"]=restored["collection_scope"]
+        self.action("review_preview",note="Wider cards",**args)
+        self.assertEqual(self.page()["progress"]["preview"]["decision"],"changes")
+        self.assertEqual(self.action("open_preview",commit=commit,part=0)["review"],["changes","Wider cards"])
+        self.action("review_preview",409,**dict(args,decision="accepted",note=""))
+
     def test_adopt(self):
         def inbox(kind, **fields):
             subprocess.run([self.projects_binary(), "--issue-inbox", self.project,
@@ -126,6 +200,6 @@ class Collection(fixture["Work"]):
 
 
 if __name__=="__main__":
-    suite=unittest.TestSuite(Collection(t) for t in ("test_branch","test_adopt","test_changed_head","test_decline"))
+    suite=unittest.TestSuite(Collection(t) for t in ("test_branch","test_delivery","test_changes","test_adopt","test_changed_head","test_decline"))
     if not unittest.TextTestRunner().run(suite).wasSuccessful():
         raise SystemExit(1)

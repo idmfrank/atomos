@@ -53,6 +53,10 @@ Choose **Review documents** with live chat off. Inspect the preview, confirm inc
 
 After the draft arrives the worker runs with the browser closed. Each task has a numbered Markdown file under `brief/` and a specification under `brief/openspec/specs/`. A control guide may include a table of actions, inputs and behaviors. The worker checks structure, numbering and control rows. Read the actual content against each check for correctness and completeness. The branch stays local. A document describing a feature does not implement that feature.
 
+### Collection delivery
+
+For a [completed collection](project-workspace.md#offline-card-collections), the latest committed assignment supplies the review directly. No operator import is required. The server reconstructs the eight files and four checks and compares the branch and commit before returning preview data, listing files, reading one or recording a decision. An incompatible renderer or changed branch requires inspection. Preserve the original commit and matching renderer. Never silently regenerate or substitute files.
+
 ### Checked local previews
 
 A private build runner can follow a committed writing assignment with a single-file prototype. It must independently review the source and tests, build offline, run the checks against the exact output and the numbered documents, and stop on any failure. Keep project-specific source and fixtures in the private project environment. Never run tests supplied by an untrusted checkout or a model with workspace credentials.
@@ -67,7 +71,7 @@ The command rechecks the assignment, dependencies, base, writing branch and docu
 
 ### Private browser review
 
-Choose **Latest**, then **Preview app** in the project. Only the most recent checked plan is available. The workspace checks the assignment, current branch, document bytes, per-task evidence, HTML and test digests. A mismatch stops the review. The browser checks the reassembled bytes and passes just the HTML to an isolated frame. The workspace never serves project files at a public URL.
+Choose **Latest**, then **Open app** in the conversation or **Preview app** in the project. **Tested files** offers the checked text files for inspection and download. Only the most recent checked plan is available. The workspace checks the assignment, current branch, document bytes, per-task evidence, HTML and test digests. A mismatch stops the review. The browser checks the reassembled bytes and passes just the HTML to an isolated frame. The workspace never serves project files at a public URL.
 
 Use **What to test** to compare the app with each saved criterion. Close to leave the decision pending. **Accept this build** saves a local decision. If you see **Accept and publish**, check the GitHub destination before accepting. The [publisher](github-publication.md#accepted-applications) will share the checked HTML, tests, task briefs and specifications on a new branch. Either acceptance can include a private note. **Request changes** requires feedback. Keep feedback within 512 UTF-8 bytes. The decision and note are visible in project history and on **Reopen preview**. After a lost response choose **Latest**. An identical decision has no further effect and a conflicting decision for the same commit is refused. The original checks remain intact. Requesting changes sends nothing to GitHub. A revision requires a new request. No decision starts a provider session.
 

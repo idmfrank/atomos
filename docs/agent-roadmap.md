@@ -1,6 +1,6 @@
 # Hybrid execution and memory roadmap
 
-The [local collection](project-workspace.md#offline-card-collections) path exercises direct assignment from the conversation. Next test a materially different request before adding any new renderer. Track intervention, independent acceptance and delivery from the workspace.
+The [local collection](project-workspace.md#offline-card-collections) path exercises direct assignment from the conversation. Next test a materially different request before adding any new renderer. The conversation now delivers the checked app and its files. Track intervention, owner acceptance and whether downloaded data survives reopening in the target browser.
 
 Follow the [project-builder acceptance order](mvp-review.md#remaining-work-for-the-project-builder-mvp). Validate the [single-request utility path](offline-program.md#one-request-to-one-utility) against unfamiliar inputs before extending it to multi-task projects, repair and recovery. Keep [issue intake](issue-inbox.md) optional and separate from publishing.
 

@@ -6,6 +6,25 @@ Turn a reviewed project plan into one locally tested application on a new Git br
 
 ## Requirements
 
+### Requirement: Deliver a checked collection in the conversation
+The workspace SHALL offer the owner a private preview, downloadable offline application, read-only tested files and one local decision bound to the checked collection commit.
+
+#### Scenario: Default branch has no files
+- **WHEN** a worker has committed the application on its task branch and the default branch is empty
+- **THEN** the conversation offers the matching application, tests, instructions and requirements without another assignment
+
+#### Scenario: Owner tries the preview
+- **WHEN** the owner adds sample cards and reopens the preview
+- **THEN** the temporary cards are gone, browser storage is unchanged and no decision has been recorded
+
+#### Scenario: Stale or mismatched build
+- **WHEN** the branch, checked files or task evidence no longer match the commit
+- **THEN** the workspace refuses to open, download or accept that build
+
+#### Scenario: Owner decides
+- **WHEN** the owner accepts or requests changes with feedback
+- **THEN** the workspace records the decision once for this commit without a new job, model request or publication
+
 ### Requirement: Direct local collection assignment
 The workspace SHALL offer the supported fields and behavior for a matching current message in a new local project and require a separate assignment before generating files.
 

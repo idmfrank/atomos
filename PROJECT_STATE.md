@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Review a completed collection
+
+The workspace now delivers [tested collections](docs/project-workspace.md#offline-card-collections) from the local task branch. Earlier assignments work with the same renderer and matching files. Open the app, inspect files or download a copy without another build or model call. Temporary preview edits stay in the frame. A decision applies to one commit and cannot publish a collection. Existing independently checked previews retain their separate publication rules.
+
+Before rollout verify the application, file hashes and pending decision as the catalog owner. Rehearse both decisions in disposable projects. After rollout check sign-in, a private preview, the download and reopening the same file in a regular browser. Leave existing decisions and the original project history intact. This delivery path does not extend the range of applications the worker can implement.
+
 ## Local collection from one message
 
 On the [inbox and activity baseline](https://github.com/idmfrank/atomos/commit/c914a9ad6adafb456d4b42d2f7b9d2e20625a84d), the workspace can now offer a [local card collection](docs/project-workspace.md#offline-card-collections) for a narrow request in a new, unlinked project. Accepted inbox text and direct notes use the same review. The worker records four tasks, checks the shared model, writes a local branch and records the result without a provider. Offline fixtures cover assignment, changed history, restart, generated checks, simulated form events and strict specifications. Actual browser storage, delivery to the owner and broader unseen requests remain independent checks. Deployment is separate.

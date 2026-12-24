@@ -195,6 +195,13 @@ class Writing(Planning):
         self.assertEqual(first["digest"],frame["tested_html"])
         self.assertIsNone(first["review"])
         self.assertEqual(first["tests"][0]["passed"],1)
+        names=self.action("tested_files",commit=oid)["files"]
+        self.assertIn("tests.cjs",names)
+        self.assertNotIn("preview.png",names)
+        for part,expected in enumerate((first,second)):
+            chunk=self.action("tested_files",commit=oid,slot=names.index("index.html"),part=part)
+            self.assertEqual(chunk["data"],expected["data"])
+            self.assertEqual(chunk["digest"],expected["digest"])
         for bad in [dict(part=2),dict(commit=frame["commit"]),dict(path="tests.cjs")]:
             self.action("open_preview",409,**dict(dict(part=0,commit=oid),**bad))
         self.action("open_preview",409,self.project,part=0,commit=oid)

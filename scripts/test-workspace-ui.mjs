@@ -16,7 +16,7 @@ const file = name => readFileSync(new URL("../crates/atomos-entry/src/"+name,imp
 const html = ["owner.html","workspace.html","unlock.html"].map(file).join("");
 const e = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],el()]));
 const window=el(), login=el();
-const document = {getElementById:id=>e[id],querySelector:()=>login,querySelectorAll:()=>[],createElement:tag=>Object.assign(el(),{tagName:tag.toUpperCase()})};
+const document = {getElementById:id=>e[id],querySelector:()=>login,querySelectorAll:()=>[],createElement:tag=>Object.assign(el(),{tagName:tag.toUpperCase(),click(){assert.equal(this.href,"blob:test");assert.equal(this.download,"index.html");}})};
 const a="a".repeat(32), b="b".repeat(32);
 const projects=[{name:"First",id:a,phase:"closed",created_s:1700000000}];
 const messages=[], control=[];
@@ -88,15 +88,32 @@ async function fetch(path, options) {
             progress.github={linked:true,repository:"example/assembly"};
             return Response.json({live:false,project,result:progress.github});
         }
+        if(action.kind==="tested_files") {
+            assert.equal(action.commit,progress.preview.commit);
+            const name="app/index.html", commit=action.commit;
+            if(action.slot===undefined) return Response.json({live:false,project,result:{files:[name],commit}});
+            assert.equal(action.slot,0);
+            const raw=Buffer.from("<script>literal</script>"+"•".repeat(8400));
+            const part=action.part;
+            const digest=damage?"0".repeat(64):createHash("sha256").update(raw).digest("hex");
+            return Response.json({live:false,project,result:{commit,name,part,digest,size:raw.length,
+                data:raw.subarray(part*24000,(part+1)*24000).toString("hex")}});
+        }
         if(action.kind==="open_preview") {
             assert.equal(action.commit,progress.preview.commit);
             assert.equal(action.part,0);
             const raw=Buffer.from("<title>Preview</title>");
             return Response.json({live:false,project,result:{part:0,commit:action.commit,tests:[{check:"<test>",passed:4}],
-                publish:{screenshot:true,repository:"example/assembly",branch:"atomos-"+"3".repeat(64),target:"4".repeat(64)},
+                ...(progress.preview.collection?{collection_scope:"1".repeat(64)}:
+                    {publish:{screenshot:true,repository:"example/assembly",branch:"atomos-"+"3".repeat(64),target:"4".repeat(64)}}),
                 data:raw.toString("hex"),size:raw.length,digest:createHash("sha256").update(raw).digest("hex")}});
         }
         if(action.kind==="review_preview") {
+            if(progress.preview.collection) {
+                assert.deepEqual(action,{kind:"review_preview",commit:progress.preview.commit,scope:"1".repeat(64),decision:"changes",note:"Add color"});
+                progress.preview.decision=action.decision;
+                return Response.json({live:false,project,result:progress.preview});
+            }
             assert.deepEqual(action,{kind:"review_preview",commit:progress.preview.commit,decision:"accepted",note:"",publish:"4".repeat(64)});
             progress.preview.decision=action.decision;
             progress.preview.delivery={state:"queued",repository:"example/assembly"};
@@ -187,7 +204,8 @@ async function fetch(path, options) {
             text:"Verified GitHub branch atomos-"+"a".repeat(64)+". https://github.com/example/assembly/commit/"+"b".repeat(40)}))] : project===b?turns:[])],
         chat_session:{grant,phase:p.phase,remaining:2,expires:2000000000}});
 }
-const context={document,window,fetch,crypto:webcrypto,TextEncoder,TextDecoder,setTimeout(){},clearTimeout(){}};
+let damage=false,download;
+const context={document,window,fetch,Blob,URL:{createObjectURL(blob){download=blob;return "blob:test";}},crypto:webcrypto,TextEncoder,TextDecoder,setTimeout(){},clearTimeout(){}};
 runInNewContext(["owner.js","unlock.js","work.js","workspace.js"].map(file).join("\n"),context);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const event={preventDefault(){}};
@@ -561,7 +579,50 @@ assert.ok(e.timeline.children.some(row=>row.children[1]?.children[0]?.href===
 turns.pop();
 assert.equal(e["app-stage"].children.length,0);
 delete progress.github;
+{
+progress.preview={commit:"a".repeat(40),decision:null,collection:true};
+await e.latest.onclick();
+const deliveryButton=(id,label)=>e[id].children.flatMap(r=>[r,...r.children]).find(x=>x.textContent===label);
+await deliveryButton("timeline","Tested files").onclick();
+await deliveryButton("work-content","app/index.html").onclick();
+const full="<script>literal</script>"+"•".repeat(8400);
+assert.equal(e["work-content"].children.at(-1).textContent,full);
+deliveryButton("work-content","Download file").onclick();
+assert.equal(await download.text(),full);
+await deliveryButton("work-content","Back to tested files").onclick();
+damage=true;
+await deliveryButton("work-content","app/index.html").onclick();
+assert.match(e["work-notice"].textContent,/Unavailable/);
+assert.equal(deliveryButton("work-content","Download file"),undefined);
+damage=false;
+e["work-close"].onclick();
+await deliveryButton("timeline","Open app").onclick();
+assert.equal(e["app-actions"].hidden,true);
+e["app-close"].onclick();
+assert.equal(progress.preview.decision,null);
+await deliveryButton("timeline","Open app").onclick();
+const frame=e["app-stage"].children[0];
+frame.contentWindow={};
+port.postMessage=payload=>{
+    assert.equal(payload.kind,"collection");
+    assert.equal(payload.html,"<title>Preview</title>");
+};
+window.message({...hello,source:frame.contentWindow});
+port.onmessage({data:"loaded"});
+assert.equal(e["app-local"].hidden,false);
+assert.equal(e["app-pass"].textContent,"Accept this build");
+e["app-download"].onclick();
+assert.equal(await download.text(),"<title>Preview</title>");
+await e["app-change"].onclick();
+assert.equal(progress.preview.decision,null);
+e["app-feedback"].value="Add color";
+await e["app-change"].onclick();
+await tick();
+assert.equal(progress.preview.decision,"changes");
+assert.equal(e["app-download"].onclick,null);
+assert.ok(deliveryButton("timeline","Reopen app"));
 delete progress.preview;
+}
 delete progress.checked_tasks;
 progress.saved_tasks=0;
 await e["queue-next"].onclick();

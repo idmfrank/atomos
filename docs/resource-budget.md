@@ -2,7 +2,7 @@
 
 ## Offline collections
 
-With the workspace test binaries configured, run `python3 -I -B scripts/executor/test_collection.py`, `node scripts/test-collection-ui.mjs` and `node scripts/test-workspace-ui.mjs`. The worker uses the installed Node runtime for one fixed suite per assignment with a three-second timeout, one second to terminate and a 24 MiB old-space setting. The service memory and task limits still apply. Confirm the worker can start Node inside those limits. The page keeps at most 500 cards with two to six fields. Quota failure must leave the saved version intact.
+With the workspace test binaries configured, run `python3 -I -B scripts/executor/test_collection.py`, `node scripts/test-collection-ui.mjs` and `node scripts/test-workspace-ui.mjs`. The worker uses the installed Node runtime for one fixed suite per assignment with a three-second timeout, one second to terminate and a 24 MiB old-space setting. The service memory and task limits still apply. Confirm the worker can start Node inside those limits. The page keeps at most 500 cards with two to six fields. Quota failure must leave the saved version intact. Workspace reads use at most 24,000 bytes per chunk and 65,536 bytes per text file. Collection verification reads the eight fixed files for each request. No background preview process or additional model call is required.
 
 ## Optional issue intake
 

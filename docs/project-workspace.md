@@ -6,7 +6,14 @@ Start in a new project without a GitHub connection. Describe an offline browser 
 
 **Build locally** shows up for a supported latest message. Check the proposed scope first. The match is a limited text pattern and can miss a requirement. If any feature is absent, clarify the request instead. The four tasks cover listing, editing, finding and retaining cards. The worker runs their shared checks even if you close the workspace. A new message before execution invalidates the assignment.
 
-The conversation records the local branch and commit. From a trusted copy of that branch, open `app/index.html` directly. The page supports up to 500 cards. Test with disposable data in a regular browser profile. Save two cards, search one field, clear the search, filter by the second field, edit one card and remove the other. Close and reopen the same file in that profile. Check that only the edited card remains. File storage depends on the browser and may disappear if you move the file or clear storage. No hosted preview, automatic delivery or publication is included.
+After the build, look for **Ready to test** and the short commit ID in the conversation.
+
+1. Choose **Open app**. Try adding, editing, finding and removing sample cards. Expand **What to test** to compare the checks with your request. Close the preview to discard sample cards and leave the decision pending.
+2. Choose **Tested files** to read or download the app, tests, both guides and four requirements. **Files** also opens this list on the latest page. **Browse default branch** shows a separate view which may still be empty.
+3. For lasting use, select **Download offline app** inside the preview. Open the downloaded HTML file in a regular browser. Save two sample cards, edit one and remove the other. Close and reopen the same file in that profile. Confirm only the edited card remains. A new download may have a different location. Browser policy, moving the file or clearing storage can prevent recovery. The app supports up to 500 cards.
+4. Choose **Accept this build** or describe the problem and choose **Request changes**. A decision is final for that commit. It stays in the conversation. Feedback does not schedule a new build. Collection acceptance never publishes to GitHub.
+
+If the workspace cannot verify the build, close the dialog and choose **Latest**. Check the task branch and saved checks before trying again.
 
 ## Everyday workflow
 

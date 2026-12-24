@@ -10,10 +10,22 @@ if (parent !== window && self.origin === "null") {
     const {port1,port2} = new MessageChannel();
     port1.onmessage = ({data}) => {
         port1.onmessage = null;
+        // This frame has an opaque origin. Give a verified local collection
+        // temporary storage only for this open preview. Never proxy to the parent.
+        const collection=data?.kind==="collection";
+        if (collection) {
+            data=data.html;
+            const values=new Map();
+            Object.defineProperty(window,"localStorage",{value:Object.freeze({
+                getItem:key=>values.get(String(key)) ?? null,
+                setItem:(key,value)=>values.set(String(key),String(value))
+            })});
+        }
         if (typeof data !== "string" || !data.length || data.length > 65536) return;
         document.open();
         document.write(data);
         document.close();
+        if (collection && (!document.getElementById("add") || document.getElementById("add").disabled)) return;
         port1.postMessage("loaded");
         port1.close();
     };
