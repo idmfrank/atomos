@@ -592,7 +592,7 @@ conversation = (() => {
             const page=await request({kind:"work",project,action:{kind:"task_queue",offset}},csrf);
             if(!current() || page.project!==project) return;
             const {items,more}=page.result;
-            const busyStates=["running","claimed","sending","publishing","rehearsing","candidate","queued"];
+            const busyStates=["running","claimed","sending","publishing","rehearsing","candidate","queued","checking"];
             summary.textContent=offset?"Tasks "+(offset+1)+"–"+(offset+items.length):
                 items.some(item=>busyStates.includes(item.state))?"Work in progress or queued":
                 items.length?"No jobs queued or running.":"";
@@ -600,7 +600,7 @@ conversation = (() => {
             const labels={check_catalog:"Check project",audit_specs:"Check requirements",publish_change:"Save requirements",
                 build:"Local build",revision:"Application repair",github:"GitHub delivery",planning:"Codex planning",implement:"Implementation",
                 edit:"Source update",proposal:"Code proposal"};
-            const states={committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
+            const states={examples_passed:"Saved examples passed",review_needed:"Needs independent review",committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
                 changes:"Changes requested",retest:"Browser retest needed",checked:"Offline checks passed",planned:"Planned",unknown:"Unconfirmed",tool_missing:"Missing tool",candidate:"Ready to test"};
             for(const item of items) {
                 const row=part(body,"article","");
@@ -641,7 +641,8 @@ conversation = (() => {
         field("plan-form").onsubmit=field("plan-send").onclick=null;
         if(review.open) review.close();
     }
-    async function reviewPlanning(task,epoch,writing=false) {
+    async function reviewPlanning(task,epoch,kind="plan") {
+        const utility=kind==="code", writing=kind==="text";
         if(epoch!==generation || review.open || !field("unlock-form").hidden) return;
         const project=selected, token=csrf, id=reviewId=key();
         const current=()=>id===reviewId && epoch===generation && project===selected && token===csrf;
@@ -649,11 +650,13 @@ conversation = (() => {
         const status=field("plan-note"), pass=field("plan-secret");
         let started=false, accepted=false, polls=0;
         cancel.textContent="Cancel";
-        field("plan-title").textContent=(writing?"Documents · ":"Plan · ")+field("project").textContent;
-        field("plan-scope").textContent=writing
+        field("plan-title").textContent=(utility?"Program · ":writing?"Documents · ":"Plan · ")+field("project").textContent;
+        field("plan-scope").textContent=utility
+            ? "One Codex request via OpenAI for a Linux command-line tool. Only the text below is shared. I will test the proposed Python code in isolation and save a private branch if it passes. No retries, paid fallback, deployment or push."
+            : writing
             ? "One Codex draft via OpenAI using only the text below. I’ll check the format and commit the documents locally. No tools, retries, paid fallback, software build or push."
             : "One Codex proposal via OpenAI. Only the text below will be sent. No files, extra history, tools, retries, paid fallback or build.";
-        approve.textContent=writing?"Accept limits and request documents":"Accept limits and request plan";
+        approve.textContent=utility?"Accept limits and request program":writing?"Accept limits and request documents":"Accept limits and request plan";
         status.textContent="Checking the saved request…";
         review.showModal();
         async function exchange(action,password) {
@@ -695,7 +698,7 @@ conversation = (() => {
                     clearTimeout(reviewTimer);
                     accepted=approve.hidden=true;
                     cancel.textContent="Close";
-                    status.textContent=writing?"Requesting documents. Check Latest for progress.":"Requesting a plan. You can close this review and check Latest.";
+                    status.textContent=utility?"Requesting code. Local checks continue after you leave.":writing?"Requesting documents. Check Latest for progress.":"Requesting a plan. You can close this review and check Latest.";
                     return exchange("approve"+digest);
                 };
             } catch {
@@ -711,7 +714,7 @@ conversation = (() => {
         };
         review.oncancel=event=>{event.preventDefault();cancel.onclick();};
         try {
-            const page=await request({kind:"work",project,action:{kind:writing?"document_preview":"plan_preview",task}},token);
+            const page=await request({kind:"work",project,action:{kind:utility?"utility_preview":writing?"document_preview":"plan_preview",task}},token);
             if(!current()) return;
             if(page.project!==project || page.result.task!==task) throw Error();
             field("plan-text").textContent=page.result.prompt;
@@ -737,7 +740,7 @@ conversation = (() => {
                 }
                 started=auth.hidden=true;
                 status.textContent="Checking account and model access…";
-                return exchange((saved ? "saved " : "")+(writing?"text ":"plan ")+task+"\n",bytes);
+                return exchange((saved ? "saved " : "")+kind+" "+task+"\n",bytes);
             };
         } catch {
             if(current()) status.textContent="The saved request is unavailable. Check Latest.";
@@ -1103,6 +1106,12 @@ conversation = (() => {
             return ["Usage paused","Check available usage before a new review. Nothing will be resent."];
         if (progress?.last_build === "tool_missing")
             return ["Build blocked","A required tool is unavailable. Review the worker activity."];
+        if(progress?.utility_task) return ["Ready to build",s.phase==="closed"?"Choose Review program to check one Codex request for a local command-line tool.":"Stop live chat to review this program."];
+        if(progress?.utility_state==="checking") return ["Testing program","Local checks continue even if you close this tab."];
+        if(progress?.utility_state==="sending") return ["Waiting for Codex","A program request is in progress. Do not resend."];
+        if(!plan && progress?.utility_files) return ["Program ready for review","Open Tested files to review the source, examples and instructions."];
+        if((!plan || plan.state==="saved") && ["failed","blocked","invalid","unknown","paused"].includes(progress?.utility_state))
+            return ["Program stopped","Check the last result. No automatic retry or publication."];
         if (progress?.writing_task)
             return ["Documents waiting","Choose Review documents to see the exact request. Leave live chat off."];
         if (progress?.waiting_builds)
@@ -1244,7 +1253,7 @@ conversation = (() => {
         stop.hidden = !grant || s.stopped || !(ready || waiting);
         local = !!page.work_enabled && !waiting;
         commits = page.commit_enabled === true;
-        work.enable(local,older?undefined:page.progress?.preview);
+        work.enable(local,older?undefined:(page.progress?.preview??page.progress?.utility_files));
         // Render the current discussion once, with controls only on Latest.
         const resumed = local && !older && page.resume?.at(-1);
         const source = resumed ? events.find(e => e.cursor === resumed) : events.at(-1);
@@ -1270,10 +1279,23 @@ conversation = (() => {
         const repairDraft=repair?.state==="available" && storageFollowup(plan,last);
         if (current || plan?.route === "collection" || (plan?.draft && !repairDraft) || (plan?.route === "assisted" &&
                 !(resumed && plan.state === "needs_planner"))) {
-            proposal(last,plan);
+            if(page.progress?.utility_task && plan.route==="assisted") {
+                composer();
+                part(reply(),"p","This looks like a command-line tool with JSON input and output. I can request code and examples together, then test them locally. Nothing has been shared.");
+            } else proposal(last,current && page.progress?.utility_task ? {...plan,build:undefined} : plan);
             card.sourceCursor = last.cursor;
         }
         if (page.work_enabled) statusView(page,events,plan,older,query);
+        if(local && !older && page.progress?.utility_files && !page.progress.preview) {
+            const row=part(list,"li",""), epoch=generation;
+            row.className="plan";
+            row.append(planner());
+            part(row,"h3",page.name+" · Local program");
+            part(row,"p","The example checks passed. Review the source and try your own inputs before relying on the results.");
+            const files=part(row,"button","Tested files");
+            files.type="button";
+            files.onclick=()=>{if(generation===epoch) return field("work-open").onclick();};
+        }
         if(local && !older && page.progress?.preview) {
             const build=page.progress.preview, epoch=generation;
             const row=part(list,"li","");
@@ -1311,7 +1333,13 @@ conversation = (() => {
             const version=generation;
             reviewButton.textContent="Review documents";
             reviewButton.hidden=false;
-            reviewButton.onclick=()=>reviewPlanning(page.progress.writing_task,version,true);
+            reviewButton.onclick=()=>reviewPlanning(page.progress.writing_task,version,"text");
+        } else if(local && canStart && s.phase==="closed" && !page.work_pending && !page.commit_pending &&
+            /^[a-f0-9]{64}$/.test(page.progress?.utility_task)) {
+            const version=generation;
+            reviewButton.textContent="Review program";
+            reviewButton.hidden=false;
+            reviewButton.onclick=()=>reviewPlanning(page.progress.utility_task,version,"code");
         } else if(local && canStart && s.phase==="closed" && plan?.state==="needs_planner" &&
            !page.work_pending && !page.commit_pending && /^[a-f0-9]{64}$/.test(page.planning_task)) {
             const version=generation;
@@ -1324,7 +1352,7 @@ conversation = (() => {
             if(!older) projectTools(page.progress);
             const count=page.progress?.saved_tasks??0;
             const checked=page.progress?.checked_tasks??0;
-            field("queue-title").textContent="Tasks"+(checked?" · "+checked+"/"+count+" checked":count?" · "+count+" planned":"");
+            field("queue-title").textContent=page.progress?.utility_files && count ? "Tasks · Review checks" : "Tasks"+(checked?" · "+checked+"/"+count+" checked":count?" · "+count+" planned":"");
             void tasks(0,generation);
         }
         controls.show(canStart);

@@ -253,7 +253,7 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
             match action {
                 replay::Chat::Page { before } => {
                     let read = history::Action::Page {
-                        before,
+                        before: before.clone(),
                         after: None,
                         query: None,
                     };
@@ -269,11 +269,15 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
                     let mut page = history::apply(db, root, &project, read)?;
                     #[cfg(feature = "workspace-work")]
                     if enabled {
+                        #[cfg(feature = "conversation-build")]
+                        if before.is_none() {
+                            super::work::implementation::commit::program::conversation::utility::annotate(db,root,anchor,&project,&mut page)?;
+                        }
                         crate::inbox::annotate(db, anchor, &project, &mut page)?;
                         page["work_enabled"] = json!(true);
                         if exists(&db, "commit_job")? {
                             page["commit_enabled"] = json!(true);
-                            page["commit_pending"]=json!(db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('queued','candidate','publishing','claimed','sending','rehearsing','collection_pending','revision_pending'))",[&project],|r|r.get::<_,bool>(0))?);
+                            page["commit_pending"]=json!(db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('queued','candidate','publishing','claimed','sending','rehearsing','collection_pending','revision_pending','checking'))",[&project],|r|r.get::<_,bool>(0))?);
                         }
                     }
                     page["name"] = verified["name"].clone();

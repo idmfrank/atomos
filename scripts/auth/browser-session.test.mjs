@@ -32,6 +32,35 @@ test('planning is opt-in, bound to one browser review and mutually exclusive wit
   assert.equal(send('status'),'imported');
   assert.equal(send('approve'+digest),'unavailable');
 });
+test('program review is scoped to one task and accepts no source or additional sends',()=>{
+  const frame=action=>Buffer.from(project+login+tab+action);
+  const start="saved code "+digest+"\n";
+  assert.equal(controller({project,workspace:true,serverVault:true}).request(frame(start)),"unavailable");
+  const worker=new EventEmitter(), decisions=[];
+  worker.postMessage=d=>decisions.push(d);
+  const broker=controller({project,workspace:true,planning:true,serverVault:true},({workerData})=>{
+    assert.equal(workerData.utility,true);
+    assert.equal(workerData.writing,false);
+    assert.equal(workerData.saved,true);
+    assert.equal(workerData.task,digest);
+    assert.equal(workerData.limit,1);
+    return worker;
+  });
+  const send=a=>broker.request(frame(a));
+  assert.equal(send(start+"source"),"unavailable");
+  assert.equal(send(start),"checking");
+  assert.equal(send(start),"unavailable");
+  worker.emit("message","review "+digest+" 1 2 3 4 4000000000");
+  assert.equal(send("approve"+digest),"opening");
+  assert.equal(send("approve"+digest),"unavailable");
+  worker.emit("message","imported");
+  assert.equal(send("status"),"opening");
+  worker.emit("message","candidate");
+  worker.emit("exit");
+  assert.equal(send("status"),"candidate");
+  assert.deepEqual(decisions,[digest]);
+});
+
 const unlock='unlock2\nsynthetic passphrase for control';
 function fixture(){
   const events=[],workers=[];

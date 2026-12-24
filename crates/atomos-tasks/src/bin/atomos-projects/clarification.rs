@@ -242,12 +242,13 @@ pub(in crate::work) fn at(
         if let Some(saved) = &t.saved {
             let state: Option<String> = db
                 .query_row(
-                    "SELECT state FROM commit_job WHERE project=? AND change_key IN (?,?,?)",
+                    "SELECT state FROM commit_job WHERE project=? AND change_key IN (?,?,?,?)",
                     params![
                         id,
                         format!("application:{source}"),
                         format!("records:{source}"),
-                        format!("program:{source}")
+                        format!("program:{source}"),
+                        format!("utility:{source}")
                     ],
                     |r| r.get(0),
                 )

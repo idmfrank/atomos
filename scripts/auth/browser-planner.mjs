@@ -32,10 +32,11 @@ async function* lines(socket) {
 }
 
 // Test doubles are supplied in process only, never from the listener.
-export async function planOnce({dir,catalog,anchor,project,task,pass,confirm,stopped,writing=false},
+export async function planOnce({dir,catalog,anchor,project,task,pass,confirm,stopped,writing=false,utility=false},
   {connect=client,turn=ownerProjectTurn,bin=fileURLToPath(new URL('./atomos-projects',import.meta.url))}={}) {
+  require(!utility || !writing,'invalid_scope');
   const control=(kind,more={})=>{
-    const result=spawnSync(bin,[writing?'--writing-control':'--planner-control',anchor],{cwd:catalog,env:{},
+    const result=spawnSync(bin,[utility?'--utility-control':writing?'--writing-control':'--planner-control',anchor],{cwd:catalog,env:{},
       input:JSON.stringify({kind,project,task,...more}),timeout:5000,maxBuffer:16384,encoding:'utf8',
       stdio:['pipe','pipe','ignore']});
     require(result.status===0,'selection_changed');
@@ -44,6 +45,7 @@ export async function planOnce({dir,catalog,anchor,project,task,pass,confirm,sto
   const scope=control('disclosure');
   require(scope.project===project && scope.task===task && !stopped(),'stale');
   const {prompt,serial}=scope;
+  if(utility) require(prompt.startsWith('Build one small offline command-line application.'),'selection_changed');
   if(writing) require(prompt.startsWith('Write the requested documents.'),'selection_changed');
   const bound={serial,simulated:false};
   const same=r=>r.project===project && r.task===task && r.serial===serial && r.prompt===prompt;

@@ -82,6 +82,16 @@ pub(super) fn audit(db: &Connection, root: &Path, id: &str, commit: &str) -> Res
 pub(super) fn step(anchor: &str) -> Result<bool> {
     let (_lock, root, mut db, history) = acquire(false, false, true)?;
     check(history && enabled(&db, anchor)?)?;
+    #[cfg(feature = "conversation-build")]
+    {
+        use implementation::commit::program::conversation::utility;
+        if let Some((project, task)) = utility::next(&db, anchor)? {
+            drop(db);
+            drop(_lock);
+            utility::step(anchor, project, task)?;
+            return Ok(true);
+        }
+    }
     if implementation::proposal::expire(&mut db)? {
         return Ok(true);
     }
@@ -145,6 +155,10 @@ pub(super) enum Action {
     },
     TaskQueue {
         offset: u32,
+    },
+    #[cfg(feature = "conversation-build")]
+    UtilityPreview {
+        task: String,
     },
     DocumentPreview {
         task: String,
@@ -361,6 +375,14 @@ pub(super) fn apply(
             },
         ),
         Action::TaskQueue { offset } => queue::read(db, id, offset),
+        #[cfg(feature = "conversation-build")]
+        Action::UtilityPreview { task } => {
+            let offer = implementation::commit::program::conversation::utility::offer(
+                db, root, anchor, id,
+            )?;
+            check(offer["task"] == task)?;
+            Ok(offer)
+        }
         Action::DocumentPreview { task } => {
             implementation::commit::document_preview(db, root, anchor, id, &task)
         }

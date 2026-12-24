@@ -427,7 +427,15 @@ pub(crate) fn files(
     slot: Option<usize>,
     part: Option<usize>,
 ) -> Result<Value> {
-    let files = if collection::saved(db, id)?.is_some() {
+    #[cfg(feature = "conversation-build")]
+    let program = crate::work::implementation::commit::program::conversation::utility::delivery(
+        db, root, anchor, id, oid,
+    )?;
+    #[cfg(not(feature = "conversation-build"))]
+    let program: Option<BTreeMap<String, String>> = None;
+    let files = if let Some(files) = program {
+        files
+    } else if collection::saved(db, id)?.is_some() {
         collection::checked(db, root, anchor, id, oid)?.files
     } else {
         let b = checked_file(db, root, anchor, id, oid)?;

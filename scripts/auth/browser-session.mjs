@@ -93,9 +93,11 @@ async function sessionWorker() {
     });
     if(workerData.task) {
       const {planOnce}=await import('./browser-planner.mjs');
-      const state=await planOnce({dir,catalog,project,anchor,task:workerData.task,writing:workerData.writing,pass,confirm,
+      const state=await planOnce({dir,catalog,project,anchor,task:workerData.task,writing:workerData.writing,utility:workerData.utility,pass,confirm,
         stopped:()=>stopped});
-      parentPort.postMessage(workerData.writing && state==='interrupted' ? 'unknown' : state);
+      // Distinguish the catalog's pending tests from the account review in progress.
+      parentPort.postMessage(workerData.utility && state==='checking' ? 'candidate' :
+        workerData.writing && state==='interrupted' ? 'unknown' : state);
       return;
     }
     await runSession({dir,catalog,project,anchor,limit,pass,confirm,
@@ -126,7 +128,8 @@ export function controller({dir,catalog,project,workspace=false,planning=false,s
       input=input.subarray(6);
     }
     const writing=workspace && planning && input.subarray(0,5).equals(Buffer.from('text '));
-    const plan=writing || (workspace && planning && input.subarray(0,5).equals(Buffer.from('plan ')));
+    const utility=workspace && planning && input.subarray(0,5).equals(Buffer.from('code '));
+    const plan=writing || utility || (workspace && planning && input.subarray(0,5).equals(Buffer.from('plan ')));
     if(saved || plan || input.subarray(0,6).equals(Buffer.from('unlock'))) {
       if(!plan && !input.subarray(0,6).equals(Buffer.from('unlock'))) return reject;
       const i=input.indexOf(10);
@@ -144,7 +147,7 @@ export function controller({dir,catalog,project,workspace=false,planning=false,s
       const bytes=new Uint8Array(pass).buffer;
       let worker;
       try {
-        worker=launch({workerData:{dir,catalog,task,saved,writing,project:selected,...(workspace?{anchor:project}:{}),limit:continuous?'session':Number(limit),bytes},transferList:[bytes]});
+        worker=launch({workerData:{dir,catalog,task,saved,writing,utility,project:selected,...(workspace?{anchor:project}:{}),limit:continuous?'session':Number(limit),bytes},transferList:[bytes]});
       } finally {if(bytes.byteLength) new Uint8Array(bytes).fill(0);}
       const job={key,worker,state:'checking'};
       current=job;
@@ -152,7 +155,7 @@ export function controller({dir,catalog,project,workspace=false,planning=false,s
       worker.on('message',value=>{
         if(job.state==='checking' && /^review [a-f0-9]{64}( [0-9]+){5}$/.test(value)) job.state=value;
         else if(job.state==='opening' && (plan ?
-          (writing ? ['candidate','paused','unknown'] : ['imported','paused','unknown','invalid']).includes(value) : value==='active')) job.state=value;
+          (utility ? ['candidate','invalid','paused','unknown'] : writing ? ['candidate','paused','unknown'] : ['imported','paused','unknown','invalid']).includes(value) : value==='active')) job.state=value;
       });
       worker.once('error',()=>{job.state=reject;});
       worker.once('exit',()=>{

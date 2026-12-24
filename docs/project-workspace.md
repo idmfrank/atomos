@@ -1,5 +1,16 @@
 # Project workspace
 
+## Command-line programs
+
+Use a fresh local project without a GitHub link. Describe the computation, what goes in and what should come out. For example, try “Build a command-line tool that takes a JSON list of readings. Return the largest drop between consecutive readings, or zero if there is no drop.”
+
+1. Local work and clarification take priority. For a clear JSON utility, **Review program** can skip a separate planning call. An eligible plan with saved answers can also use this review. Use the latest message and keep live chat off.
+2. Check that a Linux tool with one JSON input and one JSON output fits your goal. Review the exact text before approving one Codex request. Cancel if that scope is wrong. There is no file access, package installation, network access, hosting or publication for the proposed code.
+3. After the request completes you can leave the page. Open the project again to see the local result. **Tested files** includes the README, source, launcher, examples and requirements. Keep the directory structure when downloading. Review the code and use the documented isolated Linux environment.
+4. Check an input outside the examples. A passing result means the saved machine-readable checks and proposed examples passed. Review prose requirements separately. A stopped build never requests another response automatically.
+
+See [program setup and limits](offline-program.md#workspace-builds). Complex interfaces, existing source trees and background servers need other workflows.
+
 ## Offline card collections
 
 Start in a new project without a GitHub connection. Describe an offline browser collection with two to six named text fields. Write the list as “with title, shelf and notes fields”. Ask to add, edit, remove, search, filter by the second field and save locally. The title of the project names the app. A reviewed inbox request can serve as the message. Accepting that draft only adds it to the conversation.

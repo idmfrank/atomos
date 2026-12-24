@@ -524,6 +524,9 @@ fn run() -> Result<(Value, usize)> {
     if env::args_os().len() == 3 {
         let anchor = env::args().nth(2).ok_or("anchor")?;
         match env::args().nth(1).as_deref() {
+            Some("--utility-control") => {
+                return Ok((work::assisted::worker::browser_utility(&anchor)?, 8192))
+            }
             Some("--conversation-control") => {
                 return Ok((work::assisted::worker::process(&anchor, true)?, 8192))
             }

@@ -12,6 +12,8 @@ Preview only a byte-for-byte reconstruction of the committed collection, includi
 
 ## Supervised utility proposals
 
+For the [browser route](offline-program.md#workspace-builds), isolate the worker from the account, protect the catalog channel and restrict its additional command to `--utility-control` with a fixed anchor. Only the owner's single-use review can release the displayed text. A direct request can include examples written by the owner. Structured tests from a saved plan stay local. Both sets of examples may be incomplete. Never infer broader correctness from them. Deliver source as inert text after checking the task ref and reconstructed files. Downloads require separate review and isolation.
+
 Enable [conversation builds](offline-program.md#one-request-to-one-utility) only for an isolated trial. A trusted operator pins the release and project, excludes concurrent account use and reviews the exact disclosure. Both code and suggested tests are untrusted. An implementation can fit its examples or contain defects. Run a separate blind suite before accepting it. Never import proposed modules directly. Use the restricted runner without credentials or network access, with a separate operating-system resource limit. Neither a passing suite nor a response authorizes deployment. Retain uncertain claims for review.
 
 ## Offline source and optional issue intake
