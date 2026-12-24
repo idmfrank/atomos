@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Publisher lifecycle and MVP review
+
+The [accepted application baseline](https://github.com/idmfrank/atomos/commit/88b30549af5565567ec030b845ff9bd7b700652c) rejects every publisher request after a Trash move. The catalog now returns idle for a [matching retired publisher](docs/github-publication.md#trash-and-restore) with no queued or sending delivery. A restore cannot renew that authority. This requires a catalog upgrade. No migration or automatic change to system services is included.
+
+The [MVP review](docs/mvp-review.md) separates supported builds and verified delivery from the remaining work on unattended implementation, account recovery and setup. Follow the [publication checks](docs/resource-budget.md#github-publication-checks) and keep release qualification separate.
+
 ## Step 53 · Publish an accepted application
 
 The [private preview baseline](https://github.com/idmfrank/atomos/commit/20489370bce8f1fdb71296b45cbc7d15ddb8202c) supports local decisions and repository linking. With a matching publisher, [Accept and publish](docs/github-publication.md#accepted-applications) now queues the checked application commit in the same transaction as the review. Opening a preview, linking, requesting changes and previous decisions cause no delivery. Use the [offline checks](docs/resource-budget.md#github-publication-checks) before upgrading all three components. Live delivery, installation and owner acceptance require separate verification.

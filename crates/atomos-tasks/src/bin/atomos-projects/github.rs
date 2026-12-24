@@ -217,10 +217,26 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
             && workspace::exists(&db, "commit_job")?,
     )?;
     open(&db, anchor)?;
-    open(&db, &id)?;
-    workspace::member(&db, anchor, &id)?;
-    space(&root)?;
+    workspace::registered(&db, anchor, &id)?;
     let revision = workspace::trash_revision(&db, &id)?;
+    // Only a poll from the previous, correctly scoped publisher can idle.
+    // Restore also advances the revision. Never reactivate the old grant.
+    if matches!(action, Action::Next) && revision > 0 {
+        let prior: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM github_binding
+             WHERE project=?1 AND policy=?2 AND revision>=0 AND revision%2=0 AND revision<?3)
+             AND NOT EXISTS(SELECT 1 FROM github_delivery
+             WHERE project=?1 AND state IN ('queued','sending'))",
+            params![id, policy, revision],
+            |r| r.get(0),
+        )?;
+        if prior {
+            return Ok(json!({"state":"idle"}));
+        }
+    }
+    check(revision % 2 == 0)?;
+    open(&db, &id)?;
+    space(&root)?;
     if let Action::Offer { repository, base } = action {
         check(valid_repository(&repository) && !repository.contains(".."))?;
         check_base(&root.join(&id).join("checkout"), &base)?;

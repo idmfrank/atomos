@@ -41,7 +41,7 @@ pub(super) fn member(db: &Connection, anchor: &str, id: &str) -> Result<()> {
     check(trash_revision(db, id)? % 2 == 0)
 }
 
-fn registered(db: &Connection, anchor: &str, id: &str) -> Result<()> {
+pub(super) fn registered(db: &Connection, anchor: &str, id: &str) -> Result<()> {
     key(id)?;
     check(
         id == anchor

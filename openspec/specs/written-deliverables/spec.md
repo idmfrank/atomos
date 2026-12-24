@@ -96,3 +96,20 @@ The workspace SHALL disclose the linked destination and file categories before a
 - **WHEN** the binding or evidence changes before approval or claim
 - **THEN** no push is allowed under the stale review
 - **AND** a repeated acceptance or interrupted send cannot create another delivery or overwrite an existing branch
+
+### Requirement: Retire publication authority on removal
+The catalog SHALL keep a removed project's former publisher idle without renewing its authority on restore.
+
+#### Scenario: Poll a retired binding
+- **WHEN** a registered project's assigned publisher polls with its matching earlier binding after removal or restoration and no delivery is queued or sending
+- **THEN** the catalog returns idle without a payload or journal change
+- **AND** the publisher obtains no token and opens no remote connection
+
+#### Scenario: Reject stale authority
+- **WHEN** a publisher uses an unrelated policy or project or tries to claim or settle under a retired binding
+- **THEN** the catalog rejects the request
+- **AND** publication after restoration requires a fresh link
+
+#### Scenario: Preserve pending work
+- **WHEN** an owner requests removal with a queued or sending delivery
+- **THEN** the project remains active and the delivery remains available for reconciliation

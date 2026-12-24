@@ -2,7 +2,7 @@
 
 **AtomOS is a self-hosted workspace where one owner can plan work in conversation, assign it to a Linux worker and review tested results in the workspace and in Git.** Each project has its own repository and a conversation that survives closing the browser. You describe the behavior you want. AtomOS keeps the plan, the decisions and the evidence of what actually ran.
 
-[How it works](#how-it-works) · [Try it offline](#try-it-offline) · [Current scope](PROJECT_STATE.md) · [Roadmap](docs/agent-roadmap.md) · [Architecture](docs/architecture.md)
+[How it works](#how-it-works) · [Try it offline](#try-it-offline) · [Current scope](PROJECT_STATE.md) · [MVP review](docs/mvp-review.md) · [Roadmap](docs/agent-roadmap.md) · [Architecture](docs/architecture.md)
 
 [![Illustrated walkthrough of a scoring rule, from a project conversation through plan review and testing to a Git branch.](assets/how-it-works.svg)](assets/atomos.mp4)
 
@@ -20,7 +20,7 @@ Open **Tasks** beside the conversation to see what is running or waiting. Expand
 
 A saved plan can also ask for [written work](docs/workspace-work.md#written-deliverables), such as a design and a keyboard guide. Review the scope, queue the documents and approve one draft separately. AtomOS checks the format and commits each document alongside its acceptance criteria on a local branch. Review the writing there.
 
-When a tested single-file app is ready, choose **Preview app** to try it privately. Expand **What to test** to see the checks for each task. For an eligible linked project, **Accept and publish** queues that exact build on a new branch in the displayed private repository. Close the browser if you like. The conversation shows a [verified commit link](docs/github-publication.md#accepted-applications) once the publisher confirms delivery. **Accept this build** saves a local decision only. **Request changes** keeps feedback in the project. Closing the preview leaves the decision open. [How private previews work](docs/workspace-work.md#private-browser-review).
+When a tested single-file app is ready, choose **Preview app** to try it privately. Expand **What to test** to see the checks for each task. For an eligible linked project, **Accept and publish** queues that exact build on a new branch in the displayed private repository. Close the browser if you like. The conversation shows a [verified commit link](docs/github-publication.md#accepted-applications) once the publisher confirms delivery. **Accept this build** saves a local decision only. **Request changes** keeps feedback in the project. Closing the preview leaves the decision open. Moving a linked project to Trash stops publication. Restoring it brings back the files and conversation. [Reconnect GitHub](docs/github-publication.md#trash-and-restore) before assigning new work for publication. [How private previews work](docs/workspace-work.md#private-browser-review).
 
 When the local build cannot cover a saved plan, [review an assisted build](docs/workspace-work.md#assisted-application-builds). For example, an inventory app can list packages, calculate their total weight and print a pick list. Codex can suggest a design after one separate review. The worker builds and tests it locally. Open the branch and check the actual behavior against the plan before publishing.
 

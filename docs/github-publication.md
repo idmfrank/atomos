@@ -75,6 +75,16 @@ For rule tasks the catalog records the policy at assignment and queues a deliver
 
 The publisher claims one delivery before a single creation attempt. An empty expected old value in the [Git lease](https://git-scm.com/docs/git-push) requires the task branch to be absent at update time. A matching branch needs no push. A conflicting branch stays intact. After a lost response or process restart, a sending task permits readback only. Unavailable readback leaves it pending. A missing branch after a claim, conflict or failed preflight requires operator review. There is no automatic resend. Never delete a conflicting remote branch or reset the journal to retry. Verify the repository, ref and commit independently before approving new work.
 
+## Trash and restore
+
+Moving a project to Trash advances its revision. A correctly scoped poll for the former binding returns idle while in Trash and after restore. The publisher obtains no token and makes no remote request. Unknown policies still fail. Queued and sending work blocks the move. Reconcile those deliveries before proceeding.
+
+A timer can still wake for a local check. For a long-lived removal, verify the project ID, Trash state and empty queue, then stop and disable only its publisher timer. Inspect earlier failures before clearing the failed state of that publisher and any corresponding per-connection catalog units. Leave other projects alone. Trash does not revoke the GitHub App installation.
+
+After restore, keep the timer stopped. Reconcile old receipts and revoke the stale binding using the original policy. Prepare a new link, confirm the destination and verify an idle poll before enabling the timer. Only new eligible work can publish. If rolling back to an older catalog, disable retired timers first to avoid repeated refusals.
+
+## Unlinking
+
 To unlink, stop the timer, allow in-flight work to finish and reconcile any pending claim first. Repeat the control pipeline with `revoke` in place of `link`, then retire both sockets and remove this repository from the GitHub App installation. Unsent assignments are cancelled for publication only. A restored project needs a fresh binding. Stop publication before changing the installation, visibility, base, name or ownership. For suspected compromise, suspend access on GitHub immediately and rotate the signing key. No local work or GitHub branch is erased.
 
 Run [offline checks](resource-budget.md#github-publication-checks) before deployment. A local Git fixture cannot establish GitHub authentication, repository rules or real network reachability.
