@@ -133,7 +133,7 @@ def design_once(release, account, *, catalog_binding, project, maintenance=None,
     if scope is None:
         return "idle"
     if (project_task.preview(control, project, scope["task"]) != scope
-            or not scope["prompt"].startswith("Design one offline records app.")):
+            or not scope["prompt"].startswith(("Design one offline records app.", "Write the requested documents."))):
         raise RuntimeError("design selection changed")
     return supervise(release, account, fixture=fixture, maintenance=maintenance,
                      selection=(control, project, scope["task"]))

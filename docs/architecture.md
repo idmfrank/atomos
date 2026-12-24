@@ -147,6 +147,10 @@ The workspace outline operation reads one current owner message by project curso
 
 The preview is transient. Saving uses the existing source-linked change record. The catalog derives work from the reviewed revision and current repository state at assignment. The route displayed in a preview never travels as execution authority. There is no planning daemon, model, new store or background scan.
 
+## Written project work
+
+The [writing route](workspace-work.md#written-deliverables) reuses the isolated design job and its idempotency key. A distinct version and exact prompt bind the document format to the saved assignment. The catalog and account broker independently restrict the request. The worker renders fixed filenames, a control table when provided and one specification per task. It never runs the returned text. Recovery repeats the local checks against the same saved draft and Git base.
+
 ## From saved tasks to an application
 
 The catalog first tries the local application path. For other plans it can bind a single design job to the project, saved discussion, repository base, project lifecycle, prompt and embedded components. The broker selects one waiting design for that project and rechecks it before disclosure. The approved prompt carries original requirement fragments in order, dependency numbers and paired decisions. Actions and acceptance checks supply local specifications.

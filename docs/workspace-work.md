@@ -45,6 +45,14 @@ The local implementation supports positive expenses in a single two-decimal curr
 
 Only reviewed application files and a locally generated specification enter the branch. Chat text, answers and real records stay out. There is no automatic Codex call, download, GitHub delivery or deployment. An unsupported plan needs separate review.
 
+### Written deliverables
+
+Choose **Review local build** on a saved plan. A matching local application takes priority. For a recognized writing plan with up to five tasks, check **Written deliverables** and select **Queue documents** only if the entire list calls for prose. Queueing keeps the request local. Live chat can stay off.
+
+The private design service can then review one request for all tasks. Check the exact text before authorizing it. The payload contains actions, checks, prerequisite numbers and the paired questions and answers. The owner must separately accept the account limits. Declining leaves the job waiting. Uncertain delivery stops automatic processing.
+
+After the draft arrives the worker runs with the browser closed. Each task has a numbered Markdown file under `brief/` and a specification under `brief/openspec/specs/`. A control guide may include a table of actions, inputs and behaviors. The worker checks structure, numbering and control rows. Read the actual content against each check for correctness and completeness. The branch stays local. A document describing a feature does not implement that feature.
+
 ### Assisted application builds
 
 For a saved task list, choose **Review local build**. If no local recipe matches, **Review assisted build** shows the saved actions and branch. Use this for ordered lists with text, whole numbers, durations, totals or warnings. It cannot add arbitrary features or change existing files. Leave incompatible work unassigned.

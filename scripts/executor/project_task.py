@@ -67,13 +67,16 @@ def decision(review):
     prompt = review["body"]["input"][0]["content"]
     planning = prompt.startswith("Plan only.")
     design = prompt.startswith("Design one offline records app.")
+    writing = prompt.startswith("Write the requested documents.")
     if planning:
         print("One planning turn. Save a private proposal only. No execution or push.")
+    elif writing:
+        print("One writing turn. The worker may check and commit local documents. No software build or push.")
     elif design:
         print("One app design. The local worker may validate, test and commit a private branch. No push.")
     else:
         print("One project turn. A valid expression can be tested and committed locally. No push.")
-    phrase = ("PLAN " if planning else "BUILD " if design else "TASK ") + review["decision"][:16]
+    phrase = ("PLAN " if planning else "WRITE " if writing else "BUILD " if design else "TASK ") + review["decision"][:16]
     return input("Within two minutes type " + phrase + " to send once. Enter declines. ") == phrase
 
 

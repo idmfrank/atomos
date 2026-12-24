@@ -217,6 +217,16 @@ conversation = (() => {
                         part(review,"p","Build status · " + result.state);
                         return;
                     }
+                    if (result.documents) {
+                        part(review,"h3","Written deliverables");
+                        const steps = part(review,"ol","");
+                        for (const step of result.steps) part(steps,"li",step);
+                        part(review,"p","One Codex draft can cover all these tasks. Only the saved actions, checks, prerequisites and decisions go into the request. Sending needs separate approval.");
+                        part(review,"p","I’ll check the format and commit documents on a local branch. Review the content there. No software build or push.");
+                        part(review,"small","Base " + result.base + " · " + result.branch);
+                        choice(review,"Queue documents",() => localAction({...action,kind:"design_tasks",target:result.target}));
+                        return;
+                    }
                     part(review,"h3","Expense tracker · local build");
                     const steps = part(review,"ol","");
                     for (const step of result.steps) part(steps,"li",step);

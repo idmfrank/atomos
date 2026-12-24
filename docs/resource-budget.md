@@ -429,6 +429,12 @@ Run `scripts/test-workspace-work.py` in the offline test environment with the re
 
 Allow up to 2,048 bytes for a planning request and 4,096 bytes each for the complete prompt and simulated response. Reject oversize frames. A proposal contains one to twelve tasks, at most four assumptions and three questions. The app server starts only for a selected turn. A saved simulation is separate from provider usage and executable work.
 
+## Writing checks
+
+Use the [workspace prerequisites](#workspace-work-checks) and the pinned validator. Run `python3 -I -B scripts/executor/test_design.py` and `node scripts/test-workspace-ui.mjs`. Check the typed review, a single simulated turn, scope rejection, restart, an incomplete response, a clean checkout and strict validation of the generated requirements. Run catalog unit tests for malformed mappings and mixed requests. Keep fixtures private for installed project acceptance.
+
+A writing job covers one to five tasks with an aggregate prompt of at most 2,048 bytes and a draft of at most 3,500 bytes. Each task creates two local files. The same limits on Git input, history and approval apply.
+
 ## Local application checks
 
 Use the workspace work commands below with system Node.js available at `/usr/bin/node`. The local build tests a fixed program of at most 16 KiB with a four-second deadline and a 32 MiB old-space setting. This setting does not cap process memory. Each of the seven Git blobs must fit the existing 4 KiB limit. No new daemon is needed.

@@ -18,6 +18,8 @@ For a broader request, an owner-started [Codex planner](docs/workspace-work.md#a
 
 Open **Tasks** beside the conversation to see what is running or waiting. Expand a planned step to see its prerequisites and how to check it. A build can cover several steps. Its result appears separately so you can still check the requested behavior.
 
+A saved plan can also ask for [written work](docs/workspace-work.md#written-deliverables), such as a design and a keyboard guide. Review the scope, queue the documents and approve one draft separately. AtomOS checks the format and commits each document alongside its acceptance criteria on a local branch. Review the writing there.
+
 When the local build cannot cover a saved plan, [review an assisted build](docs/workspace-work.md#assisted-application-builds). For example, an inventory app can list packages, calculate their total weight and print a pick list. Codex can suggest a design after one separate review. The worker builds and tests it locally. Open the branch and check the actual behavior against the plan before publishing.
 
 ## How it works
