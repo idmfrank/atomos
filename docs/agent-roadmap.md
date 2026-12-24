@@ -1,10 +1,12 @@
 # Hybrid execution and memory roadmap
 
+[Program repair](offline-program.md#workspace-repair) covers repeatable wrong outputs during a first build. Next exercise a supervised correction and measure intervention, then address safe changes to a previously accepted program. Keep broader source editing and automatic usage recovery separate from first-build verification.
+
 [Collection repair](project-workspace.md#repair-a-collection) covers a missing browser store and recurring loss after a database repair. Test the standalone file in the target browser and confirm recovery after closing and reopening the app. Broader revisions still need a way to select affected tasks, prove a failure and independently test the proposed changes across application types.
 
-The [local collection](project-workspace.md#offline-card-collections) path exercises direct assignment from the conversation. Next test a materially different request before adding any new renderer. The conversation now delivers the checked app and its files. Track intervention, owner acceptance and whether downloaded data survives reopening in the target browser.
+The [local collection](project-workspace.md#offline-card-collections) path exercises direct assignment from the conversation. Keep testing unfamiliar requests outside the collection renderer. The conversation now delivers the checked app and its files. Track intervention, owner acceptance and whether downloaded data survives reopening in the target browser.
 
-Follow the [project-builder acceptance order](mvp-review.md#remaining-work-for-the-project-builder-mvp). Exercise the [workspace program path](offline-program.md#workspace-builds) on a blind request, check unseen inputs and record any intervention. Then address bounded repair, recovery, additional runtimes and revision of existing projects. Keep [issue intake](issue-inbox.md) optional and separate from publishing.
+Follow the [project-builder acceptance order](mvp-review.md#remaining-work-for-the-project-builder-mvp). Repeat the [workspace program path](offline-program.md#workspace-builds) with unseen checks and a recoverable defect. Keep [issue intake](issue-inbox.md) optional and separate from publishing.
 
 Today an owner can reach a Linux host from an authorized ChatGPT or Codex session over SSH. The opt-in [browser workspace](project-workspace.md) implements parts of the [project conversation design](../openspec/changes/design-project-conversation/design.md). A project has one conversation across devices and provider sessions. Keep the existing command path available for maintenance and recovery.
 

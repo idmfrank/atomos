@@ -1,10 +1,16 @@
 # AtomOS current engineering state
 
+## Repair a failed workspace program
+
+The [program checker](docs/offline-program.md#workspace-repair) can reproduce a wrong result and test a bounded set of local comparison edits. One successful correction must pass a full replay. A reproducible mismatch with no local solution can qualify for one separate, exact Codex review. Original checks remain mandatory. Unknown usage, stale scope, ambiguous fixes and unavailable execution do not authorize another request.
+
+The [previous release](https://github.com/idmfrank/atomos/commit/01ebdaf4f33dd70aeceda8dca90d15b8184968b8) completed a supervised unfamiliar computation and independent checks after an installed account module was reconciled. Check the entire release including its account reader before activation. The new repair route has offline fixtures only. Live correction, revision of delivered programs and broader acceptance remain open.
+
 ## Build a utility from the conversation
 
 On the [file storage baseline](https://github.com/idmfrank/atomos/commit/4e565547d5fba8f1f9e0229e6a043cc644042983), the optional [program workflow](docs/project-workspace.md#command-line-programs) connects one scoped source proposal to the background worker. It accepts an eligible current request or a saved plan and decisions. The source implements the requested computation without a project-specific renderer. The local harness supplies the JSON interface, resource limits, tests and Git packaging. The conversation exposes verified files after a passing run.
 
-Rehearse the full service boundary before enabling this feature. The new browser tests use simulated answers. A live uncoached build, independent acceptance, repair of arbitrary source and deployment remain open. The [MVP review](docs/mvp-review.md) tracks the broader gaps.
+Rehearse the full service boundary before enabling this feature. The new browser tests use simulated answers. Independent acceptance is still required for each program. The [MVP review](docs/mvp-review.md) tracks the broader gaps.
 
 ## Revisit a rejected local application
 

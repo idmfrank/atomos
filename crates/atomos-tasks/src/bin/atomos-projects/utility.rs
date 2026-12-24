@@ -99,6 +99,9 @@ pub(crate) fn request(
 }
 
 pub(crate) fn offer(db: &Connection, root: &Path, anchor: &str, id: &str) -> Result<Value> {
+    if repair::exists(db, id)? {
+        return repair::offer(db, root, anchor, id);
+    }
     check(!db.query_row(
         "SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=?)",
         [id],
@@ -212,6 +215,11 @@ pub(crate) fn annotate(
         [id], |r| Ok((r.get::<_,String>(0)?,r.get::<_,Option<String>>(1)?))).optional()?;
     if let Some((state, oid)) = result {
         progress["utility_state"] = json!(state);
+        if state == "failed" {
+            if let Ok(view) = repair::offer(db, root, anchor, id) {
+                progress["repair_task"] = view["task"].clone();
+            }
+        }
         if let Some(commit) = oid {
             progress["utility_files"] = json!({"commit":commit});
         }
@@ -277,6 +285,10 @@ pub(crate) fn delivery(
         |r| r.get(0),
     )?;
     let mut package = prepared(&raw, true)?;
+    // Match the worker: combine generated examples before adding saved checks.
+    if let Some(repair) = repair::load(db, &task, &raw)? {
+        repair.apply(&mut package)?;
+    }
     if table == "utility_claim" {
         let a = assigned(db, id, &task)?;
         text = a.sources.join(" ");

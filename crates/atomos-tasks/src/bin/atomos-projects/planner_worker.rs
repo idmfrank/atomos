@@ -4,7 +4,7 @@ use super::*;
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-enum Action {
+pub(in crate::work) enum Action {
     Next,
     Disclosure {
         task: String,
@@ -91,6 +91,13 @@ fn handle(anchor: &str, application: bool, browser: bool) -> Result<Value> {
     open(&db, id)?;
     if !workspace::exists(&db, "planning_turn")? {
         return idle(&action);
+    }
+    #[cfg(feature = "conversation-build")]
+    if browser && application {
+        use crate::work::implementation::commit::program::conversation::repair;
+        if repair::exists(&db, id)? {
+            return repair::control(&mut db, &root, anchor, id, action);
+        }
     }
     let (_, selected) = super::super::planning_page(
         &db,
@@ -190,13 +197,8 @@ fn handle(anchor: &str, application: bool, browser: bool) -> Result<Value> {
     {
         return idle(&action);
     }
-    let serial: i64 = if workspace::exists(&db, "chat_grant")? {
-        if db.query_row("SELECT EXISTS(SELECT 1 FROM chat_grant WHERE phase NOT IN ('closed','expired','paused'))",[],|r|r.get::<_,bool>(0))? {return idle(&action);}
-        db.query_row("SELECT coalesce(sum(serial),0) FROM chat_grant", [], |r| {
-            r.get(0)
-        })?
-    } else {
-        0
+    let Some(serial) = serial(&db)? else {
+        return idle(&action);
     };
     let scope = json!({"project":id,"task":key,"prompt":prompt,"serial":serial});
     match action {
@@ -313,4 +315,16 @@ pub(super) fn finish(db: &Connection, id: &str, key: &str, state: &str) -> Resul
         )?;
     }
     Ok(())
+}
+
+pub(in crate::work) fn serial(db: &Connection) -> Result<Option<i64>> {
+    let serial: i64 = if workspace::exists(db, "chat_grant")? {
+        if db.query_row("SELECT EXISTS(SELECT 1 FROM chat_grant WHERE phase NOT IN ('closed','expired','paused'))",[],|r|r.get::<_,bool>(0))? {return Ok(None);}
+        db.query_row("SELECT coalesce(sum(serial),0) FROM chat_grant", [], |r| {
+            r.get(0)
+        })?
+    } else {
+        0
+    };
+    Ok(Some(serial))
 }

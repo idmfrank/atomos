@@ -10,7 +10,7 @@ A scheduled invocation reads one page of up to five issues and one page of up to
 
 ## Conversation builds
 
-The optional [workspace route](offline-program.md#workspace-builds) retains the one-turn disclosure limits. Add at most eight saved input/output checks to the three to eight proposed examples under the same shared four-second guest deadline. Test the workspace UI, browser session, project worker, program fixtures and private bridge with provider egress denied. Recheck the actual worker limits and compare latency before enabling service access.
+The optional [workspace route](offline-program.md#workspace-builds) retains the one-turn disclosure limits. A repeatable mismatch permits one additional four-second local diagnosis window covering at most four comparison edits and verification. Only a separately reviewed correction can add another provider call and up to eight more examples under a fresh four-second test deadline. No recursive repair. Add at most eight saved input/output checks to the three to eight proposed examples under the same shared four-second guest deadline. Test the workspace UI, browser session, project worker, program fixtures and private bridge with provider egress denied. Recheck the actual worker limits and compare latency before enabling service access.
 
 The opt-in [utility trial](offline-program.md#one-request-to-one-utility) permits at most one reviewed provider turn per selected message and none for a local match. The prompt is limited to 2,048 bytes and the answer envelope to 4,096 bytes. Each of 3 to 8 JSON cases starts a fresh guest within a shared four-second suite deadline. Isolate the host checker from the provider services and bound the entire job. A local frame limit does not cap provider generation.
 

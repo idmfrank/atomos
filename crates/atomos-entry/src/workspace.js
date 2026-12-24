@@ -641,7 +641,7 @@ conversation = (() => {
         field("plan-form").onsubmit=field("plan-send").onclick=null;
         if(review.open) review.close();
     }
-    async function reviewPlanning(task,epoch,kind="plan") {
+    async function reviewPlanning(task,epoch,kind="plan",repair=false) {
         const utility=kind==="code", writing=kind==="text";
         if(epoch!==generation || review.open || !field("unlock-form").hidden) return;
         const project=selected, token=csrf, id=reviewId=key();
@@ -650,13 +650,15 @@ conversation = (() => {
         const status=field("plan-note"), pass=field("plan-secret");
         let started=false, accepted=false, polls=0;
         cancel.textContent="Cancel";
-        field("plan-title").textContent=(utility?"Program · ":writing?"Documents · ":"Plan · ")+field("project").textContent;
-        field("plan-scope").textContent=utility
+        field("plan-title").textContent=(repair?"Repair · ":utility?"Program · ":writing?"Documents · ":"Plan · ")+field("project").textContent;
+        field("plan-scope").textContent=repair
+            ? "One Codex correction via OpenAI. Only the text below is shared, including previously generated source. Saved checks stay private. I will rerun all original checks and any new examples. No retry, paid fallback or push."
+            : utility
             ? "One Codex request via OpenAI for a Linux command-line tool. Only the text below is shared. I will test the proposed Python code in isolation and save a private branch if it passes. No retries, paid fallback, deployment or push."
             : writing
             ? "One Codex draft via OpenAI using only the text below. I’ll check the format and commit the documents locally. No tools, retries, paid fallback, software build or push."
             : "One Codex proposal via OpenAI. Only the text below will be sent. No files, extra history, tools, retries, paid fallback or build.";
-        approve.textContent=utility?"Accept limits and request program":writing?"Accept limits and request documents":"Accept limits and request plan";
+        approve.textContent=repair?"Accept limits and request correction":utility?"Accept limits and request program":writing?"Accept limits and request documents":"Accept limits and request plan";
         status.textContent="Checking the saved request…";
         review.showModal();
         async function exchange(action,password) {
@@ -1106,6 +1108,7 @@ conversation = (() => {
             return ["Usage paused","Check available usage before a new review. Nothing will be resent."];
         if (progress?.last_build === "tool_missing")
             return ["Build blocked","A required tool is unavailable. Review the worker activity."];
+        if(progress?.repair_task) return ["Correction available","Choose Review correction to see what Codex would receive. Nothing new has been sent."];
         if(progress?.utility_task) return ["Ready to build",s.phase==="closed"?"Choose Review program to check one Codex request for a local command-line tool.":"Stop live chat to review this program."];
         if(progress?.utility_state==="checking") return ["Testing program","Local checks continue even if you close this tab."];
         if(progress?.utility_state==="sending") return ["Waiting for Codex","A program request is in progress. Do not resend."];
@@ -1335,11 +1338,11 @@ conversation = (() => {
             reviewButton.hidden=false;
             reviewButton.onclick=()=>reviewPlanning(page.progress.writing_task,version,"text");
         } else if(local && canStart && s.phase==="closed" && !page.work_pending && !page.commit_pending &&
-            /^[a-f0-9]{64}$/.test(page.progress?.utility_task)) {
-            const version=generation;
-            reviewButton.textContent="Review program";
+            /^[a-f0-9]{64}$/.test(page.progress?.repair_task ?? page.progress?.utility_task)) {
+            const version=generation, repair=page.progress.repair_task;
+            reviewButton.textContent=repair?"Review correction":"Review program";
             reviewButton.hidden=false;
-            reviewButton.onclick=()=>reviewPlanning(page.progress.utility_task,version,"code");
+            reviewButton.onclick=()=>reviewPlanning(repair ?? page.progress.utility_task,version,"code",!!repair);
         } else if(local && canStart && s.phase==="closed" && plan?.state==="needs_planner" &&
            !page.work_pending && !page.commit_pending && /^[a-f0-9]{64}$/.test(page.planning_task)) {
             const version=generation;

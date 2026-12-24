@@ -47,7 +47,7 @@ The CLI generates project-local Codex workflows in `.agents/skills`. Open Codex 
 | --- | --- |
 | [Assisted application](../openspec/specs/assisted-application/spec.md) | [Design fixture](../scripts/executor/test_design.py) checks one scoped design, local tests, specifications and branch creation. |
 | [Planning handoff](../openspec/specs/planning-handoff/spec.md) | [Private planner checks](../scripts/executor/test_planner.py) cover local bypass, selection, settlement and replay denial. |
-| [Local application](../openspec/specs/local-application/spec.md) | [Worker tests](../scripts/test-workspace-work.py) cover assignment, disconnected execution, drift and recovery. |
+| [Local application](../openspec/specs/local-application/spec.md) | [Worker tests](../scripts/test-workspace-work.py) cover assignment, disconnected execution, drift and recovery. [Repair tests](../scripts/executor/test_program_repair.py) cover bounded fixes and original checks. |
 | [Project continuity](../openspec/specs/project-continuity/spec.md) | [Project sessions](../scripts/test-project.py) check selection, stale revisions, explicit transitions, copied roots and forgotten entries. |
 | [Project specifications](../openspec/specs/project-specifications/spec.md) | [Recovery and draft tests](../scripts/test-project-specs.py) check release selection, interrupted operations, bounds, deletion and conflicting changes. |
 | [Sample workspace](../openspec/specs/sample-workspace/spec.md) | [Workspace clients](../scripts/test-workspace.py) check reconnect, substitution, cancellation, restart, assessment and rollback. |
