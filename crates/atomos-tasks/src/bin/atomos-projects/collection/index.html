@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local collection</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#223d37;--paper:#faf8f1;--line:#d8dccf;--soft:#526962;--accent:#176051}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1120px,91%);margin:0 auto 5rem}
+header,.tools,.bottom,.brand{display:flex;align-items:center;gap:12px}
+header,.bottom{justify-content:space-between}
+.brand{font-weight:700;letter-spacing:-.03em}
+.brand svg{width:32px;height:32px}
+.mast{padding:22px 0;border-bottom:1px solid var(--line);color:var(--soft);font-size:.9rem}
+.mast small{letter-spacing:0;font-size:.82rem;text-transform:none;font-weight:500}
+.mast small:before{content:"";background:#468875;width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:7px}
+h1,h2{margin:0;line-height:1.1;font-family:Georgia,serif;font-weight:normal;letter-spacing:-.04em;overflow-wrap:anywhere}
+h1{font-size:clamp(2.5rem,6vw,4.6rem)}
+h2{font-size:2rem}
+.intro{margin:3.3rem 0 2rem;align-items:end;flex-wrap:wrap}
+small{font-size:.72rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--soft)}
+button,input,textarea,select{appearance:auto;color:inherit;border:1px solid var(--line);border-radius:12px;background:white;padding:.78em 1em;font:inherit;min-width:0}
+button{cursor:pointer;font-weight:600;white-space:nowrap}
+button:hover{border-color:var(--accent);background:#f1f4eb}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--accent);color:white;border-color:var(--accent);padding-inline:1.4em}
+.primary:hover{background:#12473e}
+:focus-visible{outline:3px solid #c47937;outline-offset:3px}
+.tools{flex-wrap:wrap}
+.tools input{flex:1;min-width:min(200px,100%)}
+.tools select{max-width:100%;min-width:12em}
+#count{color:var(--soft);font-size:.88rem;margin:1.3em 0}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(305px,100%),1fr));gap:20px}
+article{border-radius:20px;padding:24px;overflow-wrap:anywhere;min-height:218px;border:1px solid #26383214}
+.t0{background:#e2ede4}.t1{background:#f9e7cf}.t2{background:#e8e5f4}.t3{background:#f5e2df}
+.tag,article button{border-radius:24px;background:#ffffff91;padding:.34em .82em;font-size:.85rem;font-weight:600;border-color:transparent}
+article button{background:transparent;text-decoration:underline;text-underline-offset:4px}
+article h2{margin:1.2em 0 .8em;font-size:1.85rem}
+article p{margin:.2em 0 .8em;white-space:pre-wrap}
+#noMatch,#welcome{text-align:center;padding:3rem 1rem;border:1px dashed #bec9b7;border-radius:24px}
+#welcome{background:radial-gradient(ellipse at center,#f3f7ed,#f3f1e7)}
+#welcome svg{width:210px;max-width:95%;margin:0 auto 1rem}
+#welcome p{color:var(--soft);margin:.7em auto 1.4em;max-width:34em}
+dialog{width:min(540px,94vw);background:var(--paper);color:inherit;border:none;border-radius:22px;padding:clamp(18px,4vw,32px)}
+dialog::backdrop{background:#182e2a70}
+label{display:block;font-weight:600;margin-top:1rem}
+label>*{display:block;width:100%;margin-top:.3rem;font-weight:400}
+textarea{min-height:7em;resize:vertical}
+.bottom{flex-wrap:wrap;margin-top:1.4rem}
+#remove,#error,#notice{color:#993129}
+#remove{background:none;border:0;padding-left:0;margin-right:auto}
+@media(max-width:580px){.intro{margin:2rem 0 1.4rem}.tools>*{width:100%}.mast{font-size:.8rem}#welcome{padding:1.75rem 1rem}.bottom button{padding:.65em}}
+</style>
+<main>
+<header class="mast"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="10" fill="#176051"/><path d="M16 4Q16 16 28 16Q16 16 16 28Q16 16 4 16Q16 16 16 4" fill="#ffdb89"/><circle cx="24" cy="8" r="2.2" fill="white"/></svg>My collection</div><small>Local to this browser</small></header>
+<header class="intro"><h1 id="title"></h1><button id="add" class="primary">＋ New card</button></header>
+<div class="tools"><input type="search" placeholder="Search all cards" aria-label="Search all cards" id="query"><select id="facet"></select><button id="clear" hidden>Clear filters</button></div>
+<p role="alert" id="notice"></p><p id="count" role="status"></p>
+<section id="welcome" hidden>
+<svg viewBox="0 0 210 130" aria-hidden="true" stroke="#274a40" stroke-width="2" stroke-linejoin="round">
+<ellipse cx="106" cy="121" rx="89" ry="6" fill="#dae2d0" stroke="none"/>
+<g transform="rotate(-14 74 79)"><rect x="39" y="28" width="75" height="84" rx="7" fill="#b4d7c3"/><path d="M51 44h37M51 53h19" stroke-linecap="round"/></g>
+<g transform="rotate(15 138 80)"><rect x="103" y="31" width="72" height="83" rx="7" fill="#ffce7c"/><path d="M141 42l4 13 13 4-13 4-4 12-4-12-13-4 13-4Z" fill="#fff9db"/></g>
+<rect x="71" y="19" width="72" height="91" rx="7" fill="#fffdf3"/>
+<path d="M106 72V48Q86 53 84 35Q103 34 106 48Q110 30 128 32Q124 49 106 48" fill="#8aba87"/>
+<path d="M22 72H88L97 80H183L176 112Q175 120 166 120H44Q34 120 33 112Z" fill="#df895f"/>
+<rect x="82" y="88" width="47" height="19" rx="3" fill="#fff9e9"/><path d="M93 98h25M178 13v15m-7-7h14M12 47v13M6 54h12" stroke-linecap="round"/>
+</svg>
+<h2>Your first card starts here</h2><p>Capture a thought now. You can add details, find it again or change it later.</p><button class="primary" id="first">Create a card</button>
+</section>
+<p id="noMatch" hidden>No matching cards. Try a different search or clear the filters.</p>
+<section id="cards" aria-label="Cards"></section>
+</main>
+<dialog id="editor" aria-labelledby="formTitle">
+<form id="form"><h2 id="formTitle">New card</h2><div id="fields"></div><p role="alert" id="error"></p>
+<div class="bottom"><button type="button" id="remove">Remove card</button><button type="button" id="cancel">Cancel</button><button class="primary">Save card</button></div>
+</form></dialog>

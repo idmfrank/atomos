@@ -14,6 +14,8 @@ use std::{
 
 #[path = "application.rs"]
 pub(crate) mod application;
+#[path = "collection.rs"]
+pub(crate) mod collection;
 #[cfg(feature = "offline-program")]
 #[path = "program.rs"]
 pub(crate) mod program;

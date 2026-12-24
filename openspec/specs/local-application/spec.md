@@ -6,6 +6,25 @@ Turn a reviewed project plan into one locally tested application on a new Git br
 
 ## Requirements
 
+### Requirement: Direct local collection assignment
+The workspace SHALL offer the supported fields and behavior for a matching current message in a new local project and require a separate assignment before generating files.
+
+#### Scenario: Adopted request
+- **WHEN** the owner adopts a compatible private issue
+- **THEN** the message can offer the same local build as a direct note without starting work
+
+#### Scenario: Assigned once
+- **WHEN** the owner selects the current offer and closes the browser
+- **THEN** the worker checks the collection, records four task results and writes a private branch without provider traffic, hosting or remote publication
+
+#### Scenario: Changed input
+- **WHEN** the conversation changes before the worker runs
+- **THEN** the worker blocks that job without committing the stale proposal
+
+#### Scenario: Local storage failure
+- **WHEN** saving a change fails or the saved version has changed in another tab
+- **THEN** the application preserves the prior stored data and tells the owner that the change was not saved
+
 ### Requirement: Separate assignment
 The workspace SHALL keep saving and assigning a plan separate.
 

@@ -607,6 +607,18 @@ fn run() -> Result<(Value, usize)> {
         return supervise(|| Ok(locked(Request::Supervised, true)?.0 != false));
     }
     #[cfg(feature = "workspace-work")]
+    if let [flag, anchor, task] = env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        if flag == "--collection-once" {
+            key(anchor)?;
+            check(task.len() == 64 && task.bytes().all(|c| c.is_ascii_hexdigit()))?;
+            let (_lock, root, mut db, ready) = acquire(false, false, true)?;
+            check(ready && work::enabled(&db, anchor)?)?;
+            let advanced =
+                work::implementation::commit::collection::step(&mut db, &root, anchor, Some(task))?;
+            return Ok((json!({"advanced":advanced}), 128));
+        }
+    }
+    #[cfg(feature = "workspace-work")]
     if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--workspace-worker") {
         let anchor = env::args().nth(2).ok_or("project")?;
         key(&anchor)?;

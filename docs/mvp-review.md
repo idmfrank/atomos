@@ -2,6 +2,8 @@
 
 **Verdict: working pilot for supported projects.** An owner can describe work, answer questions, inspect a private preview and accept an eligible build for publication. The [utility trial](offline-program.md#one-request-to-one-utility) can obtain both source and examples from one unresolved request. It still needs independent acceptance, durable recovery and integration with the ordinary workspace. A model passing its own examples is insufficient evidence for general-purpose delivery.
 
+[Card collections](project-workspace.md#offline-card-collections) now exercise an offline route from one message through task creation and a local branch. This uses a renderer written for that class of request. It leaves the unseen-project gate open. A simulated interface check also leaves real browser acceptance open.
+
 ## Remaining work for the project-builder MVP
 
 The private GitHub inbox is optional. Keep it off the critical path. Start a project locally and allow every private stage to proceed without a remote.

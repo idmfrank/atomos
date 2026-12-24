@@ -1,0 +1,92 @@
+// Exercise the reviewed view and model with synthetic elements and persisted data.
+// No browser, network, working tree contents or executable project input.
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+
+const root=new URL("../crates/atomos-tasks/src/bin/atomos-projects/collection/",import.meta.url);
+const read=file=>readFileSync(new URL(file,root),"utf8");
+const html=read("index.html");
+const program=[read("model.js"),read("view.js")].join("\n");
+assert.ok(html.includes("connect-src 'none'"));
+assert.doesNotMatch(html,/\b(src|href|action)=|url\(/i);
+const profile=process.argv[2] ? JSON.parse(process.argv[2]) :
+    {name:"Library",fields:["Title","Shelf","Notes"],key:"one"};
+
+class Element {
+    children=[];
+    value="";
+    textContent="";
+    append(child){ this.children.push(child); }
+    add(option){ this.append(option); }
+    replaceChildren(...children){ this.children=children; this.value=children[0]?.value??""; }
+    setAttribute(k,v){ this[k]=v; }
+    focus(){}
+    showModal(){ this.open=true; }
+    close(){ this.open=false; }
+}
+class Option {
+    constructor(label,value){ this.textContent=label; this.value=value; }
+}
+
+const db=new Map();
+const localStorage={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v)};
+function open(storage=localStorage) {
+    const e=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(([,id])=>[id,new Element()]));
+    e.profile={textContent:JSON.stringify(profile)};
+    const document={createElement:()=>new Element(),getElementById:id=>e[id]};
+    runInNewContext(program,{document,window:{localStorage:storage},Option},{timeout:1000});
+    assert.equal(document.title,profile.name);
+    assert.equal(e.facet["aria-label"],"Filter by "+profile.fields[1]);
+    return e;
+}
+let page=open();
+const save=values=>{
+    assert.equal(page.editor.open,true);
+    page.fields.children.forEach((label,i)=>label.children[0].value=values[i]??"");
+    page.form.onsubmit({preventDefault(){}});
+};
+const rows=()=>page.cards.children;
+const edit=()=>rows()[0].children[0].children[1].onclick();
+assert.equal(page.welcome.hidden,false);
+page.first.onclick();
+save(["   "]);
+assert.ok(page.error.textContent);
+save(["Moon","Night","<b>Phases</b>"]);
+assert.equal(page.editor.open,false);
+page.add.onclick();
+save(["Cloud","Sky","Rain"]);
+assert.equal(rows().length,2);
+page.query.value="pHasEs";
+page.query.oninput();
+assert.equal(rows().length,1);
+assert.equal(rows()[0].children[1].textContent,"Moon");
+assert.equal(rows()[0].children[0].children[0].textContent,"Night");
+assert.equal(rows()[0].children.at(-1).textContent,"<b>Phases</b>");
+page.facet.value="Sky";
+page.facet.onchange();
+assert.equal(page.noMatch.hidden,false);
+page.clear.onclick();
+assert.equal(rows().length,2);
+page.facet.value="Night";
+page.facet.onchange();
+assert.equal(rows().length,1);
+edit();
+save(["Moon revised","Night","Waxing"]);
+page=open();
+assert.equal(rows().length,2);
+assert.equal(rows()[1].children[1].textContent,"Moon revised");
+edit();
+page.remove.onclick();
+assert.equal(page.remove.textContent,"Confirm removal");
+page.cancel.onclick();
+assert.equal(rows().length,2);
+edit();
+page.remove.onclick();
+page.remove.onclick();
+page=open();
+assert.equal(rows().length,1);
+assert.equal(rows()[0].children[1].textContent,"Moon revised");
+assert.equal(open({getItem(){throw Error("denied");}}).add.disabled,true);
+assert.equal(db.size,1);
+console.log("PASS simulated form, validation, literal text, filtering, search, clear, edit, cancel, removal, reopen and storage denial");

@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Local collection from one message
+
+On the [inbox and activity baseline](https://github.com/idmfrank/atomos/commit/c914a9ad6adafb456d4b42d2f7b9d2e20625a84d), the workspace can now offer a [local card collection](docs/project-workspace.md#offline-card-collections) for a narrow request in a new, unlinked project. Accepted inbox text and direct notes use the same review. The worker records four tasks, checks the shared model, writes a local branch and records the result without a provider. Offline fixtures cover assignment, changed history, restart, generated checks, simulated form events and strict specifications. Actual browser storage, delivery to the owner and broader unseen requests remain independent checks. Deployment is separate.
+
 ## Conversation to a local utility
 
 On the [offline implementation baseline](https://github.com/idmfrank/atomos/commit/393db08a36cc6bf8b73f9837dcd81e593978d61f), the separate [conversation build](docs/offline-program.md#one-request-to-one-utility) feature connects a single unresolved owner message or the current saved requirements and owner decisions to a supervised proposal and local checks. The ordinary workspace has no automatic access to this capability. Offline checks exercised simulated generation, a held-out input, local routing, refusal to commit on failure, blocked code, duplicate claims, pause and unknown usage. Workspace, isolation, offline program and publisher regressions passed. This is development evidence. A supervised utility trial reached a local branch and passed independent checks. Unattended recovery and the full browser delivery path remain open.

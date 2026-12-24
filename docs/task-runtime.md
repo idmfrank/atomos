@@ -1,5 +1,7 @@
 # Durable task runtime
 
+A [collection assignment](project-workspace.md#offline-card-collections) saves a pending build and four ordered checks in one transaction. The project queue derives their status from that build. All four pass together only after the shared suite and local commit succeed. The catalog lock serializes consumers. The regular workspace worker and a one-job operator run (`--collection-once <anchor> <task>`) share the same checks. The latter can only consume a matching pending job. Reopening chat never queues a job. A blocked build requires inspection before further work.
+
 A [conversation assignment](offline-program.md#one-request-to-one-utility) claims one source position before sending. A saved plan uses its own implementation claim keyed to the validated plan fingerprint. An answered proposal enters `checking` only after structural validation. The checker releases the catalog lock during guest execution and rechecks the exact job, history, repository and Trash generation before writing. A stale selection stops. A failed suite leaves no new branch. A committed result still requires independent acceptance. There is no automatic resend or repair for this path.
 
 The [offline program experiment](offline-program.md) uses a distinct job key in the existing workspace queue. The development worker accepts a candidate only through the private simulation control. The ordinary workspace has no source submission action.

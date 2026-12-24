@@ -1,0 +1,31 @@
+const assert = require("node:assert/strict");
+function exercise(width) {
+    let saved=null, fail=false;
+    const store={getItem:()=>saved,setItem:(_,s)=>{if(fail)throw Error("quota"); saved=s;}};
+    const open=()=>library(store,"test",width);
+    const sample=(a,b)=>Array.from({length:width},(_,i)=>[a,b][i]??"Notes <em> & café");
+    const a=open(), first=sample("Rain","Sky"), second=sample("Tide","Sea");
+    assert.equal(a.shown().length,0);
+    a.change(-1, first); a.change(-1,second);
+    assert.deepEqual(a.shown().map(x=>x.row),[second,first]);
+    assert.equal(a.shown("RAIN")[0].i,1);
+    assert.equal(a.shown("","sky").length,1);
+    assert.equal(a.shown("Tide","Sky").length,0);
+    assert.equal(a.shown("sky","Sky").length,1);
+    assert.equal(a.shown("  ").length,2);
+    if(width>2) assert.equal(a.shown("CAFÉ").length,2);
+    const other=open();
+    a.change(1,sample("Fog","Sky"));
+    assert.throws(()=>other.change(0,null),/stale/);
+    assert.deepEqual(open().shown("fog")[0].row,sample("Fog","Sky"));
+    a.change(0,null);
+    assert.deepEqual(open().shown().map(x=>x.row),[sample("Fog","Sky")]);
+    assert.throws(()=>a.change(-1,sample("  ","")),/invalid/);
+    assert.throws(()=>a.change(2,null),/missing/);
+    fail=true;
+    assert.throws(()=>a.change(0,null),/quota/);
+    assert.equal(a.shown().length,1);
+    saved="bad";
+    assert.throws(open);
+    assert.equal(saved,"bad");
+}

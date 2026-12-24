@@ -1,5 +1,9 @@
 # Resource requirements and validation
 
+## Offline collections
+
+With the workspace test binaries configured, run `python3 -I -B scripts/executor/test_collection.py`, `node scripts/test-collection-ui.mjs` and `node scripts/test-workspace-ui.mjs`. The worker uses the installed Node runtime for one fixed suite per assignment with a three-second timeout, one second to terminate and a 24 MiB old-space setting. The service memory and task limits still apply. Confirm the worker can start Node inside those limits. The page keeps at most 500 cards with two to six fields. Quota failure must leave the saved version intact.
+
 ## Optional issue intake
 
 A scheduled invocation reads one page of up to five issues and one page of up to five comments, rotates full pages and attempts at most one fixed reply. Individual API responses are capped at 512 KiB. The example timer waits at least three minutes between completions. The catalog stops at 2,048 draft revisions. Check disk usage and receipts before reaching this limit. Run `python3 -I -B scripts/executor/test_issue_adapter.py` and `python3 -I -B scripts/executor/test_issue_intake.py` offline. With the workspace test environment, also run `python3 -I -B scripts/executor/test_inbox_catalog.py` and `node scripts/test-workspace-ui.mjs`.

@@ -85,6 +85,9 @@ pub(super) fn step(anchor: &str) -> Result<bool> {
     if implementation::proposal::expire(&mut db)? {
         return Ok(true);
     }
+    if implementation::commit::collection::step(&mut db, &root, anchor, None)? {
+        return Ok(true);
+    }
     if implementation::commit::step(&mut db, &root, anchor)? {
         return Ok(true);
     }
@@ -107,6 +110,10 @@ pub(super) fn step(anchor: &str) -> Result<bool> {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(super) enum Action {
+    BuildCollection {
+        source: String,
+        target: String,
+    },
     LinkGithub {
         ticket: String,
     },
@@ -280,6 +287,9 @@ pub(super) fn apply(
     )?);
     check(checkout == root.join(id).join("checkout"))?;
     match action {
+        Action::BuildCollection { source, target } => {
+            implementation::commit::collection::assign(db, root, anchor, id, &source, &target)
+        }
         Action::LinkGithub { ticket } => {
             implementation::commit::github::connect(db, root, &checkout, id, &ticket)
         }
@@ -549,6 +559,30 @@ pub(super) fn thread(db: &Connection, id: &str, action: history::Action) -> Resu
     Ok(planning_page(db, id, action)?.0)
 }
 
+fn plans_for_source(db: &Connection, id: &str, pos: i64) -> Result<bool> {
+    if workspace::exists(db, "commit_job")?
+        && db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=?)",
+            [id],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
+        return Ok(true);
+    }
+    for (table, column) in [("planner_claim", "position"), ("project_plan", "source")] {
+        if workspace::exists(db, table)?
+            && db.query_row(
+                &format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE project=? AND {column}=?)"),
+                params![id, pos],
+                |r| r.get::<_, bool>(0),
+            )?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn planning_page(
     db: &Connection,
     id: &str,
@@ -593,6 +627,13 @@ fn planning_page(
                 // Reconstruct local prompts from the exact source. Never infer
                 // an answer, approval or send from adjacent history.
                 let mut plan = assisted::outline(db, id, &history::cursor(id, pos), 1, text)?;
+                if latest && pos == head && !plans_for_source(db, id, pos)? {
+                    if let Some(local) =
+                        implementation::commit::collection::offer(db, id, pos, text)
+                    {
+                        plan = local;
+                    }
+                }
                 if pos != head && plan["route"] != "clarify" {
                     plan = if plan["route"] == "assisted" {
                         json!({"route":"assisted","state":plan["state"]})
@@ -655,6 +696,14 @@ fn planning_page(
             progress["writing_task"] = json!(task);
         }
     }
+    if workspace::exists(db, "collection_step")? {
+        let (n,done):(i64,i64)=db.query_row("SELECT count(*),count(CASE WHEN j.state='committed' THEN 1 END) FROM collection_step s JOIN commit_job j USING(task) WHERE j.project=?",[id],|r|Ok((r.get(0)?,r.get(1)?)))?;
+        if n > 0 {
+            progress["saved_tasks"] = json!(saved + n);
+            progress["checked_tasks"] =
+                json!(done + progress["checked_tasks"].as_i64().unwrap_or(0));
+        }
+    }
     page["progress"] = progress;
     page["work_pending"] = json!(db.query_row(
         "SELECT EXISTS(SELECT 1 FROM assignment JOIN workspace_job USING(project,token)
@@ -662,7 +711,13 @@ fn planning_page(
         [id],
         |r| r.get::<_, bool>(0)
     )?);
-    let selection = if latest && turns {
+    let selection = if latest
+        && turns
+        && page["events"]
+            .as_array()
+            .and_then(|e| e.last())
+            .map_or(true, |e| e["planning"]["route"] != "collection")
+    {
         assisted::resume::resolve(db, id, head, &mut page)?
     } else {
         None
