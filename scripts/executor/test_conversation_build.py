@@ -131,6 +131,10 @@ def exercise(outcome):
                     path = Path(tmp)/name
                     path.write_bytes(sp.check_output(["git", "show", branch+":program/"+name],
                                                     cwd=self.checkout))
+                spec = Path(tmp)/"openspec/specs/task-1/spec.md"
+                spec.parent.mkdir(parents=True)
+                spec.write_bytes(sp.check_output(["git","show",branch+":program/openspec/specs/task-1/spec.md"],cwd=self.checkout))
+                sp.run(["openspec","validate","--all","--strict","--no-interactive"],cwd=tmp,check=True,timeout=12)
                 cmd = ["/usr/bin/python3", "-I", "-S", "-B", "run.py"]
                 self.assertIn(b"3 examples passed", sp.check_output(cmd+["--test"], cwd=tmp, timeout=10))
                 self.assertEqual(json.loads(sp.check_output(cmd, input=b"[4,-7,4,3]", cwd=tmp,

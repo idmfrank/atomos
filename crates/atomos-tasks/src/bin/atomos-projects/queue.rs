@@ -1,48 +1,70 @@
 //! Project read model. Keep planned steps distinct from whole-build evidence.
 use super::*;
 
+// Side table keeps existing catalog rows readable without synthesizing dates.
+pub(super) fn stamp(db: &Connection, id: &str, kind: &str, key: &str) -> Result<()> {
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS queue_created(
+       project TEXT NOT NULL REFERENCES project(id),kind TEXT NOT NULL,reference TEXT NOT NULL,
+       seconds INTEGER NOT NULL,PRIMARY KEY(project,kind,reference)) STRICT;",
+    )?;
+    db.execute(
+        "INSERT OR IGNORE INTO queue_created VALUES(?,?,?,unixepoch())",
+        params![id, kind, key],
+    )?;
+    Ok(())
+}
+
 pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     const PAGE: u32 = 16;
     check(offset % PAGE == 0 && offset <= i32::MAX as u32)?;
     // All fragments are fixed. A catalog may predate any optional capability.
     let mut sources = vec![
         "SELECT 'job' kind,a.state state,json_extract(a.job,'$.operation') label,
-         a.rowid seq,NULL plan,NULL ordinal,NULL acceptance,NULL deps
+         a.rowid seq,NULL plan,NULL ordinal,NULL acceptance,NULL deps,
+         (SELECT h.recorded_s FROM assignment_event e JOIN history h USING(project,position)
+          WHERE e.project=a.project AND e.token=a.token ORDER BY e.position LIMIT 1) created,
+         a.token reference
          FROM assignment a JOIN workspace_job USING(project,token) WHERE a.project=?1",
     ];
     if workspace::exists(db, "commit_job")? {
         sources.push(
             "SELECT 'build',state,'build',rowid,
          CASE WHEN change_key GLOB 'application:*' OR change_key GLOB 'records:*' OR change_key GLOB 'program:*' OR change_key GLOB 'conversation:*'
-         THEN substr(change_key,instr(change_key,':')+1) END,NULL,NULL,NULL
+         THEN substr(change_key,instr(change_key,':')+1) END,NULL,NULL,NULL,created,task
          FROM commit_job WHERE project=?1",
         );
     }
     if workspace::exists(db, "github_delivery")? {
         sources.push(
-            "SELECT 'delivery',state,'github',rowid,NULL,NULL,NULL,NULL
+            "SELECT 'delivery',state,'github',rowid,NULL,NULL,NULL,NULL,NULL,task
          FROM github_delivery WHERE project=?1 AND state!='assigned'",
         );
     }
     if workspace::exists(db, "planner_claim")? {
         sources.push(
-            "SELECT 'planning',state,'planning',rowid,NULL,NULL,NULL,NULL
+            "SELECT 'planning',state,'planning',rowid,NULL,NULL,NULL,NULL,NULL,task
          FROM planner_claim WHERE project=?1 AND state IN ('sending','paused','unknown','invalid')",
         );
     }
     if workspace::exists(db, "planned_task")? {
         sources.push(if workspace::exists(db, "preview_check")? {
             "SELECT 'step',CASE WHEN c.passed IS NULL THEN t.state ELSE 'checked' END,
-             t.action,t.source,CAST(t.source AS TEXT),t.ordinal,t.acceptance,t.dependencies
+             t.action,t.source,CAST(t.source AS TEXT),t.ordinal,t.acceptance,t.dependencies,NULL,CAST(t.source AS TEXT)
              FROM planned_task t LEFT JOIN preview_check c USING(project,source,ordinal)
              WHERE t.project=?1"
         } else {
-            "SELECT 'step',state,action,source,CAST(source AS TEXT),ordinal,acceptance,dependencies
+            "SELECT 'step',state,action,source,CAST(source AS TEXT),ordinal,acceptance,dependencies,NULL,CAST(source AS TEXT)
              FROM planned_task WHERE project=?1"
         });
     }
+    let stamped = if workspace::exists(db, "queue_created")? {
+        "coalesce(q.created,(SELECT seconds FROM queue_created c WHERE c.project=?1 AND c.kind=q.kind AND c.reference=q.reference))"
+    } else {
+        "q.created"
+    };
     let sql = format!(
-        "SELECT * FROM ({}) ORDER BY CASE
+        "SELECT q.*,{stamped} FROM ({}) q ORDER BY CASE
         WHEN state IN ('running','claimed','sending','publishing','rehearsing','candidate') THEN 0
         WHEN state='queued' THEN 1 WHEN state IN ('waiting','paused','tool_missing') THEN 2
         WHEN kind='step' THEN 3 ELSE 4 END, seq DESC,kind,ordinal LIMIT ?2 OFFSET ?3",
@@ -61,6 +83,7 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
                 &row.get::<_, String>(7)?
             )?);
         }
+        item["created_s"] = json!(row.get::<_, Option<i64>>(10)?);
         items.push(item);
     }
     let more = items.len() > PAGE as usize;

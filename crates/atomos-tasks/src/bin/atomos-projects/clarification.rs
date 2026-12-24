@@ -315,6 +315,7 @@ pub(in crate::work) fn save(
         check(saved == review.target)?;
     } else {
         check(t.review == *review)?;
+        crate::work::queue::stamp(&tx, id, "step", &review.source.to_string())?;
         for (i, task) in t.plan.tasks.iter().enumerate() {
             tx.execute(
                 "INSERT INTO planned_task VALUES(?,?,?,?,?,?,?,'planned')",

@@ -6,8 +6,8 @@
 ## 2. Offline implementation
 
 - [x] 2.1 Validate envelopes against supplied actor, project and private repository facts using disposable fixtures.
-- [ ] 2.2 Persist attributable drafts, immutable revisions, receipts and pending acknowledgments in the catalog.
-- [ ] 2.3 Integrate clarification replies and status readback with loop, edit, restart and uncertain-write tests.
+- [x] 2.2 Persist attributable drafts, immutable revisions, receipts and pending acknowledgments in the catalog.
+- [x] 2.3 Integrate clarification replies and status readback with loop, edit, restart and uncertain-write tests.
 - [ ] 2.4 Test bounded polling, rate limits, complete service isolation and continued local operation during outages.
 
 ## 3. Release

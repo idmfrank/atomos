@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the optional private issue inbox
+
+[Timer]
+OnActiveSec=90s
+OnUnitInactiveSec=3min
+RandomizedDelaySec=20s
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

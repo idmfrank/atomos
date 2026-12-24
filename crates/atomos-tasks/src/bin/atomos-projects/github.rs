@@ -236,6 +236,15 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
         }
     }
     check(revision % 2 == 0)?;
+    if let Action::Offer { repository, .. } | Action::Link { repository, .. } = &action {
+        if workspace::exists(&db, "inbox_source")? {
+            check(!db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM inbox_source WHERE repository=?)",
+                [repository],
+                |r| r.get::<_, bool>(0),
+            )?)?;
+        }
+    }
     open(&db, &id)?;
     space(&root)?;
     if let Action::Offer { repository, base } = action {

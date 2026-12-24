@@ -340,6 +340,7 @@ class Work(web["WebSession"]):
         self.assertEqual(saved, self.action("save_tasks", review=review))
         self.assertEqual(saved["tasks"], len(plan["tasks"]))
         queue = self.action("task_queue", offset=0)["items"]
+        self.assertTrue(all(isinstance(t["created_s"],int) for t in queue if t["kind"]=="step"))
         self.assertEqual([(t["number"], t["label"], t["check"], t["after"]) for t in queue if t["kind"]=="step"],
                          [(i,t["action"],t["check"],t["after"]) for i,t in enumerate(plan["tasks"],1)])
         self.assertEqual(self.action("outline", **ref)["state"], "saved")
@@ -1180,7 +1181,20 @@ class Work(web["WebSession"]):
         self.chat(delete, 409)
         self.assertEqual(self.page()["events"], events)
         self.assertEqual(self.checkout.stat().st_ino, identity)
-        self.assertEqual(self.chat(dict(kind="projects"))["trash"], [])
+        listing = self.chat(dict(kind="projects"))
+        self.assertEqual(listing["trash"], [])
+        first, second = listing["projects"][:2]
+        self.assertIsInstance(second["created_s"], int)
+        self.assertIsInstance(events[-1]["recorded_s"], int)
+        self.assertIsInstance(self.action("task_queue",offset=0)["items"][0]["created_s"],int)
+        original = dict(delete,project=first["id"],name=first["name"],expected=first["revision"])
+        self.assertTrue(self.chat(original)["deleted"])
+        self.assertTrue(self.chat(dict(kind="projects"))["projects"][0]["last_project"])
+        self.chat(dict(delete,expected=2),409)
+        self.chat(dict(kind="conversation",project=self.project,action=dict(kind="page")),409)
+        self.assertEqual(self.page()["events"],events)
+        self.assertFalse(self.chat(dict(original,kind="restore_project",expected=1))["deleted"])
+        self.assertEqual(self.chat(dict(kind="projects"))["projects"][0]["id"],self.project)
 
     def test_layout(self):
         partial = self.checkout/"openspec/changes/book-list"

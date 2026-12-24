@@ -2,6 +2,8 @@
 
 ## Everyday workflow
 
+Projects, task entries and conversation events show available dates and times in the browser’s time zone. Earlier records without a trustworthy date show an unavailable date or omit the timestamp. An enrolled [private issue inbox](issue-inbox.md) adds a separate review button and labels adopted messages with the configured sender.
+
 Sign in with the owner account. Choose a project in the sidebar or use **New project** to create a local Git checkout and private bare origin. Only the original project and projects created here appear. The name is a display label. The browser cannot specify paths, bind an existing checkout or create a hosted repository.
 
 **Working locally** means GitHub is optional. Continue planning, assigning supported work, testing and reviewing previews. Connect a repository when you want to publish. A pending link does not pause work. Linking cannot publish previous local decisions. Open the result branch for its [README and specification links](git-projects.md#project-documentation).
@@ -28,7 +30,7 @@ Your messages use the configured Linux owner's AccountsService PNG when availabl
 
 ## Delete and restore
 
-In a work-enabled workspace, select the project, close live chat and finish or cancel outstanding jobs. Choose **Delete project**, type the exact name and choose **Move to Trash**. Cancel leaves everything in place. The original project anchors account access and cannot be deleted. Resolve interrupted work or pending publication before moving a project.
+In a work-enabled workspace, select the project, close live chat and finish or cancel outstanding jobs. Choose **Delete project**, type the exact name and choose **Move to Trash**. Cancel leaves everything in place. Keep one active project. You can move the original project to Trash without removing its account records. Resolve interrupted work or pending publication before moving a project.
 
 **Trash** lists removed projects. Choose **Restore** beside the name to reopen the same repository and conversation. If the connection drops, reload and check the sidebar and Trash before acting again. A stale tab cannot repeat an earlier deletion after restoration. Already displayed text in another tab remains visible until refreshed.
 

@@ -198,6 +198,7 @@ pub(crate) fn assign(
             "INSERT INTO github_delivery VALUES(?,?,?,'assigned')",
             params![j.task, id, policy],
         )?;
+        crate::work::queue::stamp(&tx, id, "delivery", &j.task)?;
         log(
             &tx,
             id,
