@@ -17,22 +17,29 @@ fn supported(text: &str) -> bool {
             && ["tool", "input", "output", "function", "utility"]
                 .iter()
                 .any(|w| words.contains(w))))
-        && ![
-            "browser",
-            "website",
-            "html",
-            "gui",
-            "desktop",
-            "server",
-            "database",
-            "network",
-            "upload",
-            "api",
-            "web",
-            "filesystem",
-        ]
-        .iter()
-        .any(|w| words.contains(w))
+        && supported_change(text)
+}
+pub(super) fn supported_change(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    let words = lower
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .collect::<BTreeSet<_>>();
+    ![
+        "browser",
+        "website",
+        "html",
+        "gui",
+        "desktop",
+        "server",
+        "database",
+        "network",
+        "upload",
+        "api",
+        "web",
+        "filesystem",
+    ]
+    .iter()
+    .any(|w| words.contains(w))
 }
 
 // Pre-existing examples are optional and stay local. Never discard malformed
@@ -99,6 +106,9 @@ pub(crate) fn request(
 }
 
 pub(crate) fn offer(db: &Connection, root: &Path, anchor: &str, id: &str) -> Result<Value> {
+    if update::pending(db, id)? {
+        return update::offer(db, root, anchor, id);
+    }
     if repair::exists(db, id)? {
         return repair::offer(db, root, anchor, id);
     }
@@ -169,13 +179,26 @@ pub(crate) fn next(db: &Connection, anchor: &str) -> Result<Option<(String, Stri
         return Ok(None);
     }
     Ok(db.query_row("SELECT j.project,j.task FROM commit_job j JOIN workspace_member w USING(project)
-         WHERE w.anchor=? AND j.state='checking' AND j.change_key GLOB 'utility:*' ORDER BY j.rowid LIMIT 1",
+         WHERE w.anchor=? AND j.state='checking' AND (j.change_key GLOB 'utility:*' OR j.change_key GLOB 'update:*') ORDER BY j.rowid LIMIT 1",
          [anchor],|r|Ok((r.get(0)?,r.get(1)?))).optional()?)
 }
 
 // Only the workspace supervisor calls this. During checks the catalog is
 // unlocked. Revalidate before Git and never reissue a provider request.
 pub(crate) fn step(anchor: &str, project: String, task: String) -> Result<()> {
+    {
+        let (_lock, _, db, _) = crate::acquire(false, false, true)?;
+        let update: bool = db.query_row(
+            "SELECT change_key GLOB 'update:*' FROM commit_job WHERE project=? AND task=?",
+            params![project, task],
+            |r| r.get(0),
+        )?;
+        if update {
+            drop(db);
+            drop(_lock);
+            return update::step(anchor, &project, &task);
+        }
+    }
     let s = Selection { project, task };
     if run(anchor, &s, true).is_ok() {
         return Ok(());
@@ -205,7 +228,7 @@ pub(crate) fn annotate(
     }
     let direct = page["planning_task"].is_string();
     let progress = &mut page["progress"];
-    if !direct
+    if !direct && !db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state='committed' AND change_key GLOB 'utility:*')",[id],|r|r.get::<_,bool>(0))?
         && progress["saved_tasks"].as_i64().unwrap_or(0) == 0
         && progress["last_build"].is_null()
     {
@@ -220,8 +243,8 @@ pub(crate) fn annotate(
                 progress["repair_task"] = view["task"].clone();
             }
         }
-        if let Some(commit) = oid {
-            progress["utility_files"] = json!({"commit":commit});
+        if oid.is_some() {
+            update::annotate(db, root, anchor, id, progress)?;
         }
         return Ok(());
     }
@@ -253,7 +276,7 @@ pub(crate) fn delivery(
     let row=db.query_row("SELECT task,answer FROM commit_job WHERE project=? AND oid=? AND state='committed' AND change_key GLOB 'utility:*'",
         params![id,oid],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).optional()?;
     let Some((task, raw)) = row else {
-        return Ok(None);
+        return update::delivery(db, root, anchor, id, oid);
     };
     workspace::member(db, anchor, id)?;
     open(db, id)?;

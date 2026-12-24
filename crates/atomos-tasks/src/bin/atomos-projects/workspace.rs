@@ -106,7 +106,7 @@ fn move_project(
     }
     check(dialog::describe(db, id)?["phase"] == "closed")?;
     if exists(db, "commit_job")? {
-        check(!db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('sending','rehearsing','interrupted','collection_pending','revision_pending'))",[id],|r|r.get::<_,bool>(0))?)?;
+        check(!db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('sending','rehearsing','interrupted','checking','collection_pending','revision_pending'))",[id],|r|r.get::<_,bool>(0))?)?;
     }
     check(db.query_row(
         "SELECT NOT EXISTS(SELECT 1 FROM assignment WHERE project=? AND

@@ -94,7 +94,10 @@ fn handle(anchor: &str, application: bool, browser: bool) -> Result<Value> {
     }
     #[cfg(feature = "conversation-build")]
     if browser && application {
-        use crate::work::implementation::commit::program::conversation::repair;
+        use crate::work::implementation::commit::program::conversation::{repair, update};
+        if update::pending(&db, id)? {
+            return update::control(&mut db, &root, anchor, id, action);
+        }
         if repair::exists(&db, id)? {
             return repair::control(&mut db, &root, anchor, id, action);
         }

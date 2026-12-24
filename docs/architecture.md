@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+[Program revisions](offline-program.md#workspace-revisions) reuse the project job, account control, isolated checker and child-branch writer. The latest checked program remains the delivery target throughout review and verification. Only a committed result advances it. The owner can inspect the prior version without restoring or overwriting anything.
+
 [Workspace repair](offline-program.md#workspace-repair) keeps the test oracle outside the guest. The background worker tries local edits without access to the account. Only the existing private program channel can supply a separately reviewed correction. Readback reconstructs the original checks and any correction before comparing the delivered files to Git.
 
 The optional [workspace program route](offline-program.md#workspace-builds) uses the existing program disclosure and a separate browser task identity. A clear JSON computation can bypass a planning turn. The typed web preview accepts a digest only. The account bridge reconstructs the prompt locally. A settled source proposal queues isolated checks. The regular worker can consume these jobs after browser closure. A read-only delivery verifies the recorded branch and compares each reconstructed file with its Git blob. No generated program runs inside the web page.
