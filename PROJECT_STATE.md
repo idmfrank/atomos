@@ -2,7 +2,7 @@
 
 ## Revisit a rejected local application
 
-Building on [the preview correction](https://github.com/idmfrank/atomos/pull/173), a saved report of cards disappearing after reopening can lead to [one local revision](docs/project-workspace.md#repair-a-collection). The owner assigns it once. The worker checks both versions without a provider, retains the parent and opens the new commit for independent review. Only acceptance restores the fourth check. Uncovered requests can enter a separate planning review. This path does not implement arbitrary changes.
+New offline card collections normally save a separate JSON document. Existing browser builds retain their original files and storage identity. If an owner reports that the first [local revision](docs/project-workspace.md#repair-a-collection) still loses data, the worker can simulate missing browser storage and test a second revision with file readback. The previous commits and reviews stay intact. Only acceptance restores the fourth check. Uncovered changes and a failed file revision need a separate planning review. No automatic model call, retry or push.
 
 Rehearse on a disposable catalog before switching versions. Confirm the previous decision survives, inspect the child commit and verify the downloaded copy after closing and reopening in the target browser. A simulated store, a temporary preview and a successful local commit cannot establish real browser persistence.
 

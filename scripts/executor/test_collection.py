@@ -65,6 +65,8 @@ class Collection(fixture["Work"]):
         ref="atomos-"+task
         html=self.git("show",ref+":app/index.html")
         self.assertIn('"fields":["Title","Shelf","Notes"]',html)
+        self.assertIn("Open data file",html)
+        self.assertIn("Save to new file",html)
         self.assertIn("connect-src 'none'",html)
         self.assertNotRegex(html,r"(?i)https?://|(?:src|href)=|fetch\(|XMLHttpRequest")
         self.assertNotIn(request,html)
@@ -135,7 +137,7 @@ class Collection(fixture["Work"]):
         self.action("review_preview",409,**dict(args,note="Changed"))
 
     def reject(self, report="My entries disappeared when I reopened the file."):
-        task=self.assign_card()
+        task=self.assign_card(request+" Use browser storage.")
         self.assertTrue(self.once(task))
         commit=self.git("rev-parse","atomos-"+task)
         preview=self.action("open_preview",commit=commit,part=0)
@@ -224,13 +226,92 @@ class Collection(fixture["Work"]):
         self.action("review_preview",scope=preview["collection_scope"],commit=commit,
                     decision="changes",note="Missing records on reload.")
         page=self.page()
-        self.assertEqual(page["progress"]["revision"]["state"],"needs_planner")
+        next_repair=page["progress"]["revision"]
+        self.assertEqual(next_repair["state"],"available")
+        self.assertTrue(next_repair["document"])
         self.assertEqual(page["progress"]["checked_tasks"],3)
         self.action("revise_application",409,target=rev["target"])
-        self.action("plan_revision",409,commit=parent,key=token(947))
-        self.action("plan_revision",commit=commit,key=token(948))
+        self.action("plan_revision",409,commit=commit,key=token(947))
+        self.action("revise_application",target=next_repair["target"])
+        self.background()
+        page=self.page()
+        revised=page["progress"]["preview"]["commit"]
+        self.assertEqual(page["progress"]["revision"]["state"],"retest",page["events"][-1])
+        self.assertTrue(page["progress"]["revision"]["document"])
+        self.assertEqual(page["progress"]["revision"]["parent"],commit)
+        self.assertEqual(self.git("rev-parse",revised+"^^"),parent)
+        self.assertEqual(self.git("rev-parse",revised+"^"),commit)
+        self.assertEqual(len(self.git("branch","--list").splitlines()),3)
+        self.assertEqual(page["progress"]["checked_tasks"],3)
+        self.assertFalse(page["commit_pending"])
+        self.assertFalse(any(e["actor"] in ("codex_live","codex","provider") for e in page["events"]))
+        result=self.action("open_preview",commit=revised,part=0)
+        self.assertIn("Open data file",bytes.fromhex(result["data"]).decode())
+        self.assertIn("Save to a local data file",self.git("show",revised+":README.md"))
+        steps=[s for s in self.action("task_queue",offset=0)["items"] if s["kind"]=="step"]
+        self.assertEqual(steps[3]["label"],"Save to a local data file")
+        self.assertEqual(steps[3]["state"],"retest")
+        self.assertNotIn("publish",result)
+        self.action("open_preview",409,commit=commit,part=0)
+        ref="refs/heads/atomos-"+rev["target"]
+        self.git("update-ref",ref,parent,commit)
+        self.action("open_preview",409,commit=revised,part=0)
+        self.git("update-ref",ref,commit,parent)
+        self.action("review_preview",scope=result["collection_scope"],commit=revised,
+                    decision="changes",note="The collection is still empty on reload.")
+        self.assertEqual(self.page()["progress"]["revision"]["state"],"needs_planner")
+        self.action("revise_application",409,target=next_repair["target"])
+        self.action("plan_revision",409,commit=commit,key=token(948))
+        self.action("plan_revision",commit=revised,key=token(949))
         self.assertFalse(self.page()["commit_pending"])
-        self.assertEqual(len(self.git("branch","--list").splitlines()),2)
+        self.assertEqual(len(self.git("branch","--list").splitlines()),3)
+
+    def test_file_repair_accepted(self):
+        _,_,rev=self.reject()
+        self.action("revise_application",target=rev["target"])
+        self.background()
+        commit=self.page()["progress"]["preview"]["commit"]
+        view=self.action("open_preview",commit=commit,part=0)
+        self.action("review_preview",scope=view["collection_scope"],commit=commit,
+                    decision="changes",note="My saved entries disappeared again.")
+        rev=self.page()["progress"]["revision"]
+        self.action("revise_application",target=rev["target"])
+        self.background()
+        oid=self.page()["progress"]["preview"]["commit"]
+        view=self.action("open_preview",commit=oid,part=0)
+        self.assertIsNone(view["review"])
+        self.action("review_preview",scope=view["collection_scope"],commit=oid,
+                    decision="accepted",note="")
+        self.stop(self.proc)
+        self.start()
+        self.login()
+        progress=self.page()["progress"]
+        self.assertEqual(progress["checked_tasks"],4)
+        self.assertEqual(progress["revision"]["state"],"accepted")
+        self.assertNotIn("delivery",progress["preview"])
+        self.assertEqual(self.git("rev-parse",oid+"^"),commit)
+        self.action("revise_application",409,target=rev["target"])
+
+    def test_unrelated_second_report(self):
+        _,_,rev=self.reject()
+        self.action("revise_application",target=rev["target"])
+        self.background()
+        commit=self.page()["progress"]["preview"]["commit"]
+        view=self.action("open_preview",commit=commit,part=0)
+        self.action("review_preview",scope=view["collection_scope"],commit=commit,
+                    decision="changes",note="The edited card is intact and the deleted card is gone after reload.")
+        self.assertEqual(self.page()["progress"]["revision"]["state"],"needs_planner")
+        self.assertFalse(self.page()["commit_pending"])
+
+    def test_explicit_storage_constraint(self):
+        _,_,rev=self.reject("On reload all entries vanished. Browser storage only.")
+        self.action("revise_application",target=rev["target"])
+        self.background()
+        commit=self.page()["progress"]["preview"]["commit"]
+        view=self.action("open_preview",commit=commit,part=0)
+        self.action("review_preview",scope=view["collection_scope"],commit=commit,
+                    decision="changes",note="Edited record still missing.")
+        self.assertEqual(self.page()["progress"]["revision"]["state"],"needs_planner")
 
     def test_unsupported_changes(self):
         _,parent,rev=self.reject("Add color labels and sort by date.")
@@ -311,6 +392,6 @@ class Collection(fixture["Work"]):
 
 
 if __name__=="__main__":
-    suite=unittest.TestSuite(Collection(t) for t in ("test_branch","test_delivery","test_changes","test_adopt","test_changed_head","test_decline","test_repair","test_stop_on_drift","test_second_rejection","test_unsupported_changes"))
+    suite=unittest.TestSuite(Collection(t) for t in ("test_branch","test_delivery","test_changes","test_adopt","test_changed_head","test_decline","test_repair","test_stop_on_drift","test_second_rejection","test_file_repair_accepted","test_unrelated_second_report","test_explicit_storage_constraint","test_unsupported_changes"))
     if not unittest.TextTestRunner().run(suite).wasSuccessful():
         raise SystemExit(1)

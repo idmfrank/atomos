@@ -316,7 +316,7 @@ conversation = (() => {
         if (plan.route === "collection") {
             composer();
             part(box,"p","I can build an offline card collection here. Fields · "+plan.fields.join(", ")+".");
-            part(box,"p","Add, edit, remove and search cards. Filter by "+plan.fields[1]+". Save in this browser profile. No model call, hosting or push.");
+            part(box,"p","Add, edit, remove and search cards. Filter by "+plan.fields[1]+(plan.document?". Save to a local JSON file.":". Save in this browser profile.")+" No model call, hosting or push.");
             choice(box,"Build locally",()=>localAction({kind:"build_collection",source:event.cursor,target:plan.target}));
             return;
         }
@@ -1110,9 +1110,9 @@ conversation = (() => {
         const last = events.at(-1);
         const revision=progress?.revision?.state;
         if(revision==="available" && (!plan || storageFollowup(plan,last)))
-            return ["Repair available","Use the saved feedback to repair storage locally. No need to describe it again."];
+            return ["Repair available",progress.revision.document?"The browser repair failed. Choose Repair and test to try a separate data file.":"Use the saved feedback to repair storage locally. No need to describe it again."];
         if(revision==="blocked" && !plan) return ["Repair stopped","Read the latest check. The original app is still available."];
-        if(revision==="retest" && !plan) return ["Test the revision","Download the revised file. Edit one card, remove another and reopen the same file in your browser."];
+        if(revision==="retest" && !plan) return ["Test the revision",progress.revision.document?"Download the app. Save to a new file, then reopen the app and choose Open data file.":"Download the revised file. Edit one card, remove another and reopen the same file in your browser."];
         if(revision==="needs_planner" && !plan) return ["Changes requested","No local repair covers this feedback. Prepare a planning review to continue."];
         if(progress?.preview && (last?.kind==="commit_activity" || plan?.build_state==="committed" ||
             ["queued","sending"].includes(progress.preview.delivery?.state))) {
@@ -1288,10 +1288,10 @@ conversation = (() => {
                 button.onclick=()=>{if(epoch===generation) return localAction(action);};
             }
             if(repair?.state==="available" && s.phase==="closed" && !page.commit_pending && !page.work_pending) {
-                part(row,"p","I can test the reported storage loss, repair a private copy and rerun the checks. The original stays available. No Codex request or push.");
+                part(row,"p",repair.document?"The browser repair did not keep your data. I can test saving and reopening a separate local file. Your original versions stay available. No Codex request or push.":"I can test the reported storage loss, repair a private copy and rerun the checks. The original stays available. No Codex request or push.");
                 revisionButton("Repair and test",{kind:"revise_application",target:repair.target});
             } else if(repair?.state==="retest") {
-                part(row,"p","Local checks passed. Test the downloaded file before accepting. This preview forgets cards when closed.");
+                part(row,"p",repair.document?"Try Save to new file in the downloaded app. Edit one sample, remove another and reopen the JSON file before accepting.":"Local checks passed. Test the downloaded file before accepting. This preview forgets cards when closed.");
             } else if(repair?.state==="needs_planner" && !plan && s.phase==="closed") {
                 part(row,"p","Use the saved feedback for a separate Codex planning review. Nothing is sent until you approve.");
                 revisionButton("Prepare planning review",{kind:"plan_revision",commit:build.commit,key:key()});
