@@ -189,6 +189,11 @@ pub(crate) fn assign(
 ) -> Result<Value> {
     let a = assignment(db, id, source)?;
     check(a.saved == saved && workspace::exists(db, "commit_job")?)?;
+    check(!db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND change_key=?)",
+        params![id, format!("program:{source}")],
+        |r| r.get::<_, bool>(0),
+    )?)?;
     let change = format!("records:{source}");
     if let Some((task, state)) = db
         .query_row(
@@ -245,12 +250,16 @@ fn package(a: &Assignment, data: &str, task: &str) -> BTreeMap<String, String> {
         format!("const design={data};\nif(typeof module!==\"undefined\")module.exports=design;\n"),
     );
     files.insert("app/README.md".into(),"# Local records app\n\nServe this directory on a dedicated private origin. Open index.html, then save documents in this browser profile. Clearing site data removes them. Run node tests.js for the design examples. Check the acceptance criteria manually before release.\n".into());
+    add_specs(a, "app", &mut files);
+    files
+}
+
+pub(super) fn add_specs(a: &Assignment, prefix: &str, files: &mut BTreeMap<String, String>) {
     for (i, (action, accept, after)) in a.actions.iter().enumerate() {
         let n = i + 1;
-        files.insert(format!("app/openspec/specs/task-{n}/spec.md"), format!(
+        files.insert(format!("{prefix}/openspec/specs/task-{n}/spec.md"), format!(
             "# Task {n}\n\n## Purpose\n\nDescribe the approved behavior and acceptance check for application task {n}.\n\n## Requirements\n\n### Requirement: Task {n}\nThe application SHALL satisfy the following action.\n\n    {action}\n\nPrerequisites {after:?}\n\n#### Scenario: Acceptance {n}\n- **WHEN** the owner exercises this action\n- **THEN** the following acceptance check must hold\n\n      {accept}\n"));
     }
-    files
 }
 
 pub(super) fn run(

@@ -14,6 +14,9 @@ use std::{
 
 #[path = "application.rs"]
 pub(crate) mod application;
+#[cfg(feature = "offline-program")]
+#[path = "program.rs"]
+pub(crate) mod program;
 #[path = "records.rs"]
 pub(crate) mod records;
 
@@ -255,6 +258,18 @@ pub(crate) fn step(db: &mut Connection, root: &Path, anchor: &str) -> Result<boo
     };
     let mut published = false;
     let result = (|| -> Result<()> {
+        #[cfg(feature = "offline-program")]
+        if let Some(source) = change.strip_prefix("program:") {
+            return program::run(
+                db,
+                root,
+                anchor,
+                &id,
+                &task,
+                source.parse()?,
+                &mut published,
+            );
+        }
         if let Some(source) = change.strip_prefix("records:") {
             return records::run(
                 db,

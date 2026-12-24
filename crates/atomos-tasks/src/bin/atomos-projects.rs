@@ -506,6 +506,14 @@ fn run() -> Result<(Value, usize)> {
         let anchor = env::args().nth(2).ok_or("anchor")?;
         return Ok((work::assisted::worker::run(&anchor)?, history::PAGE_BYTES));
     }
+    #[cfg(feature = "offline-program")]
+    if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--program-control") {
+        let anchor = env::args().nth(2).ok_or("anchor")?;
+        return Ok((
+            work::implementation::commit::program::control(&anchor)?,
+            16384,
+        ));
+    }
     #[cfg(feature = "workspace-work")]
     if env::args_os().len() == 3 && env::args().nth(1).as_deref() == Some("--checked-preview") {
         let anchor = env::args().nth(2).ok_or("anchor")?;

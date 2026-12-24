@@ -53,11 +53,23 @@ fn render(files: &Files) -> Result<String> {
     let mut doc = String::new();
     if files.contains_key("expense-tracker/index.html") {
         doc.push_str("# Expense tracker\n\nRecord expenses and compare spending by month and category in one browser profile.\n\n[Setup and use](expense-tracker/README.md) · [OpenSpec requirements and scenarios](expense-tracker/openspec/specs/ledger/spec.md)\n\nRun `node tests.js` inside `expense-tracker/`.\n");
-    } else if files.contains_key("brief/task-1.md") || files.contains_key("app/index.html") {
+    } else if files.contains_key("brief/task-1.md")
+        || files.contains_key("app/index.html")
+        || files.contains_key("program/main.py")
+    {
         let app = files.contains_key("app/index.html");
         let preview = files.contains_key("index.html");
-        let prefix = if app { "app" } else { "brief" };
-        let (title, usage) = if app {
+        let program = files.contains_key("program/main.py");
+        let prefix = if program {
+            "program"
+        } else if app {
+            "app"
+        } else {
+            "brief"
+        };
+        let (title, usage) = if program {
+            ("Local Python program", "The entry point is `solve(value)` in [main.py](program/main.py). [Examples](program/examples.json) list input and expected output for each task. Only run untrusted source in an isolated test environment.")
+        } else if app {
             (
                 "Local records application",
                 "[Open the setup guide](app/README.md) and run `node tests.js` inside `app/`.",
@@ -81,7 +93,7 @@ fn render(files: &Files) -> Result<String> {
                 .ok_or("task action")?;
             doc.push_str(&format!("- {}\n", literal(action)));
             details.push_str(&format!("- [Task {n} requirements and check]({path})"));
-            if !app {
+            if !app && !program {
                 details.push_str(&format!(" · [Document {n}](brief/task-{n}.md)"));
             }
             details.push('\n');
