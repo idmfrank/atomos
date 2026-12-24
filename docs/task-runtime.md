@@ -1,5 +1,7 @@
 # Durable task runtime
 
+The [offline program experiment](offline-program.md) uses a distinct job key in the existing workspace queue. The development worker accepts a candidate only through the private simulation control. The ordinary workspace has no source submission action.
+
 The `atomos-tasks` Rust library implements the persistence foundation for [A05–A07](mvp-contract.md#acceptance-gates). The [synthetic supervisor](worker-service.md) exercises the lifecycle. Planning and external approvals are separate.
 
 The [workspace plan](workspace-release.md#work-without-an-open-browser) separates the accepted task from the browser session. Future outside-access, usage and pressure waits must release execution capacity while retaining durable intent and limits. These reasons do not extend the current runtime API or store schema.

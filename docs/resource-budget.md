@@ -1,5 +1,9 @@
 # Resource requirements and validation
 
+## Offline program and intake checks
+
+Use the [program test procedure](offline-program.md#disposable-check) for the development-only feature. Bound inputs, child output, execution time, attempts and files. Recheck ordinary workspace tests with the feature disabled before deployment. Run `python3 -I -B scripts/executor/test_issue_intake.py` with networking denied. It needs no account, project store or GitHub installation.
+
 Use the target Linux environment. Determine filesystem, usable/free space and operational headroom privately before quotas/model selection; public docs must not identify deployment hardware or capacity. [State](../PROJECT_STATE.md) | [Roadmap](agent-roadmap.md).
 
 ## Offline execution check

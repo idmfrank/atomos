@@ -1,5 +1,9 @@
 # Hybrid architecture
 
+The [offline program path](offline-program.md) reuses the catalog job, task binding, history and Git writer. A local App Server exchanges synthetic source with a disposable responder. The worker checks each example independently. This development path does not change deployed account or publication authority.
+
+The [proposed private issue adapter](../openspec/changes/add-private-issue-inbox/design.md) is an optional installation choice. Its validator accepts verified origin facts and an active project snapshot. A later adapter must fetch those facts independently of issue text. The catalog remains authoritative.
+
 [Roadmap](agent-roadmap.md) · [Current state](../PROJECT_STATE.md) · [Contract](mvp-contract.md)
 
 ## Project documentation

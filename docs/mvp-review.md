@@ -2,6 +2,20 @@
 
 **Verdict: working pilot for supported projects.** An owner can describe work, answer questions, inspect a private preview and accept an eligible build for publication. The missing link for a new kind of project is getting from the agreed tasks to tested source without someone preparing that source and its checks outside the workspace.
 
+## Remaining work for the project-builder MVP
+
+The private GitHub inbox is optional. Keep it off the critical path. Start a project locally and allow every private stage to proceed without a remote.
+
+| Order | Remaining outcome | Evidence required to close it |
+| --- | --- | --- |
+| 1 | Turn an approved conversation into runnable checks and source | A fresh request outside existing patterns reaches an implementation without an operator writing code, formatting checks or copying files. Reuse local capabilities first. Show the reason for any model call. |
+| 2 | Test, repair and recover unattended | Exercise a failing check, bounded repair, cancellation, browser closure, process restart and a usage pause. Preserve the previous good branch, resume only the next unsent action and reconcile uncertain effects. |
+| 3 | Review and revise the same product | Show per-task results, the tested build, its README, OpenSpec links and necessary UI screenshots. One change request produces a new tested preview without erasing the first decision. |
+| 4 | Finish delivery from the workspace | Link after local work, reconnect and publish a second accepted change from the current remote base. Verify exact branch, files and commit. Block conflicts and projects in Trash. |
+| 5 | Run the independent acceptance trial | Complete a new uncoached project from one message to delivery, record all interventions and demonstrate recovery and the required resource run. Assess each release gate separately. |
+
+The [offline program experiment](offline-program.md) exercises part of items 1 and 2. The provider replies and structured checks are fixtures. The normal workspace cannot generate arbitrary applications yet. [Private issue intake](../openspec/changes/add-private-issue-inbox/proposal.md) can reuse these stages as a second source of requests once reviewed.
+
 ## What the owner can rely on
 
 | Goal | Current behavior | Evidence still needed |

@@ -13,7 +13,7 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     if workspace::exists(db, "commit_job")? {
         sources.push(
             "SELECT 'build',state,'build',rowid,
-         CASE WHEN change_key GLOB 'application:*' OR change_key GLOB 'records:*'
+         CASE WHEN change_key GLOB 'application:*' OR change_key GLOB 'records:*' OR change_key GLOB 'program:*'
          THEN substr(change_key,instr(change_key,':')+1) END,NULL,NULL,NULL
          FROM commit_job WHERE project=?1",
         );

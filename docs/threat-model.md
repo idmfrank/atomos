@@ -1,5 +1,11 @@
 # Security and authority
 
+## Offline source and optional issue intake
+
+Use the [program experiment](offline-program.md) only on synthetic catalogs under an unprivileged development identity. A fixture supplies both candidate source files. Only the worker controls file names, examples, isolation, limits, branch creation and receipt. A passing example cannot establish correctness for unseen inputs or safety outside the runner. Treat the resulting branch as untrusted. Keep the experimental build and catalogs away from owner data and services.
+
+The [inbox validator](../scripts/executor/issue_intake.py) has no transport. It relies on a trusted caller for origin, immutable IDs, current questions and project membership. Recheck these under catalog lock at import. A digest identifies content and cannot authenticate a submitter. Require separate enrollment, revocation, reconciliation and disclosure tests before adding any external effects.
+
 Current boundaries and target controls, not production security certification. [State](../PROJECT_STATE.md) | [Roadmap](agent-roadmap.md).
 
 [The MVP contract](mvp-contract.md) defines approved task scope, bound external approval, privileged confinement, protected recovery and acceptance gates. No standing external grant is activated by writing it.
