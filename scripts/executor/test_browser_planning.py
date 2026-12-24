@@ -38,12 +38,23 @@ class Planning(suite["Work"]):
                              dict(source=second, action="Print", check="Totals printed", after=[1])])
         self.exercise(task, prompt, answer, page)
 
-    def exercise(self, task, prompt, answer, page, writing=False, utility=False):
+    def exercise(self, task, prompt, answer, page, writing=False, utility=False, correction=False):
         self.stop(self.proc)
         root = self.base/"broker"
         seed = fixture.SEED.replace("'a'.repeat(32)", json.dumps(self.project))
-        with patch.object(fixture, "SEED", seed):
-            app = fixture.seed(root).parent/"auth"
+        if correction:
+            # Reuse the disposable ledger, including the original settled call.
+            previous = root
+            root = self.base/"correction"
+            app = fixture.stage(root).parent.parent/"auth"
+            modules = app/"node_modules"
+            pinned = modules.resolve(strict=True)
+            modules.unlink()
+            shutil.copytree(pinned, modules)
+            (previous/"account").rename(root/"account")
+        else:
+            with patch.object(fixture, "SEED", seed):
+                app = fixture.seed(root).parent/"auth"
         shutil.copy(self.projects_binary(), app/"atomos-projects")
         wire = root/"crates/atomos-provider/fixtures/qualification.sse"
         (app/"qualification.sse").write_bytes(wire.read_bytes().rstrip()+b"\n\n")
@@ -106,7 +117,7 @@ class Planning(suite["Work"]):
         self.assertEqual(check(command),"checking")
         review = wait().split()
         self.assertEqual(review[:1],["review"])
-        self.assertEqual(review[2:4],["1","19"])
+        self.assertEqual(review[2:4],["1","20" if correction else "19"])
         self.assertEqual(self.page(),page)
         decision = "approve"+review[1]
         self.assertEqual(self.control((self.project+"f"*32+decision).encode()),"unavailable")
@@ -117,6 +128,8 @@ class Planning(suite["Work"]):
             self.assertEqual(peer.wait(timeout=10),0)
             self.action("utility_preview",409,task=task)
             self.assertTrue(self.page()["commit_pending"])
+            self.stop(proc)
+            address.unlink()
             return
         if writing:
             self.assertEqual(wait(), "candidate")

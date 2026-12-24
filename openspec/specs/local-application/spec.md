@@ -125,7 +125,7 @@ The workspace SHALL offer one reviewed program request for eligible JSON computa
 
 #### Scenario: Saved evidence disagrees with generated examples
 - **WHEN** an implementation passes its own examples but fails a saved check
-- **THEN** the worker records failure without creating a branch or making another request
+- **THEN** the worker records the mismatch and never commits the failing implementation or sends another request automatically
 
 #### Scenario: Browser closes after settlement
 - **WHEN** the browser closes after a valid proposal is saved
@@ -134,3 +134,22 @@ The workspace SHALL offer one reviewed program request for eligible JSON computa
 #### Scenario: The task changes
 - **WHEN** the current request changes during checks or the branch changes before readback
 - **THEN** the worker blocks stale work or the workspace refuses to serve the changed files
+
+### Requirement: Repair a failed workspace computation
+The worker SHALL preserve the original proposal and all checks. It SHALL distinguish a reproducible wrong answer from an unavailable execution result and exhaust bounded local correction before offering assistance.
+
+#### Scenario: One local correction fits the evidence
+- **WHEN** a wrong result repeats and exactly one supported edit passes all checks
+- **THEN** the worker verifies the correction, reports the failed check and repair, and delivers the corrected files on one private branch without inference
+
+#### Scenario: Evidence cannot support a repair
+- **WHEN** expectations conflict, execution fails, the scope changes or more than one edit fits
+- **THEN** the worker stops without choosing a guess, publishing files or sending data
+
+#### Scenario: No local correction passes
+- **WHEN** the mismatch is reproducible and no local correction works
+- **THEN** a fresh review may authorize one bounded Codex correction under a distinct identity without disclosing saved checks
+
+#### Scenario: A correction cannot pass
+- **WHEN** the new proposal fails an original check or its own examples, or the provider result is uncertain
+- **THEN** the workspace retains the outcome without another repair offer or branch

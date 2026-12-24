@@ -1,6 +1,8 @@
 //! One supervised implementation from an intact, otherwise unsupported turn.
 //! Only proposals cross the account boundary. The checker receives no account.
 use super::*;
+#[path = "program_repair.rs"]
+pub(crate) mod repair;
 #[path = "utility.rs"]
 pub(crate) mod utility;
 
@@ -221,6 +223,8 @@ fn current(
     anchor: &str,
     s: &Selection,
     browser: bool,
+    state: &str,
+    offset: i64,
 ) -> Result<Job> {
     check(crate::work::enabled(db, anchor)?)?;
     open(db, anchor)?;
@@ -233,12 +237,13 @@ fn current(
           (SELECT max(position) FROM history WHERE project=p.project)
           FROM {table} p JOIN message_event m ON m.project=p.project AND m.position=p.position
           JOIN commit_job j USING(project,task)
-          WHERE p.project=? AND p.task=? AND p.state='checking' AND j.state='checking'
+          WHERE p.project=? AND p.task=? AND p.state=? AND j.state=p.state
           AND j.change_key=?||p.position"
             ),
             params![
                 s.project,
                 s.task,
+                state,
                 if browser { "utility:" } else { "conversation:" }
             ],
             |r| {
@@ -253,12 +258,12 @@ fn current(
             },
         )?;
     let plan = if table == "utility_claim" {
-        let (source, text, fingerprint) = saved(db, &s.project, 1)?.ok_or("changed plan")?;
+        let (source, text, fingerprint) = saved(db, &s.project, offset)?.ok_or("changed plan")?;
         check(source == pos)?;
         request = text;
         Some(fingerprint)
     } else {
-        check(head == pos + 1)?;
+        check(head == pos + offset)?;
         None
     };
     let prompt = if browser {
@@ -329,66 +334,91 @@ fn prepared(raw: &str, browser: bool) -> Result<Package> {
 }
 
 fn run(anchor: &str, s: &Selection, browser: bool) -> Result<Value> {
-    let (job, extra) = {
+    use repair::Outcome;
+    let (job, extra, correction, offset) = {
         let (_lock, root, db, ready) = crate::acquire(false, false, true)?;
         check(ready)?;
-        let job = current(&db, &root, anchor, s, browser)?;
+        let offset = if browser
+            && workspace::exists(&db, "program_repair")?
+            && db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM program_repair WHERE task=?)",
+                [&s.task],
+                |r| r.get::<_, bool>(0),
+            )? {
+            3
+        } else {
+            1
+        };
+        let job = current(&db, &root, anchor, s, browser, "checking", offset)?;
+        let correction = repair::load(&db, &s.task, &job.raw)?;
         let extra = if browser && job.table == "utility_claim" {
             utility::checks(&db, &s.project, &s.task)?
         } else {
             vec![]
         };
-        (job, extra)
+        (job, extra, correction, offset)
     };
     let mut p = prepared(&job.raw, browser)?;
     let previous = extra.len();
+    if let Some(edit) = &correction {
+        edit.apply(&mut p)?;
+    }
     let proposed = p.cases.len();
     p.cases.splice(0..0, extra);
     let count = p.cases.len();
-    let deadline = Instant::now() + Duration::from_secs(4);
-    let mut passed = 0;
-    for (input, expected) in &p.cases {
-        if !matches!(execute(&p.code,input,deadline),Ok(value) if value==*expected) {
-            break;
-        }
-        passed += 1;
-    }
+    let (passed, outcome) = repair::test(&mut p, &job.raw, browser && correction.is_none());
+    let fixed = matches!(outcome, Outcome::Fixed(_));
+    let failure = if passed < previous {
+        format!("Failed saved check {} of {previous}.", passed + 1)
+    } else {
+        format!(
+            "Stopped on proposed example {} of {proposed}.",
+            passed + 1 - previous
+        )
+    };
     let (_lock, root, mut db, ready) = crate::acquire(false, false, true)?;
     check(ready)?;
-    let fresh = current(&db, &root, anchor, s, browser)?;
+    let fresh = current(&db, &root, anchor, s, browser, "checking", offset)?;
+    check(correction == repair::load(&db, &s.task, &fresh.raw)?)?;
     check(
         job.raw == fresh.raw && job.created == fresh.created && job.simulated == fresh.simulated,
     )?;
-    let (state, oid, description) = if passed == count {
+    let (state, oid, description) = if passed == count || fixed {
         let mut package = files(&fresh.request, p)?;
         if browser && job.table == "utility_claim" {
             utility::specs(&db, &s.project, &s.task, &mut package)?;
         }
         let oid = git::publish(&fresh.path, &fresh.base, &s.task, job.created, package)?;
         let message = if browser {
-            format!("Passed {previous} saved checks and {proposed} proposed examples. Local commit {oid}. Review the tested files. Independent acceptance pending. No push.")
+            let note = if fixed {
+                format!("{failure} Reproduced the mismatch. One local comparison correction passed twice. No additional Codex request. ")
+            } else if correction.is_some() {
+                "Retested the Codex correction against the original checks and additional examples. ".into()
+            } else {
+                String::new()
+            };
+            format!("{note}Passed {previous} saved checks and {proposed} proposed examples. Local commit {oid}. Review the tested files. Independent acceptance pending. No push.")
         } else {
             format!("Passed {count} proposed examples. Commit {oid} on atomos-{}. Independent acceptance pending. No push.",s.task)
         };
         ("committed", Some(oid), message)
     } else {
+        let detail = match &outcome {
+            Outcome::Review(_) => "Reproduced the mismatch. No local edit passed.",
+            Outcome::Stop(reason) => reason,
+            _ => return Err("inconsistent result".into()),
+        };
         (
             "failed",
             None,
-            if passed < previous {
-                format!(
-                    "Failed saved check {} of {previous}. No branch or automatic retry.",
-                    passed + 1
-                )
-            } else {
-                format!(
-                    "Stopped on proposed example {} of {proposed}. No branch or automatic retry.",
-                    passed + 1 - previous
-                )
-            },
+            format!("{failure} {detail} No branch or automatic retry."),
         )
     };
     let tx = db.transaction()?;
+    if let Outcome::Fixed(record) | Outcome::Review(record) = outcome {
+        record.save(&tx, &s.task)?;
+    }
+    let passed = if fixed { count } else { passed };
     check(
         tx.execute(
             "UPDATE commit_job SET state=?,oid=? WHERE task=? AND state='checking'",

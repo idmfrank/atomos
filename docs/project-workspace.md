@@ -9,6 +9,8 @@ Use a fresh local project without a GitHub link. Describe the computation, what 
 3. After the request completes you can leave the page. Open the project again to see the local result. **Tested files** includes the README, source, launcher, examples and requirements. Keep the directory structure when downloading. Review the code and use the documented isolated Linux environment.
 4. Check an input outside the examples. A passing result means the saved machine-readable checks and proposed examples passed. Review prose requirements separately. A stopped build never requests another response automatically.
 
+If a check fails, the worker tries a narrow local repair without asking for another model response. A unique change must pass every check twice. **Review correction** appears only when a separate Codex request is eligible. The review includes the original request and previously generated code. It may include a failing generated example. Saved plan checks stay private. Cancel to leave the failure in place. A correction gets one run against the original checks plus any new examples. A second failure stops work. This does not revise a previously delivered program.
+
 See [program setup and limits](offline-program.md#workspace-builds). Complex interfaces, existing source trees and background servers need other workflows.
 
 ## Offline card collections

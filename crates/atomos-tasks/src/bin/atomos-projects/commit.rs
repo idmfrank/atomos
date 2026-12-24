@@ -619,7 +619,7 @@ fn handle(anchor: &str, writing_only: bool) -> Result<Value> {
             };
             check(
                 tx.execute(
-                    "UPDATE commit_job SET state=? WHERE project=? AND task=? AND state=?",
+                    "UPDATE commit_job SET state=? WHERE project=? AND task=? AND state=? AND change_key NOT GLOB 'utility:*'",
                     params![next, project, task, status],
                 )? == 1,
             )?;

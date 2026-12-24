@@ -79,10 +79,15 @@ class Utility(Planning):
             runs.append([c, 1])
     return runs
 """
-        if self.scenario == "wrong":
+        if self.scenario == "local":
+            code = code.replace("== c:", "!= c:")
+        correct = code
+        if self.scenario in ("wrong","overlap"):
             code = "def solve(value): return [[c,value.count(c)] for c in sorted(set(value))]"
         proposal=dict(main=code,helper="",summary="Count adjacent runs.",
                       examples=[["",[]],["a",[["a",1]]],["aab",[["a",2],["b",1]]]])
+        if self.scenario == "conflict":
+            proposal["examples"].append(["abba", []])
         if self.scenario == "forbidden":
             proposal["main"] = "import socket\ndef solve(value): return value"
         selection=dict(task=task,project=self.child)
@@ -108,7 +113,27 @@ class Utility(Planning):
         current=self.page()
         self.assertNotIn("utility_task",current["progress"])
         rpc(dict(kind="disclosure"),False)
-        if self.scenario!="success":
+        if self.scenario in ("wrong","overlap"):
+            repair = current["progress"]["repair_task"]
+            private = self.action("utility_preview",task=repair)["prompt"]
+            self.assertNotIn("abba",private)
+            self.assertIn("A private check failed",private)
+            self.assertIn("JSON input",private)
+        else:
+            self.assertNotIn("repair_task",current["progress"])
+        if self.scenario == "overlap":
+            selection["task"] = repair
+            scope = rpc(dict(kind="disclosure"))
+            rpc(dict(kind="authorize",serial=scope["serial"],simulated=True))
+            # A new generated example can happen to match a private check.
+            # Reconstruct exactly the tested examples in the same order.
+            proposal["main"] = correct
+            proposal["examples"][2] = ["abba",[["a",1],["b",2],["a",1]]]
+            self.assertEqual(rpc(dict(settled,text=json.dumps(proposal)))["state"],"checking")
+            drain_program(self)
+            current = self.page()
+            self.assertNotIn("repair_task",current["progress"])
+        if self.scenario not in ("success","local","overlap"):
             self.assertEqual(current["progress"]["last_build"],"blocked" if self.scenario=="stale" else "failed")
             self.assertNotIn("utility_files",current["progress"])
             self.assertEqual(self.git("branch","--list").strip(),"")
@@ -135,7 +160,7 @@ class Utility(Planning):
                 path.parent.mkdir(parents=True,exist_ok=True)
                 path.write_bytes(raw)
             cmd=[sys.executable,"-I","-S","-B","program/run.py"]
-            self.assertIn(b"4 examples passed",sp.check_output(cmd+["--test"],cwd=tmp,timeout=8))
+            self.assertIn(b"5 examples passed" if self.scenario == "overlap" else b"4 examples passed",sp.check_output(cmd+["--test"],cwd=tmp,timeout=8))
             for value,want in [("xaax",[["x",1],["a",2],["x",1]]),("333",[["3",3]])]:
                 self.assertEqual(json.loads(sp.check_output(cmd,input=json.dumps(value).encode(),cwd=tmp,timeout=6)),want)
         self.git("update-ref","-d","refs/heads/atomos-"+task)
@@ -201,7 +226,7 @@ if __name__=="__main__":
     os.umask(0o077)
     Direct().debug()
     print("PASS one message, two modules, independent input",flush=True)
-    for scenario in ("success","wrong","stale","forbidden","invalid","unsupported"):
+    for scenario in ("success","wrong","stale","forbidden","invalid","unsupported","local","conflict","overlap"):
         test=Utility()
         test.scenario=scenario
         test.debug()
