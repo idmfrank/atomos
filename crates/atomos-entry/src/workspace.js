@@ -488,7 +488,7 @@ conversation = (() => {
                 build:"Local build",github:"GitHub delivery",planning:"Codex planning",implement:"Implementation",
                 edit:"Source update",proposal:"Code proposal"};
             const states={committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
-                planned:"Planned",unknown:"Unconfirmed",tool_missing:"Missing tool",candidate:"Ready to test"};
+                checked:"Offline checks passed",planned:"Planned",unknown:"Unconfirmed",tool_missing:"Missing tool",candidate:"Ready to test"};
             for(const item of items) {
                 const row=part(body,"article","");
                 const step=item.kind==="step";
@@ -956,7 +956,8 @@ conversation = (() => {
             field("next-step").textContent="Stop live chat in "+active.name+" before starting this planning review.";
         if(page.work_enabled) {
             const count=page.progress?.saved_tasks??0;
-            field("queue-title").textContent="Tasks"+(count?" · "+count+" planned":"");
+            const checked=page.progress?.checked_tasks??0;
+            field("queue-title").textContent="Tasks"+(checked?" · "+checked+"/"+count+" checked":count?" · "+count+" planned":"");
             void tasks(0,generation);
         }
         controls.show(canStart);

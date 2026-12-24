@@ -56,9 +56,31 @@ impl Git<'_> {
             .stderr(Stdio::null())
             .spawn()?;
         let result = (|| -> Result<String> {
-            check(input.len() <= 4096)?;
-            child.stdin.take().ok_or("stdin")?.write_all(input)?;
             let end = Instant::now() + Duration::from_secs(4);
+            let mut stdin = child.stdin.take().ok_or("stdin")?;
+            if input.len() <= 4096 {
+                stdin.write_all(input)?;
+            } else {
+                use rustix::fs::{fcntl_setfl, OFlags};
+                check(
+                    input.len() <= 65536
+                        && args == ["hash-object", "-w", "--stdin", "--no-filters"],
+                )?;
+                fcntl_setfl(&stdin, OFlags::NONBLOCK)?;
+                let mut rest = input;
+                while !rest.is_empty() {
+                    check(Instant::now() < end)?;
+                    match stdin.write(rest) {
+                        Ok(0) => return Err("short write".into()),
+                        Ok(n) => rest = &rest[n..],
+                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                            std::thread::sleep(Duration::from_millis(2))
+                        }
+                        Err(e) => return Err(e.into()),
+                    }
+                }
+            }
+            drop(stdin);
             loop {
                 if let Some(status) = child.try_wait()? {
                     check(status.success())?;

@@ -31,10 +31,15 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
         );
     }
     if workspace::exists(db, "planned_task")? {
-        sources.push(
+        sources.push(if workspace::exists(db, "preview_check")? {
+            "SELECT 'step',CASE WHEN c.passed IS NULL THEN t.state ELSE 'checked' END,
+             t.action,t.source,CAST(t.source AS TEXT),t.ordinal,t.acceptance,t.dependencies
+             FROM planned_task t LEFT JOIN preview_check c USING(project,source,ordinal)
+             WHERE t.project=?1"
+        } else {
             "SELECT 'step',state,action,source,CAST(source AS TEXT),ordinal,acceptance,dependencies
-         FROM planned_task WHERE project=?1",
-        );
+             FROM planned_task WHERE project=?1"
+        });
     }
     let sql = format!(
         "SELECT * FROM ({}) ORDER BY CASE

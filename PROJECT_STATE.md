@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Step 51 · Individual task checks
+
+The [writing review baseline](https://github.com/idmfrank/atomos/commit/46f2b244be00fbec097214d04d4da323452b6e73) records a whole document job. A trusted operator can now [record a checked local preview](docs/workspace-work.md#checked-local-previews) and per-task evidence without changing the saved plan. The catalog does not generate a program from prose, run submitted scripts or serve the preview. [Offline checks](docs/resource-budget.md#writing-checks) cover the handoff. A release still needs review before installation.
+
 ## Step 50b · Browser writing review
 
 [Queue and review documents](docs/workspace-work.md#written-deliverables) from the selected project. One owner decision covers one draft. [Offline checks](docs/resource-budget.md#writing-checks) use a disposable account and a simulated response. The [previous release](https://github.com/idmfrank/atomos/commit/43ceacfa45c2671aaf61449033d19d476c033382) supports the local worker. Deployment and content acceptance require separate verification.

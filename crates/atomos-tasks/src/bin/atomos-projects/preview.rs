@@ -1,0 +1,160 @@
+//! Operator-only handoff from an independent offline verifier. The workspace,
+//! the provider and the repository cannot submit checks or choose filenames.
+use super::*;
+use crate::{acquire, input};
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Evidence {
+    ordinal: usize,
+    document: String,
+    passed: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Preview {
+    project: String,
+    source: i64,
+    task: String,
+    commit: String,
+    html: String,
+    suite: String,
+    tested_html: String,
+    tested_suite: String,
+    checks: Vec<Evidence>,
+}
+
+fn validate(p: &Preview, docs: &BTreeMap<String, String>, a: &Assignment) -> Result<()> {
+    check(
+        !p.html.trim().is_empty()
+            && p.html.len() <= 65536
+            && !p.html.contains('\0')
+            && !p.suite.trim().is_empty()
+            && p.suite.len() <= 16384
+            && !p.suite.contains('\0')
+            && p.tested_html == digest(p.html.as_bytes())
+            && p.tested_suite == digest(p.suite.as_bytes())
+            && p.checks.len() == a.actions.len(),
+    )?;
+    for (i, evidence) in p.checks.iter().enumerate() {
+        let page = docs
+            .get(&format!("brief/task-{}.md", i + 1))
+            .ok_or("document")?;
+        check(
+            evidence.ordinal == i + 1
+                && (1..=128).contains(&evidence.passed)
+                && evidence.document == digest(page.as_bytes())
+                && a.actions[i].2.iter().all(|n| *n > 0 && *n <= i),
+        )?;
+    }
+    Ok(())
+}
+
+pub(crate) fn control(anchor: &str) -> Result<Value> {
+    let p: Preview = serde_json::from_slice(&input::read_frame(98304)?)?;
+    let (_lock, root, mut db, enabled) = acquire(false, false, true)?;
+    check(enabled && crate::work::enabled(&db, anchor)?)?;
+    crate::open(&db, anchor)?;
+    let id = &p.project;
+    let a = assignment(&db, id, p.source)?;
+    let job = resolve(&db, &root, anchor, id, p.source, &a)?;
+    check(job.documents && job.task == p.task)?;
+    let (raw,created,oid): (String,i64,String) = db.query_row(
+        "SELECT answer,created,oid FROM commit_job WHERE task=? AND project=? AND state='committed' AND change_key=? AND prompt=?",
+        params![job.task,id,format!("records:{}",p.source),job.prompt],
+        |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+    check(oid == p.commit && oid.len() == 40 && oid.bytes().all(|b| b.is_ascii_hexdigit()))?;
+    let mut files = documents::package(&a, &raw)?;
+    validate(&p, &files, &a)?;
+    let path = &job.path;
+    let reference = format!("refs/heads/atomos-{}", job.task);
+    check(
+        repository::output(
+            path,
+            &["show-ref", "--verify", "--hash", &reference],
+            Some(42),
+        )?
+        .trim_end()
+            == oid,
+    )?;
+    for (name, data) in &files {
+        check(
+            repository::output(
+                path,
+                &["cat-file", "blob", &format!("{oid}:{name}")],
+                Some(4096),
+            )? == *data,
+        )?;
+    }
+    for name in ["index.html", "tests.cjs"] {
+        check(super::super::artifacts::missing(&path.join(name))?)?;
+        repository::untracked(path, name, name)?;
+    }
+    space(&root)?;
+    let branch = digest(&serde_json::to_vec(&(
+        "preview-v1",
+        &job.task,
+        &oid,
+        &p.tested_html,
+        &p.tested_suite,
+        &p.checks,
+    ))?);
+    let tx = db.transaction()?;
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS preview_check(
+        project TEXT NOT NULL,source INTEGER NOT NULL,ordinal INTEGER NOT NULL,
+        task TEXT NOT NULL REFERENCES commit_job(task),branch TEXT NOT NULL,oid TEXT NOT NULL,
+        passed INTEGER NOT NULL CHECK(passed BETWEEN 1 AND 128),
+        PRIMARY KEY(project,source,ordinal),
+        FOREIGN KEY(project,source,ordinal) REFERENCES planned_task(project,source,ordinal) ON DELETE CASCADE
+        ) STRICT;",
+    )?;
+    let (prior,same):(usize,usize)=tx.query_row(
+        "SELECT count(*),count(*) FILTER(WHERE branch=? AND task=?) FROM preview_check WHERE project=? AND source=?",
+        params![branch,job.task,id,p.source],|r|Ok((r.get(0)?,r.get(1)?)))?;
+    check(prior == 0 || (same == prior && prior == p.checks.len()))?;
+    let commit = if prior > 0 {
+        let prior_oid: String = tx.query_row(
+            "SELECT oid FROM preview_check WHERE project=? AND source=? AND ordinal=1",
+            params![id, p.source],
+            |r| r.get(0),
+        )?;
+        let target = format!("refs/heads/atomos-{branch}");
+        check(
+            repository::output(path, &["show-ref", "--verify", "--hash", &target], Some(42))?
+                .trim_end()
+                == prior_oid,
+        )?;
+        prior_oid
+    } else {
+        files.insert("index.html".into(), p.html);
+        files.insert("tests.cjs".into(), p.suite);
+        // Sibling snapshot with regenerated documents. No checkout, server,
+        // publication job, or execution of the submitted script.
+        git::publish(path, &job.base, &branch, created, files)?
+    };
+    for e in &p.checks {
+        if prior == 0 {
+            tx.execute(
+                "INSERT INTO preview_check VALUES(?,?,?,?,?,?,?)",
+                params![id, p.source, e.ordinal, job.task, branch, commit, e.passed],
+            )?;
+            log(
+                &tx,
+                id,
+                &job.task,
+                "instance",
+                &format!("Task {} passed {} offline checks.", e.ordinal, e.passed),
+            )?;
+        } else {
+            check(tx.query_row("SELECT passed=? AND oid=? FROM preview_check WHERE project=? AND source=? AND ordinal=?",
+                params![e.passed,commit,id,p.source,e.ordinal],|r|r.get::<_,bool>(0))?)?;
+        }
+    }
+    if prior == 0 {
+        log(&tx,id,&job.task,"instance",&format!("Local preview ready on atomos-{branch} at {commit}. Open index.html separately. Browser acceptance is still pending. No push or deployment."))?;
+        history::commit(tx)?;
+    }
+    Ok(json!({"branch":format!("atomos-{branch}"),"commit":commit,"checked":p.checks.len()}))
+}

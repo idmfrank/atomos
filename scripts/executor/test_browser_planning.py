@@ -142,6 +142,51 @@ class Writing(Planning):
         answer = dict(sections=[dict(task=1, title="Report order", inputs=[],
                                     body="Open the list to see the latest reports first. Click Date to reverse the order.")])
         self.documents(plan, ["Plain text"], answer)
+        self.checked_preview()
+
+    def checked_preview(self):
+        import hashlib
+        sha = lambda raw: hashlib.sha256(raw).hexdigest()
+        branch = self.git("branch", "--list").strip()
+        step = self.action("task_queue", offset=0)["items"][0]
+        self.assertEqual(step["state"], "planned")
+        document = sp.check_output(["/usr/bin/git", "cat-file", "blob", branch+":brief/task-1.md"],
+                                   cwd=self.checkout)
+        html = "<!doctype html><title>Report</title>" + " " * 32768
+        suite = "require('node:assert').ok(require('node:fs').readFileSync('index.html','utf8').includes('<title>Report</title>'))"
+        row = dict(ordinal=1, document=sha(document), passed=1)
+        frame = dict(project=self.child, source=int(step["plan"]), task=branch[7:],
+                     commit=self.git("rev-parse",branch).strip(), html=html, suite=suite,
+                     tested_html=sha(html.encode()), tested_suite=sha(suite.encode()), checks=[row])
+
+        def submit(ok=False, **changes):
+            result = sp.run([self.projects_binary(),"--checked-preview",self.project],
+                            input=json.dumps(dict(frame,**changes)), cwd=self.root,
+                            text=True, capture_output=True, timeout=12)
+            self.assertEqual(result.returncode == 0, ok)
+            if ok:
+                return json.loads(result.stdout)
+
+        for bad in [dict(checks=[]),dict(checks=[row,row]),dict(checks=[dict(row,passed=0)]),
+                    dict(checks=[dict(row,ordinal=2)]),dict(checks=[dict(row,document="f"*64)]),
+                    dict(html="changed"),dict(suite="changed"),dict(project=self.project),
+                    dict(commit="a"*40),dict(path="other"),dict(html="x"*65537,tested_html=sha(b"x"*65537))]:
+            submit(**bad)
+        self.assertEqual(self.git("branch","--list").strip(),branch)
+        self.assertEqual(self.action("task_queue",offset=0)["items"][0]["state"],"planned")
+        receipt = submit(True)
+        current = self.page()
+        self.assertEqual(receipt, submit(True))
+        submit(checks=[dict(row,passed=2)])
+        self.assertEqual(self.page()["events"],current["events"])
+        self.assertEqual(current["progress"]["checked_tasks"],1)
+        self.assertEqual(self.action("task_queue",offset=0)["items"][0]["state"],"checked")
+        self.assertEqual(self.git("rev-parse",branch).strip(),frame["commit"])
+        self.assertEqual(sp.check_output(["/usr/bin/git","cat-file","blob",receipt["commit"]+":index.html"],
+                                         cwd=self.checkout),html.encode())
+        self.assertFalse((self.checkout/"index.html").exists())
+        print("PASS offline check scope, exact bytes, task status, replay and original branch")
+
         print("PASS browser writing review, saved credential, single draft and local commit")
 
     def documents(self, plan, answers, answer):

@@ -38,3 +38,18 @@ The browser SHALL present the exact queued writing request and require a separat
 #### Scenario: A different project or operation
 - **WHEN** a browser review targets another project, a simulated authorization or a general commit operation
 - **THEN** the writing channel refuses it without changing the assignment
+
+### Requirement: Record independent task checks
+The catalog SHALL accept a tested preview only from the operator channel for a matching committed writing assignment and SHALL keep the original plan and branch intact.
+
+#### Scenario: Complete evidence
+- **WHEN** a trusted runner reports positive checks for every ordered task with matching document, preview and test digests
+- **THEN** a local sibling branch contains the tested files and the panel shows each checked task without claiming owner acceptance or publishing
+
+#### Scenario: Incomplete evidence
+- **WHEN** a result is missing, reordered, failed or bound to different content
+- **THEN** no preview branch or task result is created
+
+#### Scenario: Lost reply
+- **WHEN** the operator submits identical evidence again
+- **THEN** the same local commit is returned without a duplicate activity entry
