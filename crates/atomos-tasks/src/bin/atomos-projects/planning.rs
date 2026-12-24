@@ -229,6 +229,9 @@ pub(crate) fn preview(message: &str) -> Value {
     }
     // Preserve the entire owner request. A planning referral is never
     // authority to send data, save an executable rule or start a job.
+    if message.starts_with("Review application feedback for build ") {
+        return referral();
+    }
     if message.len() > 512 || !message.is_ascii() {
         return if needs_planner(message) {
             referral()

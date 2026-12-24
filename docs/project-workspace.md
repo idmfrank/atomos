@@ -15,6 +15,16 @@ After the build, look for **Ready to test** and the short commit ID in the conve
 
 If the workspace cannot verify the build, close the dialog and choose **Latest**. Check the task branch and saved checks before trying again.
 
+### Repair a collection
+
+For an unlinked collection, use **Request changes** on the exact version that failed. Describe the symptom and when it happened. A report already saved on that version works too. When the report indicates lost cards after a reload, **Repair and test** assigns one private revision. Keep live chat off. You can close the workspace once it is queued. Changing the conversation before the worker verifies the assignment stops the repair.
+
+The worker checks the original files, simulates a missing browser entry and tests a replacement that waits for a database transaction to finish before confirming the save. The original branch and review stay intact. **Tested files** now follows the new commit. Three checks stay complete. The storage check needs your browser result.
+
+Open the **revised download** in a regular browser. Keep your old file and profile. The app copies valid older cards if the browser makes them visible at the new location. It warns if no store is found. Missing data cannot be reconstructed. Add two samples, edit one and remove the other. Wait for the save confirmation. Close the tab and reopen that exact file in the same profile. Confirm only the edited card remains. Accept the new build only after this works. The private preview always forgets its samples.
+
+Other feedback or a second rejection can use **Prepare planning review**. This copies the report and short build identifier into a planning request. Check what will be shared before authorizing Codex. No file contents are attached. Planning cannot apply a patch. There is no automatic retry, external call or publication.
+
 ## Everyday workflow
 
 Projects, task entries and conversation events show available dates and times in the browser’s time zone. Earlier records without a trustworthy date show an unavailable date or omit the timestamp. An enrolled [private issue inbox](issue-inbox.md) adds a separate review button and labels adopted messages with the configured sender.

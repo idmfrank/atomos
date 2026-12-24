@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Revisit a rejected local application
+
+Building on [the preview correction](https://github.com/idmfrank/atomos/pull/173), a saved report of cards disappearing after reopening can lead to [one local revision](docs/project-workspace.md#repair-a-collection). The owner assigns it once. The worker checks both versions without a provider, retains the parent and opens the new commit for independent review. Only acceptance restores the fourth check. Uncovered requests can enter a separate planning review. This path does not implement arbitrary changes.
+
+Rehearse on a disposable catalog before switching versions. Confirm the previous decision survives, inspect the child commit and verify the downloaded copy after closing and reopening in the target browser. A simulated store, a temporary preview and a successful local commit cannot establish real browser persistence.
+
 ## Saving sample cards in a private preview
 
 The isolated frame cannot submit native forms. A collection preview now directs the Save button and Enter in a single-line field to the original local handler after validation. Neither the application nor its download changes. Check both controls in a signed-in browser and confirm reopening starts with no samples. Test persistent data separately in the standalone file.

@@ -149,11 +149,41 @@ pub(super) fn publish(
     base: &(String, String),
     task: &str,
     date: i64,
+    files: BTreeMap<String, String>,
+) -> Result<String> {
+    write_branch(repo, base, task, date, files, None)
+}
+
+// The original application lives on a checked task branch. Keep HEAD, the
+// parent's branch and the working tree untouched. Verify both refs atomically.
+pub(super) fn revise(
+    repo: &Path,
+    task: &str,
+    date: i64,
+    files: BTreeMap<String, String>,
+    prior: &str,
+    oid: &str,
+) -> Result<String> {
+    let head = repository::base(repo)?;
+    check(head.1 == "unborn" && prior != task)?;
+    write_branch(repo, &head, task, date, files, Some((prior, oid)))
+}
+
+fn write_branch(
+    repo: &Path,
+    head: &(String, String),
+    task: &str,
+    date: i64,
     mut files: BTreeMap<String, String>,
+    revision: Option<(&str, &str)>,
 ) -> Result<String> {
     inspect(repo)?;
+    let base = &revision.map_or_else(
+        || head.clone(),
+        |(prior, oid)| (format!("ref: refs/heads/atomos-{prior}"), oid.to_owned()),
+    );
     let branch = format!("refs/heads/atomos-{task}");
-    check(base.0 != format!("ref: {branch}") && repository::base(repo)? == *base)?;
+    check(base.0 != format!("ref: {branch}") && repository::base(repo)? == *head)?;
     super::readme::add(repo, &base.1, None, &mut files)?;
     let stage = repo
         .parent()
@@ -255,13 +285,16 @@ pub(super) fn publish(
         b"",
     )?;
     if existing.is_empty() {
-        check(repository::base(repo)? == *base)?;
-        let parent = if unborn {
+        check(repository::base(repo)? == *head)?;
+        let parent = if head.1 == "unborn" {
             "0000000000000000000000000000000000000000"
         } else {
             &base.1
         };
-        let tx=format!("start\nverify HEAD {parent}\noption no-deref\ncreate {branch} {commit}\nprepare\ncommit\n");
+        let verify = revision.map_or_else(String::new, |(prior, oid)| {
+            format!("option no-deref\nverify refs/heads/atomos-{prior} {oid}\n")
+        });
+        let tx=format!("start\nverify HEAD {parent}\n{verify}option no-deref\ncreate {branch} {commit}\nprepare\ncommit\n");
         git.run(&["update-ref", "--stdin"], tx.as_bytes())?;
     } else {
         check(existing == commit)?;

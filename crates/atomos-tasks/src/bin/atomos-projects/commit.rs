@@ -21,6 +21,8 @@ pub(crate) mod collection;
 pub(crate) mod program;
 #[path = "records.rs"]
 pub(crate) mod records;
+#[path = "revision.rs"]
+pub(crate) mod revision;
 
 #[path = "commit_git.rs"]
 mod git;

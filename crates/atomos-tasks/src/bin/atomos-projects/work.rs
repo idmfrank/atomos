@@ -85,6 +85,9 @@ pub(super) fn step(anchor: &str) -> Result<bool> {
     if implementation::proposal::expire(&mut db)? {
         return Ok(true);
     }
+    if implementation::commit::revision::step(&mut db, &root, anchor)? {
+        return Ok(true);
+    }
     if implementation::commit::collection::step(&mut db, &root, anchor, None)? {
         return Ok(true);
     }
@@ -110,6 +113,13 @@ pub(super) fn step(anchor: &str) -> Result<bool> {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(super) enum Action {
+    PlanRevision {
+        commit: String,
+        key: String,
+    },
+    ReviseApplication {
+        target: String,
+    },
     BuildCollection {
         source: String,
         target: String,
@@ -293,6 +303,30 @@ pub(super) fn apply(
     )?);
     check(checkout == root.join(id).join("checkout"))?;
     match action {
+        Action::PlanRevision { commit, key } => {
+            let rev = implementation::commit::revision::status(db, id)?.ok_or("revision")?;
+            let (oid, _, _) =
+                implementation::commit::collection::saved(db, id)?.ok_or("application")?;
+            check(rev["state"] == "needs_planner" && oid == commit)?;
+            implementation::commit::collection::checked(db, root, anchor, id, &oid)?;
+            check(crate::dialog::describe(db, id)?["phase"] == "closed")?;
+            let (decision, note) =
+                implementation::commit::records::preview::verdict(db, id, &oid)?.ok_or("review")?;
+            check(decision == "changes")?;
+            let text = format!(
+                "Review application feedback for build {}. {note}",
+                oid.get(..12).ok_or("commit")?
+            );
+            check(!db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM message_event WHERE project=? AND body=?)",
+                params![id, text],
+                |r| r.get::<_, bool>(0),
+            )?)?;
+            post_turn(db, root, id, key, text)
+        }
+        Action::ReviseApplication { target } => {
+            implementation::commit::revision::assign(db, root, anchor, id, &target)
+        }
         Action::BuildCollection { source, target } => {
             implementation::commit::collection::assign(db, root, anchor, id, &source, &target)
         }
@@ -721,6 +755,16 @@ fn planning_page(
             progress["checked_tasks"] =
                 json!(done + progress["checked_tasks"].as_i64().unwrap_or(0));
         }
+    }
+    if let Some(rev) = implementation::commit::revision::status(db, id)? {
+        if rev["state"] != "accepted" && rev["task"].is_number() {
+            progress["checked_tasks"] = json!(progress["checked_tasks"]
+                .as_i64()
+                .unwrap_or(0)
+                .saturating_sub(1)
+                .max(0));
+        }
+        progress["revision"] = rev;
     }
     page["progress"] = progress;
     page["work_pending"] = json!(db.query_row(

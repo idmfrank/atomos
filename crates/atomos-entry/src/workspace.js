@@ -598,10 +598,10 @@ conversation = (() => {
                 items.length?"No jobs queued or running.":"";
             if(!items.length) part(body,"p",offset?"No more tasks.":"No saved tasks or jobs yet.");
             const labels={check_catalog:"Check project",audit_specs:"Check requirements",publish_change:"Save requirements",
-                build:"Local build",github:"GitHub delivery",planning:"Codex planning",implement:"Implementation",
+                build:"Local build",revision:"Application repair",github:"GitHub delivery",planning:"Codex planning",implement:"Implementation",
                 edit:"Source update",proposal:"Code proposal"};
             const states={committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
-                checked:"Offline checks passed",planned:"Planned",unknown:"Unconfirmed",tool_missing:"Missing tool",candidate:"Ready to test"};
+                changes:"Changes requested",retest:"Browser retest needed",checked:"Offline checks passed",planned:"Planned",unknown:"Unconfirmed",tool_missing:"Missing tool",candidate:"Ready to test"};
             for(const item of items) {
                 const row=part(body,"article","");
                 const step=item.kind==="step";
@@ -613,7 +613,7 @@ conversation = (() => {
                     if(item.after.length) part(detail,"p","After task "+item.after.join(", "));
                     part(detail,"p","Check · "+item.check);
                 } else part(row,"p",label);
-                if(["failed","paused","held","invalid","interrupted","unknown","waiting","tool_missing","conflict"].includes(item.state))
+                if(["changes","retest","failed","paused","held","invalid","interrupted","unknown","waiting","tool_missing","conflict"].includes(item.state))
                     row.className="attention";
                 part(row,"strong",states[item.state]??item.state[0].toUpperCase()+item.state.slice(1).replaceAll("_"," "));
                 timestamp(row,item.created_s,true);
@@ -867,7 +867,12 @@ conversation = (() => {
             publish=first.publish;
             if(publish && (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(publish.repository) ||
                 !/^atomos-[0-9a-f]{64}$/.test(publish.branch) || !/^[0-9a-f]{64}$/.test(publish.target))) throw Error();
-            for(const t of tests) part(field("app-tests"),"li",t.check+" · "+t.passed+" passed");
+            tests.forEach((t,i)=>{
+                let result=t.passed+" passed";
+                if(scope && i===3 && review?.[0]==="changes") result="Changes requested";
+                if(scope && i===3 && !review) result="Local checks passed · verify reopening in your browser";
+                part(field("app-tests"),"li",t.check+" · "+result);
+            });
             note.textContent="Opening the private preview…";
             frame.title="Application preview";
             frame.setAttribute("sandbox","allow-scripts");
@@ -1103,6 +1108,12 @@ conversation = (() => {
         if (progress?.waiting_builds)
             return ["Build waiting","A separate Codex review is required. Starting chat won’t start this build."];
         const last = events.at(-1);
+        const revision=progress?.revision?.state;
+        if(revision==="available" && (!plan || storageFollowup(plan,last)))
+            return ["Repair available","Use the saved feedback to repair storage locally. No need to describe it again."];
+        if(revision==="blocked" && !plan) return ["Repair stopped","Read the latest check. The original app is still available."];
+        if(revision==="retest" && !plan) return ["Test the revision","Download the revised file. Edit one card, remove another and reopen the same file in your browser."];
+        if(revision==="needs_planner" && !plan) return ["Changes requested","No local repair covers this feedback. Prepare a planning review to continue."];
         if(progress?.preview && (last?.kind==="commit_activity" || plan?.build_state==="committed" ||
             ["queued","sending"].includes(progress.preview.delivery?.state))) {
             if(progress.preview.decision==="accepted") {
@@ -1182,6 +1193,10 @@ conversation = (() => {
         }
         return requests.length ? requests : undefined;
     }
+    function storageFollowup(plan,last) {
+        return plan?.route==="specification" && /\b(reopen(?:ed|ing)?|reload(?:ed)?|refresh(?:ed)?|persist(?:ence)?)\b/i.test(last?.text)
+            && /\b(cards?|entries|records?|collection)\b/i.test(last?.text);
+    }
     function statusView(page, events, plan, older, query) {
         const [title, next] = guidance(page,events,plan,older);
         const bar = field("project-status");
@@ -1251,7 +1266,9 @@ conversation = (() => {
             !localQuestion(last) && last.planning;
         composer(plan?.field ? {source:last.cursor,source_revision:last.revision,field:plan.field} : undefined);
         if (plan?.route === "clarify" && card) card.sourceCursor = last.cursor;
-        if (current || plan?.route === "collection" || plan?.draft || (plan?.route === "assisted" &&
+        const repair=page.progress?.revision;
+        const repairDraft=repair?.state==="available" && storageFollowup(plan,last);
+        if (current || plan?.route === "collection" || (plan?.draft && !repairDraft) || (plan?.route === "assisted" &&
                 !(resumed && plan.state === "needs_planner"))) {
             proposal(last,plan);
             card.sourceCursor = last.cursor;
@@ -1264,7 +1281,21 @@ conversation = (() => {
             row.append(planner());
             const state=build.decision==="accepted"?"Accepted":build.decision==="changes"?"Changes requested":"Ready to test";
             part(row,"h3",page.name+" · "+state);
-            part(row,"p","Build "+build.commit.slice(0,12)+(build.collection?" · 4 local checks passed · Private":""));
+            part(row,"p","Build "+build.commit.slice(0,12)+(build.collection?(repair?" · Private":" · 4 local checks passed · Private"):""));
+            function revisionButton(label,action) {
+                const button=part(row,"button",label);
+                button.type="button";
+                button.onclick=()=>{if(epoch===generation) return localAction(action);};
+            }
+            if(repair?.state==="available" && s.phase==="closed" && !page.commit_pending && !page.work_pending) {
+                part(row,"p","I can test the reported storage loss, repair a private copy and rerun the checks. The original stays available. No Codex request or push.");
+                revisionButton("Repair and test",{kind:"revise_application",target:repair.target});
+            } else if(repair?.state==="retest") {
+                part(row,"p","Local checks passed. Test the downloaded file before accepting. This preview forgets cards when closed.");
+            } else if(repair?.state==="needs_planner" && !plan && s.phase==="closed") {
+                part(row,"p","Use the saved feedback for a separate Codex planning review. Nothing is sent until you approve.");
+                revisionButton("Prepare planning review",{kind:"plan_revision",commit:build.commit,key:key()});
+            }
             const launch=part(row,"button",build.decision?"Reopen app":"Open app");
             const files=part(row,"button","Tested files");
             launch.type=files.type="button";

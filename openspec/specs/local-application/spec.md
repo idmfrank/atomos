@@ -6,6 +6,29 @@ Turn a reviewed project plan into one locally tested application on a new Git br
 
 ## Requirements
 
+### Requirement: Revise a reviewed collection
+The workspace SHALL use saved owner feedback to offer a separate local assignment for supported persistence failures and preserve the previous review and files.
+
+#### Scenario: Owner assigns a storage repair
+- **WHEN** an owner assigns a recognized loss report on the current unlinked collection with chat off
+- **THEN** the worker checks the original, simulates missing storage and runs the revised checks without sending data to a provider
+
+#### Scenario: A stale selection or failed check
+- **WHEN** the project, conversation, branch or required evidence changes before verification or a suite fails
+- **THEN** no replacement is delivered and the previous branch is preserved
+
+#### Scenario: Independent browser retest
+- **WHEN** the revision passes its local checks
+- **THEN** the owner can inspect a separate child commit and download its exact files with the persistence task awaiting browser retest until acceptance
+
+#### Scenario: A browser cannot commit a write
+- **WHEN** a save aborts or another tab has changed the stored cards
+- **THEN** the revised file reports the failure and keeps the last confirmed view
+
+#### Scenario: Another change needs planning
+- **WHEN** the report is unsupported or the owner rejects the revision
+- **THEN** the owner may prepare a planning review without automatically sending the report, running another repair or publishing
+
 ### Requirement: Deliver a checked collection in the conversation
 The workspace SHALL offer the owner a private preview, downloadable offline application, read-only tested files and one local decision bound to the checked collection commit.
 

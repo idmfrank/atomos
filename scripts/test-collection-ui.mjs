@@ -152,3 +152,102 @@ page=preview();
 assert.equal(rows().length,0);
 assert.equal(db.get(profile.key),saved);
 console.log("PASS isolated preview, temporary cards, fresh reopening and unchanged profile");
+
+// Model a transaction boundary separately from the original synchronous store.
+// Deliberately withhold completion until after a successful readback.
+const programV2=[read("model.js"),read("durable.js"),
+    read("view.js").split("function save(values)")[0],read("durable-view.js")].join("\n");
+let committed,failCommit=false,delayed=false,complete,corrupt=false;
+const factory={open(name,version) {
+    assert.equal(name,profile.key);
+    assert.equal(version,1);
+    const req={result:{transaction(table,mode,options) {
+        assert.equal(table,"cards");
+        const write=mode==="readwrite";
+        if(write)assert.equal(options.durability,"strict");
+        let staged=committed;
+        let aborted=false;
+        const tx={abort(){aborted=true;tx.onabort();},objectStore(){
+            return {get() {
+                const request={result:corrupt?null:staged};
+                queueMicrotask(()=>request.onsuccess());
+                return request;
+            },put(value) {
+                staged=value;
+            }};
+        }};
+        setImmediate(()=>{
+            if(aborted)return;
+            const settle=()=>{
+                if(write && failCommit){tx.abort();return;}
+                if(write)committed=staged;
+                tx.oncomplete();
+            };
+            if(write && delayed)complete=settle;
+            else settle();
+        });
+        return tx;
+    }}};
+    queueMicrotask(()=>req.onsuccess());
+    return req;
+}};
+const settle=async()=>{for(let i=0;i<4;i++)await new Promise(resolve=>setImmediate(resolve));};
+async function revised(embedded=false) {
+    const e=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(([,id])=>[id,new Element()]));
+    e.profile={textContent:JSON.stringify(profile)};
+    e.form.elements=[e.remove,e.cancel];
+    const document={createElement:()=>new Element(),getElementById:id=>e[id]};
+    const window={localStorage,indexedDB:factory};
+    window.parent=embedded?{}:window;
+    runInNewContext(programV2,{document,window,Option},{timeout:1000});
+    await settle();
+    return e;
+}
+const old=db.get(profile.key);
+page=await revised();
+assert.equal(committed,old);
+assert.equal(rows().length,1);
+edit();
+delayed=true;
+save(["Changed","Night","After edit"]);
+await settle();
+assert.equal(page.editor.open,true);
+assert.equal(page.cancel.disabled,true);
+assert.equal(committed,old);
+complete();
+await settle();
+delayed=false;
+assert.equal(page.editor.open,false);
+assert.match(page.notice.textContent,/Saved/);
+page.add.onclick(); save(["Remove","Day"]);
+await settle();
+edit();page.remove.onclick();page.remove.onclick();
+await settle();
+db.delete(profile.key);
+page=await revised();
+assert.equal(rows().length,1);
+assert.equal(rows()[0].children[1].textContent,"Changed");
+failCommit=true;
+edit();save(["Failed","Day"]);
+await settle();
+assert.ok(page.editor.open);
+assert.match(page.error.textContent,/failed/);
+failCommit=false;
+const retained=committed;
+page=await revised(true);
+assert.equal(rows().length,0);
+page.first.onclick();save(["Test","Day"]);
+await settle();
+assert.equal(rows().length,1);
+assert.equal(committed,retained);
+page=await revised(true);
+assert.equal(rows().length,0);
+corrupt=true;
+page=await revised();
+assert.equal(page.add.disabled,true);
+assert.match(page.notice.textContent,/Cannot open/);
+corrupt=false;
+committed=undefined;
+page=await revised();
+assert.match(page.notice.textContent,/No saved collection/);
+console.log("PASS simulated migration, delayed commit, save failure, cold reopen, malformed data, missing data and temporary repair preview");
