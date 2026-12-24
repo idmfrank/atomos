@@ -2,7 +2,7 @@
 
 **Verdict: working pilot for supported projects.** An owner can describe work, answer questions, inspect a private preview and accept an eligible build for publication. The [utility trial](offline-program.md#one-request-to-one-utility) can obtain both source and examples from one unresolved request. It still needs independent acceptance, durable recovery and integration with the ordinary workspace. A model passing its own examples is insufficient evidence for general-purpose delivery.
 
-[Card collections](project-workspace.md#offline-card-collections) now exercise an offline route from one message through task creation and a local branch. This uses a renderer written for that class of request. It leaves the unseen-project gate open. The workspace can now deliver this build for private review. A simulated interface check still leaves browser acceptance and persistence of the downloaded app open.
+[Card collections](project-workspace.md#offline-card-collections) now exercise an offline route from one message through task creation and a local branch. This uses a renderer written for that class of request. It leaves the unseen-project gate open. The workspace can now deliver this build for private review. A [local repair](project-workspace.md#repair-a-collection) exercises part of items 2 and 3 by preserving the rejected branch and running a simulated storage check on a child commit. It covers one failure class. Acceptance still requires reopening the downloaded file in the target browser.
 
 ## Remaining work for the project-builder MVP
 

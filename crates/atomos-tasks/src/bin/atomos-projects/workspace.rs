@@ -106,7 +106,7 @@ fn move_project(
     }
     check(dialog::describe(db, id)?["phase"] == "closed")?;
     if exists(db, "commit_job")? {
-        check(!db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('sending','rehearsing','interrupted','collection_pending'))",[id],|r|r.get::<_,bool>(0))?)?;
+        check(!db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('sending','rehearsing','interrupted','collection_pending','revision_pending'))",[id],|r|r.get::<_,bool>(0))?)?;
     }
     check(db.query_row(
         "SELECT NOT EXISTS(SELECT 1 FROM assignment WHERE project=? AND
@@ -273,7 +273,7 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
                         page["work_enabled"] = json!(true);
                         if exists(&db, "commit_job")? {
                             page["commit_enabled"] = json!(true);
-                            page["commit_pending"]=json!(db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('queued','candidate','publishing','claimed','sending','rehearsing','collection_pending'))",[&project],|r|r.get::<_,bool>(0))?);
+                            page["commit_pending"]=json!(db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('queued','candidate','publishing','claimed','sending','rehearsing','collection_pending','revision_pending'))",[&project],|r|r.get::<_,bool>(0))?);
                         }
                     }
                     page["name"] = verified["name"].clone();

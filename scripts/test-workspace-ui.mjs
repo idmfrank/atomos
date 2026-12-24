@@ -78,6 +78,11 @@ async function fetch(path, options) {
     const p=projects.find(item=>item.id===project);
     if(request.kind==="work") {
         assert.equal(project,b);
+        if(action.kind==="revise_application"){
+            assert.deepEqual(action,{kind:"revise_application",target:"c".repeat(64)});
+            progress.revision.state="queued";
+            return Response.json({live:false,project,result:{state:"queued"}});
+        }
         if(action.kind==="build_collection"){
             assert.deepEqual(action,{kind:"build_collection",source:"collection",target:"b".repeat(64)});
             turns.push({kind:"commit_activity",actor:"instance",text:"Collection queued",task:action.target});
@@ -621,6 +626,29 @@ await tick();
 assert.equal(progress.preview.decision,"changes");
 assert.equal(e["app-download"].onclick,null);
 assert.ok(deliveryButton("timeline","Reopen app"));
+progress.revision={state:"available",target:"c".repeat(64)};
+const priorResume=resume;
+resume=undefined;
+turn("storage","When I reopen the file the edited card should remain.",{...sample,route:"specification"});
+await e.latest.onclick();
+assert.equal(e.phase.textContent,"Repair available");
+turns.pop();
+turn("other","I also want a dark theme.",{...sample,route:"specification"});
+await e.latest.onclick();
+assert.notEqual(e.phase.textContent,"Repair available");
+turns.pop();
+resume=priorResume;
+await e.latest.onclick();
+await deliveryButton("timeline","Repair and test").onclick();
+assert.equal(progress.revision.state,"queued");
+assert.equal(deliveryButton("timeline","Repair and test"),undefined);
+progress.revision={state:"retest"};
+progress.preview.decision=null;
+await e.latest.onclick();
+assert.ok(deliveryButton("timeline","Open app"));
+assert.ok(deliveryButton("timeline","Local checks passed. Test the downloaded file before accepting. This preview forgets cards when closed."));
+await tick();
+delete progress.revision;
 delete progress.preview;
 }
 delete progress.checked_tasks;

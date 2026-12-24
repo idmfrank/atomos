@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import runpy
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -133,6 +134,116 @@ class Collection(fixture["Work"]):
         self.assertEqual(self.action("open_preview",commit=commit,part=0)["review"],["accepted",""])
         self.action("review_preview",409,**dict(args,note="Changed"))
 
+    def reject(self, report="My entries disappeared when I reopened the file."):
+        task=self.assign_card()
+        self.assertTrue(self.once(task))
+        commit=self.git("rev-parse","atomos-"+task)
+        preview=self.action("open_preview",commit=commit,part=0)
+        self.action("review_preview",scope=preview["collection_scope"],commit=commit,
+                    decision="changes",note=report)
+        return task,commit,self.page()["progress"]["revision"]
+
+    def background(self):
+        self.stop(self.proc)
+        with subprocess.Popen([self.projects_binary(),"--workspace-worker",self.project],
+                              cwd=self.root,env={}) as worker:
+            try:
+                for _ in range(100):
+                    self.assertIsNone(worker.poll())
+                    with sqlite3.connect(self.root/"projects.db") as conn:
+                        if conn.execute("SELECT state FROM commit_job WHERE project=? ORDER BY rowid DESC LIMIT 1",(self.child,)).fetchone()[0]!="revision_pending":
+                            break
+                    time.sleep(.1)
+                else:
+                    self.fail("worker did not settle")
+            finally:
+                worker.terminate()
+                worker.wait(timeout=7)
+        self.start()
+        self.login()
+
+    def test_repair(self):
+        task,parent,rev=self.reject()
+        self.assertEqual(rev["state"],"available")
+        self.assertEqual(self.page()["progress"]["checked_tasks"],3)
+        self.assertFalse(self.page()["commit_pending"])
+        self.action("revise_application",409,project=self.project,target=rev["target"])
+        self.action("revise_application",409,target="e"*64)
+        self.action("note",key=token(940),text="Please fix the missing records.")
+        self.action("revise_application",409,target=rev["target"])
+        target=self.page()["progress"]["revision"]["target"]
+        self.action("revise_application",target=target)
+        self.action("revise_application",409,target=target)
+        self.assertTrue(self.page()["commit_pending"])
+        self.background()
+        page=self.page()
+        self.assertEqual(page["progress"]["revision"]["state"],"retest",page["events"][-1])
+        self.assertFalse(page["commit_pending"])
+        self.assertFalse(any(e["actor"] in ("codex","provider","codex_live") for e in page["events"]))
+        self.assertEqual(page["progress"]["checked_tasks"],3)
+        steps=[s["state"] for s in self.action("task_queue",offset=0)["items"] if s["kind"]=="step"]
+        self.assertEqual(steps,["checked"]*3+["retest"])
+        oid=page["progress"]["preview"]["commit"]
+        self.assertEqual(self.git("rev-parse","atomos-"+target),oid)
+        self.assertEqual(self.git("rev-parse",oid+"^"),parent)
+        self.assertEqual(self.git("rev-parse","atomos-"+task),parent)
+        self.assertEqual(self.git("diff","--name-only",parent,oid).splitlines(),
+                         ["app/README.md","app/index.html","app/tests.js"])
+        self.action("open_preview",409,commit=parent,part=0)
+        preview=self.action("open_preview",commit=oid,part=0)
+        self.assertNotIn("publish",preview)
+        self.assertIsNone(preview["review"])
+        html=bytes.fromhex(preview["data"]).decode()
+        self.assertIn("collection-"+task[:32],html)
+        self.assertIn("indexedDB",html)
+        self.assertNotIn("My entries disappeared",html)
+        self.assertEqual(len(self.action("tested_files",commit=oid)["files"]),8)
+        self.action("review_preview",scope=preview["collection_scope"],commit=oid,
+                    decision="accepted",note="")
+        self.assertEqual(self.page()["progress"]["checked_tasks"],4)
+        self.action("revise_application",409,target=target)
+
+    def test_stop_on_drift(self):
+        task,parent,rev=self.reject("On reload there are zero cards")
+        self.action("revise_application",target=rev["target"])
+        self.action("note",key=token(941),text="Wait.")
+        self.background()
+        page=self.page()
+        self.assertEqual(page["progress"]["revision"]["state"],"blocked")
+        self.assertEqual(page["progress"]["preview"]["commit"],parent)
+        self.assertEqual(len(self.git("branch","--list").splitlines()),1)
+        self.action("revise_application",409,target=rev["target"])
+
+    def test_second_rejection(self):
+        _,parent,rev=self.reject()
+        self.action("revise_application",target=rev["target"])
+        self.background()
+        commit=self.page()["progress"]["preview"]["commit"]
+        self.assertNotEqual(parent,commit)
+        preview=self.action("open_preview",commit=commit,part=0)
+        self.action("review_preview",scope=preview["collection_scope"],commit=commit,
+                    decision="changes",note="Missing records on reload.")
+        page=self.page()
+        self.assertEqual(page["progress"]["revision"]["state"],"needs_planner")
+        self.assertEqual(page["progress"]["checked_tasks"],3)
+        self.action("revise_application",409,target=rev["target"])
+        self.action("plan_revision",409,commit=parent,key=token(947))
+        self.action("plan_revision",commit=commit,key=token(948))
+        self.assertFalse(self.page()["commit_pending"])
+        self.assertEqual(len(self.git("branch","--list").splitlines()),2)
+
+    def test_unsupported_changes(self):
+        _,parent,rev=self.reject("Add color labels and sort by date.")
+        self.assertEqual(rev["state"],"needs_planner")
+        self.assertNotIn("target",rev)
+        self.action("plan_revision",409,commit="0"*40,key=token(945))
+        self.action("plan_revision",commit=parent,key=token(945))
+        self.action("plan_revision",409,commit=parent,key=token(946))
+        page=self.page()
+        self.assertIn("planning_task",page)
+        self.assertEqual(page["events"][-1]["planning"]["state"],"needs_planner")
+        self.assertFalse(page["commit_pending"])
+
     def test_changes(self):
         task=self.assign_card()
         self.assertTrue(self.once(task))
@@ -200,6 +311,6 @@ class Collection(fixture["Work"]):
 
 
 if __name__=="__main__":
-    suite=unittest.TestSuite(Collection(t) for t in ("test_branch","test_delivery","test_changes","test_adopt","test_changed_head","test_decline"))
+    suite=unittest.TestSuite(Collection(t) for t in ("test_branch","test_delivery","test_changes","test_adopt","test_changed_head","test_decline","test_repair","test_stop_on_drift","test_second_rejection","test_unsupported_changes"))
     if not unittest.TextTestRunner().run(suite).wasSuccessful():
         raise SystemExit(1)

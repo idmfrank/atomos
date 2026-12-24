@@ -1,5 +1,7 @@
 # Security and authority
 
+A collection repair reads a saved owner report only to select a local diagnostic. Assignment binds the original commit, job, report, conversation position, Trash generation and renderer. Only compiled replacements and tests run. The worker refuses linked projects and open sessions. It cannot read the owner's browser data. A separate planning referral includes the report as untrusted text and requires the existing model review before transmission.
+
 ### Local collection limits
 
 Inbox adoption grants no execution permission. An owner selects a proposal bound to the message, project, trash generation, repository base and renderer. Reject changes before writing. The worker executes only the embedded data model and assertions with a bounded field count and an empty environment. The page escapes profile data, displays card text as text, denies external connections and keeps data in the browser. Anyone with access to that profile may read it. Avoid sensitive data. A content match cannot authorize external calls or publication.

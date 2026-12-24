@@ -29,7 +29,7 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     ];
     if workspace::exists(db, "commit_job")? {
         sources.push(
-            "SELECT 'build',CASE state WHEN 'collection_pending' THEN 'queued' ELSE state END,'build',rowid,
+            "SELECT 'build',CASE WHEN state IN ('collection_pending','revision_pending') THEN 'queued' ELSE state END,CASE WHEN change_key GLOB 'revision:*' THEN 'revision' ELSE 'build' END,rowid,
          CASE WHEN change_key GLOB 'application:*' OR change_key GLOB 'records:*' OR change_key GLOB 'program:*' OR change_key GLOB 'conversation:*'
          THEN substr(change_key,instr(change_key,':')+1) END,NULL,NULL,NULL,created,task
          FROM commit_job WHERE project=?1",
@@ -37,7 +37,7 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     }
     if workspace::exists(db, "collection_step")? {
         sources.push("SELECT 'step',CASE j.state WHEN 'committed' THEN 'checked' WHEN 'collection_pending' THEN 'queued' ELSE j.state END,
-        s.action,s.source,CAST(s.source AS TEXT),s.ordinal,s.acceptance,s.dependencies,j.created,j.task FROM collection_step s JOIN commit_job j USING(task) WHERE j.project=?1");
+        s.action,s.source,CAST(s.source AS TEXT),s.ordinal,s.acceptance,s.dependencies,j.created,'collection:'||j.task FROM collection_step s JOIN commit_job j USING(task) WHERE j.project=?1");
     }
     if workspace::exists(db, "github_delivery")? {
         sources.push(
@@ -76,6 +76,7 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     );
     let mut stmt = db.prepare(&sql)?;
     let mut rows = stmt.query(params![id, PAGE + 1, offset])?;
+    let revision = implementation::commit::revision::status(db, id)?;
     let mut items = Vec::new();
     while let Some(row) = rows.next()? {
         let mut item = json!({"kind":row.get::<_,String>(0)?,"state":row.get::<_,String>(1)?,
@@ -86,6 +87,20 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
             item["after"] = json!(serde_json::from_str::<Vec<usize>>(
                 &row.get::<_, String>(7)?
             )?);
+        }
+        if item["kind"] == "step"
+            && item["state"] == "checked"
+            && row.get::<_, String>(9)?.starts_with("collection:")
+        {
+            if let Some(rev) = &revision {
+                if rev["task"] == item["number"] && rev["state"] != "accepted" {
+                    item["state"] = json!(match rev["state"].as_str() {
+                        Some("retest") => "retest",
+                        Some("queued") => "queued",
+                        _ => "changes",
+                    });
+                }
+            }
         }
         item["created_s"] = json!(row.get::<_, Option<i64>>(10)?);
         items.push(item);

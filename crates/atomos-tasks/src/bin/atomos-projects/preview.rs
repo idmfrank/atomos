@@ -194,7 +194,7 @@ fn latest(db: &Connection, id: &str) -> Result<Option<(i64, String, String, Stri
         [id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional()?)
 }
 
-fn verdict(db: &Connection, id: &str, oid: &str) -> Result<Option<(String, String)>> {
+pub(crate) fn verdict(db: &Connection, id: &str, oid: &str) -> Result<Option<(String, String)>> {
     if !workspace::exists(db, "preview_review")? {
         return Ok(None);
     }

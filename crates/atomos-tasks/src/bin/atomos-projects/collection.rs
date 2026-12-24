@@ -10,14 +10,14 @@ const HTML: &str = include_str!("collection/index.html");
 const MODEL: &str = include_str!("collection/model.js");
 const VIEW: &str = include_str!("collection/view.js");
 const TESTS: &str = include_str!("collection/checks.js");
-const STEPS:[(&str,&str);4]=[
+pub(super) const STEPS:[(&str,&str);4]=[
  ("List cards with the selected fields","Opening the collection returns every field in order."),
  ("Add, edit and remove cards","Editing one card preserves the others. Removing it deletes only that card."),
  ("Filter and search","Search covers every field, combines with the selected filter and clears without changing data."),
  ("Keep data in this browser","Reopening restores saved edits and removals. A failed write preserves the last saved version.")
 ];
 
-fn fields(text: &str) -> Option<Vec<String>> {
+pub(super) fn fields(text: &str) -> Option<Vec<String>> {
     if text.len() > 8192 {
         return None;
     }
@@ -168,7 +168,7 @@ struct PlanData {
     task: String,
 }
 
-fn source(db: &Connection, id: &str, pos: i64) -> Result<(String, String, String)> {
+pub(super) fn source(db: &Connection, id: &str, pos: i64) -> Result<(String, String, String)> {
     let (text,name,path):(String,String,String)=db.query_row(
  "SELECT m.body,p.name,p.checkout FROM planning_turn t JOIN message_event m USING(project,position)
  JOIN project p ON p.id=m.project WHERE t.project=? AND t.position=? AND m.revision=1 AND m.target=m.position AND m.body IS NOT NULL",
@@ -285,7 +285,7 @@ fn render(name: &str, labels: &[String], task: &str) -> BTreeMap<String, String>
     files
 }
 
-fn test(code: &str) -> Result<()> {
+pub(super) fn test(code: &str) -> Result<()> {
     // No checkout, generated strings or request text enter the interpreter.
     let result = Command::new("/usr/bin/timeout")
         .args([
@@ -354,15 +354,27 @@ pub(crate) struct Bundle {
     pub scope: String,
 }
 
-pub(crate) fn saved(db: &Connection, id: &str) -> Result<Option<(String, String, i64)>> {
+pub(super) fn original(db: &Connection, id: &str) -> Result<Option<(String, String, i64)>> {
     if !workspace::exists(db, "collection_step")? {
         return Ok(None);
     }
     Ok(db.query_row(
         "SELECT j.oid,j.task,s.source FROM commit_job j JOIN collection_step s USING(task)
          WHERE j.project=?1 AND j.state='committed' AND s.ordinal=1 AND j.change_key='collection:'||s.source
-         AND j.rowid=(SELECT max(rowid) FROM commit_job WHERE project=?1)",
+         AND j.rowid=(SELECT max(rowid) FROM commit_job WHERE project=?1 AND change_key NOT GLOB 'revision:*')",
         [id], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?)
+}
+
+pub(crate) fn saved(db: &Connection, id: &str) -> Result<Option<(String, String, i64)>> {
+    let Some((oid, task, pos)) = original(db, id)? else {
+        return Ok(None);
+    };
+    if let Some((job, state, new_oid)) = revision::job(db, id, &task)? {
+        if state == "committed" {
+            return Ok(Some((new_oid.ok_or("revision")?, job, pos)));
+        }
+    }
+    Ok(Some((oid, task, pos)))
 }
 
 pub(crate) fn checked(
@@ -381,58 +393,34 @@ pub(crate) fn checked(
             && task.len() == 64
             && task.bytes().all(|b| b.is_ascii_hexdigit()),
     )?;
+    let (parent, origin, _) = original(db, id)?.ok_or("missing original")?;
     let path = root.join(id).join("checkout");
     git::inspect(&path)?;
     let (text, name, checkout) = source(db, id, pos)?;
     check(Path::new(&checkout) == path)?;
     let labels = fields(&text).ok_or("missing fields")?;
-    let mut files = render(&name, &labels, &task);
+    let mut files = render(&name, &labels, &origin);
     super::readme::add(&path, "unborn", None, &mut files)?;
-    let reference = format!("refs/heads/atomos-{task}");
-    check(
-        repository::output(
+    if task != origin {
+        verify_tree(&path, &origin, &parent, &files)?;
+        let ancestry = repository::output(
             &path,
             &[
                 "--no-replace-objects",
-                "show-ref",
-                "--verify",
-                "--hash",
-                &reference,
+                "rev-list",
+                "--parents",
+                "-n",
+                "1",
+                oid,
             ],
-            Some(42),
-        )?
-        .trim_end()
-            == oid,
-    )?;
-    let names = repository::output(
-        &path,
-        &["--no-replace-objects", "ls-tree", "-rz", oid],
-        Some(4096),
-    )?;
-    let mut entries = names.split_terminator('\0');
-    for (key, body) in &files {
-        let (mode, name) = entries
-            .next()
-            .ok_or("missing file")?
-            .split_once('\t')
-            .ok_or("tree")?;
-        check(name == key && mode.starts_with("100644 blob "))?;
-        check(
-            repository::output(
-                &path,
-                &[
-                    "--no-replace-objects",
-                    "cat-file",
-                    "blob",
-                    &format!("{oid}:{key}"),
-                ],
-                Some(body.len()),
-            )? == *body,
+            Some(84),
         )?;
+        check(ancestry.trim_end() == format!("{oid} {parent}"))?;
+        files.extend(replacement(&files, labels.len())?);
     }
-    check(entries.next().is_none())?;
+    verify_tree(&path, &task, oid, &files)?;
     let mut q=db.prepare("SELECT ordinal,source,action,acceptance,dependencies FROM collection_step WHERE task=? ORDER BY ordinal")?;
-    let mut rows = q.query([&task])?;
+    let mut rows = q.query([&origin])?;
     let mut checks = vec![];
     for (i, (action, acceptance)) in STEPS.iter().enumerate() {
         let row = rows.next()?.ok_or("missing check")?;
@@ -459,4 +447,87 @@ pub(crate) fn checked(
         checks,
         scope,
     })
+}
+
+fn verify_tree(path: &Path, task: &str, oid: &str, files: &BTreeMap<String, String>) -> Result<()> {
+    let reference = format!("refs/heads/atomos-{task}");
+    check(
+        repository::output(
+            &path,
+            &[
+                "--no-replace-objects",
+                "show-ref",
+                "--verify",
+                "--hash",
+                &reference,
+            ],
+            Some(42),
+        )?
+        .trim_end()
+            == oid,
+    )?;
+    let names = repository::output(
+        &path,
+        &["--no-replace-objects", "ls-tree", "-rz", oid],
+        Some(4096),
+    )?;
+    let mut entries = names.split_terminator('\0');
+    for (key, body) in files {
+        let (mode, name) = entries
+            .next()
+            .ok_or("missing file")?
+            .split_once('\t')
+            .ok_or("tree")?;
+        check(name == key && mode.starts_with("100644 blob "))?;
+        check(
+            repository::output(
+                &path,
+                &[
+                    "--no-replace-objects",
+                    "cat-file",
+                    "blob",
+                    &format!("{oid}:{key}"),
+                ],
+                Some(body.len()),
+            )? == *body,
+        )?;
+    }
+    check(entries.next().is_none())?;
+    Ok(())
+}
+
+const DURABLE: &str = include_str!("collection/durable.js");
+const DURABLE_VIEW: &str = include_str!("collection/durable-view.js");
+const REOPEN: &str = include_str!("collection/reopen.js");
+pub(super) fn version() -> String {
+    digest(
+        &serde_json::to_vec(&(HTML, MODEL, VIEW, TESTS, DURABLE, DURABLE_VIEW, REOPEN))
+            .expect("renderer strings"),
+    )
+}
+
+// The legacy renderer remains byte-identical for old receipts. Extend the
+// trusted program, never the contents of a user-controlled checkout.
+pub(super) fn replacement(
+    original: &BTreeMap<String, String>,
+    width: usize,
+) -> Result<BTreeMap<String, String>> {
+    let mut delta = BTreeMap::new();
+    let (display, _) = VIEW
+        .split_once("function save(values)")
+        .ok_or("view boundary")?;
+    let before = original["app/index.html"]
+        .strip_suffix(&format!("{VIEW}\n</script>\n</html>\n"))
+        .ok_or("unknown renderer")?;
+    delta.insert(
+        "app/index.html".into(),
+        format!("{before}{DURABLE}\n{display}{DURABLE_VIEW}\n</script>\n</html>\n"),
+    );
+    delta.insert("app/tests.js".into(),format!("{MODEL}\n{DURABLE}\n{TESTS}\n{REOPEN}\nexercise({width});\nreopen({width},true).catch(()=>process.exitCode=1);\n"));
+    delta.insert("app/README.md".into(), format!("{}\n## Saved cards\n\nThis version uses IndexedDB. On first use it copies valid cards from the original browser key when available. Keep the original file and profile. Data missing from both stores cannot be recovered here. Clearing site data can erase cards.\n\nWait for the saved message. Close the tab and reopen the same file. Check the edited card and confirm the removed card stays gone. Repeat after restarting the browser. The private preview discards samples. The Node suite simulates storage failures and cannot certify a browser.\n",original["app/README.md"]));
+    Ok(delta)
+}
+
+pub(super) fn reproduce(width: usize) -> Result<()> {
+    test(&format!("{MODEL}\n{TESTS}\n{REOPEN}\nexercise({width});\nreopen({width},false).catch(()=>process.exitCode=1);"))
 }
