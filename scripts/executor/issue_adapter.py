@@ -16,6 +16,7 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from github_publish import app_jwt
+import issue_discovery as discovery
 from issue_intake import Enrollment, Origin, Question, parse
 
 
@@ -60,12 +61,21 @@ def api(path, bearer, body=None, tag=None):
         con.close()
 
 
-def connect(cfg, key):
+def private_repo(cfg, meta):
+    return (meta["id"] == cfg["repo"] and meta["owner"]["id"] == cfg["owner"]
+            and meta["private"] is True and meta["full_name"] == cfg["repository"]
+            and meta["has_issues"] is True and not meta["archived"] and not meta["disabled"])
+
+
+def connect(cfg, key, *, verify_sender=False):
     slug = cfg["repository"]
     require(re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+",slug) and ".." not in slug)
     jwt = app_jwt(cfg,key)
     installations = api("/app/installations?per_page=2",jwt)[0]
     require(len(installations)==1)
+    if cfg.get("discovery"):
+        # A stale registration or misconfigured bot must never publish names.
+        require(all(discovery.numeric(cfg[k]) for k in ("owner","repo","installation","app_id","bot")))
     inst = installations[0]
     require(inst["app_id"]==cfg["app_id"] and inst["id"]==cfg["installation"]
             and inst["repository_selection"]=="selected" and inst.get("suspended_at") is None
@@ -82,14 +92,18 @@ def connect(cfg, key):
                 {"repository_ids":[cfg["repo"]],"permissions":{"issues":"write"}})[0]
     permissions(reply["permissions"])
     token=reply["token"]
+    if cfg.get("discovery") and verify_sender:
+        slug_id = inst["app_slug"]
+        require(re.fullmatch("[A-Za-z0-9-]{1,100}",slug_id))
+        bot = api("/users/" + slug_id + "%5Bbot%5D", token)[0]
+        require(bot["type"] == "Bot" and bot["id"] == cfg["bot"]
+                and bot["login"] == slug_id + "[bot]")
 
     def call(path, **kw):
         return api("/repos/"+slug+path,token,**kw)
 
     meta=call("")[0]
-    require(meta["id"]==cfg["repo"] and meta["owner"]["id"]==cfg["owner"]
-            and meta["private"] is True and meta["full_name"]==slug and meta["has_issues"]
-            and not meta["archived"] and not meta["disabled"])
+    require(private_repo(cfg, meta))
     return call
 
 
@@ -183,10 +197,112 @@ def deliver(cfg,call,catalog,state):
     catalog(dict(kind="sent",marker=tag))
 
 
+
+def lookup_key(cfg, issue):
+    """Only new, enrolled, open issue bodies can request one lookup."""
+    setting = cfg.get("discovery", False)
+    if setting is False or cfg.get("replies") is not True:
+        return None
+    require(type(setting) is dict and setting.keys() == {"anchor", "after_issue"}
+            and discovery.identifier(setting["anchor"])
+            and type(setting["after_issue"]) is int and 0 <= setting["after_issue"] < 2**63)
+    base = "https://api.github.com/repos/" + cfg["repository"]
+    actor = (issue.get("user") or {}).get("id")
+    number = issue.get("number")
+    if not (discovery.numeric(number) and number > setting["after_issue"]
+            and issue.get("repository_url") == base and issue.get("url") == base + f"/issues/{number}"
+            and issue.get("state") == "open" and "pull_request" not in issue
+            and discovery.numeric(actor) and actor in cfg["submitters"] and actor != cfg["bot"]
+            and discovery.numeric(issue.get("id")) and discovery.query(issue.get("body"))):
+        return None
+    require(all(discovery.numeric(cfg[k]) for k in ("owner", "repo", "app_id", "installation", "bot"))
+            and all(map(discovery.numeric, cfg["submitters"])))
+    return discovery.correlation(cfg["repo"], issue["id"], number, actor, issue["body"])
+
+
+def remember(cfg, issue, state):
+    header = lookup_key(cfg, issue)
+    if not header:
+        return
+    # The journal never holds names, project IDs or the pending task.
+    key = "discovery:" + str(header["issue"])
+    if state.get(key):
+        return
+    scope = discovery.digest(json.dumps(cfg, sort_keys=True))
+    state.reserve(key, dict(status="queued", scope=scope, number=header["number"],
+                            receipt=header["receipt"]))
+
+
+def resolve(cfg, reconnect, catalog, state):
+    if not cfg.get("discovery") or cfg.get("replies") is not True:
+        return False
+    row = state.db.execute(
+        "SELECT k,v FROM poll WHERE k LIKE 'discovery:%' AND "
+        "json_extract(v,'$.status') IN ('queued','attempted') ORDER BY rowid LIMIT 1"
+    ).fetchone()
+    if not row:
+        return False
+    key, raw = row
+    record = json.loads(raw)
+
+    def finish(status):
+        state.put(key, json.dumps(dict(record, status=status)))
+        if status == "held":
+            print("Project lookup held. Review private delivery receipts. No retry.", flush=True)
+        return True
+
+    if record["scope"] != discovery.digest(json.dumps(cfg, sort_keys=True)):
+        return finish("held")
+    path = "/issues/%d" % record["number"]
+    call = reconnect()
+    issue = call(path)[0]
+    header = lookup_key(cfg, issue)
+    if not header or header["receipt"] != record["receipt"]:
+        return finish("held")
+
+    def matches(comment):
+        user = comment.get("user") or {}
+        body = comment.get("body")
+        return (discovery.numeric(user.get("id")) and user["id"] == cfg["bot"]
+                and comment.get("issue_url") == issue["url"] and isinstance(body, str)
+                and discovery.digest(body.replace("\r\n", "\n")) == record["digest"])
+
+    if record["status"] == "attempted":
+        # A missing, edited or buried comment is an uncertain outcome.
+        comments = call(path + "/comments?per_page=30")[0]
+        return finish("sent" if any(map(matches, comments)) else "held")
+
+    frame = dict(kind="list_projects", anchor=cfg["discovery"]["anchor"],
+                 repo=cfg["repo"], repository=cfg["repository"])
+    body = discovery.render(header, catalog(frame))
+    # Repeat the private repository and exact issue checks after the read.
+    meta = call("")[0]
+    require(private_repo(cfg, meta))
+    latest = call(path)[0]
+    if lookup_key(cfg, latest) != header or latest.get("updated_at") != issue.get("updated_at"):
+        return finish("held")
+    record.update(status="attempted", digest=discovery.digest(body))
+    # Commit before the POST. Only the winner may send, even across processes.
+    if not state.claim(key, raw, record):
+        return True
+    comment = call(path + "/comments", body={"body": body})[0]
+    return finish("sent" if matches(comment) else "held")
+
+
 class State:
     def __init__(self,path):
         self.db=sqlite3.connect(path)
         self.db.execute("CREATE TABLE IF NOT EXISTS poll(k TEXT PRIMARY KEY,v TEXT NOT NULL)")
+
+    def reserve(self, key, record):
+        with self.db:
+            require(self.db.execute("SELECT count(*) FROM poll WHERE k LIKE 'discovery:%'").fetchone()[0] < 2048)
+            self.db.execute("INSERT OR IGNORE INTO poll VALUES(?,?)", (key, json.dumps(record)))
+
+    def claim(self, key, expected, record):
+        with self.db:
+            return self.db.execute("UPDATE poll SET v=? WHERE k=? AND v=?",
+                                   (json.dumps(record), key, expected)).rowcount == 1
 
     def get(self,k):
         row=self.db.execute("SELECT v FROM poll WHERE k=?",(k,)).fetchone()
@@ -197,7 +313,7 @@ class State:
             self.db.execute("INSERT OR REPLACE INTO poll VALUES(?,?)",(k,str(v)))
 
 
-def tick(cfg,call,catalog,state):
+def tick(cfg,call,catalog,state,*,reconnect=None):
     require(catalog({"kind":"check"})=={"active":True})
     for comments in (False,True):
         route="/issues/comments" if comments else "/issues"
@@ -220,14 +336,24 @@ def tick(cfg,call,catalog,state):
                 issue=call(path)[0]
                 if issue.get("url")!=entry["issue_url"]:
                     continue
+                if discovery.query(issue.get("body")) or state.get("discovery:" + str(issue["id"])):
+                    continue
                 process(cfg,issue,call,catalog)
                 process(cfg,issue,call,catalog,entry)
             else:
-                process(cfg,entry,call,catalog)
+                if discovery.query(entry.get("body")):
+                    remember(cfg,entry,state)
+                    continue
+                if not state.get("discovery:" + str(entry["id"])):
+                    process(cfg,entry,call,catalog)
         # Complete a bounded scan before enabling conditional first-page reads.
         state.put(route,page+1 if len(entries)==5 else 1)
         if page==1:
             state.put("etag:"+url,etag if etag and len(entries)<5 else "")
+    if cfg.get("discovery") and cfg["replies"] is True:
+        require(callable(reconnect))
+        if resolve(cfg,reconnect,catalog,state):
+            return
     if cfg["replies"]:
         deliver(cfg,call,catalog,state)
 
@@ -247,7 +373,7 @@ def main():
             key=Path(tmp)/"signing.pem"
             key.write_text(registration["key"])
             call=connect(cfg,key)
-        tick(cfg,call,rpc,state)
+            tick(cfg,call,rpc,state,reconnect=lambda: connect(cfg,key,verify_sender=True))
         state.put("fail",0)
     except Exception as e:
         failures=min(7,int(state.get("fail") or 0)+1)

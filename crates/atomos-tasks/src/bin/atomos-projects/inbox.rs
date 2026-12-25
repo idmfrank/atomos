@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS inbox_out(
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Action {
     Check {},
+    ListProjects {
+        anchor: String,
+        repo: i64,
+        repository: String,
+    },
     Add {
         issue: i64,
         number: i64,
@@ -54,7 +59,53 @@ fn send(db: &Connection, receipt: &str, status: &str) -> Result<()> {
     check(db.execute("INSERT INTO inbox_out SELECT ?1,issue,number,?2,receipt,question,0 FROM inbox_draft WHERE receipt=?3",params![marker,status,receipt])?==1)
 }
 
-pub(super) fn control(anchor: &str, repo: i64, repository: &str, alias: &str) -> Result<Value> {
+// All task destinations, including the anchor, must still have a verified
+// checkout. A GitHub publication binding is neither required nor disclosed.
+fn destination(db: &Connection, anchor: &str, id: &str) -> Result<()> {
+    workspace::member(db, anchor, id)?;
+    open(db, id)?;
+    Ok(())
+}
+
+// The catalog has a hard cap of 32. Keep the full read under one lock and
+// refuse overflow instead of silently returning a partial picker.
+fn projects(db: &Connection, anchor: &str) -> Result<Value> {
+    let sql = if workspace::exists(db, "workspace_member")? {
+        "SELECT id,name FROM project WHERE binding IS NOT NULL AND
+         (id=?1 OR id IN (SELECT project FROM workspace_member WHERE anchor=?1))
+         ORDER BY id LIMIT 33"
+    } else {
+        "SELECT id,name FROM project WHERE binding IS NOT NULL AND id=?1"
+    };
+    let mut stmt = db.prepare(sql)?;
+    let mut rows = stmt.query([anchor])?;
+    let mut items = Vec::new();
+    let mut count = 0;
+    while let Some(row) = rows.next()? {
+        count += 1;
+        check(count <= 32)?;
+        let (id, name): (String, String) = (row.get(0)?, row.get(1)?);
+        if workspace::trash_revision(db, &id)? % 2 != 0 {
+            continue;
+        }
+        destination(db, anchor, &id)?;
+        label(&name)?;
+        items.push(json!({"id":id,"name":name}));
+    }
+    let mut pages: Vec<_> = items.chunks(8).collect();
+    if pages.is_empty() {
+        pages.push(&[]);
+    }
+    Ok(json!({"total":items.len(),"pages":pages}))
+}
+
+pub(super) fn control(
+    anchor: &str,
+    repo: i64,
+    repository: &str,
+    alias: &str,
+    discovery: bool,
+) -> Result<Value> {
     label(alias)?;
     let op: Action = serde_json::from_slice(&input::read_frame(16384)?)?;
     let (_lock, root, mut db, ready) = acquire(false, false, true)?;
@@ -94,6 +145,14 @@ pub(super) fn control(anchor: &str, repo: i64, repository: &str, alias: &str) ->
     )?)?;
     let (issue, number, actor, revision, comment, target, name, body) = match op {
         Action::Check {} => return Ok(json!({"active":true})),
+        Action::ListProjects {
+            anchor: expected,
+            repo: number,
+            repository: slug,
+        } => {
+            check(discovery && expected == anchor && number == repo && slug == repository)?;
+            return projects(&tx, anchor);
+        }
         Action::Question { issue } => {
             let q=tx.query_row("SELECT revision,question FROM inbox_draft WHERE issue=? AND state='question'",[issue],
                 |r|Ok(json!({"revision":r.get::<_,String>(0)?,"reference":r.get::<_,String>(1)?}))).optional()?;
@@ -168,7 +227,7 @@ pub(super) fn control(anchor: &str, repo: i64, repository: &str, alias: &str) ->
     if tx.query_row("SELECT EXISTS(SELECT 1 FROM inbox_draft WHERE receipt=? OR (issue=? AND state IN ('accepting','accepted','dismissed')) OR (?!=0 AND comment=?))",
         params![receipt,issue,comment,comment],|r|r.get::<_,bool>(0))?{return Ok(json!({"state":"seen"}))}
     let generation = if let Some(id) = &target {
-        if workspace::member(&tx, anchor, id).is_err() {
+        if destination(&tx, anchor, id).is_err() {
             return Ok(json!({"state":"refused"}));
         }
         Some(workspace::trash_revision(&tx, id)?)
@@ -265,7 +324,7 @@ pub(super) fn review(
     }
     check(decision == "accept" && state != "question")?;
     if let Some(id) = &project {
-        workspace::member(db, anchor, id)?;
+        destination(db, anchor, id)?;
         check(
             generation == Some(workspace::trash_revision(db, id)?)
                 && dialog::describe(db, id)?["phase"] == "closed",

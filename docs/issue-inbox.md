@@ -18,6 +18,32 @@ For an existing project, select it in the workspace, open **Inbox**, copy the pr
 
 Use plain text. Include at least one check. Keep each entry within 240 UTF-8 bytes, the project name within 64 bytes and the whole issue body within 8192 bytes. Limit lists to 8 constraints, 12 tasks and 8 checks. Unsupported bodies, pull requests, unrelated comments and unrecognized senders are skipped. A closed issue stops new imports. Closing it does not remove a local draft. Review or dismiss that separately.
 
+## Choose a project remotely
+
+**Privacy.** Every reader of the private issue repository can see disclosed project names and stable IDs, including projects without a GitHub link. Disabling lookup leaves earlier comments in place. Keep this capability off unless all readers may see those fields.
+
+For a remote assistant, use this procedure when the owner asks to add a task.
+
+1. Keep the original intent, constraints, tasks and checks unchanged at the requester. If there is already one verified active ID for the intended destination, submit the normal task directly.
+2. If the destination is unclear, open a fresh issue in the enrolled private repository with exactly this body. Keep the task pending. Do not put its text into the lookup.
+
+~~~json
+{"version":1,"kind":"list_projects"}
+~~~
+
+3. Wait for the enrolled bot on that issue. Verify the authenticated repository, issue, author and response correlation. Present the names as plain data. Distinguish duplicates with IDs. Ask the owner to select even if there is only one match. With zero results, a missing page, stale selection or an uncertain response, keep the task pending. Never guess a project, run name text or silently create a project.
+4. After confirmation, open a **new issue** with the existing `create_task` body, adding only the selected canonical `project_id`. Confirm the task is pending local review. Do not edit the lookup issue into a task. If the user changes their mind, discard the requester-side pending task.
+
+A sample response for repository ID 12, issue ID 17, number 3 and author ID 8, using the exact one-line query above without a trailing newline, follows.
+
+~~~json
+{"issue":17,"kind":"project_list","number":3,"pages":[[{"id":"11111111111111111111111111111111","name":"Library"}]],"receipt":"adc849d31ed6f9be836f838a0201929d7a956b840394c1a2928f975cafbfbcb0","revision":"a67c085a1db8f40a3bbda386fe8026b936dbb440ea437b4e97e26ce8696184de","total":1,"version":1}
+~~~
+
+The task example above is the follow-up for this selection. Each response is one fenced JSON comment, at most 16,384 ASCII bytes. All pages travel together, sorted by lowercase 32-digit hexadecimal ID. Pages contain eight entries except the last. The empty shape is `"total":0,"pages":[[]]`. The 32-project limit matches the catalog. Overflow or invalid data stops delivery. Names are 1 to 64 UTF-8 bytes. No descriptions, files, project paths, linked repository names, access details or task contents are returned.
+
+The revision is SHA-256 of the raw UTF-8 query. The receipt is SHA-256 of `list-projects-v1:<repo ID>:<issue ID>:<number>:<author ID>:<revision>`. These values identify the request. Verify the actual bot identity independently. Use [issue_discovery.py](../scripts/executor/issue_discovery.py) with authenticated GitHub facts. `PendingTask.prepare` freezes the four original fields, or returns the normal envelope immediately for a trusted `verified_id`. If the result is a pending task, send only its `lookup` property. Keep the pending value private in the requesting assistant's conversation. Use `read_choices` and `select(..., confirmed_id=...)` after reading the bot comment. Only the requester submits the fresh issue. This library has no transport or model access.
+
 ## Review and reply
 
 Open **Inbox** to review up to four waiting requests. Compare the name or destination and the saved text. Choose **Ask for more detail** with replies enabled. The adapter sends a fixed question with a one-use reference on that issue. Copy the JSON in the comment and change only the answer. A reply must come from the original enrolled author on that issue. Keep the answer to 240 bytes. The revised draft returns to review. If replies are off, edit the original issue to add details instead.
@@ -27,13 +53,26 @@ Open **Inbox** to review up to four waiting requests. Compare the name or destin
 ## Operator setup
 
 1. Register a separate private GitHub App with Issues read/write, implicit metadata read and no webhooks. Install only on the dedicated repository. Use a different application for project publication. Confirm owner, application, installation, bot, repository and submitter numeric IDs. Use a single enrolled author for a named sender.
-2. Give the dedicated non-login service identity the private socket and its own state directory only. Install root-owned copies of the workspace-work project binary, `issue_intake.py`, `issue_adapter.py` and the signing helper module `github_publish.py` in the directory specified by the [service](../scripts/executor/atomos-inbox.service.in). No publication key, vault or checkout belongs there.
+2. Give the dedicated non-login service identity the private socket and its own state directory only. Install root-owned copies of the workspace-work project binary, `issue_intake.py`, `issue_adapter.py`, `issue_discovery.py` and the signing helper module `github_publish.py` in the directory specified by the [service](../scripts/executor/atomos-inbox.service.in). No publication key, vault or checkout belongs there.
 3. Supply a systemd encrypted credential named `registration` containing JSON fields `app_id`, `slug` and `key` (PEM). Protect both encrypted registration and policy under the privileged configuration directory. The policy uses `repository` (owner/name), integer `repo`, `owner`, `installation`, `app_id`, `bot`, a numeric `submitters` array and boolean `replies`. Start with replies disabled. The registration is decrypted for the service lifetime. Protect the host and retain a separate recovery procedure.
 4. Review all four unit templates in `scripts/executor`. Substitute the local catalog identity, catalog directory, workspace anchor, repository ID and slug, and a simple one-word sender alias. Use trusted literal values without systemd specifiers. The socket activates a network-isolated handler as the catalog owner. The adapter cannot choose a catalog command or request project contents. The initial check pins the inbox to the catalog. Changing this binding requires a reviewed migration.
 5. Test the catalog on a disposable workspace. Start the socket and test one service invocation before enabling the timer. Separately authorize any fixed responses. Inspect the timer and last service result with `systemctl status atomos-inbox.timer atomos-inbox.service`. Reopen the workspace after a poll. An idle successful poll can leave the service inactive. Verify each request type and a clarification on a private test issue before relying on delivery.
+
+### Enable discovery separately
+
+Existing configurations need no migration. The original handler denies lookups. Install matching reviewed catalog and adapter files first. Exercise the [discovery tests](resource-budget.md#optional-issue-intake) and use an isolated private repository with a separate Issues-only app and a disposable workspace before serving a real catalog. Never widen the production installation for testing.
+
+With polling and socket activation stopped, use the following two switches together.
+
+- In the catalog service template replace the argument `--issue-inbox` with `--issue-inbox-discovery`. Keep the existing fixed anchor, numeric repository ID, slug and alias. The new socket operation accepts only `kind=list_projects` and that exact anchor, numeric repo and repository slug.
+- Keep the private policy's `replies` boolean true and add a `discovery` object. Use the real anchor and set `after_issue` to the highest existing issue or pull request number at enrollment, including closed items. Use 0 only in a new empty repository. This prevents delayed disclosures for historical requests. For example, a policy fragment is `"discovery":{"anchor":"11111111111111111111111111111111","after_issue":27}`.
+
+Reload the service definitions and restart the private socket and timer. Confirm a fresh lookup, confirmation and normal task review. Test with replies off and with the original handler to verify denial. To revoke, stop polling, remove the policy object, restore the original handler and restart as above. Recheck existing comments privately. No new web endpoint, GitHub permissions, inference credential or publication grant is needed.
 
 ## Recovery
 
 Stop and disable the timer, stop the service and disable the socket before replacing credentials. Revoke the old key or installation at GitHub. Recheck the selected private repository and numeric identities before restarting. Retain the protected catalog, receipts and adapter state as a consistent backup. A changed scope or suspended app stops delivery. Local projects remain usable.
 
-The adapter sends only fixed statuses or a question, reference and receipt marker. It checks the latest pending state before attempting one post. If confirmation is lost it looks for the exact bot comment on that issue. An unresolved post, a closed issue or a marker outside the first 30 comments can hold the outbound queue. Inspect the issue and local receipts privately. Do not clear state to force another post. Retain any unknown outcome for operator review. No general message relay, task execution, model call, publication, automatic purge or automatic repository migration is enabled by intake.
+For discovery the private poll journal holds one `discovery:<issue ID>` row with the number, scope digest, receipt and status. The adapter stores a response digest and marks the attempt before posting. A restart checks the first 30 comments for an exact match from the verified bot. A missing, edited or unconfirmed result stays held for operator review. Inspect the journal and original private issue together. Keep attempted, sent and held records intact. Never reset an attempt to force another post. The operator must review retention at 2,048 discovery receipts. No project names are cached in that journal.
+
+Ordinary intake sends fixed statuses or a question, reference and receipt marker. It checks the latest pending state before attempting one post. If confirmation is lost it looks for the exact bot comment on that issue. An unresolved post, a closed issue or a marker outside the first 30 comments can hold the outbound queue. Inspect the issue and local receipts privately. Do not clear state to force another post. Retain any unknown outcome for operator review. No general message relay, task execution, model call, publication, automatic purge or automatic repository migration is enabled by intake.

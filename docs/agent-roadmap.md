@@ -6,7 +6,7 @@
 
 The [local collection](project-workspace.md#offline-card-collections) path exercises direct assignment from the conversation. Keep testing unfamiliar requests outside the collection renderer. The conversation now delivers the checked app and its files. Track intervention, owner acceptance and whether downloaded data survives reopening in the target browser.
 
-Follow the [project-builder acceptance order](mvp-review.md#remaining-work-for-the-project-builder-mvp). Repeat the [workspace program path](offline-program.md#workspace-builds) with unseen checks and a recoverable defect. Keep [issue intake](issue-inbox.md) optional and separate from publishing.
+Follow the [project-builder acceptance order](mvp-review.md#remaining-work-for-the-project-builder-mvp). Repeat the [workspace program path](offline-program.md#workspace-builds) with unseen checks and a recoverable defect. Keep [issue intake](issue-inbox.md) and [remote selection](issue-inbox.md#choose-a-project-remotely) optional and separate from publishing.
 
 Today an owner can reach a Linux host from an authorized ChatGPT or Codex session over SSH. The opt-in [browser workspace](project-workspace.md) implements parts of the [project conversation design](../openspec/changes/design-project-conversation/design.md). A project has one conversation across devices and provider sessions. Keep the existing command path available for maintenance and recovery.
 

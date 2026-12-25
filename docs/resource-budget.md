@@ -6,7 +6,7 @@ With the workspace test binaries configured, run `python3 -I -B scripts/executor
 
 ## Optional issue intake
 
-A scheduled invocation reads one page of up to five issues and one page of up to five comments, rotates full pages and attempts at most one fixed reply. Individual API responses are capped at 512 KiB. The example timer waits at least three minutes between completions. The catalog stops at 2,048 draft revisions. Check disk usage and receipts before reaching this limit. Run `python3 -I -B scripts/executor/test_issue_adapter.py` and `python3 -I -B scripts/executor/test_issue_intake.py` offline. With the workspace test environment, also run `python3 -I -B scripts/executor/test_inbox_catalog.py` and `node scripts/test-workspace-ui.mjs`.
+A scheduled invocation reads one page of up to five issues and one page of up to five comments, rotates full pages and attempts at most one reply. An opted-in discovery can use that slot for one bounded comment after refreshing scope. The adapter journals up to 2,048 discovery receipts and sends a maximum of four pages together. Run `python3 -I -B scripts/executor/test_issue_discovery.py` and `python3 -I -B scripts/executor/test_inbox_discovery.py` with the same disposable environment. Individual API responses are capped at 512 KiB. The example timer waits at least three minutes between completions. The catalog stops at 2,048 draft revisions. Check disk usage and receipts before reaching this limit. Run `python3 -I -B scripts/executor/test_issue_adapter.py` and `python3 -I -B scripts/executor/test_issue_intake.py` offline. With the workspace test environment, also run `python3 -I -B scripts/executor/test_inbox_catalog.py` and `node scripts/test-workspace-ui.mjs`.
 
 ## Conversation builds
 
