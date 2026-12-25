@@ -452,9 +452,15 @@ fn run() -> Result<(Value, usize)> {
     if let [flag, anchor, repo, repository, alias] =
         env::args().skip(1).collect::<Vec<_>>().as_slice()
     {
-        if flag == "--issue-inbox" {
+        if matches!(flag.as_str(), "--issue-inbox" | "--issue-inbox-discovery") {
             return Ok((
-                inbox::control(anchor, repo.parse()?, repository, alias)?,
+                inbox::control(
+                    anchor,
+                    repo.parse()?,
+                    repository,
+                    alias,
+                    flag == "--issue-inbox-discovery",
+                )?,
                 8192,
             ));
         }

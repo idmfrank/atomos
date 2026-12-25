@@ -14,7 +14,7 @@ A separate [conversation build](offline-program.md#one-request-to-one-utility) u
 
 The [offline program path](offline-program.md) reuses the catalog job, task binding, history and Git writer. A local App Server exchanges synthetic source with a disposable responder. The worker checks each example independently. This development path does not change deployed account or publication authority.
 
-The optional [private issue adapter](issue-inbox.md) checks the enrolled installation, selected private repository and sender through GitHub. A socket handler with no network access checks project membership under the catalog lock. Only the signed-in workspace can adopt a saved revision. The publisher rejects the inbox as a destination.
+The optional [private issue adapter](issue-inbox.md) checks the enrolled installation, selected private repository and sender through GitHub. A socket handler with no network access checks project membership under the catalog lock. Only the signed-in workspace can adopt a saved revision. The publisher rejects the inbox as a destination. [Optional discovery](issue-inbox.md#choose-a-project-remotely) uses the same private channel for a typed read. One locked snapshot contains all pages. The remote requester holds the task until a destination is confirmed. A separate local receipt prevents repeat posts.
 
 [Roadmap](agent-roadmap.md) · [Current state](../PROJECT_STATE.md) · [Contract](mvp-contract.md)
 
