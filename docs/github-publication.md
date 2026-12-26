@@ -8,11 +8,39 @@ Choose **Run and publish README** when assigning a new guide to a linked private
 
 For an earlier local assignment, use **Review delivery** in the project conversation. Review the displayed text and destination. Only **Publish README** authorizes this separate delivery. Cancel leaves all branches untouched. A new guide must pass independent verification. A missing file, existing guide with prose, uncertain evidence or unrelated changes prevent delivery.
 
-The worker creates an immutable child commit on a separate local task branch. The private publisher requires the exact configured base or the application previously delivered under the same binding, with that parent at remote HEAD and no existing README. It reconstructs the commit with only README.md added and creates a new `atomos-<task>` ref. An existing different ref is a conflict. The default branch is unchanged. To see the file, open **View README on GitHub** from the conversation. Merging is separate.
+The worker creates an immutable child commit on a separate local task branch. The private publisher requires the exact configured base or the application previously delivered under the same binding, with that parent at remote HEAD and no existing README. It reconstructs the commit with only README.md added and creates a new `atomos-<task>` ref. An existing different ref is a conflict. By default, the task branch is the only destination. To see the file, open **View README on GitHub** from the conversation. Automatic merging requires a separate project setting.
 
 A fresh temporary Git repository fetches the remote branch and checks its commit, root file mode, full file digest and branch tip. The catalog checks the current local proof again before recording the readback. Lost confirmation after a send allows readback only. A held, cancelled, conflicting or unknown delivery leaves the issue open. Preserve the receipts and inspect both branches before taking any further action.
 
 Pause the inbox and publishing timers and check for outstanding sends. Back up the stopped catalog, repository objects, journal and previous programs. Update the worker and workspace catalog, inbox catalog reader, web entry and publisher script together. Verify local-only results still lack a grant before restoring timers. Keep the new catalog and receipts on rollback. An older inbox reader lacks this delivery requirement, so keep closure off until the compatible reader is restored.
+
+## Automatic merging
+
+A private project can advance its default branch to a verified rule, accepted application or README commit. Enable this once for future assignments. Linking alone leaves it off. The GitHub panel and assignment reviews show the configured destination. Closing the browser leaves queued work running.
+
+Use an existing private repository with a default branch at the exact publication base. Check the name in GitHub, including any generated prefix. Review workflow effects and branch rules. The GitHub App needs no extra permissions. Repositories requiring pull requests or rejecting direct updates may hold the merge. Keep those protections in place.
+
+Pause polling and publishing before upgrading. Confirm the queue is idle and save a stopped recovery copy. Update both catalog binaries, web entry and publisher together. As the catalog owner in the protected workspace, authorize the reviewed policy and exact branch.
+
+```sh
+python3 -I -B "$PUBLISHER_SCRIPT" enable-merge "$POLICY" "$DEFAULT_BRANCH" |
+  "$PROJECTS_BINARY" --publication-admin "$ANCHOR"
+```
+
+Restore the timers. The first cycle verifies the task branch. A later cycle checks the default name, tested parent and exact child commit on the task branch. The publisher reconstructs the approved files before a fast-forward. An explicit Git lease requires the previous tip to equal the tested parent at update time. No history rewrite, merge commit, branch deletion or rebase is requested. The publisher checks the result in a fresh object store. A README is compared byte for byte. Inbox completion for this delivery waits until **Default branch verified**.
+
+Enrollment never sends a historical publication. To check one that someone has already merged, supply its recorded task ID and task commit, even if GitHub deleted the task branch.
+
+```sh
+python3 -I -B "$PUBLISHER_SCRIPT" check-default "$POLICY" "$DEFAULT_BRANCH" "$TASK" "$TASK_COMMIT" |
+  "$PROJECTS_BINARY" --publication-admin "$ANCHOR"
+```
+
+This queues a read-only comparison. The default tip must be the original child or a two-parent merge with the tested base first, that child second and exactly the same tree. A later descendant, squash, different tree or absent parent needs manual review. The default name is checked again after fetching. The receipt records the observed tip at verification time.
+
+To disable future merges while idle, use the same pipeline with `disable-merge "$POLICY"` and no branch argument. Reopen stale assignment reviews. Unlinking clears enrollment. A restored project needs a fresh binding.
+
+After a lost confirmation a claimed update permits only readback. For a hold, inspect both GitHub refs and the saved commit before any new action. Never clear a claim to force another update. Keep closure and publishing paused if rolling back to older programs. The local checkout and configured base stay unchanged. A subsequent change on an outdated base requires synchronization and fresh tests outside this workflow.
 
 ## Accepted applications
 
@@ -27,7 +55,7 @@ After acceptance, use **Latest** to see progress. A queued decision survives clo
 ## Before linking
 
 - Review the destination, repository visibility, branch rules and workflows triggered by pushes, including any secrets those workflows can access. Use a dedicated private repository for initial verification. For rule tasks the grant discloses the four approved OpenSpec files, the generated Python function, its tests, any generated README and Git metadata. Examples can contain private data. The worker does not export messages, local uncommitted files or provider credentials.
-- Start from a local project whose current Git base is already the exact default commit on GitHub. A new project with no parent may instead target a completely empty repository with the explicit `empty` policy. Its first task branch may become the default. Subsequent deliveries require a matching base. Importing an unrelated history, rebasing branches, changing the default branch, merging, pushing tags and synchronizing a changed checkout are outside this release.
+- Start from a local project whose current Git base is already the exact default commit on GitHub. A new project with no parent may instead target a completely empty repository with the explicit `empty` policy. Its first task branch may become the default. Subsequent deliveries require a matching base. Importing an unrelated history, rebasing branches, changing the default branch name, combining divergent histories, pushing tags and synchronizing a changed checkout are outside this release.
 - Register a **private GitHub App** for the owning account. Disable webhooks. Grant repository Contents read and write plus the required Metadata read. Grant no other permissions. Install with **Only select repositories**. Add projects to this installation as needed. Confirm the app ID, installation ID, repository ID, canonical owner/name and visibility independently in GitHub. The private app setting is an operator check. The issuer rejects all-repository installations, suspended installations, unexpected permissions and repository mismatches.
 - Keep the app signing key in a protected administrator-only file outside the catalog, release and repositories. Only the isolated issuer receives that key through systemd. It requests a [short-lived installation token](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) for exactly one numeric repository ID. Before releasing it the issuer checks the accessible repository list, ID, owner/name, visibility and availability. Git uses a private temporary HTTPS configuration scoped to that repository. Neither users nor workers need a personal access token, an account SSH key or an interactive login for each push.
 

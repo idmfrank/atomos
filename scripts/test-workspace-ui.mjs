@@ -150,7 +150,7 @@ async function fetch(path, options) {
         if(action.kind==="publish_guide"){
             assert.equal(action.task,"task");
             if(!action.target) return Response.json({live:false,project,result:{
-                state:"preview",target:"guide-bound",tree:"tree",base:"b".repeat(40),
+                state:"preview",target:"guide-bound",auto_merge:progress.github.auto_merge,tree:"tree",base:"b".repeat(40),
                 repository:"example/reading",text:"<b>Private guide</b>"}});
             assert.equal(action.target,"guide-bound");
             progress.local_result.delivery={state:"assigned",repository:"example/reading"};
@@ -875,7 +875,10 @@ assert.ok(choice("Publish README.md to example/reading?"));
 assert.equal(choice("<b>Private guide</b>").tagName,"PRE");
 await choice("Cancel").onclick();
 assert.equal(progress.local_result.delivery,undefined);
+progress.github.auto_merge="release/current";
 await choice("Review delivery").onclick();
+assert.ok(last().children.some(x=>x.textContent?.includes("default branch (release/current)")));
+assert.ok(!last().children.some(x=>x.textContent?.includes("default branch stays unchanged")));
 await choice("Publish README").onclick();
 assert.equal(e.phase.textContent,"Delivering README");
 assert.equal(choice("Review delivery"),undefined);
@@ -886,6 +889,16 @@ Object.assign(progress.local_result.delivery,{state:"published",oid:"8".repeat(4
 await e.latest.onclick();
 assert.equal(e.phase.textContent,"GitHub delivery verified");
 assert.equal(choice("View README on GitHub").href,"https://github.com/example/reading/blob/"+"8".repeat(40)+"/README.md");
+for (const state of ["merge_queued","merging","checking_default","merge_held"]) {
+    progress.local_result.delivery.state=state;
+    await e.latest.onclick();
+    assert.equal(e.phase.textContent,state==="merge_held"?"Delivery needs attention":"Checking default branch");
+    assert.equal(choice("View README on GitHub"),undefined);
+}
+Object.assign(progress.local_result.delivery,{state:"merged",default_tip:"9".repeat(40)});
+await e.latest.onclick();
+assert.equal(e.phase.textContent,"Default branch verified");
+assert.equal(choice("View README on GitHub").href,"https://github.com/example/reading/blob/"+"9".repeat(40)+"/README.md");
 delete progress.github;
 turns.pop();
 taskRows=[];

@@ -33,6 +33,8 @@ mod readme;
 
 #[path = "github.rs"]
 pub(crate) mod github;
+#[path = "github_merge.rs"]
+pub(crate) mod github_merge;
 #[path = "guide_delivery.rs"]
 pub(crate) mod guide_delivery;
 
@@ -167,7 +169,11 @@ pub(crate) fn assign(
     let j = resolve(db, root, anchor, id, change)?;
     let destination = github::destination(db, id)?;
     let approval = match &destination {
-        Some(binding) => digest(&serde_json::to_vec(&("publish-v1", &j.task, binding))?),
+        Some(binding) => github_merge::bind(
+            db,
+            id,
+            digest(&serde_json::to_vec(&("publish-v1", &j.task, binding))?),
+        )?,
         None => j.task.clone(),
     };
     if let Some(t) = target {
@@ -186,7 +192,7 @@ pub(crate) fn assign(
     preflight(&j)?;
     if target.is_none() {
         return Ok(
-            json!({"target":approval,"github":destination.map(|d|d.0),"path":j.plan.package,"revision":j.plan.revision,
+            json!({"target":approval,"auto_merge":github_merge::branch(db,id)?,"github":destination.map(|d|d.0),"path":j.plan.package,"revision":j.plan.revision,
             "base":j.plan.base.1,"local":j.local,"branch":format!("atomos-{}",j.task)}),
         );
     }

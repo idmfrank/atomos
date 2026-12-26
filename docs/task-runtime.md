@@ -1,5 +1,7 @@
 # Durable task runtime
 
+A verified delivery with merge enrollment enters `merge_queued`. The publisher records `merging` before one update. Only the original claim can write. Later polls read the default branch. A separate `checking_default` operation reconciles a historical publication without a write. The catalog persists the target, candidate, observed tip and `merged` status. Conflicts or missing evidence can leave `merge_held` for inspection. Queue removal and revocation protect in-flight claims.
+
 For an authorized README the worker consumes an assigned delivery after verification, records a deterministic branch commit and queues the publisher. The original local job stays verified. A held assignment cannot be sent. The publisher claims the queued delivery once. A sending record permits only remote reconciliation. The catalog writes the published state, file digest receipt and commit link in one transaction.
 
 An idle commit worker selects one unreviewed local result from its active workspace. It never reassigns the plan. The verifier reconstructs the assignment, replays pure checks and independently reads the Git tree, guide, source references and specification excerpts. A single transaction stores a verification record and an activity entry, advancing the job to `verified` only when complete. The initial step rows remain intact. A recorded inconclusive review stays visible and prevents automatic retries. The inbox reader rechecks the proof and active scope before returning completion.

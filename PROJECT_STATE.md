@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Verify the default branch after publication
+
+The [merge change](openspec/changes/merge-verified-projects/proposal.md) adds an optional, project-specific fast-forward after verified task delivery. The [previous release](https://github.com/idmfrank/atomos/commit/16064998b7051d59546a00a24fee1b820f8e2e91) verified the README on a task branch. Existing links retain that behavior. When enabled, the publisher checks the exact default branch, task tip and tested parent before claiming one update. A separate fetch checks the resulting commit and tree. An already merged change can be checked without a write. The inbox waits for this evidence on enrolled deliveries.
+
+See [setup and recovery](docs/github-publication.md#automatic-merging). Disposable repositories cover successful updates, drift, interrupted delivery and previously merged history. Live activation and unattended writes require separate acceptance.
+
 ## Deliver verified README files before inbox completion
 
 The [delivery change](openspec/changes/deliver-verified-guides/proposal.md) separates local review, permission to publish and remote evidence. A linked assignment can include delivery. A previously private README requires a new decision bound to the exact file and destination. The worker commits the checked tree to a new branch. The isolated publisher retrieves the remote file independently. A README issue stays open until the proof, active binding and readback agree.

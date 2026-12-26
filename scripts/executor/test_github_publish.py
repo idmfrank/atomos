@@ -91,7 +91,8 @@ class Publication(Work):
         self.commit_drain()
         import hashlib
         sha = lambda raw: hashlib.sha256(raw).hexdigest()
-        branch = self.git("branch", "--list").strip()
+        branch = "atomos-" + task
+        self.assertEqual(self.git("branch", "--list", branch).strip(), branch)
         step = self.action("task_queue", offset=0)["items"][0]
         self.assertEqual(step["state"], "planned")
         document = subprocess.check_output(["/usr/bin/git", "cat-file", "blob", branch+":brief/task-1.md"],
@@ -288,6 +289,35 @@ class Publication(Work):
         events = [e for e in self.page()["events"] if e.get("task")==task]
         self.assertTrue(any("8 tests passed" in e["text"] for e in events))
         self.assertFalse(any(e["actor"]=="codex" for e in events))
+
+    def test_publish_merge_rule(self):
+        self.seed()
+        self.link()
+        self.rpc(pub.frame(self.config, "configure_merge", branch="main"), admin=True)
+        change, = self.publish_rules(self.score)
+        task = self.commit_queue(change)
+        self.commit_drain()
+        self.assertEqual(self.deliver(), "merge_queued")
+        self.assertEqual(self.deliver(), "merged")
+        self.assertEqual(self.remote_oid("main"), self.git("rev-parse", "atomos-"+task))
+        self.assertEqual(self.next(), {"state":"idle"})
+
+    def test_publish_merge_application(self):
+        self.seed()
+        oid = self.checked_app()
+        self.link()
+        read = lambda: self.action("open_preview", commit=oid, part=0)["publish"]
+        old = read()
+        self.rpc(pub.frame(self.config, "configure_merge", branch="main"), admin=True)
+        args = dict(commit=oid, decision="accepted", note="")
+        self.action("review_preview", 409, publish=old["target"], **args)
+        offer = read()
+        self.assertEqual(offer["auto_merge"], "main")
+        self.action("review_preview", publish=offer["target"], **args)
+        self.assertEqual(self.deliver(), "merge_queued")
+        self.assertEqual(self.deliver(), "merged")
+        self.assertEqual(self.remote_oid("main"), oid)
+        self.assertEqual(self.page()["progress"]["preview"]["delivery"]["default_tip"], oid)
 
     def test_publish_exact(self):
         self.seed()

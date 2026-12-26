@@ -315,7 +315,7 @@ conversation = (() => {
         if(result.replace) part(box,"p","This replaces the waiting app design. Your original conversation stays here.");
         part(box,"p","I will verify supported results automatically without running project code or calling Codex.");
         if(result.publish_target && result.github) {
-            part(box,"p","Run and publish commits only a verified README.md to a new branch in "+result.github+". GitHub workflows may run. I will check the uploaded file. The default branch stays unchanged.");
+            part(box,"p","Run and publish commits only a verified README.md to a new branch in "+result.github+". GitHub workflows may run. I will check the uploaded file."+(result.auto_merge?mergeNotice(result.auto_merge):" The default branch stays unchanged."));
             choice(box,"Run and publish README",()=>localAction({...action,target:result.publish_target}));
             choice(box,"Keep results local",()=>localAction({...action,target:result.target}),true);
         } else {
@@ -480,7 +480,7 @@ conversation = (() => {
             } else if (job) {
                 part(box,"p",job.local ? "I’ll test this rule locally and commit it on a new branch if it passes." :
                     "I’ll queue this for a separate Codex review. A tested result can be committed on a new branch.");
-                part(box,"p",job.github ? "Publish the verified branch and its README to " + job.github + " on GitHub." : "Work continues locally. You can connect GitHub later.");
+                part(box,"p",job.github ? "Publish the verified branch and its README to " + job.github + " on GitHub."+mergeNotice(job.auto_merge) : "Work continues locally. You can connect GitHub later.");
                 choice(box,"Start work",() => localAction({kind:"commit_assign",change,target:job.target}));
             } else {
                 part(box,"p",ready ? "Plan prepared. Building it requires separate work." : "Plan status · " + record.state);
@@ -488,6 +488,10 @@ conversation = (() => {
         });
     }
 
+
+    function mergeNotice(branch) {
+        return branch ? " I will update the default branch ("+branch+") only if it still matches the tested base." : "";
+    }
 
     const manage = field("project-dialog"), confirm = field("confirm-name"), remove = field("confirm-delete");
     const del = field("delete-project"), trash = field("trash"), bin = field("trash-list");
@@ -615,7 +619,7 @@ conversation = (() => {
             const page=await request({kind:"work",project,action:{kind:"task_queue",offset}},csrf);
             if(!current() || page.project!==project) return;
             const {items,more}=page.result;
-            const busyStates=["running","claimed","sending","publishing","rehearsing","candidate","queued","checking"];
+            const busyStates=["merge_queued","merging","checking_default","running","claimed","sending","publishing","rehearsing","candidate","queued","checking"];
             summary.textContent=offset?"Tasks "+(offset+1)+"–"+(offset+items.length):
                 items.some(item=>busyStates.includes(item.state))?"Work in progress or queued":
                 items.length?"No jobs queued or running.":"";
@@ -623,7 +627,7 @@ conversation = (() => {
             const labels={check_catalog:"Check project",audit_specs:"Check requirements",publish_change:"Save requirements",
                 build:"Local build",revision:"Application revision",github:"GitHub delivery",planning:"Codex planning",implement:"Implementation",
                 edit:"Source update",proposal:"Code proposal"};
-            const states={requested:"Ready to plan",review:"Ready for review",superseded:"Replaced",unchanged:"Already passed",examples_passed:"Saved examples passed",review_needed:"Needs independent review",reported:"Unsupported · documented",verified:"Verified",committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
+            const states={merge_queued:"Merge queued",merging:"Merging",checking_default:"Checking default branch",merge_held:"Merge needs attention",merged:"Default branch verified",requested:"Ready to plan",review:"Ready for review",superseded:"Replaced",unchanged:"Already passed",examples_passed:"Saved examples passed",review_needed:"Needs independent review",reported:"Unsupported · documented",verified:"Verified",committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
                 changes:"Changes requested",retest:"Browser retest needed",checked:"Offline checks passed",planned:"Planned",unknown:"Unconfirmed",tool_missing:"Missing tool",candidate:"Ready to test"};
             for(const item of items) {
                 const row=part(body,"article","");
@@ -637,7 +641,7 @@ conversation = (() => {
                     part(detail,"p","Check · "+item.check);
                     if(item.evidence) part(detail,"p","Evidence · "+item.evidence);
                 } else part(row,"p",label);
-                if(["changes","retest","failed","paused","held","unsupported","blocked","review_needed","invalid","interrupted","unknown","waiting","tool_missing","conflict"].includes(item.state))
+                if(["merge_held","changes","retest","failed","paused","held","unsupported","blocked","review_needed","invalid","interrupted","unknown","waiting","tool_missing","conflict"].includes(item.state))
                     row.className="attention";
                 part(row,"strong",states[item.state]??item.state[0].toUpperCase()+item.state.slice(1).replaceAll("_"," "));
                 timestamp(row,item.created_s,true);
@@ -870,7 +874,7 @@ conversation = (() => {
                     field("app-disclosure").textContent=publish?
                         "Accept to queue the checked source, tests, task briefs and specifications"+
                         (publish.screenshot?", README and screenshot":" and any generated README")+" on a new branch in "+
-                        publish.repository+". This branch may become the default in an empty repository. GitHub workflows may run. Feedback stays here. Requesting changes sends nothing.":
+                        publish.repository+". This branch may become the default in an empty repository. GitHub workflows may run. Feedback stays here. Requesting changes sends nothing."+mergeNotice(publish.auto_merge):
                         "This decision stays local. Connecting GitHub later won’t publish this decision.";
                     field("app-actions").hidden=false;
                     pass.disabled=change.disabled=false;
@@ -934,7 +938,7 @@ conversation = (() => {
             field("repo-info").textContent=link.linked?"Linked to "+link.repository:link.ticket?
                 "Available private repository · "+link.repository:"Work continues in a private Git repository on this server. You can connect GitHub later.";
             field("repo-advice").textContent=link.linked?
-                "Eligible assignments and applications you accept for publication can create new branches. Check the conversation for confirmed pushes.":
+                "Eligible assignments and applications you accept for publication can create new branches. Check the conversation for confirmed pushes."+mergeNotice(link.auto_merge):
                 link.ticket?"Work can continue locally. Linking alone sends nothing. Future publications can include source, tests, briefs, specifications, documentation, screenshots and Git history. GitHub workflows may run.":
                 "To connect, give the private GitHub App access to the selected repository in GitHub. Your administrator must then prepare the matching repository for this project. Choose Latest to see it here. Never paste a key in chat.";
             note.textContent="";
@@ -1038,12 +1042,13 @@ conversation = (() => {
                 replay_started:"Simulation started",replay_queued:"Simulation queued"}[event.kind] ?? "Project activity");
         if (event.kind === "commit_activity" && event.actor === "instance" && !event.forgotten) {
             const match = /^Verified GitHub branch atomos-([a-f0-9]{64})\. (https:\/\/github\.com\/[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+\/commit\/[a-f0-9]{40})$/.exec(event.text);
-            if (match && match[1] === event.task) {
+            const merged = /^Verified GitHub default branch at (https:\/\/github\.com\/[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+\/commit\/[a-f0-9]{40})$/.exec(event.text);
+            if (merged || (match && match[1] === event.task)) {
                 const link = document.createElement("a");
-                link.href = match[2];
+                link.href = merged ? merged[1] : match[2];
                 link.target = "_blank";
                 link.rel = "noopener noreferrer";
-                link.textContent = "View verified commit on GitHub";
+                link.textContent = merged ? "View verified default branch commit" : "View verified commit on GitHub";
                 text.textContent = "";
                 text.append(link);
             }
@@ -1150,7 +1155,10 @@ conversation = (() => {
         if (progress?.local_result?.state==="verified" && events.at(-1)?.task===progress.local_result.task) {
             const {delivery,tree,reported}=progress.local_result;
             const finding=reported?"No restart test ran. ":"";
+            if(delivery?.state==="merged") return ["Default branch verified",finding+"The README is on the default branch. Open the verified file below."];
             if(delivery?.state==="published") return ["GitHub delivery verified",finding+"Open the README on the verified task branch below. The default branch is unchanged."];
+            if(delivery && ["merge_queued","merging","checking_default"].includes(delivery.state))
+                return ["Checking default branch",finding+"I will confirm the README on GitHub. No action needed."];
             if(delivery && ["assigned","queued","sending"].includes(delivery.state))
                 return ["Delivering README",finding+"I will check the file on GitHub. No action needed."];
             if(delivery) return ["Delivery needs attention",finding+"Check the delivery record. The local README is still available."];
@@ -1171,12 +1179,15 @@ conversation = (() => {
         if(revision==="retest" && !plan) return ["Test the revision",progress.revision.document?"Download the app. Save to a new file, then reopen the app and choose Open data file.":"Download the revised file. Edit one card, remove another and reopen the same file in your browser."];
         if(revision==="needs_planner" && !plan) return ["Changes requested","No local repair covers this feedback. Prepare a planning review to continue."];
         if(progress?.preview && (last?.kind==="commit_activity" || plan?.build_state==="committed" ||
-            ["queued","sending"].includes(progress.preview.delivery?.state))) {
+            ["merge_queued","merging","checking_default","queued","sending"].includes(progress.preview.delivery?.state))) {
             if(progress.preview.decision==="accepted") {
                 const delivery=progress.preview.delivery;
                 if(!delivery) return ["Preview accepted","Decision saved locally."];
                 const repo=delivery.repository;
                 switch(delivery.state) {
+                    case "merged": return ["Default branch verified","The accepted commit is on the default branch of "+repo+"."];
+                    case "merge_queued": case "merging": case "checking_default": return ["Checking default branch","Waiting for verification from "+repo+"."];
+                    case "merge_held": return ["Merge needs attention","Check the branch and repository rules. No automatic retry."];
                     case "queued": return ["Publication queued","Accepted. Waiting for the publisher for "+repo+"."];
                     case "sending": return ["Publishing","Waiting for confirmation from "+repo+"."];
                     case "published": return ["Published","Verified the accepted commit in "+repo+". See the conversation for the link."];
@@ -1389,10 +1400,11 @@ conversation = (() => {
             const delivery=saved.delivery;
             part(row,"h3",(delivery?"README delivery":saved.state==="verified"?"Verified private README":"Private README")+" · Plan "+saved.source);
             part(row,"small","Based on "+saved.base.slice(0,12)+(delivery?" · "+delivery.repository+" · "+delivery.state:" · No commit or push"));
-            if(delivery?.state==="published" && /^[a-f0-9]{40}$/.test(delivery.oid) &&
+            const tip=delivery?.state==="merged"?delivery.default_tip:delivery?.oid;
+            if(["published","merged"].includes(delivery?.state) && /^[a-f0-9]{40}$/.test(tip) &&
                 /^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(delivery.repository) && !delivery.repository.includes("..")) {
                 const link=part(row,"a","View README on GitHub");
-                link.href="https://github.com/"+delivery.repository+"/blob/"+delivery.oid+"/README.md";
+                link.href="https://github.com/"+delivery.repository+"/blob/"+tip+"/README.md";
                 link.target="_blank";
                 link.rel="noopener noreferrer";
             }
@@ -1413,7 +1425,7 @@ conversation = (() => {
                         result.repository!==page.progress.github.repository || !result.text || !result.target) throw Error();
                     const box=reply();
                     part(box,"h3","Publish README.md to "+result.repository+"?");
-                    part(box,"p","This authorizes a commit and push of this file only, even if the earlier assignment was local. I will use a new branch and verify its contents. The default branch stays unchanged. GitHub workflows may run.");
+                    part(box,"p","This authorizes a commit and push of this file only, even if the earlier assignment was local. I will use a new branch and verify its contents. GitHub workflows may run."+(result.auto_merge?mergeNotice(result.auto_merge):" The default branch stays unchanged."));
                     part(box,"pre",result.text);
                     choice(box,"Publish README",()=>localAction({...action,target:result.target}));
                     choice(box,"Cancel",()=>show(selected),true);
@@ -1467,7 +1479,7 @@ conversation = (() => {
                 labels[s.phase] ?? "Live chat unavailable.";
         if (canStart && local && s.phase === "closed") note.textContent = "";
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
-        const publishing=["queued","sending"].includes(page.progress?.preview?.delivery?.state) || ["assigned","queued","sending"].includes(page.progress?.local_result?.delivery?.state);
+        const publishing=["merge_queued","merging","checking_default","queued","sending"].includes(page.progress?.preview?.delivery?.state) || ["merge_queued","merging","checking_default","assigned","queued","sending"].includes(page.progress?.local_result?.delivery?.state);
         const fast=waiting || page.work_pending || page.commit_pending || plan?.state==="sending";
         if ((fast || publishing) && !older && reads > 0 && !draft.value && !field("work-panel").open)
             poll = setTimeout(() => {

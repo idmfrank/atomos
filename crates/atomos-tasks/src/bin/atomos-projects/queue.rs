@@ -94,8 +94,8 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     };
     let sql = format!(
         "SELECT q.*,{stamped} FROM ({}) q ORDER BY CASE
-        WHEN state IN ('running','claimed','sending','publishing','rehearsing','candidate','checking') THEN 0
-        WHEN state='queued' THEN 1 WHEN state IN ('waiting','paused','tool_missing','requested') THEN 2
+        WHEN state IN ('running','claimed','sending','publishing','rehearsing','candidate','checking','merging','checking_default') THEN 0
+        WHEN state IN ('queued','merge_queued') THEN 1 WHEN state IN ('waiting','paused','tool_missing','requested') THEN 2
         WHEN kind='step' THEN 3 ELSE 4 END, seq DESC,kind,ordinal LIMIT ?2 OFFSET ?3",
         sources.join(" UNION ALL ")
     );

@@ -25,9 +25,26 @@ enum Action {
         repository: String,
         base: String,
     },
+    ConfigureMerge {
+        branch: Option<String>,
+    },
+    CheckDefault {
+        branch: String,
+        task: String,
+        oid: String,
+    },
     Withdraw,
     Revoke,
     Next,
+    ClaimMerge {
+        task: String,
+        oid: String,
+    },
+    FinishMerge {
+        task: String,
+        oid: String,
+        tip: Option<String>,
+    },
     Claim {
         task: String,
         oid: String,
@@ -149,7 +166,11 @@ fn check_base(path: &Path, base: &str) -> Result<()> {
 
 pub(crate) fn status(db: &Connection, id: &str) -> Result<Value> {
     if let Some((repo, _)) = destination(db, id)? {
-        return Ok(json!({"linked":true,"repository":repo}));
+        let mut link = json!({"linked":true,"repository":repo});
+        if let Some(branch) = super::github_merge::branch(db, id)? {
+            link["auto_merge"] = json!(branch);
+        }
+        return Ok(link);
     }
     if workspace::exists(db, "github_offer")? {
         if let Some((repo, ticket)) = db
@@ -205,7 +226,12 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
     } = serde_json::from_slice(&input::read_frame(2048)?)?;
     let admin_action = matches!(
         action,
-        Action::Link { .. } | Action::Revoke | Action::Offer { .. } | Action::Withdraw
+        Action::ConfigureMerge { .. }
+            | Action::CheckDefault { .. }
+            | Action::Link { .. }
+            | Action::Revoke
+            | Action::Offer { .. }
+            | Action::Withdraw
     );
     match assigned {
         Some(only) => check(*only == id && !admin_action)?,
@@ -228,7 +254,7 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
             "SELECT EXISTS(SELECT 1 FROM github_binding
              WHERE project=?1 AND policy=?2 AND revision>=0 AND revision%2=0 AND revision<?3)
              AND NOT EXISTS(SELECT 1 FROM github_delivery
-             WHERE project=?1 AND state IN ('queued','sending'))",
+             WHERE project=?1 AND state IN ('queued','sending','merge_queued','merging','checking_default'))",
             params![id, policy, revision],
             |r| r.get(0),
         )?;
@@ -306,24 +332,32 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
     if let Action::Revoke = action {
         let tx = db.transaction()?;
         check(!tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM github_delivery WHERE project=? AND state='sending')",
+            "SELECT EXISTS(SELECT 1 FROM github_delivery WHERE project=? AND state IN ('sending','merging'))",
             [&id],
             |r| r.get(0),
         )?)?;
         tx.execute(
-            "UPDATE github_delivery SET state='cancelled' WHERE project=? AND state IN ('queued','assigned')",
+            "UPDATE github_delivery SET state='cancelled' WHERE project=? AND state IN ('queued','assigned','merge_queued','checking_default')",
             [&id],
         )?;
+        super::github_merge::clear(&tx, &id)?;
         tx.execute("DELETE FROM github_binding WHERE project=?", [&id])?;
         history::commit(tx)?;
         return Ok(json!({"state":"revoked"}));
     }
     check(revision == rev && valid_repository(&repo))?;
+    use super::github_merge as merge;
+    if let Action::ConfigureMerge { branch } = action {
+        return merge::configure(&mut db, &id, &policy, branch);
+    }
+    if let Action::CheckDefault { branch, task, oid } = action {
+        return merge::inspect(&mut db, &id, &policy, &task, &oid, &branch);
+    }
     let row = db
         .query_row(
             "SELECT d.task,d.state,j.oid,j.change_key,j.state FROM github_delivery d JOIN commit_job j ON d.task=j.task
         WHERE d.project=? AND j.project=d.project AND d.policy=? AND j.state IN ('committed','verified')
-        AND d.state IN ('queued','sending') ORDER BY d.state='sending' DESC,d.rowid LIMIT 1",
+        AND d.state IN ('queued','sending','merge_queued','merging','checking_default') ORDER BY d.state IN ('sending','merging') DESC,d.rowid LIMIT 1",
             params![id, policy],
             |r| {
                 Ok((
@@ -368,6 +402,19 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
         result["guide"] = json!(true);
     }
     let mut receipt = None;
+    let mut verified_tip = None;
+    let mut planned = None;
+    let merging = matches!(
+        state.as_str(),
+        "merge_queued" | "merging" | "checking_default"
+    );
+    if merging {
+        let name = merge::pending(&db, &task, &oid)?;
+        if state != "checking_default" {
+            check(merge::branch(&db, &id)?.as_ref() == Some(&name))?;
+        }
+        result["branch"] = json!(name);
+    }
     let (next, message) = match action {
         Action::Next if state == "sending" => return Ok(result),
         Action::Next => match payload() {
@@ -381,6 +428,34 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
                     .to_owned(),
             ),
         },
+        Action::ClaimMerge { task: t, oid: o } => {
+            check(state == "merge_queued" && t == task && o == oid)?;
+            payload()?;
+            (
+                "merging",
+                format!("Merging verified commit {oid} into the default branch of {repo}."),
+            )
+        }
+        Action::FinishMerge {
+            task: t,
+            oid: o,
+            tip,
+        } => {
+            check(merging && t == task && o == oid)?;
+            if let Some(tip) = tip {
+                check(tip.len() == 40 && tip.bytes().all(|c| c.is_ascii_hexdigit()))?;
+                payload()?;
+                verified_tip = Some(tip.clone());
+                (
+                    "merged",
+                    format!(
+                        "Verified GitHub default branch at https://github.com/{repo}/commit/{tip}"
+                    ),
+                )
+            } else {
+                ("merge_held","Default branch unconfirmed. Inspect both GitHub branches and repository rules. No automatic retry.".to_owned())
+            }
+        }
         Action::Claim { task: t, oid: o } => {
             check(state == "queued" && task == t && o == oid)?;
             payload()?;
@@ -403,12 +478,30 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
             } else {
                 check(readme_sha256.is_none())?;
             }
-            match (state.as_str(),outcome.as_str()){
-                ("sending","published")=>("published",format!("Verified GitHub branch atomos-{task}. https://github.com/{repo}/commit/{oid}")),
-                ("sending","unknown")=>("unknown","GitHub delivery uncertain. Inspect the remote branch. No automatic retry.".to_owned()),
-                ("queued","held")=>("held","GitHub preflight failed. Local commit preserved. No push.".to_owned()),
-                ("sending"|"queued","conflict")=>("conflict","GitHub branch conflict. No replacement attempted.".to_owned()),
-                _=>return Err("publication state".into())
+            match (state.as_str(), outcome.as_str()) {
+                ("sending", "published") => {
+                    planned = merge::branch(&db, &id)?;
+                    if let Some(ref branch) = planned {
+                        payload()?;
+                        ("merge_queued",format!("Verified task branch at {oid}. Merge into {repo} on {branch} queued."))
+                    } else {
+                        ("published",format!("Verified GitHub branch atomos-{task}. https://github.com/{repo}/commit/{oid}"))
+                    }
+                }
+                ("sending", "unknown") => (
+                    "unknown",
+                    "GitHub delivery uncertain. Inspect the remote branch. No automatic retry."
+                        .to_owned(),
+                ),
+                ("queued", "held") => (
+                    "held",
+                    "GitHub preflight failed. Local commit preserved. No push.".to_owned(),
+                ),
+                ("sending" | "queued", "conflict") => (
+                    "conflict",
+                    "GitHub branch conflict. No replacement attempted.".to_owned(),
+                ),
+                _ => return Err("publication state".into()),
             }
         }
         _ => return Err("publication control".into()),
@@ -420,6 +513,17 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
             params![next, task, state],
         )? == 1,
     )?;
+    if let Some(name) = planned {
+        merge::queue(&tx, &task, &oid, &name)?;
+    }
+    if let Some(tip) = verified_tip {
+        check(
+            tx.execute(
+                "UPDATE github_merge SET tip=? WHERE task=? AND oid=? AND tip IS NULL",
+                params![tip, task, oid],
+            )? == 1,
+        )?;
+    }
     if let Some(sha) = receipt {
         super::guide_delivery::record(&tx, &task, &sha)?;
     }

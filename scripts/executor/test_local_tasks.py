@@ -86,7 +86,10 @@ class Local(Work):
             ("Confirm that openspec/specs/library/spec.md is tracked.", [1])]))
         self.assertEqual(self.page()["progress"]["last_build"], "verified")
 
-    def inbox_verification(self):
+    def merge_inbox(self):
+        self.inbox_verification(merge=True)
+
+    def inbox_verification(self, merge=False):
         # The inbox can read the proof for an adopted request, never set it.
         def inbox(kind, **fields):
             return json.loads(subprocess.check_output(
@@ -163,6 +166,8 @@ class Local(Work):
         self.action("publish_guide", 409, task=task)
         self.link_guide()
         self.assertEqual(self.deliver(), "idle")
+        if merge:
+            self.control("configure_merge", admin=True, branch="main")
         preview = self.action("publish_guide", task=task)
         self.assertEqual(preview["text"], self.action("task_guide", task=task)["text"])
         self.action("publish_guide", 409, task=task, target="changed")
@@ -186,12 +191,18 @@ class Local(Work):
         class ReadOnly(pub.Publisher):
             def create(self, *args):
                 raise AssertionError("repeated push")
-        self.assertEqual(self.deliver(ReadOnly), "published")
+        if merge:
+            self.assertEqual(self.deliver(ReadOnly), "merge_queued")
+            self.assertEqual(inbox("completion", **ref)["state"], "waiting")
+            self.assertEqual(reconcile(), [])
+            self.assertEqual(self.deliver(), "merged")
+        else:
+            self.assertEqual(self.deliver(ReadOnly), "published")
         self.assertEqual(reconcile(), ["completed"])
         self.assertEqual(reconcile(), ["completed"])
         self.assertEqual(issue["state"], "closed")
         self.assertEqual(inbox("completion", **ref)["state"], "completed")
-        self.assertEqual(self.action("publish_guide", task=task, target=preview["target"])["state"], "published")
+        self.assertEqual(self.action("publish_guide", task=task, target=preview["target"])["state"], "merged" if merge else "published")
         self.assertEqual(self.deliver(), "idle")
         with sqlite3.connect(self.root/"projects.db") as db:
             original, = db.execute("SELECT guide FROM local_result").fetchone()
@@ -258,6 +269,119 @@ class Local(Work):
                             for r in self.page()["events"]))
         self.commit_drain()
         self.assertEqual(self.deliver(), "idle")
+
+    def start_merge(self):
+        args = self.documentation()
+        self.link_guide()
+        prior = self.action("build_tasks", **args)
+        self.control("configure_merge", denied=True, branch="main")
+        for bad in ("", "bad..ref", "-x", "feature/.a", "a.lock", "HEAD~1"):
+            self.control("configure_merge", admin=True, denied=True, branch=bad)
+        self.control("configure_merge", admin=True, branch="main")
+        self.action("build_tasks", 409, target=prior["publish_target"], **args)
+        plan = self.action("build_tasks", **args)
+        self.assertEqual(plan["auto_merge"], "main")
+        task = self.action("build_tasks", target=plan["publish_target"], **args)["task"]
+        self.control("configure_merge", admin=True, denied=True, branch=None)
+        self.commit_drain()
+        self.assertEqual(self.deliver(), "merge_queued")
+        job = self.control("next")
+        self.assertEqual(job["branch"], "main")
+        self.assertEqual(job["task"], task)
+        self.assertEqual(self.remote_git("rev-parse", "HEAD"), self.config["base"])
+        return job
+
+    def remote_git(self, *args):
+        return self.git("--git-dir=" + str(self.remote), *args)
+
+    def fast_forward(self):
+        job = self.start_merge()
+        self.assertEqual(self.deliver(), "merged")
+        self.assertEqual(self.remote_git("rev-parse", "HEAD"), job["oid"])
+        self.assertEqual(self.remote_git("rev-parse", "atomos-" + job["task"]), job["oid"])
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.config["base"])
+        self.assertEqual(self.page()["progress"]["local_result"]["delivery"]["default_tip"], job["oid"])
+        self.assertEqual(self.deliver(), "idle")
+        self.control("configure_merge", admin=True, branch=None)
+        self.assertNotIn("auto_merge", self.page()["progress"]["github"])
+
+    def external_merge(self):
+        task = self.auto()
+        job = self.control("next")
+        self.assertEqual(self.deliver(), "published")
+        self.control("configure_merge", admin=True, branch="main")
+        self.assertEqual(self.deliver(), "idle")
+        oid = job["oid"]
+        merged = self.remote_git("commit-tree", oid+"^{tree}", "-p", self.config["base"], "-p", oid, "-m", "Reviewed")
+        self.remote_git("update-ref", "refs/heads/main", merged)
+        self.remote_git("update-ref", "-d", "refs/heads/atomos-"+task)
+        self.control("check_default", admin=True, task=task, oid=oid, branch="main")
+        self.control("claim_merge", denied=True, task=task, oid=oid)
+        class ReadOnly(pub.Publisher):
+            def advance(self, *args):
+                raise AssertionError("unexpected update")
+        self.assertEqual(self.deliver(ReadOnly), "merged")
+        self.assertEqual(self.remote_git("rev-parse", "HEAD"), merged)
+        self.assertEqual(self.control("next")["state"], "idle")
+
+    def interrupted(self):
+        job = self.start_merge()
+        class Lost(pub.Publisher):
+            def verify_default(self, *args):
+                raise OSError("lost connection")
+        self.assertEqual(self.deliver(Lost), "pending")
+        self.assertEqual(self.control("next")["state"], "merging")
+        self.control("revoke", admin=True, denied=True)
+        class ReadOnly(pub.Publisher):
+            def advance(self, *args):
+                raise AssertionError("repeated update")
+        self.assertEqual(self.deliver(ReadOnly), "merged")
+        self.assertEqual(self.remote_git("rev-parse", "HEAD"), job["oid"])
+
+    def default_changed(self):
+        job = self.start_merge()
+        self.remote_git("update-ref", "refs/heads/other", self.config["base"])
+        self.remote_git("symbolic-ref", "HEAD", "refs/heads/other")
+        self.assertEqual(self.deliver(), "merge_held")
+        self.assertEqual(self.remote_git("rev-parse", "main"), self.config["base"])
+
+    def wrong_tree(self):
+        job = self.start_merge()
+        base, oid = self.config["base"], job["oid"]
+        merged = self.remote_git("commit-tree", base+"^{tree}", "-p", base, "-p", oid, "-m", "Different tree")
+        self.remote_git("update-ref", "refs/heads/main", merged)
+        self.assertEqual(self.deliver(), "merge_held")
+        self.assertEqual(self.remote_git("rev-parse", "HEAD"), merged)
+
+    def task_changed(self):
+        job = self.start_merge()
+        self.remote_git("update-ref", "refs/heads/atomos-"+job["task"], self.config["base"])
+        self.assertEqual(self.deliver(), "merge_held")
+        self.assertEqual(self.remote_git("rev-parse", "HEAD"), self.config["base"])
+
+    def race(self):
+        job = self.start_merge()
+        base = self.config["base"]
+        moved = self.remote_git("commit-tree", base+"^{tree}", "-p", base, "-m", "Concurrent")
+        def move():
+            self.remote_git("update-ref", "refs/heads/main", moved, base)
+        class Concurrent(pub.Publisher):
+            def git(self, *args, **kwargs):
+                if args[0] == "push":
+                    move()
+                return super().git(*args, **kwargs)
+        self.assertEqual(self.deliver(Concurrent), "merge_held")
+        self.assertEqual(self.remote_git("rev-parse", "HEAD"), moved)
+        self.assertEqual(self.remote_git("rev-parse", "atomos-"+job["task"]), job["oid"])
+
+    def refusal(self):
+        self.start_merge()
+        class Reject(pub.Publisher):
+            def advance(self, *args):
+                raise ValueError("protected")
+        self.assertEqual(self.deliver(Reject), "merge_held")
+        self.assertEqual(self.deliver(), "idle")
+        self.assertEqual(self.remote_git("rev-parse", "HEAD"), self.config["base"])
 
     def changed_head(self):
         task = self.auto()
@@ -453,7 +577,7 @@ class Local(Work):
 if __name__ == "__main__":
     os.umask(0o077)
     suite = unittest.TestSuite(Local(name) for name in ("guide", "blocked", "drift", "files", "protected",
-                                                    "alternative", "mandatory", "mixed", "storage", "literal", "inbox_verification", "automatic", "unresolved", "no_public", "conflict", "changed_head", "changed_scope"))
+                                                    "alternative", "mandatory", "mixed", "storage", "literal", "inbox_verification", "merge_inbox", "race", "automatic", "unresolved", "no_public", "conflict", "fast_forward", "external_merge", "interrupted", "default_changed", "wrong_tree", "task_changed", "refusal", "changed_head", "changed_scope"))
     if os.environ.get("ATOMOS_PREVIOUS_PROJECTS"):
         suite.addTest(Local("legacy"))
     raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())

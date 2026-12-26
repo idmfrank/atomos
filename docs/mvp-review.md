@@ -1,5 +1,7 @@
 # Project-builder MVP review
 
+[Automatic merging](github-publication.md#automatic-merging) covers verified direct children of an existing private default branch. Enrollment is optional for each project. An exact previous merge can be verified after task branch deletion. Unattended conflict resolution, branch rule exceptions and upstream checkout synchronization remain outside this capability.
+
 [README delivery](github-publication.md#verified-readme-delivery) covers new verified root guides on private task branches. Check the exact GitHub file before counting a live result. Updating an arbitrary existing guide, merging a task branch and publishing general repository changes remain outside this path.
 
 **Working pilot for supported projects.** An owner can describe work, answer questions, inspect a private preview and accept an eligible build for publication. The [program workflow](offline-program.md#workspace-builds) now connects the conversation to source generation and local tests for small JSON computations without a per-project template. It excludes arbitrary UI generation, services and edits to existing repositories. The automated browser workflow uses scripted proposals. A blind live acceptance run remains necessary.

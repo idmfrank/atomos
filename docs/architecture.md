@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+[Automatic merging](github-publication.md#automatic-merging) uses the existing isolated Git publisher and two catalog transactions for claim and confirmation. The operator pins the default branch on one binding. The worker remains offline. The browser shows the destination and result. The publisher reuses its private repository grant, without adding an API role, model call or persistent process.
+
 [README delivery](github-publication.md#verified-readme-delivery) reuses the project worker and isolated publisher. The catalog records a separate grant for one task and checks the exact commit and file digest. The inbox can recheck this receipt without sharing issue or application data between the two GitHub Apps.
 
 [Local verification](task-runtime.md) runs in the existing worker after queued changes. The original local result and evidence remain separate from the verification receipt. The workspace reads both. The private inbox can request a fresh proof for its original receipt without starting new work or accessing the model.
