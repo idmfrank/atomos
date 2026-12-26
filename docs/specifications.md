@@ -2,6 +2,8 @@
 
 ## Active proposal
 
+[Local task execution](../openspec/changes/execute-project-tasks/proposal.md) covers reviewed maintenance operations, independent evidence and private change delivery. See the [requirements](../openspec/changes/execute-project-tasks/specs/task-execution/spec.md) and [offline checks](../scripts/executor/test_local_tasks.py).
+
 [Inbox completion](../openspec/changes/close-inbox-requests/proposal.md) covers task visibility and verified issue closure. Review the [requirements](../openspec/changes/close-inbox-requests/specs/inbox-completion/spec.md), [catalog checks](../scripts/executor/test_inbox_catalog.py) and [delivery checks](../scripts/executor/test_issue_completion.py).
 
 [Inbox discovery](../openspec/changes/discover-inbox-projects/proposal.md) covers a read-only destination lookup and the existing task handoff. Review the [delta](../openspec/changes/discover-inbox-projects/specs/inbox-discovery/spec.md) with the [transport](../scripts/executor/test_issue_discovery.py) and [workspace](../scripts/executor/test_inbox_discovery.py) tests.

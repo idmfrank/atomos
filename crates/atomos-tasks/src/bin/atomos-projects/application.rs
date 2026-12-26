@@ -220,6 +220,9 @@ pub(crate) fn assign(
     check(workspace::exists(db, "commit_job")?)?;
     let a = assignment(db, id, source)?;
     check(a.saved == saved)?;
+    if super::task_execution::relevant(&a) {
+        return super::task_execution::assign(db, root, anchor, id, source, &a, target);
+    }
     let change = format!("application:{source}");
     if let Some((task, state, oid)) = db
         .query_row(

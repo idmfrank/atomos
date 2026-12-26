@@ -189,6 +189,7 @@ pub(crate) fn assign(
 ) -> Result<Value> {
     let a = assignment(db, id, source)?;
     check(a.saved == saved && workspace::exists(db, "commit_job")?)?;
+    check(!super::task_execution::relevant(&a))?;
     check(!db.query_row(
         "SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND change_key=?)",
         params![id, format!("program:{source}")],
@@ -227,6 +228,23 @@ pub(crate) fn assign(
     history::commit(tx)?;
     Ok(json!({"state":"waiting","task":b.task}))
 }
+pub(super) fn untouched(
+    db: &Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+    source: i64,
+    a: &Assignment,
+    task: &str,
+) -> Result<()> {
+    let b = resolve(db, root, anchor, id, source, a)?;
+    check(b.task==task && db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job j
+    WHERE project=?1 AND task=?2 AND prompt=?3 AND state='waiting' AND answer IS NULL AND oid IS NULL
+    AND (SELECT count(*) FROM commit_event WHERE project=?1 AND task=?2)=1
+    AND EXISTS(SELECT 1 FROM commit_event WHERE project=?1 AND task=?2 AND actor='owner'))",
+    params![id,task,b.prompt],|r|r.get::<_,bool>(0))?)
+}
+
 pub(super) fn current(
     db: &Connection,
     root: &Path,
@@ -235,7 +253,9 @@ pub(super) fn current(
     task: &str,
     source: i64,
 ) -> Result<String> {
-    let b = resolve(db, root, anchor, id, source, &assignment(db, id, source)?)?;
+    let a = assignment(db, id, source)?;
+    check(!super::task_execution::relevant(&a))?;
+    let b = resolve(db, root, anchor, id, source, &a)?;
     check(b.task == task)?;
     Ok(b.prompt)
 }

@@ -52,6 +52,8 @@ Open **Inbox** to review up to four waiting requests. Compare the name or destin
 
 ## When an issue closes
 
+A [private maintenance result](project-workspace.md#local-project-tasks) keeps its issue open. An older application acceptance, an unsupported browser check and a draft README cannot establish completion of a later request.
+
 A project lookup and its follow-up task are separate issues. After **Add to conversation**, the task panel shows the request as **Ready to plan** with the issue number and creation time. Saving a plan or starting a supported build for that exact message replaces the request with its normal work entries. Reading or saving the request never starts work.
 
 Automatic closing is optional. A fresh request must have a confirmed reply from the enrolled bot. The adapter checks the same issue and latest reply again before changing its state.

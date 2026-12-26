@@ -23,6 +23,8 @@ pub(crate) mod program;
 pub(crate) mod records;
 #[path = "revision.rs"]
 pub(crate) mod revision;
+#[path = "task_execution.rs"]
+pub(crate) mod task_execution;
 
 #[path = "commit_git.rs"]
 mod git;
@@ -276,6 +278,9 @@ pub(crate) fn step(db: &mut Connection, root: &Path, anchor: &str) -> Result<boo
             );
         }
         if let Some(source) = change.strip_prefix("records:") {
+            if state == "queued" {
+                return task_execution::run(db, root, anchor, &id, source.parse()?, &task);
+            }
             return records::run(
                 db,
                 root,
@@ -512,6 +517,30 @@ pub(crate) fn document_preview(
     disclosure(db, root, anchor, id, task, "waiting")
 }
 
+// Skip untouched legacy maintenance designs without starving unrelated work.
+fn provider_job(db: &Connection, project: Option<&str>) -> Result<Option<(String, String)>> {
+    let mut q = db.prepare(
+        "SELECT project,task,change_key FROM commit_job
+        WHERE (?1 IS NULL AND state IN ('waiting','tool_missing'))
+        OR (project=?1 AND state='waiting' AND change_key GLOB 'records:*')
+        ORDER BY rowid LIMIT 4096",
+    )?;
+    let mut rows = q.query([project])?;
+    while let Some(row) = rows.next()? {
+        let id: String = row.get(0)?;
+        let change: String = row.get(2)?;
+        if let Some(source) = change.strip_prefix("records:") {
+            if crate::work::assisted::clarification::assignment(db, &id, source.parse()?)
+                .is_ok_and(|a| task_execution::relevant(&a))
+            {
+                continue;
+            }
+        }
+        return Ok(Some((id, row.get(1)?)));
+    }
+    Ok(None)
+}
+
 fn handle(anchor: &str, writing_only: bool) -> Result<Value> {
     use super::super::super::{acquire, input};
     let action: Action = serde_json::from_slice(&input::read_frame(8192)?)?;
@@ -630,16 +659,14 @@ fn handle(anchor: &str, writing_only: bool) -> Result<Value> {
         Action::NextDesign { project } => {
             workspace::member(&db, anchor, &project)?;
             open(&db, &project)?;
-            let task:Option<String>=db.query_row(
-                "SELECT task FROM commit_job WHERE project=? AND state='waiting' AND change_key GLOB 'records:*' ORDER BY rowid LIMIT 1",
-                [&project],|r|r.get(0)).optional()?;
+            let task = provider_job(&db, Some(&project))?.map(|(_, task)| task);
             return match task {
                 Some(task) => disclosure(&db, &root, anchor, &project, &task, "waiting"),
                 None => Ok(Value::Null),
             };
         }
         Action::Next {} => {
-            let pending=db.query_row("SELECT project,task FROM commit_job WHERE state IN ('waiting','tool_missing') ORDER BY rowid LIMIT 1",[],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).optional()?;
+            let pending = provider_job(&db, None)?;
             let Some((id, task)) = pending else {
                 return Ok(Value::Null);
             };

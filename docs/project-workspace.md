@@ -48,6 +48,14 @@ Download the revision and follow the data file test above. **Read earlier browse
 
 For unrelated feedback, a file restriction or a failed file revision, **Prepare planning review** copies the report and short build identifier into a planning request. Review what will be shared before authorizing Codex. No files are attached. Planning cannot apply a patch. There is no automatic retry, external call or publication.
 
+## Local project tasks
+
+A saved maintenance plan can use the accepted browser application or the current repository commit. Choose **Review local build** on a new plan. For a waiting app design that belongs to a maintenance request, choose **Review local tasks**. Read the selected revision and operations, then choose **Run local tasks** once. You can leave the browser while the worker runs.
+
+Read the evidence under each task. The worker can inventory files, check literal filenames from your request, compare specification excerpts with entry source, inspect a browser save flow and prepare a root README. Unrecognized work stays blocked. An unavailable save flow is reported as unsupported. Possible storage code needs a browser test. A checked report does not establish that an item survived reopening.
+
+Choose **Read README** and **Download README.md** to keep the private candidate. Existing tracked guide text stays at the beginning. The worker verifies the complete changed path list and reads back the document. Your working copy, branches and published files stay unchanged. Review the guide for factual accuracy. No extra model use is authorized.
+
 ## Everyday workflow
 
 Projects, task entries and conversation events show available dates and times in the browser’s time zone. Earlier records without a trustworthy date show an unavailable date or omit the timestamp. An enrolled [private issue inbox](issue-inbox.md) adds a separate review button and labels adopted messages with the configured sender.
