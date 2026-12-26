@@ -48,6 +48,7 @@ pub(crate) fn bind(db: &Connection, id: &str, key: String) -> Result<String> {
 }
 
 pub(super) fn clear(db: &Connection, id: &str) -> Result<()> {
+    super::github_sync::clear(db, id)?;
     if workspace::exists(db, "github_auto")? {
         db.execute("DELETE FROM github_auto WHERE project=?", [id])?;
     }
@@ -69,6 +70,9 @@ pub(super) fn configure(
         |r| r.get::<_, bool>(0),
     )?)?;
     tx.execute_batch(SCHEMA)?;
+    if branch(&tx, id)? == name {
+        return Ok(json!({"state":"configured","auto_merge":name}));
+    }
     clear(&tx, id)?;
     if let Some(ref n) = name {
         check(valid(n))?;

@@ -290,6 +290,101 @@ class Publication(Work):
         self.assertTrue(any("8 tests passed" in e["text"] for e in events))
         self.assertFalse(any(e["actor"]=="codex" for e in events))
 
+    def continued(self):
+        self.seed()
+        self.link()
+        self.rpc(pub.frame(self.config, "configure_merge", branch="main"), admin=True)
+        first, second = self.publish_rules(self.score, ("more", "numbers add 2", "1, 2", "3, 4"))
+        stale = self.action("commit_plan", change=second)
+        task = self.commit_queue(first)
+        self.commit_drain()
+        self.assertEqual(self.deliver(), "merge_queued")
+        self.assertEqual(self.deliver(), "merged")
+        oid = self.remote_oid("main")
+        self.assertEqual(self.page()["progress"]["github"]["synced_tip"], oid)
+        self.assertEqual(self.action("inspect", offset=0)["commit"], oid)
+        self.assertEqual(self.action("commit_plan", change=first)["commit"], oid)
+        self.action("commit_assign", 409, change=second, target=stale["target"])
+        self.assertEqual(self.action("commit_plan", change=second)["base"], oid)
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.config["base"])
+        return second, oid
+
+    def test_publish_continue(self):
+        second, oid = self.continued()
+        path = self.checkout / "notes.txt"
+        path.write_text("Owner draft")
+        task = self.commit_queue(second)
+        self.commit_drain()
+        job = self.next()
+        self.assertEqual(job["payload"]["base"], oid)
+        self.assertEqual(job["payload"]["synced_branch"], "main")
+        self.assertEqual(self.deliver(), "merge_queued")
+        self.assertEqual(self.deliver(), "merged")
+        self.assertEqual(self.deliver(), "idle")
+        tip = self.remote_oid("main")
+        self.assertEqual(tip, self.git("rev-parse", "atomos-" + task))
+        self.assertEqual(self.remote_oid("main^"), oid)
+        for name in ("README.md", "rule_score/tests.py"):
+            self.assertEqual(self.remote_oid("main:" + name), self.git("rev-parse", oid + ":" + name))
+        self.assertEqual(self.action("inspect", offset=0)["commit"], tip)
+        self.action("read", 409, commit=oid, path="README.md")
+        self.assertIn("score", self.action("read", commit=tip, path="README.md")["content"].lower())
+        self.assertEqual(path.read_text(), "Owner draft")
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.config["base"])
+        self.assertEqual(self.git("ls-files"), "")
+        self.rpc(pub.frame(self.config, "configure_merge", branch="main"), admin=True)
+        self.assertEqual(self.page()["progress"]["github"]["synced_tip"], tip)
+        self.rpc(pub.frame(self.config, "revoke"), admin=True)
+        self.assertEqual(self.action("inspect", offset=0)["commit"], self.config["base"])
+
+    def test_publish_continue_to_application(self):
+        _, prior = self.continued()
+        oid = self.checked_app()
+        self.assertEqual(self.git("rev-parse", oid+"^"), prior)
+        review = self.action("open_preview", commit=oid, part=0)["publish"]
+        self.action("review_preview", commit=oid, decision="accepted", note="", publish=review["target"])
+        self.assertEqual(self.deliver(), "merge_queued")
+        self.assertEqual(self.deliver(), "merged")
+        self.assertEqual(self.remote_oid("main"), oid)
+        self.assertEqual(self.remote_oid("main:README.md"), self.git("rev-parse", prior+":README.md"))
+        self.assertEqual(self.page()["progress"]["github"]["synced_tip"], oid)
+
+    def test_publish_continue_to_inspection(self):
+        _, prior = self.continued()
+        steps = ["Inspect the repository structure.", "Check if README.md exists."]
+        request = " ".join(steps)
+        plan = dict(objective="Review the repository", assumptions=[], questions=[],
+                    tasks=[dict(source=text, action=text, check="Report what is tracked.", after=[])
+                           for text in steps])
+        receipt = dict(source="b"*64, simulated=False, verified=False, outcome="answered",
+                       input=19, output=51, plan=plan)
+        ref = self.check_discussion(request, receipt, [], keep=True)
+        args = self.action("outline", **ref)["build"]
+        preview = self.action("build_tasks", **args)
+        self.assertEqual(preview["base"], prior)
+        self.assertEqual(preview["authorized_requests"], 0)
+        task = self.action("build_tasks", target=preview["target"], **args)["task"]
+        self.commit_drain()
+        logs = [e["text"] for e in self.page()["events"] if e.get("task")==task]
+        self.assertTrue(any(prior[:12] in text and "7 tracked files" in text for text in logs))
+        self.assertEqual(self.deliver(), "idle")
+
+    def test_publish_continue_diverged(self):
+        second, oid = self.continued()
+        task = self.commit_queue(second)
+        self.commit_drain()
+        self.git("--git-dir=" + str(self.remote), "update-ref", "refs/heads/main", self.config["base"], oid)
+        self.assertEqual(self.deliver(), "held")
+        self.assertEqual(self.remote_oid("main"), self.config["base"])
+        self.assertEqual(self.git("--git-dir="+str(self.remote), "branch", "--list", "atomos-"+task), "")
+
+    def test_publish_continue_invalid_pin(self):
+        second, oid = self.continued()
+        self.git("update-ref", "refs/atomos/bases/"+oid, self.config["base"], oid)
+        self.action("commit_plan", 409, change=second)
+        self.action("inspect", 409, offset=0)
+        self.assertEqual(self.remote_oid("main"), oid)
+
     def test_publish_merge_rule(self):
         self.seed()
         self.link()

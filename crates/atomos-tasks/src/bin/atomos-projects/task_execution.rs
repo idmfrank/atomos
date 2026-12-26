@@ -61,8 +61,27 @@ fn select(
     check(path == Path::new(&bound))?;
     git::inspect(&path)?;
     let base = repository::base(&path)?;
-    let oid =
-        records::preview::source_for_tasks(db, root, anchor, id)?.unwrap_or_else(|| base.1.clone());
+    let preview = records::preview::source_for_tasks(db, root, anchor, id)?;
+    let oid = if let Some((_, tip)) =
+        super::github_sync::source(db, id, &path, &format!("records:{source}"))?
+    {
+        if let Some(accepted) = preview {
+            repository::output(
+                &path,
+                &[
+                    "--no-replace-objects",
+                    "merge-base",
+                    "--is-ancestor",
+                    &accepted,
+                    &tip,
+                ],
+                Some(32),
+            )?;
+        }
+        tip
+    } else {
+        preview.unwrap_or_else(|| base.1.clone())
+    };
     check(oid != "unborn")?;
     let ops = tools::compile(a);
     let task = digest(&serde_json::to_vec(&(
@@ -151,6 +170,7 @@ pub(super) fn assign(
             params![b.task, id, key, now()?],
         )? == 1,
     )?;
+    super::github_sync::remember(&tx, id, &b.task)?;
     if deliver {
         log(
             &tx,

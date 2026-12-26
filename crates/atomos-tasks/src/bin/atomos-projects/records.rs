@@ -136,7 +136,8 @@ fn resolve(
     })?;
     check(path == Path::new(&bound))?;
     git::inspect(&path)?;
-    let base = repository::base(&path)?;
+    let base = super::github_sync::source(db, id, &path, &format!("records:{source}"))?
+        .unwrap_or(repository::base(&path)?);
     let documents = documents::eligible(a);
     let dir = if documents { "brief" } else { "app" };
     check(super::artifacts::missing(&path.join(dir))?)?;
@@ -219,6 +220,7 @@ pub(crate) fn assign(
     check(tx.execute("INSERT INTO commit_job(task,project,change_key,state,created,prompt)
         SELECT ?1,?2,?3,'waiting',?4,?5 WHERE (SELECT count(*) FROM commit_job WHERE project=?2)<128",
         params![b.task,id,change,now()?,b.prompt])?==1)?;
+    super::github_sync::remember(&tx, id, &b.task)?;
     let request = if b.documents {
         "Assign the saved writing tasks. Wait for one separately approved draft. No executable files or push."
     } else {

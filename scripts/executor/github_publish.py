@@ -184,6 +184,15 @@ class Publisher:
     def prepare(self, job, base, *, fetched=False):
         spec = job["payload"]
         guide = job.get("guide", False)
+        branch = spec.get("synced_branch")
+        if branch is not None:
+            require(valid_hex(spec["base"], 40))
+            require(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_./-]{0,179}", branch))
+            if fetched:
+                require(branch == job["branch"])
+            else:
+                require(self.default_tip("refs/heads/" + branch) == spec["base"])
+            base = spec["base"]
         if guide:
             require(not job.get("application") and valid_hex(spec["base"], 40))
             # A previously empty policy may have published this exact app.
@@ -311,7 +320,12 @@ class Publisher:
                 require(hashlib.sha256(raw).hexdigest() == job["payload"]["sha256"])
             reader.prepare(job, configured_base, fetched=True)
             require(reader.default_tip(ref) == tip)
-            return tip
+            envelope = None
+            if tip != oid:
+                raw = reader.git("cat-file", "commit", tip, binary=True)
+                require(len(raw) <= 4096 and b"\0" not in raw)
+                envelope = raw.decode("utf-8")
+            return tip, envelope
 
 
 def merge_default(config, job, control, connect):
@@ -319,8 +333,8 @@ def merge_default(config, job, control, connect):
     source = "refs/heads/atomos-" + job["task"]
     claimed = job["state"] == "merging"
 
-    def finish(tip):
-        return control("finish_merge", **key, tip=tip)["state"]
+    def finish(tip, envelope=None):
+        return control("finish_merge", **key, tip=tip, envelope=envelope)["state"]
 
     try:
         require(config["visibility"] == "private")
@@ -351,7 +365,7 @@ def merge_default(config, job, control, connect):
         return "pending" if claimed else finish(None)
     except ValueError:
         return finish(None)
-    return finish(verified)
+    return finish(*verified)
 
 
 def deliver(config, rpc, connect):
@@ -415,6 +429,14 @@ def main():
         require(len(raw) <= 4096)
         config = json.loads(raw)
     policy(config)
+    if mode == "sync-default":
+        task, tip = extra
+        require(config["visibility"] == "private" and valid_hex(task, 64) and valid_hex(tip, 40))
+        raw = sys.stdin.buffer.read(4097)
+        require(len(raw) <= 4096)
+        print(json.dumps(frame(config, "sync_default", task=task, tip=tip,
+                               envelope=raw.decode("utf-8") if raw else None)))
+        return
     if mode in ("enable-merge", "disable-merge", "check-default"):
         require(config["visibility"] == "private")
         if mode == "check-default":

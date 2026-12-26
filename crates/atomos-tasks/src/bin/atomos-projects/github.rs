@@ -1,6 +1,7 @@
 //! Owner-only publication channel. No transport or credentials in the catalog.
 use super::{
-    check, history, log, open, preflight, proposal, repository, resolve, space, workspace, Result,
+    check, github_sync, history, log, open, preflight, proposal, repository, resolve, space,
+    workspace, Result,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
@@ -44,6 +45,12 @@ enum Action {
         task: String,
         oid: String,
         tip: Option<String>,
+        envelope: Option<String>,
+    },
+    SyncDefault {
+        task: String,
+        tip: String,
+        envelope: Option<String>,
     },
     Claim {
         task: String,
@@ -169,6 +176,9 @@ pub(crate) fn status(db: &Connection, id: &str) -> Result<Value> {
         let mut link = json!({"linked":true,"repository":repo});
         if let Some(branch) = super::github_merge::branch(db, id)? {
             link["auto_merge"] = json!(branch);
+            if let Some(tip) = github_sync::status(db, id)? {
+                link["synced_tip"] = json!(tip);
+            }
         }
         return Ok(link);
     }
@@ -223,10 +233,11 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
         project: id,
         policy,
         action,
-    } = serde_json::from_slice(&input::read_frame(2048)?)?;
+    } = serde_json::from_slice(&input::read_frame(28672)?)?;
     let admin_action = matches!(
         action,
         Action::ConfigureMerge { .. }
+            | Action::SyncDefault { .. }
             | Action::CheckDefault { .. }
             | Action::Link { .. }
             | Action::Revoke
@@ -350,6 +361,26 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
     if let Action::ConfigureMerge { branch } = action {
         return merge::configure(&mut db, &id, &policy, branch);
     }
+    if let Action::SyncDefault {
+        task,
+        tip,
+        envelope,
+    } = action
+    {
+        // Upgrade only. Never promote a task branch, an older receipt or a
+        // different binding to a working base.
+        let tx = db.transaction()?;
+        let name = merge::branch(&tx, &id)?.ok_or("not enrolled")?;
+        check(github_sync::status(&tx, &id)?.is_none())?;
+        let last:(String,String)=tx.query_row("SELECT m.task,m.tip FROM github_merge m JOIN github_delivery d USING(task)
+          WHERE d.project=? AND d.policy=? AND m.branch=? AND d.state='merged' ORDER BY m.rowid DESC LIMIT 1",
+          params![id,policy,name],|r|Ok((r.get(0)?,r.get(1)?)))?;
+        check(last.0 == task && last.1 == tip)?;
+        check(!tx.query_row("SELECT EXISTS(SELECT 1 FROM github_delivery WHERE project=? AND state IN ('assigned','queued','sending','merge_queued','merging','checking_default'))",[&id],|r|r.get::<_,bool>(0))?)?;
+        github_sync::record(&tx, &root, &id, &task, envelope.as_deref())?;
+        history::commit(tx)?;
+        return Ok(json!({"state":"synchronized","tip":tip}));
+    }
     if let Action::CheckDefault { branch, task, oid } = action {
         return merge::inspect(&mut db, &id, &policy, &task, &oid, &branch);
     }
@@ -385,7 +416,7 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
     } else {
         original.ok_or("commit")?
     };
-    let payload = || {
+    let original_payload = || {
         if guide {
             super::guide_delivery::package(&db, &root, anchor, &id, &task, &oid)
         } else if app {
@@ -393,6 +424,14 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
         } else {
             package(&db, &root, anchor, &id, &task, &oid)
         }
+    };
+    let payload = || -> Result<Value> {
+        let mut spec = original_payload()?;
+        if let Some((_, tip)) = github_sync::current(&db, &id, &root.join(&id).join("checkout"))? {
+            check(spec["base"] == tip)?;
+            spec["synced_branch"] = json!(merge::branch(&db, &id)?.ok_or("disabled")?);
+        }
+        Ok(spec)
     };
     let mut result = json!({"state":state,"task":task,"oid":oid,"repository":repo});
     if app {
@@ -440,12 +479,13 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
             task: t,
             oid: o,
             tip,
+            envelope,
         } => {
             check(merging && t == task && o == oid)?;
             if let Some(tip) = tip {
                 check(tip.len() == 40 && tip.bytes().all(|c| c.is_ascii_hexdigit()))?;
                 payload()?;
-                verified_tip = Some(tip.clone());
+                verified_tip = Some((tip.clone(), envelope));
                 (
                     "merged",
                     format!(
@@ -516,13 +556,14 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
     if let Some(name) = planned {
         merge::queue(&tx, &task, &oid, &name)?;
     }
-    if let Some(tip) = verified_tip {
+    if let Some((tip, envelope)) = verified_tip {
         check(
             tx.execute(
                 "UPDATE github_merge SET tip=? WHERE task=? AND oid=? AND tip IS NULL",
                 params![tip, task, oid],
             )? == 1,
         )?;
+        github_sync::record(&tx, &root, &id, &task, envelope.as_deref())?;
     }
     if let Some(sha) = receipt {
         super::guide_delivery::record(&tx, &task, &sha)?;

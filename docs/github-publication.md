@@ -40,7 +40,24 @@ This queues a read-only comparison. The default tip must be the original child o
 
 To disable future merges while idle, use the same pipeline with `disable-merge "$POLICY"` and no branch argument. Reopen stale assignment reviews. Unlinking clears enrollment. A restored project needs a fresh binding.
 
-After a lost confirmation a claimed update permits only readback. For a hold, inspect both GitHub refs and the saved commit before any new action. Never clear a claim to force another update. Keep closure and publishing paused if rolling back to older programs. The local checkout and configured base stay unchanged. A subsequent change on an outdated base requires synchronization and fresh tests outside this workflow.
+After a lost confirmation a claimed update permits only readback. For a hold, inspect both GitHub refs and the saved commit before any new action. Never clear a claim to force another update. Keep closure and publishing paused if rolling back to older programs. The original checkout and static policy stay unchanged.
+
+## Continuing from a verified merge
+
+With automatic merging enabled, confirmation also saves the verified tip as a private starting point. The GitHub panel shows the most recently synchronized commit. Inspection, new local maintenance plans, new rule commits and records assignments can use those files. Each new assignment still needs its own review and tests. A second rule adds only its own specification, implementation and tests. The original README is inherited. Conflicting paths and arbitrary source rewrites need separate review.
+
+The publisher still checks the actual default name and parent before creating a new branch and again before advancing the default. Independent changes, renamed branches and changed checkout identity can block publication. Compare the saved tip and both branches before starting a fresh review. The project does not pull unrelated commits, execute upstream files, resolve conflicts or rebase old jobs. Disabling enrollment or revoking the link removes the current starting point. Historical assignments retain their own source references.
+
+### Upgrading an existing verified delivery
+
+Pause polling, publishing and assignments, save a stopped recovery copy including the project Git objects, then update both catalog readers, web entry and publisher together. For an already verified project, independently confirm the current private default matches the latest merged receipt under this enrollment. As the catalog owner, import that receipt once. Use the exact raw commit from an independently fetched two-parent merge. Supply an empty input file for a fast-forward.
+
+```sh
+python3 -I -B "$PUBLISHER_SCRIPT" sync-default "$POLICY" "$TASK" "$TIP" < "$COMMIT_INPUT" |
+  "$PROJECTS_BINARY" --publication-admin "$ANCHOR"
+```
+
+The result must say `synchronized` with the expected tip. Check the project file list and previous inbox evidence before resuming services. This upgrade operation makes no remote request. Never substitute another tip or delete a receipt to force a match. Restore the saved catalog and its matching repositories together if the upgrade fails. Future enrolled merges record their own starting point automatically.
 
 ## Accepted applications
 

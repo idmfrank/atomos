@@ -938,7 +938,8 @@ conversation = (() => {
             field("repo-info").textContent=link.linked?"Linked to "+link.repository:link.ticket?
                 "Available private repository · "+link.repository:"Work continues in a private Git repository on this server. You can connect GitHub later.";
             field("repo-advice").textContent=link.linked?
-                "Eligible assignments and applications you accept for publication can create new branches. Check the conversation for confirmed pushes."+mergeNotice(link.auto_merge):
+                "Eligible assignments and applications you accept for publication can create new branches. Check the conversation for confirmed pushes."+mergeNotice(link.auto_merge)+
+                (link.synced_tip?" New work starts from verified commit "+link.synced_tip.slice(0,12)+".":""):
                 link.ticket?"Work can continue locally. Linking alone sends nothing. Future publications can include source, tests, briefs, specifications, documentation, screenshots and Git history. GitHub workflows may run.":
                 "To connect, give the private GitHub App access to the selected repository in GitHub. Your administrator must then prepare the matching repository for this project. Choose Latest to see it here. Never paste a key in chat.";
             note.textContent="";

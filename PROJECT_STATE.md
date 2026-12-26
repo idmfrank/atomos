@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Continue from a verified default branch
+
+The [previous release](https://github.com/idmfrank/atomos/commit/2fa895e9d080f32b88d6345096368b644ec31c5b) verified delivery but left new assignments on older source. The [continuity change](openspec/changes/sync-verified-projects/proposal.md) retains the exact verified tip without checking out remote files. Enrolled merges advance the working base automatically. Existing verified receipts have a separate [upgrade procedure](docs/github-publication.md#upgrading-an-existing-verified-delivery).
+
+Disposable remotes exercise sequential assignments, preservation of inherited files, stale reviews and divergence. Historical checks use their original evidence. No hosted deployment or production write is implied by these tests.
+
 ## Verify the default branch after publication
 
 The [merge change](openspec/changes/merge-verified-projects/proposal.md) adds an optional, project-specific fast-forward after verified task delivery. The [previous release](https://github.com/idmfrank/atomos/commit/16064998b7051d59546a00a24fee1b820f8e2e91) verified the README on a task branch. Existing links retain that behavior. When enabled, the publisher checks the exact default branch, task tip and tested parent before claiming one update. A separate fetch checks the resulting commit and tree. An already merged change can be checked without a write. The inbox waits for this evidence on enrolled deliveries.

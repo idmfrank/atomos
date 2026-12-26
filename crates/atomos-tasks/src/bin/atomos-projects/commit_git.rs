@@ -151,6 +151,15 @@ pub(super) fn publish(
     date: i64,
     files: BTreeMap<String, String>,
 ) -> Result<String> {
+    if base.0.starts_with("refs/atomos/bases/") {
+        check(base.0 == format!("refs/atomos/bases/{}", base.1))?;
+        // New work must never silently replace an inherited file.
+        for path in files.keys() {
+            check(!super::readme::present(repo, &base.1, path)?)?;
+        }
+        let head = repository::base(repo)?;
+        return write_branch(repo, &head, task, date, files, Some((&base.0, &base.1)));
+    }
     write_branch(repo, base, task, date, files, None)
 }
 
@@ -166,7 +175,14 @@ pub(super) fn revise(
 ) -> Result<String> {
     let head = repository::base(repo)?;
     check(head.1 == "unborn" && prior != task)?;
-    write_branch(repo, &head, task, date, files, Some((prior, oid)))
+    write_branch(
+        repo,
+        &head,
+        task,
+        date,
+        files,
+        Some((&format!("refs/heads/atomos-{prior}"), oid)),
+    )
 }
 
 fn write_branch(
@@ -180,7 +196,7 @@ fn write_branch(
     inspect(repo)?;
     let base = &revision.map_or_else(
         || head.clone(),
-        |(prior, oid)| (format!("ref: refs/heads/atomos-{prior}"), oid.to_owned()),
+        |(prior, oid)| (format!("ref: {prior}"), oid.to_owned()),
     );
     let branch = format!("refs/heads/atomos-{task}");
     check(base.0 != format!("ref: {branch}") && repository::base(repo)? == *head)?;
@@ -289,10 +305,10 @@ fn write_branch(
         let parent = if head.1 == "unborn" {
             "0000000000000000000000000000000000000000"
         } else {
-            &base.1
+            &head.1
         };
         let verify = revision.map_or_else(String::new, |(prior, oid)| {
-            format!("option no-deref\nverify refs/heads/atomos-{prior} {oid}\n")
+            format!("option no-deref\nverify {prior} {oid}\n")
         });
         let tx=format!("start\nverify HEAD {parent}\n{verify}option no-deref\ncreate {branch} {commit}\nprepare\ncommit\n");
         git.run(&["update-ref", "--stdin"], tx.as_bytes())?;
@@ -442,4 +458,73 @@ pub(super) fn check_guide(
     let author = format!("AtomOS <worker@atomos.invalid> {date} +0000");
     check(read(&["--no-replace-objects","cat-file","commit",oid])?==
         format!("tree {tree}\nparent {base}\nauthor {author}\ncommitter {author}\n\nImplement approved project task {task}\n"))
+}
+
+// A fast-forward already exists locally. For a hosting service merge,
+// import just the exact commit object, never a remote pack or work tree.
+pub(super) fn retain(
+    repo: &Path,
+    oid: &str,
+    tip: &str,
+    raw: Option<&str>,
+    previous: Option<&str>,
+    head: &str,
+) -> Result<()> {
+    check(
+        [oid, tip]
+            .iter()
+            .all(|v| v.len() == 40 && v.bytes().all(|b| b.is_ascii_hexdigit())),
+    )?;
+    let index = repo.join(".git/index");
+    let git = Git {
+        repo,
+        index: &index,
+        date: 0,
+    };
+    let line = git.run(&["rev-list", "--parents", "-n1", oid], b"")?;
+    let (child, parent) = line.split_once(' ').ok_or("parent")?;
+    check(child == oid && parent.len() == 40 && parent.bytes().all(|c| c.is_ascii_hexdigit()))?;
+    check(previous.map_or(head == "unborn" || head == parent, |v| v == parent))?;
+    let tree = git.run(&["rev-parse", &format!("{oid}^{{tree}}")], b"")?;
+    if oid != tip {
+        let raw = raw.ok_or("missing merge")?;
+        check(
+            raw.len() <= 4096
+                && !raw.contains('\0')
+                && raw.starts_with(&format!(
+                    "tree {tree}\nparent {parent}\nparent {oid}\nauthor "
+                )),
+        )?;
+        check(git.run(&["hash-object", "-t", "commit", "--stdin"], raw.as_bytes())? == tip)?;
+        check(
+            git.run(
+                &["hash-object", "-t", "commit", "-w", "--stdin"],
+                raw.as_bytes(),
+            )? == tip,
+        )?;
+        check(
+            git.run(&["rev-list", "--parents", "-n1", tip], b"")?
+                == format!("{tip} {parent} {oid}"),
+        )?;
+    } else {
+        check(raw.is_none())?;
+    }
+    let reference = format!("refs/atomos/bases/{tip}");
+    let found = git.run(
+        &[
+            "for-each-ref",
+            "--format=%(refname) %(objectname)%(symref)",
+            &reference,
+        ],
+        b"",
+    )?;
+    if found.is_empty() {
+        git.run(
+            &["update-ref", "--stdin"],
+            format!("option no-deref\ncreate {reference} {tip}\n").as_bytes(),
+        )?;
+    } else {
+        check(found == format!("{reference} {tip}"))?;
+    }
+    Ok(())
 }
