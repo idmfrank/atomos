@@ -186,6 +186,9 @@ pub(super) enum Action {
         key: String,
         text: String,
     },
+    TaskGuide {
+        task: String,
+    },
     DesignTasks {
         source: i64,
         saved: String,
@@ -415,6 +418,7 @@ pub(super) fn apply(
         Action::PlanReply { review, key, text } => {
             assisted::clarification::answer(db, root, id, &review, key, text)
         }
+        Action::TaskGuide { task } => implementation::commit::task_execution::guide(db, id, &task),
         Action::DesignTasks {
             source,
             saved,
@@ -762,6 +766,7 @@ fn planning_page(
         progress["preview"] = implementation::commit::records::preview::summary(db, id)?;
     }
     if workspace::exists(db, "commit_job")? {
+        implementation::commit::task_execution::progress(db, id, &mut progress)?;
         let latest: Option<String> = db
             .query_row(
                 "SELECT state FROM commit_job WHERE project=? ORDER BY rowid DESC LIMIT 1",

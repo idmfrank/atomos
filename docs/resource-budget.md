@@ -1,5 +1,11 @@
 # Resource requirements and validation
 
+## Local plan checks
+
+Use the [workspace prerequisites](#workspace-work-checks) and run `python3 -I -B scripts/executor/test_local_tasks.py` plus `node scripts/test-workspace-ui.mjs` offline. Point `ATOMOS_PREVIOUS_PROJECTS` at the reviewed previous catalog binary to test a waiting design on a disposable copy. Verify the original message, plan, bindings, task history and delivery state independently.
+
+One run covers up to twelve steps. The source inventory permits 1,024 entries within 128 KiB, one 64 KiB browser entry point, up to eight 8 KiB specification files and an existing 8 KiB guide. Each guide result is bounded to 12 KiB and fetched separately from the conversation. Git may retain unreferenced objects. The durable result is the catalog copy. Reserve space for both.
+
 ## Offline collections
 
 With the workspace test binaries configured, run `python3 -I -B scripts/executor/test_collection.py`, `node scripts/test-collection-ui.mjs`, `node scripts/test-collection-files.mjs` and `node scripts/test-workspace-ui.mjs`. The worker uses the installed Node runtime for one fixed suite per initial assignment and two sequential suites per revision (original failure simulation and replacement checks) with a three-second timeout, one second to terminate and a 24 MiB old-space setting. The service memory and task limits still apply. Confirm the worker can start Node inside those limits. The page keeps at most 500 cards with two to six fields. The standalone app bounds each file at 20,000,000 bytes before decoding. During saves it may hold several copies. The file test uses temporary disk storage, a simulated picker and a fresh Node process. Repeat with the real browser before accepting. Workspace reads use at most 24,000 bytes per chunk and 65,536 bytes per text file. Collection verification reads eight fixed files per version for up to three versions. No background preview process or additional model call is required.

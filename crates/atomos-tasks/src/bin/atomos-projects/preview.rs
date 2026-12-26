@@ -240,6 +240,24 @@ struct Checked {
     assignment: Assignment,
 }
 
+// A pending or rejected preview must never silently fall back to HEAD.
+pub(in crate::work) fn source_for_tasks(
+    db: &Connection,
+    root: &Path,
+    anchor: &str,
+    id: &str,
+) -> Result<Option<String>> {
+    if collection::saved(db, id)?.is_some() {
+        return Err("collection revision required".into());
+    }
+    let Some((_, _, _, oid)) = latest(db, id)? else {
+        return Ok(None);
+    };
+    check(verdict(db, id, &oid)?.is_some_and(|(v, _)| v == "accepted"))?;
+    checked_file(db, root, anchor, id, &oid)?;
+    Ok(Some(oid))
+}
+
 fn checked_file(
     db: &Connection,
     root: &Path,

@@ -252,6 +252,10 @@ conversation = (() => {
                 const action = {kind:"build_tasks",source:plan.build.source,saved:plan.build.saved};
                 choice(box,"Review local build",() => localAction(action, result => {
                     const review = reply();
+                    if (result.local_tasks || result.state==="needs_source") {
+                        showTaskReview(review,action,result);
+                        return;
+                    }
                     if (result.state === "unsupported") {
                         part(review,"p","No local recipe matches. Codex can propose an offline app with forms, lists, calculations and printing. Nothing has been shared.");
                         const design = {...action,kind:"design_tasks"};
@@ -299,6 +303,18 @@ conversation = (() => {
         } else {
             part(box,"p","Choose Continue here on the message above to review this plan.");
         }
+    }
+    function showTaskReview(box,action,result) {
+        if (!result.local_tasks) {
+            part(box,"p",result.state==="needs_source"?"I need a verified project revision before I can inspect these files. Check the accepted app or repository.":"Check Latest for this assignment.");
+            return;
+        }
+        part(box,"h3","Local tasks · "+result.base.slice(0,12));
+        const steps=part(box,"ol","");
+        for(const step of result.steps) part(steps,"li",step);
+        if(result.replace) part(box,"p","This replaces the waiting app design. Your original conversation stays here.");
+        part(box,"p","I will check the saved files and keep results here. Any README change stays in a private copy. No project code runs, no Codex request, commit or push.");
+        choice(box,"Run local tasks",()=>localAction({...action,target:result.target}));
     }
     function proposal(event, plan) {
         if (plan.route === "discussion") {
@@ -612,8 +628,9 @@ conversation = (() => {
                     part(detail,"summary",label);
                     if(item.after.length) part(detail,"p","After task "+item.after.join(", "));
                     part(detail,"p","Check · "+item.check);
+                    if(item.evidence) part(detail,"p","Evidence · "+item.evidence);
                 } else part(row,"p",label);
-                if(["changes","retest","failed","paused","held","invalid","interrupted","unknown","waiting","tool_missing","conflict"].includes(item.state))
+                if(["changes","retest","failed","paused","held","unsupported","blocked","review_needed","invalid","interrupted","unknown","waiting","tool_missing","conflict"].includes(item.state))
                     row.className="attention";
                 part(row,"strong",states[item.state]??item.state[0].toUpperCase()+item.state.slice(1).replaceAll("_"," "));
                 timestamp(row,item.created_s,true);
@@ -1122,6 +1139,9 @@ conversation = (() => {
         if(progress?.utility_files) return ["Program ready for review","Open Tested files or describe a change here. For a specific example, try: For 0, return false."];
         if((!plan || plan.state==="saved") && ["failed","blocked","invalid","unknown","paused"].includes(progress?.utility_state))
             return ["Program stopped","Check the last result. No automatic retry or publication."];
+        if (progress?.local_offer) return ["Local tasks available",s.phase==="closed"?"Choose Review local tasks to replace the waiting app design.":"Stop live chat to review these tasks."];
+        if (progress?.local_result && events.at(-1)?.task===progress.local_result.task)
+            return [progress.local_result.state==="blocked"?"Some tasks need attention":"Local results ready","Check the evidence for each task. The original app is unchanged."];
         if (progress?.writing_task)
             return ["Documents waiting","Choose Review documents to see the exact request. Leave live chat off."];
         if (progress?.waiting_builds)
@@ -1344,11 +1364,31 @@ conversation = (() => {
             launch.onclick=()=>openPreview(build.commit,epoch);
             files.onclick=()=>{if(generation===epoch) return field("work-open").onclick();};
         }
+        if(local && !older && page.progress?.local_result?.tree) {
+            const saved=page.progress.local_result, epoch=generation;
+            const row=part(list,"li","");
+            row.className="plan";
+            row.append(planner());
+            part(row,"h3","Private README · Plan "+saved.source);
+            part(row,"small","Based on "+saved.base.slice(0,12)+" · No commit or push");
+            const open=part(row,"button","Read README");
+            open.type="button";
+            open.onclick=()=>epoch===generation && localAction({kind:"task_guide",task:saved.task},result=>{
+                if(result.tree!==saved.tree || !result.text) throw Error();
+                const box=reply();
+                part(box,"pre",result.text);
+                choice(box,"Download README.md",()=>saveTested("README.md",result.text));
+            });
+        }
+        if(local && !older && page.progress?.local_offer && s.phase==="closed" && !page.commit_pending && !page.work_pending) {
+            const action={kind:"build_tasks",...page.progress.local_offer};
+            choice(reply(),"Review local tasks",()=>localAction(action,result=>showTaskReview(reply(),action,result)));
+        }
         const other = active && active.id !== selected;
         const canStart = !older && !other && ["closed","expired","paused"].includes(s.phase);
         const reviewButton=field("review-planning");
         reviewButton.textContent="Review planning";
-        if(local && canStart && s.phase==="closed" && !page.work_pending && /^[a-f0-9]{64}$/.test(page.progress?.writing_task)) {
+        if(local && canStart && s.phase==="closed" && !page.progress?.local_offer && !page.work_pending && /^[a-f0-9]{64}$/.test(page.progress?.writing_task)) {
             const version=generation;
             reviewButton.textContent="Review documents";
             reviewButton.hidden=false;

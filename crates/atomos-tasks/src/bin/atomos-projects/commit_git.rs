@@ -302,3 +302,72 @@ fn write_branch(
     check(git.run(&["show-ref", "--verify", "--hash", &branch], b"")? == commit)?;
     Ok(commit)
 }
+
+// Private uncommitted tree. Preserve HEAD, every ref, the owner's index and
+// any untracked files. The catalog also retains the bytes independently of GC.
+pub(super) fn guide_tree(repo: &Path, base: &str, task: &str, doc: &str) -> Result<String> {
+    inspect(repo)?;
+    check(task.len() == 64 && task.bytes().all(|b| b.is_ascii_hexdigit()) && doc.len() <= 12288)?;
+    let stage = repo
+        .parent()
+        .ok_or("project")?
+        .join(format!("guide-{task}"));
+    super::mkdir(&stage)?;
+    let index = stage.join("index");
+    let git = Git {
+        repo,
+        index: &index,
+        date: 0,
+    };
+    let result = (|| -> Result<String> {
+        git.run(&["read-tree", base], b"")?;
+        let blob = git.run(
+            &["hash-object", "-w", "--stdin", "--no-filters"],
+            doc.as_bytes(),
+        )?;
+        git.run(
+            &[
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                "100644",
+                &blob,
+                "README.md",
+            ],
+            b"",
+        )?;
+        let tree = git.run(&["write-tree"], b"")?;
+        check(
+            git.run(
+                &[
+                    "diff-tree",
+                    "--no-ext-diff",
+                    "--no-renames",
+                    "-r",
+                    "--name-only",
+                    base,
+                    &tree,
+                ],
+                b"",
+            )? == "README.md",
+        )?;
+        check(
+            repository::output(
+                repo,
+                &[
+                    "--no-replace-objects",
+                    "cat-file",
+                    "blob",
+                    &format!("{tree}:README.md"),
+                ],
+                Some(12288),
+            )? == doc,
+        )?;
+        Ok(tree)
+    })();
+    if !super::artifacts::missing(&index)? {
+        fs::remove_file(index)?;
+    }
+    fs::remove_dir(stage)?;
+    result
+}

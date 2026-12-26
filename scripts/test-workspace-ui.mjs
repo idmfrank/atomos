@@ -147,6 +147,10 @@ async function fetch(path, options) {
                 answers:[action.text],review:{source:1,target:"final"}});
             return Response.json({live:false,project,result});
         }
+        if(action.kind==="task_guide"){
+            assert.equal(action.task,"task");
+            return Response.json({live:false,project,result:{tree:"tree",text:"<b>Private guide</b>"}});
+        }
         if(action.kind==="build_tasks" && assistedBuild===true)
             return Response.json({live:false,project,result:{state:"unsupported"}});
         if(action.kind==="build_tasks" || action.kind==="design_tasks"){
@@ -154,7 +158,7 @@ async function fetch(path, options) {
             assert.equal(action.source,1);
             if(action.target) assert.equal(action.target,"bound");
             const result=action.target?{state:"queued"}:
-                {state:"preview",documents:assistedBuild==="writing",steps:["One","Two","Three","Four","Five"],base:"unborn",branch:"branch",target:"bound"};
+                {state:"preview",local_tasks:assistedBuild==="local",documents:assistedBuild==="writing",steps:["One","Two","Three","Four","Five"],base:"unborn",branch:"branch",target:"bound"};
             return Response.json({live:false,project,result});
         }
         if(action.kind==="save_tasks"){
@@ -822,6 +826,29 @@ assert.equal(e["next-step"].textContent,question.question);
 assert.equal(e["local-send"].textContent,"Reply");
 assert.deepEqual([jobs.length,messages.length,control.length],baseline);
 turns.length=0;
+progress.waiting_builds=1;
+progress.local_offer={source:1,saved:"saved"};
+assistedBuild="local";
+await e.latest.onclick();
+assert.equal(e.phase.textContent,"Local tasks available");
+await choice("Review local tasks").onclick();
+assert.equal(jobs.at(-1).target,undefined);
+assert.equal(choice("Review assisted build"),undefined);
+await choice("Run local tasks").onclick();
+assert.equal(jobs.at(-1).target,"bound");
+assert.equal(jobs.at(-1).kind,"build_tasks");
+delete progress.local_offer;
+progress.waiting_builds=0;
+assistedBuild=false;
+progress.local_result={tree:"tree",task:"task",source:1,base:"b".repeat(40)};
+await e.latest.onclick();
+await choice("Read README").onclick();
+assert.equal(jobs.at(-1).kind,"task_guide");
+assert.equal(choice("<b>Private guide</b>").tagName,"PRE");
+assert.ok(choice("Download README.md"));
+delete progress.local_result;
+assert.deepEqual(jobs.slice(baseline[0]).map(x=>x.kind),["build_tasks","build_tasks","task_guide"]);
+assert.deepEqual([messages.length,control.length],baseline.slice(1));
 const assisted = turn("complex","Build a project", {route:"assisted",state:"needs_planner",authorized_requests:0});
 await e.latest.onclick();
 assert.ok(last().children.some(x=>x.textContent?.includes("needs Codex planning")));

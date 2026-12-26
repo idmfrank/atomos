@@ -133,6 +133,13 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
                     "review_needed"
                 });
             }
+            if item["state"] == "planned" && workspace::exists(db, "local_step")? {
+                if let Some((state,note))=db.query_row("SELECT state,evidence FROM local_step WHERE project=? AND source=? AND ordinal=?",
+                    params![id,row.get::<_,i64>(3)?,n],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).optional()?{
+                    item["state"]=json!(state);
+                    item["evidence"]=json!(note);
+                }
+            }
             item["after"] = json!(serde_json::from_str::<Vec<usize>>(
                 &row.get::<_, String>(7)?
             )?);
