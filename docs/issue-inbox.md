@@ -52,7 +52,7 @@ Open **Inbox** to review up to four waiting requests. Compare the name or destin
 
 ## When an issue closes
 
-A [private maintenance result](project-workspace.md#local-project-tasks) keeps its issue open. An older application acceptance, an unsupported browser check and a draft README cannot establish completion of a later request.
+A [verified maintenance result](project-workspace.md#local-project-tasks) can qualify for an enrolled request. A draft, an unsupported observation alone or an earlier application acceptance cannot complete a later task. No earlier issues are backfilled.
 
 A project lookup and its follow-up task are separate issues. After **Add to conversation**, the task panel shows the request as **Ready to plan** with the issue number and creation time. Saving a plan or starting a supported build for that exact message replaces the request with its normal work entries. Reading or saving the request never starts work.
 
@@ -62,9 +62,10 @@ Automatic closing is optional. A fresh request must have a confirmed reply from 
 | --- | --- |
 | Project lookup | The bot delivered the complete list, including an empty result. Read its reply even if the lookup has already closed. |
 | Project or task adopted into a conversation | The original message led to a checked collection or application preview that the owner accepted. If acceptance queued a release, GitHub delivery must also be verified. |
+| Verified local work | The worker verified the exact adopted message, assignment and pinned deliverable. The reader independently checks the proof again. A documented unsupported result qualifies only when the original check expressly accepts that evidence. |
 | Owner dismissed the draft | The bot confirmed the dismissal. The issue closes as **not planned**. |
 
-Receipt, clarification, planning, an unreviewed build and an unrelated success in the same project leave work open. Requests without linked acceptance evidence, including standalone documentation tasks and command-line programs, need manual verification and closure. Use the actual result to decide. A bot comment or a claim in the conversation cannot certify a build.
+Receipt, clarification, planning, an unreviewed build and an unrelated success in the same project leave work open. Requests without linked verification, including unreviewed documentation and command-line programs, need manual verification and closure. Use the actual result to decide. A bot comment or a claim in the conversation cannot certify a build.
 
 ## Operator setup
 

@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Verify local work and reconcile completed requests
+
+The [verification change](openspec/changes/verify-local-results/proposal.md) adds an independent worker pass over eligible new and previously assigned local results. It checks the original scope, stored evidence and actual Git objects. The task panel distinguishes verified documentation from an unsupported observation. Only an explicit alternative in the original check permits a documented limitation to satisfy that request. The existing [private inbox policy](docs/issue-inbox.md#when-an-issue-closes) still controls external closure.
+
+The [previous release](https://github.com/idmfrank/atomos/commit/39c24f17939aa657081e70f270b1d189396f11af) left local results for manual review. The [offline checks](scripts/executor/test_local_tasks.py) exercise disposable projects. No live model, application acceptance, Git publication or retrospective issue closure follows from this change. Check the installed worker and the separate inbox reader before relying on automatic reconciliation.
+
 ## Run local tasks on an existing project
 
 The [task execution change](openspec/changes/execute-project-tasks/proposal.md) routes supported saved maintenance plans to local tools. One assignment can inspect a verified source, check named files, inspect browser storage signals and produce a private root README change. Each step retains its evidence. No managed branch, model request, inbox closure or release follows from this route.

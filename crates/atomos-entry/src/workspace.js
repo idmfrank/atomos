@@ -313,7 +313,7 @@ conversation = (() => {
         const steps=part(box,"ol","");
         for(const step of result.steps) part(steps,"li",step);
         if(result.replace) part(box,"p","This replaces the waiting app design. Your original conversation stays here.");
-        part(box,"p","I will check the saved files and keep results here. Any README change stays in a private copy. No project code runs, no Codex request, commit or push.");
+        part(box,"p","I will check the saved files and verify supported results automatically. Any README change stays in a private copy. No project code runs, no Codex request, commit or push.");
         choice(box,"Run local tasks",()=>localAction({...action,target:result.target}));
     }
     function proposal(event, plan) {
@@ -616,7 +616,7 @@ conversation = (() => {
             const labels={check_catalog:"Check project",audit_specs:"Check requirements",publish_change:"Save requirements",
                 build:"Local build",revision:"Application revision",github:"GitHub delivery",planning:"Codex planning",implement:"Implementation",
                 edit:"Source update",proposal:"Code proposal"};
-            const states={requested:"Ready to plan",review:"Ready for review",superseded:"Replaced",unchanged:"Already passed",examples_passed:"Saved examples passed",review_needed:"Needs independent review",committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
+            const states={requested:"Ready to plan",review:"Ready for review",superseded:"Replaced",unchanged:"Already passed",examples_passed:"Saved examples passed",review_needed:"Needs independent review",reported:"Unsupported · documented",verified:"Verified",committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
                 changes:"Changes requested",retest:"Browser retest needed",checked:"Offline checks passed",planned:"Planned",unknown:"Unconfirmed",tool_missing:"Missing tool",candidate:"Ready to test"};
             for(const item of items) {
                 const row=part(body,"article","");
@@ -1140,6 +1140,10 @@ conversation = (() => {
         if((!plan || plan.state==="saved") && ["failed","blocked","invalid","unknown","paused"].includes(progress?.utility_state))
             return ["Program stopped","Check the last result. No automatic retry or publication."];
         if (progress?.local_offer) return ["Local tasks available",s.phase==="closed"?"Choose Review local tasks to replace the waiting app design.":"Stop live chat to review these tasks."];
+        if (progress?.local_result?.state==="verified" && events.at(-1)?.task===progress.local_result.task)
+            return ["Local request complete",progress.local_result.reported?
+                "The README documents an unsupported save flow. No restart test ran. No action needed.":
+                progress.local_result.tree?"Read the verified private README below. No action needed.":"All requested file checks passed. No action needed."];
         if (progress?.local_result && events.at(-1)?.task===progress.local_result.task)
             return [progress.local_result.state==="blocked"?"Some tasks need attention":"Local results ready","Check the evidence for each task. The original app is unchanged."];
         if (progress?.writing_task)
@@ -1369,7 +1373,7 @@ conversation = (() => {
             const row=part(list,"li","");
             row.className="plan";
             row.append(planner());
-            part(row,"h3","Private README · Plan "+saved.source);
+            part(row,"h3",(saved.state==="verified"?"Verified private README":"Private README")+" · Plan "+saved.source);
             part(row,"small","Based on "+saved.base.slice(0,12)+" · No commit or push");
             const open=part(row,"button","Read README");
             open.type="button";
@@ -1411,7 +1415,7 @@ conversation = (() => {
             if(!older) projectTools(page.progress);
             const count=page.progress?.saved_tasks??0;
             const checked=page.progress?.checked_tasks??0;
-            field("queue-title").textContent=page.progress?.utility_files && count ? "Tasks · Review checks" : "Tasks"+(checked?" · "+checked+"/"+count+" checked":count?" · "+count+" planned":"");
+            field("queue-title").textContent=page.progress?.utility_files && count ? "Tasks · Review checks" : "Tasks"+(checked?" · "+checked+"/"+count+" checked"+(page.progress.reported_tasks?" · "+page.progress.reported_tasks+" unsupported":""):count?" · "+count+" planned":"");
             void tasks(0,generation);
         }
         controls.show(canStart);

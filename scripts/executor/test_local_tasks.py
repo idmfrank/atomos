@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import os
 import subprocess
+import sqlite3
 import runpy
 import unittest
 
@@ -17,6 +18,119 @@ class Local(Work):
         receipt = dict(source="b"*64, simulated=False, verified=False, outcome="answered",
                        input=19, output=54, plan=plan)
         return self.prepare_app(" ".join(s for s, _ in steps), receipt, [])
+
+    def documentation(self, alternative=True, script="", extra=""):
+        self.sample(script)
+        self.git("rm", "-q", "README.md")
+        self.git("commit", "-qm", "no prior guide")
+        condition = "A saved item survives reopening"
+        if alternative:
+            condition += ", or document unsupported behavior with evidence"
+        steps = [
+            ("Create a root README.md." + extra, "Write a root README.md.", []),
+            ("Task: Save one item and reopen the app.", "Check storage after reopening.", []),
+            ("Task: Report the storage outcome.", "Add storage results to README.md.", [1, 2]),
+            ("Check: " + condition + ".", "Audit the documented storage outcome.", [3]),
+            ("Check: No unrelated changes.", "Compare the final diff.", [4])]
+        plan = dict(objective="Review the reading list", assumptions=[], questions=[],
+                    tasks=[dict(source=s, action=a, check="Report the observed result.", after=deps)
+                           for s, a, deps in steps])
+        receipt = dict(source="b"*64, simulated=False, verified=False, outcome="answered",
+                       input=19, output=54, plan=plan)
+        return self.prepare_app("\n".join(s for s, _, _ in steps), receipt, [])
+
+    def alternative(self):
+        args = self.documentation()
+        task = self.run_plan(args)
+        page = self.page()
+        self.assertEqual(page["progress"]["last_build"], "verified")
+        self.assertEqual(page["progress"]["checked_tasks"], 4)
+        self.assertEqual(page["progress"]["reported_tasks"], 1)
+        self.assertEqual([r["state"] for r in self.steps()],
+                         ["verified", "reported", "verified", "checked", "checked"])
+        self.assertTrue(any("Persistence remains unverified" in e.get("text", "") for e in page["events"]))
+        self.assertIn("No item was created", self.action("task_guide", task=task)["text"])
+        self.assertFalse((self.checkout/"README.md").exists())
+        self.assertEqual(self.action("build_tasks", **args)["state"], "verified")
+        self.commit_drain()
+        with sqlite3.connect(self.root/"projects.db") as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM local_verification").fetchone(), (1,))
+            self.assertEqual(db.execute("SELECT state FROM local_step WHERE ordinal=2").fetchone(), ("unsupported",))
+            self.assertEqual(db.execute("SELECT count(*) FROM commit_event WHERE task=?", (task,)).fetchone(), (3,))
+
+    def mandatory(self):
+        self.run_plan(self.documentation(False))
+        self.assertEqual(self.page()["progress"]["last_build"], "review_needed")
+        self.assertEqual(self.steps()[1]["state"], "unsupported")
+
+    def mixed(self):
+        self.run_plan(self.documentation(extra=" Also calculate a score."))
+        self.assertEqual(self.page()["progress"]["last_build"], "review_needed")
+
+    def storage(self):
+        self.run_plan(self.documentation(script="window.localStorage.getItem('item')"))
+        self.assertEqual(self.page()["progress"]["last_build"], "blocked")
+        self.assertEqual(self.steps()[1]["state"], "blocked")
+
+    def literal(self):
+        self.sample()
+        self.run_plan(self.plan_steps([
+            ("Verify that index.html and tests.js exist.", []),
+            ("Confirm that openspec/specs/library/spec.md is tracked.", [1])]))
+        self.assertEqual(self.page()["progress"]["last_build"], "verified")
+
+    def inbox_verification(self):
+        # The inbox can read the proof for an adopted request, never set it.
+        def inbox(kind, **fields):
+            return json.loads(subprocess.check_output(
+                [self.projects_binary(), "--issue-inbox", self.project,
+                 "111", "example/mail", "Assistant"], cwd=self.root, env={},
+                input=json.dumps(dict(kind=kind, **fields)), text=True, timeout=12))
+
+        self.sample()
+        self.git("rm", "-q", "README.md")
+        self.git("commit", "-qm", "start")
+        self.commit_control("enable")
+        inbox("check")
+        message = "Create a root README.md. Review the OpenSpec requirements and source files."
+        inbox("add", number=31, issue=93, actor=17, revision="a"*64, body=message, project=self.child)
+        inbox("sent", marker=inbox("pending")["next"]["marker"])
+        item, = self.chat(dict(kind="projects"))["inbox"]["items"]
+        self.chat(dict(kind="review_issue", receipt=item["receipt"], decision="accept"))
+        event = inbox("pending")["next"]
+        ref = {k:event[k] for k in ("issue", "number", "marker")}
+        inbox("sent", marker=ref["marker"])
+        source = self.page()["events"][-1]
+        link = dict(source=source["cursor"], source_revision=1)
+
+        def private(flag, **fields):
+            return json.loads(subprocess.check_output(
+                [self.projects_binary(), flag, self.project], cwd=self.root, env={},
+                input=json.dumps(dict(project=self.child, **link, **fields)), text=True, timeout=12))
+
+        preview = private("--planning-rehearsal")
+        title, rest = source["text"].split(". ", 1)
+        plan = dict(objective="Document the reading list", assumptions=[], questions=[], tasks=[
+            dict(source=title+".", action="Create README.md.", check="Cite the source.", after=[]),
+            dict(source=rest, action="Review OpenSpec requirements.", check="Check excerpts.", after=[1])])
+        receipt = dict(source="b"*64, simulated=False, verified=False, outcome="answered",
+                       input=19, output=54, plan=plan)
+        private("--import-plan", **{"import":dict(binding=preview["binding"], expected_task=receipt["source"],
+                                                  receipt=receipt)})
+        self.action("save_tasks", review=self.action("outline", **link)["review"])
+        self.assertEqual(inbox("completion", **ref)["state"], "waiting")
+        self.run_plan(self.action("outline", **link)["build"])
+        self.assertEqual(inbox("completion", **ref)["state"], "completed")
+        with sqlite3.connect(self.root/"projects.db") as db:
+            original, = db.execute("SELECT guide FROM local_result").fetchone()
+            db.execute("UPDATE local_result SET guide='edited'")
+            db.commit()
+            self.assertEqual(inbox("completion", **ref)["state"], "waiting")
+            db.execute("UPDATE local_result SET guide=?", (original,))
+            db.commit()
+        self.assertEqual(inbox("completion", **ref)["state"], "completed")
+        self.git("commit", "--allow-empty", "-qm", "new base")
+        self.assertEqual(inbox("completion", **ref)["state"], "waiting")
 
     def sample(self, script=""):
         (self.checkout/"index.html").write_text(
@@ -176,7 +290,8 @@ class Local(Work):
 
 if __name__ == "__main__":
     os.umask(0o077)
-    suite = unittest.TestSuite(Local(name) for name in ("guide", "blocked", "drift", "files", "protected"))
+    suite = unittest.TestSuite(Local(name) for name in ("guide", "blocked", "drift", "files", "protected",
+                                                    "alternative", "mandatory", "mixed", "storage", "literal", "inbox_verification"))
     if os.environ.get("ATOMOS_PREVIOUS_PROJECTS"):
         suite.addTest(Local("legacy"))
     raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())

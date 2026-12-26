@@ -146,6 +146,7 @@ fn accepted_build(db: &Connection, id: &str, source: i64) -> Result<bool> {
 
 fn completion(
     db: &Connection,
+    root: &std::path::Path,
     anchor: &str,
     marker: &str,
     issue: i64,
@@ -194,7 +195,12 @@ fn completion(
         let Some(pos) = pos else {
             return Ok(json!({"state":"held"}));
         };
-        if !accepted_build(db, &project, pos)? {
+        if !accepted_build(db, &project, pos)?
+            && !work::implementation::commit::task_execution::verification::current(
+                db, root, anchor, &project, pos,
+            )
+            .unwrap_or(false)
+        {
             return Ok(json!({"state":"waiting"}));
         }
         "completed"
@@ -275,7 +281,7 @@ pub(super) fn control(
             marker,
             issue,
             number,
-        } => return completion(&tx, anchor, &marker, issue, number),
+        } => return completion(&tx, &root, anchor, &marker, issue, number),
         Action::Pending {} => {
             let next=tx.query_row("SELECT marker,number,issue,status,receipt,question FROM inbox_out WHERE sent=0 ORDER BY rowid LIMIT 1",[],
             |r| Ok(json!({"marker":r.get::<_,String>(0)?,"number":r.get::<_,i64>(1)?,"issue":r.get::<_,i64>(2)?,"status":r.get::<_,String>(3)?,"receipt":r.get::<_,String>(4)?,"question":r.get::<_,Option<String>>(5)?}))).optional()?;

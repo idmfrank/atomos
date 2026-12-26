@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+[Local verification](task-runtime.md) runs in the existing worker after queued changes. The original local result and evidence remain separate from the verification receipt. The workspace reads both. The private inbox can request a fresh proof for its original receipt without starting new work or accessing the model.
+
 [Program revisions](offline-program.md#workspace-revisions) reuse the project job, account control, isolated checker and child-branch writer. The latest checked program remains the delivery target throughout review and verification. Only a committed result advances it. The owner can inspect the prior version without restoring or overwriting anything.
 
 [Workspace repair](offline-program.md#workspace-repair) keeps the test oracle outside the guest. The background worker tries local edits without access to the account. Only the existing private program channel can supply a separately reviewed correction. Readback reconstructs the original checks and any correction before comparing the delivered files to Git.
