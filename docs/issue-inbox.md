@@ -50,10 +50,24 @@ Open **Inbox** to review up to four waiting requests. Compare the name or destin
 
 **Create project and add request** creates a local project. **Add to conversation** routes a task request to an existing project. Both save a planning message. Use the normal planning and assignment workflow to create executable work. A name collision requires a changed request. Resolve a moved project by dismissing the stale request and opening a new issue. After acceptance or dismissal, use a fresh issue for additional requests. Review is bound to the last imported revision. Edits made between polls can be missed. If a save is interrupted, reload and use **Resume** on the existing receipt.
 
+## When an issue closes
+
+A project lookup and its follow-up task are separate issues. After **Add to conversation**, the task panel shows the request as **Ready to plan** with the issue number and creation time. Saving a plan or starting a supported build for that exact message replaces the request with its normal work entries. Reading or saving the request never starts work.
+
+Automatic closing is optional. A fresh request must have a confirmed reply from the enrolled bot. The adapter checks the same issue and latest reply again before changing its state.
+
+| Request | Eligible outcome |
+| --- | --- |
+| Project lookup | The bot delivered the complete list, including an empty result. Read its reply even if the lookup has already closed. |
+| Project or task adopted into a conversation | The original message led to a checked collection or application preview that the owner accepted. If acceptance queued a release, GitHub delivery must also be verified. |
+| Owner dismissed the draft | The bot confirmed the dismissal. The issue closes as **not planned**. |
+
+Receipt, clarification, planning, an unreviewed build and an unrelated success in the same project leave work open. Requests without linked acceptance evidence, including standalone documentation tasks and command-line programs, need manual verification and closure. Use the actual result to decide. A bot comment or a claim in the conversation cannot certify a build.
+
 ## Operator setup
 
 1. Register a separate private GitHub App with Issues read/write, implicit metadata read and no webhooks. Install only on the dedicated repository. Use a different application for project publication. Confirm owner, application, installation, bot, repository and submitter numeric IDs. Use a single enrolled author for a named sender.
-2. Give the dedicated non-login service identity the private socket and its own state directory only. Install root-owned copies of the workspace-work project binary, `issue_intake.py`, `issue_adapter.py`, `issue_discovery.py` and the signing helper module `github_publish.py` in the directory specified by the [service](../scripts/executor/atomos-inbox.service.in). No publication key, vault or checkout belongs there.
+2. Give the dedicated non-login service identity the private socket and its own state directory only. Install root-owned copies of the workspace-work project binary, `issue_intake.py`, `issue_adapter.py`, `issue_completion.py`, `issue_discovery.py` and the signing helper module `github_publish.py` in the directory specified by the [service](../scripts/executor/atomos-inbox.service.in). No publication key, vault or checkout belongs there.
 3. Supply a systemd encrypted credential named `registration` containing JSON fields `app_id`, `slug` and `key` (PEM). Protect both encrypted registration and policy under the privileged configuration directory. The policy uses `repository` (owner/name), integer `repo`, `owner`, `installation`, `app_id`, `bot`, a numeric `submitters` array and boolean `replies`. Start with replies disabled. The registration is decrypted for the service lifetime. Protect the host and retain a separate recovery procedure.
 4. Review all four unit templates in `scripts/executor`. Substitute the local catalog identity, catalog directory, workspace anchor, repository ID and slug, and a simple one-word sender alias. Use trusted literal values without systemd specifiers. The socket activates a network-isolated handler as the catalog owner. The adapter cannot choose a catalog command or request project contents. The initial check pins the inbox to the catalog. Changing this binding requires a reviewed migration.
 5. Test the catalog on a disposable workspace. Start the socket and test one service invocation before enabling the timer. Separately authorize any fixed responses. Inspect the timer and last service result with `systemctl status atomos-inbox.timer atomos-inbox.service`. Reopen the workspace after a poll. An idle successful poll can leave the service inactive. Verify each request type and a clarification on a private test issue before relying on delivery.
@@ -75,6 +89,14 @@ With polling and socket activation stopped, use the following two switches toget
 - Keep the private policy's `replies` boolean true and add a `discovery` object. Use the real anchor and set `after_issue` to the highest existing issue or pull request number at enrollment, including closed items. Use 0 only in a new empty repository. This prevents delayed disclosures for historical requests. For example, a policy fragment is `"discovery":{"anchor":"11111111111111111111111111111111","after_issue":27}`.
 
 Reload the service definitions and restart the private socket and timer. Confirm a fresh lookup, confirmation and normal task review. Test with replies off and with the original handler to verify denial. To revoke, stop polling, remove the policy object, restore the original handler and restart as above. Recheck existing comments privately. No new web endpoint, GitHub permissions, inference credential or publication grant is needed.
+
+### Enable automatic closing separately
+
+Stop the timer and allow any active poll to finish. Back up the catalog, adapter journal, installation policy and programs together. Install matching workspace, catalog and adapter versions. Rehearse the [offline checks](resource-budget.md#optional-issue-intake) before changing the private policy.
+
+Keep replies on. Add a policy entry like `"close_completed":{"after_issue":27}`, replacing 27 with the highest issue or pull request number at enrollment, including closed items. Use zero only in a new empty inbox. Resume the timer. Existing replies are not backfilled. To disable closing, stop polling, remove the entry and restart polling. Retain the journal across switches. This policy does not enable project discovery.
+
+On an idle poll, the adapter considers one request in rotation. It checks the scope, issue ID and number, author, body, revisions of any answers, and the exact bot comment. It holds changes for review, including later activity on the issue or more than 30 comments. A close is claimed locally before one GitHub update and checked by readback. If interrupted, the adapter may read the outcome again. It never repeats an uncertain update or closes a manually reopened issue again. Inspect held cases privately. Preserve the journal and manually reconcile the issue with the project outcome.
 
 ## Recovery
 
