@@ -60,7 +60,14 @@ Open **Inbox** to review up to four waiting requests. Compare the name or destin
 
 ### Enable discovery separately
 
-Existing configurations need no migration. The original handler denies lookups. Install matching reviewed catalog and adapter files first. Exercise the [discovery tests](resource-budget.md#optional-issue-intake) and use an isolated private repository with a separate Issues-only app and a disposable workspace before serving a real catalog. Never widen the production installation for testing.
+Existing configurations need no migration. The original handler denies lookups. Stage matching reviewed catalog and adapter files first. Run the [discovery tests](resource-budget.md#optional-issue-intake) before serving a real catalog. A separate private test installation is optional. An existing private inbox can host a controlled test with its current Issues-only app. Never widen the installation for testing.
+
+For a shared inbox trial, keep real discovery disabled. Obtain owner approval for the test issue and one fictional response.
+
+1. Rehearse the complete flow with external networking blocked. Capture only the verified synthetic project list from a disposable workspace. Check the selection and follow-up task in that workspace.
+2. Pin a new lookup by repository, author, issue ID, number, body and revision. Pause routine polling for the switch and wait for any running poll to finish. Run the trial with separate receipts, no access to the real catalog, socket or queue, and the existing protected app credentials. Use only the pinned issue and the synthetic result. Do not process or reply to unrelated requests. Check the latest issue number before enrollment.
+3. Verify the usual installation, bot, privacy and scope checks. Confirm one exact comment after reopening the receipt journal. Stop on any ambiguity and keep the journal. Do not retry a send or post a test task to the real inbox.
+4. After a successful trial, include the trial issue in the enrollment cutoff below. Verify the real catalog privately through the restricted socket before resuming normal polling. A trial alone does not grant disclosure permission.
 
 With polling and socket activation stopped, use the following two switches together.
 
