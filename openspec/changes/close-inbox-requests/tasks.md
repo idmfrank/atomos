@@ -1,0 +1,4 @@
+- [x] Bind completion to local evidence and the delivered receipt.
+- [x] Limit updates to enrolled, unchanged private issues and reconcile lost responses.
+- [x] Exercise lookup, intake, review, completion and restart cases offline.
+- [x] Document enrollment, operator limits and rollback.

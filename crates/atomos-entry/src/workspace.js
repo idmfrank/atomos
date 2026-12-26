@@ -600,13 +600,13 @@ conversation = (() => {
             const labels={check_catalog:"Check project",audit_specs:"Check requirements",publish_change:"Save requirements",
                 build:"Local build",revision:"Application revision",github:"GitHub delivery",planning:"Codex planning",implement:"Implementation",
                 edit:"Source update",proposal:"Code proposal"};
-            const states={review:"Ready for review",superseded:"Replaced",unchanged:"Already passed",examples_passed:"Saved examples passed",review_needed:"Needs independent review",committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
+            const states={requested:"Ready to plan",review:"Ready for review",superseded:"Replaced",unchanged:"Already passed",examples_passed:"Saved examples passed",review_needed:"Needs independent review",committed:"Committed locally",waiting:"Waiting for review",sending:"Awaiting confirmation",
                 changes:"Changes requested",retest:"Browser retest needed",checked:"Offline checks passed",planned:"Planned",unknown:"Unconfirmed",tool_missing:"Missing tool",candidate:"Ready to test"};
             for(const item of items) {
                 const row=part(body,"article","");
                 const step=item.kind==="step";
                 if(item.plan) part(row,"small","Plan "+item.plan+(step?" · Task "+item.number:" · Whole build"));
-                const label=step?item.label:(labels[item.label]??item.kind.replaceAll("_"," "));
+                const label=step||item.kind==="inbox"?item.label:(labels[item.label]??item.kind.replaceAll("_"," "));
                 if(step) {
                     const detail=part(row,"details","");
                     part(detail,"summary",label);

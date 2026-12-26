@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Track private requests through completion
+
+The [inbox completion change](openspec/changes/close-inbox-requests/proposal.md) surfaces accepted requests in the task panel while awaiting a plan or build. The adapter can [close new issues](docs/issue-inbox.md#when-an-issue-closes) after a confirmed lookup, dismissal or verified and accepted application outcome. A requested release must reach verified publication. The switch defaults off. Unsupported work still needs manual reconciliation.
+
+On the [previous release](https://github.com/idmfrank/atomos/commit/9025cb0021e2afaa07b61cb304fad1f5deb490b2), one supervised private lookup returned the active project list and the selected task reached its project conversation once. That check covered intake only. New closure checks use simulated GitHub responses. Verify the new adapter independently before enrollment.
+
 ## Select a project from the private inbox
 
 The [private discovery change](openspec/changes/discover-inbox-projects/proposal.md) adds a separately enabled project picker for unresolved task destinations. It uses a pinned read-only catalog operation, fixed-format private comment and [requester handoff](docs/issue-inbox.md#choose-a-project-remotely). Ordinary v1 intake remains available without discovery. The [prior workspace release](https://github.com/idmfrank/atomos/commit/1de4c45a32d8538fefe8acdfa96daf58ef380284) supports local program revisions. The discovery fixtures cover disposable workspace selection and simulated delivery. Verify fictional results in an isolated trial before enrolling a real catalog. The [controlled trial](docs/issue-inbox.md#enable-discovery-separately) can reuse the enrolled private inbox without changing app permissions. This feature does not close the project-builder acceptance gates.

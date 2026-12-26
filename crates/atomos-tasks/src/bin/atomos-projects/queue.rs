@@ -62,6 +62,31 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
              FROM planned_task WHERE project=?1"
         });
     }
+    // Accepted task requests are visible before a plan exists. Keep them out
+    // of the executable queue and the count of checked plan steps.
+    let mut inbox = String::new();
+    if workspace::exists(db, "inbox_draft")? {
+        inbox.push_str("SELECT 'inbox','requested','Inbox #'||d.number||' · '||
+          substr(d.body,1,min(240,instr(d.body||char(10),char(10))-1)),e.position,
+          NULL,NULL,NULL,NULL,d.created,d.receipt
+          FROM inbox_draft d JOIN message_event e ON e.project=d.target AND e.token=substr(d.receipt,33)
+          WHERE d.target=?1 AND d.name IS NULL AND d.state='accepted'
+          AND e.revision=1 AND e.body IS NOT NULL
+          AND NOT EXISTS(SELECT 1 FROM message_event v WHERE v.project=e.project
+            AND v.target=e.position AND v.revision>1)");
+        if workspace::exists(db, "planned_task")? {
+            inbox.push_str(" AND NOT EXISTS(SELECT 1 FROM planned_task t WHERE t.project=e.project AND t.source=e.position)");
+        }
+        if workspace::exists(db, "commit_job")? {
+            inbox.push_str(
+                " AND NOT EXISTS(SELECT 1 FROM commit_job j WHERE j.project=e.project
+                AND j.change_key IN ('collection:'||e.position,'collection-files:'||e.position,
+                'utility:'||e.position,'conversation:'||e.position,'program:'||e.position,
+                'application:'||e.position,'records:'||e.position))",
+            );
+        }
+        sources.push(&inbox);
+    }
     let stamped = if workspace::exists(db, "queue_created")? {
         "coalesce(q.created,(SELECT seconds FROM queue_created c WHERE c.project=?1 AND c.kind=q.kind AND c.reference=q.reference))"
     } else {
@@ -70,7 +95,7 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     let sql = format!(
         "SELECT q.*,{stamped} FROM ({}) q ORDER BY CASE
         WHEN state IN ('running','claimed','sending','publishing','rehearsing','candidate','checking') THEN 0
-        WHEN state='queued' THEN 1 WHEN state IN ('waiting','paused','tool_missing') THEN 2
+        WHEN state='queued' THEN 1 WHEN state IN ('waiting','paused','tool_missing','requested') THEN 2
         WHEN kind='step' THEN 3 ELSE 4 END, seq DESC,kind,ordinal LIMIT ?2 OFFSET ?3",
         sources.join(" UNION ALL ")
     );

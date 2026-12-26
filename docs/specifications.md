@@ -2,6 +2,8 @@
 
 ## Active proposal
 
+[Inbox completion](../openspec/changes/close-inbox-requests/proposal.md) covers task visibility and verified issue closure. Review the [requirements](../openspec/changes/close-inbox-requests/specs/inbox-completion/spec.md), [catalog checks](../scripts/executor/test_inbox_catalog.py) and [delivery checks](../scripts/executor/test_issue_completion.py).
+
 [Inbox discovery](../openspec/changes/discover-inbox-projects/proposal.md) covers a read-only destination lookup and the existing task handoff. Review the [delta](../openspec/changes/discover-inbox-projects/specs/inbox-discovery/spec.md) with the [transport](../scripts/executor/test_issue_discovery.py) and [workspace](../scripts/executor/test_inbox_discovery.py) tests.
 
 [Project conversation](../openspec/changes/design-project-conversation/proposal.md) proposes four new capabilities. Review the [conversation](../openspec/changes/design-project-conversation/specs/project-conversation/spec.md), [provider](../openspec/changes/design-project-conversation/specs/provider-access/spec.md), [authority](../openspec/changes/design-project-conversation/specs/project-authority/spec.md) and [private access](../openspec/changes/design-project-conversation/specs/workspace-access/spec.md) scenarios alongside the [implementation checklist](../openspec/changes/design-project-conversation/tasks.md). Use `openspec validate design-project-conversation --strict --no-interactive` and the all-contract check below. Artifact completion checks structure only. Baseline evidence still applies to current implementations.

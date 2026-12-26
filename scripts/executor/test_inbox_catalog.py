@@ -23,6 +23,14 @@ class Inbox(Work):
             return self.chat(dict(kind="review_issue",receipt=item["receipt"],decision=action),status)
 
         self.assertNotIn("inbox",self.chat(dict(kind="projects")))
+        def acknowledge(status):
+            event=call("pending")["next"]
+            self.assertEqual(event["status"],status)
+            ref={k:event[k] for k in ("issue","number","marker")}
+            call("completion",False,**ref)
+            call("sent",marker=ref["marker"])
+            return ref
+
         project=dict(number=5,issue=7,actor=10,revision="a"*64,name="Workshop",body="Manage loans")
         call("add",False,**project)
         call("check")
@@ -64,6 +72,9 @@ class Inbox(Work):
         self.action("note",key="a"*32,text="Inbox #5")
         self.assertNotIn("inbox_sender",self.page()["events"][-1])
         self.assertEqual(page["chat_session"]["phase"],"closed")
+        creation=acknowledge("accepted")
+        self.assertEqual(call("completion",**creation),{"state":"waiting"})
+        call("completion",False,**dict(creation,issue=8))
         task=dict(number=6,issue=8,actor=10,revision="e"*64,body="List short titles",project=self.child)
         self.assertEqual(call("add",**dict(task,project=self.other))["state"],"refused")
         call("add",**task)
@@ -72,6 +83,33 @@ class Inbox(Work):
         self.assertIn("List short titles",self.page()["events"][-1]["text"])
         self.assertEqual(self.git("branch","--list"),"")
         self.assertFalse(self.page()["work_pending"])
+        unrelated=acknowledge("accepted")
+        self.assertEqual(call("completion",**unrelated),{"state":"waiting"})
+        # Build a real local collection directly from a separate imported request.
+        request=runpy.run_path(str(Path(__file__).with_name("test_collection.py")))["request"]
+        call("add",**dict(task,issue=11,number=9,body=request))
+        item,=drafts()
+        decide(item,"accept")
+        build=acknowledge("accepted")
+        def requested():
+            return [row["label"].split(" · ")[0] for row in self.action("task_queue",offset=0)["items"]
+                    if row["kind"]=="inbox" and row["state"]=="requested" and row["created_s"]]
+        self.assertEqual(requested(),["Inbox #9","Inbox #6"])
+        source=self.page()["events"][-1]
+        job=self.action("build_collection",source=source["cursor"],target=source["planning"]["target"])
+        task_id=job["task"]
+        self.assertEqual(requested(),["Inbox #6"])
+        self.assertEqual(call("completion",**build),{"state":"waiting"})
+        sp.run([self.projects_binary(),"--collection-once",self.project,task_id],
+               cwd=self.root,env={},timeout=12,check=True,capture_output=True)
+        oid=self.git("rev-parse","atomos-"+task_id)
+        preview=self.action("open_preview",commit=oid,part=0)
+        self.assertEqual(call("completion",**build),{"state":"waiting"})
+        self.action("review_preview",scope=preview["collection_scope"],commit=oid,
+                    decision="accepted",note="")
+        self.assertEqual(call("completion",**build),
+                         dict(state="completed",revision="e"*64,answers=[],actor=10))
+        self.assertEqual(call("completion",**unrelated),{"state":"waiting"})
         call("add",**dict(task,issue=12,number=10))
         item,=drafts()
         delete=dict(kind="delete_project",project=self.child,name="Reading",expected=0)
@@ -80,6 +118,9 @@ class Inbox(Work):
         self.chat(dict(delete,kind="restore_project",expected=1))
         decide(item,"accept",409)
         decide(item,"dismiss")
+        dismissed=acknowledge("dismissed")
+        self.assertEqual(call("completion",**dismissed)["state"],"not_planned")
+        self.assertEqual(call("completion",**build),{"state":"held"})
         self.assertEqual(drafts(),[])
 
 

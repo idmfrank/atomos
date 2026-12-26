@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from github_publish import app_jwt
 import issue_discovery as discovery
+import issue_completion as completion
 from issue_intake import Enrollment, Origin, Question, parse
 
 
@@ -34,7 +35,13 @@ class Backoff(Exception):
     pass
 
 
-def api(path, bearer, body=None, tag=None):
+def api(path, bearer, body=None, tag=None, *, close_reason=None):
+    method = "GET" if body is None else "POST"
+    if close_reason is not None:
+        require(body is None and tag is None and close_reason in ("completed", "not_planned")
+                and re.fullmatch(r"/repos/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/issues/[1-9][0-9]*", path))
+        method = "PATCH"
+        body = dict(state="closed", state_reason=close_reason)
     con = http.client.HTTPSConnection("api.github.com", timeout=10, context=ssl.create_default_context())
     try:
         headers = {"Accept":"application/vnd.github+json", "User-Agent":"AtomOS-Inbox",
@@ -43,7 +50,7 @@ def api(path, bearer, body=None, tag=None):
             headers["If-None-Match"] = tag
         if body is not None:
             headers["Content-Type"] = "application/json"
-        con.request("GET" if body is None else "POST", path,
+        con.request(method, path,
                     None if body is None else json.dumps(body), headers)
         res = con.getresponse()
         if res.status in (403,429):
@@ -53,7 +60,7 @@ def api(path, bearer, body=None, tag=None):
             raise Backoff(max(reset,until,time.time()+60))
         if res.status == 304 and tag:
             return None, tag
-        require(res.status == (200 if body is None else 201))
+        require(res.status == (201 if method == "POST" else 200))
         raw = res.read(524289)
         require(len(raw) <= 524288)
         return json.loads(raw), res.getheader("ETag")
@@ -73,7 +80,7 @@ def connect(cfg, key, *, verify_sender=False):
     jwt = app_jwt(cfg,key)
     installations = api("/app/installations?per_page=2",jwt)[0]
     require(len(installations)==1)
-    if cfg.get("discovery"):
+    if cfg.get("discovery") or cfg.get("close_completed"):
         # A stale registration or misconfigured bot must never publish names.
         require(all(discovery.numeric(cfg[k]) for k in ("owner","repo","installation","app_id","bot")))
     inst = installations[0]
@@ -92,7 +99,7 @@ def connect(cfg, key, *, verify_sender=False):
                 {"repository_ids":[cfg["repo"]],"permissions":{"issues":"write"}})[0]
     permissions(reply["permissions"])
     token=reply["token"]
-    if cfg.get("discovery") and verify_sender:
+    if (cfg.get("discovery") or cfg.get("close_completed")) and verify_sender:
         slug_id = inst["app_slug"]
         require(re.fullmatch("[A-Za-z0-9-]{1,100}",slug_id))
         bot = api("/users/" + slug_id + "%5Bbot%5D", token)[0]
@@ -173,7 +180,7 @@ def message(row):
 def deliver(cfg,call,catalog,state):
     row=catalog({"kind":"pending"})["next"]
     if not row:
-        return
+        return False
     base="/issues/%d" % row["number"]
     item=call(base)[0]
     require(item["repository_url"]=="https://api.github.com/repos/"+cfg["repository"]
@@ -187,14 +194,19 @@ def deliver(cfg,call,catalog,state):
                 and (c.get("body") or "").replace("\r\n","\n")==body)
     if state.get("attempt:"+tag):
         comments=call(base+"/comments?per_page=30")[0]
-        if not any(match(c) for c in comments):
-            return  # ambiguous post: never repeat it
+        reply = next((c for c in comments if match(c)), None)
+        if reply is None:
+            return True  # ambiguous post: never repeat it
     else:
         # Pin the current revision immediately before a single external write.
         require(catalog({"kind":"pending"})["next"]==row)
         state.put("attempt:"+tag,"1")
-        require(match(call(base+"/comments",body={"body":body})[0]))
+        reply = call(base+"/comments",body={"body":body})[0]
+        require(match(reply))
+    if row["status"] in ("accepted","dismissed"):
+        completion.enqueue(cfg,state,item,reply,tag)
     catalog(dict(kind="sent",marker=tag))
+    return True
 
 
 
@@ -270,7 +282,11 @@ def resolve(cfg, reconnect, catalog, state):
     if record["status"] == "attempted":
         # A missing, edited or buried comment is an uncertain outcome.
         comments = call(path + "/comments?per_page=30")[0]
-        return finish("sent" if any(map(matches, comments)) else "held")
+        reply = next((c for c in comments if matches(c)), None)
+        if reply is None:
+            return finish("held")
+        completion.enqueue(cfg,state,issue,reply)
+        return finish("sent")
 
     frame = dict(kind="list_projects", anchor=cfg["discovery"]["anchor"],
                  repo=cfg["repo"], repository=cfg["repository"])
@@ -286,7 +302,10 @@ def resolve(cfg, reconnect, catalog, state):
     if not state.claim(key, raw, record):
         return True
     comment = call(path + "/comments", body={"body": body})[0]
-    return finish("sent" if matches(comment) else "held")
+    if not matches(comment):
+        return finish("held")
+    completion.enqueue(cfg,state,latest,comment)
+    return finish("sent")
 
 
 class State:
@@ -296,7 +315,9 @@ class State:
 
     def reserve(self, key, record):
         with self.db:
-            require(self.db.execute("SELECT count(*) FROM poll WHERE k LIKE 'discovery:%'").fetchone()[0] < 2048)
+            prefix = key.split(":")[0]
+            limit = {"discovery":2048, "close":4096}[prefix]
+            require(self.db.execute("SELECT count(*) FROM poll WHERE k LIKE ?", (prefix+":%",)).fetchone()[0] < limit)
             self.db.execute("INSERT OR IGNORE INTO poll VALUES(?,?)", (key, json.dumps(record)))
 
     def claim(self, key, expected, record):
@@ -354,8 +375,8 @@ def tick(cfg,call,catalog,state,*,reconnect=None):
         require(callable(reconnect))
         if resolve(cfg,reconnect,catalog,state):
             return
-    if cfg["replies"]:
-        deliver(cfg,call,catalog,state)
+    if cfg["replies"] and not deliver(cfg,call,catalog,state):
+        completion.reconcile(cfg,reconnect,catalog,state)
 
 
 def main():

@@ -46,6 +46,11 @@ enum Action {
         issue: i64,
     },
     Pending {},
+    Completion {
+        marker: String,
+        issue: i64,
+        number: i64,
+    },
     Sent {
         marker: String,
     },
@@ -97,6 +102,114 @@ fn projects(db: &Connection, anchor: &str) -> Result<Value> {
         pages.push(&[]);
     }
     Ok(json!({"total":items.len(),"pages":pages}))
+}
+
+// A saved request alone cannot establish that an application was delivered.
+// Only the exact source and accepted build can qualify, including any release.
+fn accepted_build(db: &Connection, id: &str, source: i64) -> Result<bool> {
+    use work::implementation::commit::{collection, records::preview};
+    if !workspace::exists(db, "preview_review")? {
+        return Ok(false);
+    }
+    if let Some((oid, _, pos)) = collection::saved(db, id)? {
+        return Ok(
+            pos == source && preview::verdict(db, id, &oid)?.is_some_and(|r| r.0 == "accepted")
+        );
+    }
+    if !workspace::exists(db, "preview_check")? {
+        return Ok(false);
+    }
+    let task: Option<String> = db
+        .query_row(
+            "SELECT c.task FROM preview_check c
+         JOIN commit_job j USING(project,task)
+         JOIN preview_review r ON r.project=c.project AND r.oid=c.oid
+         WHERE c.project=?1 AND c.source=?2 AND c.ordinal=1 AND r.decision='accepted'
+         AND j.change_key='records:'||c.source AND j.state='committed'
+         AND NOT EXISTS(SELECT 1 FROM planned_task t LEFT JOIN preview_check x
+          ON x.project=t.project AND x.source=t.source AND x.ordinal=t.ordinal
+          AND x.task=c.task AND x.oid=c.oid AND x.passed>0
+          WHERE t.project=c.project AND t.source=c.source AND x.task IS NULL)",
+            params![id, source],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(task) = task else { return Ok(false) };
+    if !workspace::exists(db, "preview_release")? {
+        return Ok(true);
+    }
+    Ok(db.query_row(
+        "SELECT NOT EXISTS(SELECT 1 FROM preview_release r LEFT JOIN github_delivery d USING(project,task)
+         WHERE r.project=? AND r.task=? AND d.state IS NOT 'published')",
+        params![id,task],|r|r.get(0))?)
+}
+
+fn completion(
+    db: &Connection,
+    anchor: &str,
+    marker: &str,
+    issue: i64,
+    number: i64,
+) -> Result<Value> {
+    let (actor, revision, receipt, status, target, generation): (
+        i64,
+        String,
+        String,
+        String,
+        Option<String>,
+        Option<i64>,
+    ) = db.query_row(
+        "SELECT d.actor,b.revision,d.receipt,d.state,d.target,d.generation
+         FROM inbox_out o JOIN inbox_draft d USING(receipt,issue,number)
+         JOIN inbox_draft b ON b.issue=d.issue AND b.actor=d.actor AND b.comment=0
+         WHERE o.marker=? AND o.issue=? AND o.number=? AND o.sent=1 AND o.status=d.state
+         AND d.state IN ('accepted','dismissed') ORDER BY b.rowid DESC LIMIT 1",
+        params![marker, issue, number],
+        |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
+        },
+    )?;
+    let reason = if status == "dismissed" {
+        "not_planned"
+    } else {
+        let project = target.ok_or("missing destination")?;
+        if workspace::trash_revision(db, &project)? != generation.unwrap_or(0)
+            || destination(db, anchor, &project).is_err()
+        {
+            return Ok(json!({"state":"held"}));
+        }
+        let pos:Option<i64>=db.query_row(
+          "SELECT e.position FROM message_event e JOIN inbox_draft d ON e.token=substr(d.receipt,33)
+           WHERE d.receipt=? AND e.project=d.target AND e.target=e.position AND e.revision=1
+           AND e.body=('Inbox #'||d.number||char(10)||d.body)
+           AND NOT EXISTS(SELECT 1 FROM message_event v WHERE v.project=e.project AND v.target=e.target AND v.revision>1)",
+           [&receipt],|r|r.get(0)).optional()?;
+        let Some(pos) = pos else {
+            return Ok(json!({"state":"held"}));
+        };
+        if !accepted_build(db, &project, pos)? {
+            return Ok(json!({"state":"waiting"}));
+        }
+        "completed"
+    };
+    let mut q=db.prepare("SELECT comment,revision FROM inbox_draft WHERE issue=?1 AND comment>0
+        AND rowid>(SELECT max(rowid) FROM inbox_draft WHERE issue=?1 AND comment=0) ORDER BY rowid LIMIT 31")?;
+    let answers = q
+        .query_map([issue], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if answers.len() > 30 {
+        return Ok(json!({"state":"held"}));
+    }
+    Ok(json!({"state":reason,"actor":actor,"revision":revision,"answers":answers}))
 }
 
 pub(super) fn control(
@@ -158,6 +271,11 @@ pub(super) fn control(
                 |r|Ok(json!({"revision":r.get::<_,String>(0)?,"reference":r.get::<_,String>(1)?}))).optional()?;
             return Ok(json!({"question":q}));
         }
+        Action::Completion {
+            marker,
+            issue,
+            number,
+        } => return completion(&tx, anchor, &marker, issue, number),
         Action::Pending {} => {
             let next=tx.query_row("SELECT marker,number,issue,status,receipt,question FROM inbox_out WHERE sent=0 ORDER BY rowid LIMIT 1",[],
             |r| Ok(json!({"marker":r.get::<_,String>(0)?,"number":r.get::<_,i64>(1)?,"issue":r.get::<_,i64>(2)?,"status":r.get::<_,String>(3)?,"receipt":r.get::<_,String>(4)?,"question":r.get::<_,Option<String>>(5)?}))).optional()?;
@@ -376,4 +494,43 @@ pub(super) fn review(
     send(&tx, &receipt, "accepted")?;
     history::commit(tx)?;
     Ok(json!({"live":false,"project":id,"state":"accepted"}))
+}
+
+#[test]
+fn completion_requires_every_check_and_requested_delivery() -> Result<()> {
+    let db = Connection::open_in_memory()?;
+    db.execute_batch(
+        "CREATE TABLE preview_check(project,source,task,ordinal,oid,passed);
+         CREATE TABLE commit_job(project,task,change_key,state);
+         CREATE TABLE planned_task(project,source,ordinal);
+         CREATE TABLE preview_review(project,oid,decision);
+         INSERT INTO planned_task VALUES('p',8,1),('p',8,2);
+         INSERT INTO commit_job VALUES('p','task','records:8','committed');
+         INSERT INTO preview_review VALUES('p','oid','accepted');
+         INSERT INTO preview_check VALUES('p',8,'task',1,'oid',3);",
+    )?;
+    assert!(!accepted_build(&db, "p", 8)?);
+    db.execute(
+        "INSERT INTO preview_check VALUES('p',8,'task',2,'oid',1)",
+        [],
+    )?;
+    assert!(accepted_build(&db, "p", 8)?);
+    assert!(!accepted_build(&db, "p", 9)?);
+    assert!(!accepted_build(&db, "other", 8)?);
+    db.execute_batch(
+        "CREATE TABLE preview_release(project,task);
+         CREATE TABLE github_delivery(project,task,state);
+         INSERT INTO preview_release VALUES('p','task');",
+    )?;
+    assert!(!accepted_build(&db, "p", 8)?);
+    db.execute(
+        "INSERT INTO github_delivery VALUES('p','task','queued')",
+        [],
+    )?;
+    assert!(!accepted_build(&db, "p", 8)?);
+    db.execute("UPDATE github_delivery SET state='published'", [])?;
+    assert!(accepted_build(&db, "p", 8)?);
+    db.execute("UPDATE preview_review SET decision='changes'", [])?;
+    assert!(!accepted_build(&db, "p", 8)?);
+    Ok(())
 }
