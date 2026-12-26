@@ -11,4 +11,4 @@ Keep the unresolved task at the requester. The catalog is authoritative for acti
 
 ## Rollout
 
-Ship disabled. Exercise synthetic catalogs, poll recovery and old envelope tests, then test a separate disposable private installation before enabling a real workspace. Reverse both switches to disable and retain prior delivery receipts.
+Ship disabled. Exercise synthetic catalogs, poll recovery and old envelope tests, then verify delivery with fictional data before enabling a real workspace. An owner-approved trial may reuse the enrolled private inbox and app with an isolated journal, a single pinned test issue and no access to the real catalog. Exclude the trial issue at enrollment. Reverse both switches to disable and retain prior delivery receipts.
