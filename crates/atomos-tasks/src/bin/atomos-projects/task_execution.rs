@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 
 #[path = "task_tools.rs"]
 mod tools;
+#[path = "task_verification.rs"]
+pub(crate) mod verification;
 
 // The request can suggest a route. Only review of the exact operation set
 // and source authorizes the worker. Neither the model nor an issue can opt in.
@@ -252,6 +254,20 @@ pub(crate) fn progress(db: &Connection, id: &str, progress: &mut Value) -> Resul
             [id],
             |r| r.get(0),
         )?;
+        let reviewed = workspace::exists(db, "local_verification")?;
+        let (resolved, reported): (i64, i64) = if reviewed {
+            db.query_row(
+            "SELECT count(*) FILTER(WHERE s.state='review_needed'), count(*) FILTER(WHERE s.state='unsupported')
+             FROM local_step s JOIN local_result r USING(project,source) JOIN commit_job j USING(task,project)
+             JOIN local_verification v USING(task)
+             WHERE s.project=? AND j.state='verified' AND v.proof IS NOT NULL",[id],|r|Ok((r.get(0)?,r.get(1)?)))?
+        } else {
+            (0, 0)
+        };
+        if reported > 0 {
+            progress["reported_tasks"] = json!(reported);
+        }
+        let count = count + resolved;
         if count > 0 {
             progress["checked_tasks"] =
                 json!(progress["checked_tasks"].as_i64().unwrap_or(0) + count);
@@ -259,6 +275,12 @@ pub(crate) fn progress(db: &Connection, id: &str, progress: &mut Value) -> Resul
         if let Some((source,base,tree,task,state))=db.query_row("SELECT source,base,tree,task,state FROM local_result JOIN commit_job USING(task,project) WHERE project=? ORDER BY commit_job.rowid DESC LIMIT 1",
             [id],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<String>>(2)?,r.get::<_,String>(3)?,r.get::<_,String>(4)?))).optional()?{
             progress["local_result"]=json!({"source":source,"base":base,"tree":tree,"task":task,"state":state});
+            if reviewed{
+                if let Some(finding)=db.query_row("SELECT finding FROM local_verification WHERE task=? AND proof IS NOT NULL",
+                    [&task],|r|r.get::<_,bool>(0)).optional()?{
+                    progress["local_result"]["reported"]=json!(finding);
+                }
+            }
         }
     }
     if progress["waiting_builds"] == 1 && workspace::exists(db, "project_plan")? {

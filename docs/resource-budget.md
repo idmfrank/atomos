@@ -2,6 +2,8 @@
 
 ## Local plan checks
 
+Exercise both catalog builds with the worker and inbox tests. Reopen a disposable copy with an assigned result, compare its original evidence, verify the task counts and private output, then restart and check for duplicate activity. Confirm a required restart, a possible save path, changed files and a mixed request cannot be completed from an unsupported observation. Verify the inbox cutoff separately with simulated API responses.
+
 Use the [workspace prerequisites](#workspace-work-checks) and run `python3 -I -B scripts/executor/test_local_tasks.py` plus `node scripts/test-workspace-ui.mjs` offline. Point `ATOMOS_PREVIOUS_PROJECTS` at the reviewed previous catalog binary to test a waiting design on a disposable copy. Verify the original message, plan, bindings, task history and delivery state independently.
 
 One run covers up to twelve steps. The source inventory permits 1,024 entries within 128 KiB, one 64 KiB browser entry point, up to eight 8 KiB specification files and an existing 8 KiB guide. Each guide result is bounded to 12 KiB and fetched separately from the conversation. Git may retain unreferenced objects. The durable result is the catalog copy. Reserve space for both.

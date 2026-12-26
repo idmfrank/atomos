@@ -4,7 +4,7 @@
 
 [Card collections](project-workspace.md#offline-card-collections) now exercise an offline route from one message through task creation and a local branch. This uses a renderer written for that class of request. It leaves the unseen-project gate open. The workspace can now deliver this build for private review. A [local repair](project-workspace.md#repair-a-collection) exercises part of items 2 and 3 by preserving the rejected branch and running a simulated storage check on a child commit. It covers one failure class. A second report of missing edits can lead to a separate data file. Test restoration of the edited record and absence of the removed one after explicitly reopening that file. Acceptance still requires reopening the downloaded file in the target browser.
 
-[Local project tasks](project-workspace.md#local-project-tasks) add source inspection and a private documentation change. A checked file diff or a report about missing storage leaves runtime acceptance open. This route cannot execute arbitrary project scripts.
+[Local project tasks](project-workspace.md#local-project-tasks) add source inspection, private documentation and a separate verification pass for supported evidence. A checked file diff or a report about missing storage leaves runtime acceptance open. This route cannot execute arbitrary project scripts.
 
 ## Remaining work for the project-builder MVP
 

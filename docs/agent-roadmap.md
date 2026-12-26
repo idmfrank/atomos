@@ -1,6 +1,6 @@
 # Hybrid execution and memory roadmap
 
-[Local plan execution](project-workspace.md#local-project-tasks) covers bounded inspection and documentation. Extend it with independent runtime checks and verified changes for additional file types. Each new operation needs an explicit effect boundary and a way to distinguish a failed test from an unavailable test.
+[Local plan execution](project-workspace.md#local-project-tasks) covers bounded inspection, documentation and automatic verification of supported results. Extend it with independent runtime checks and verified changes for additional file types. Each new operation needs an explicit effect boundary and a way to distinguish a failed test from an unavailable test.
 
 [Inbox requests](issue-inbox.md#when-an-issue-closes) have a separate lifecycle from execution. A saved task appears before a build starts. Automatic closure covers verified application previews, project lookups and dismissals. Broader work needs a trusted completion record linked to the original request.
 

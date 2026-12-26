@@ -261,7 +261,7 @@ pub(crate) fn step(db: &mut Connection, root: &Path, anchor: &str) -> Result<boo
         )
         .optional()?;
     let Some((id, change, task, created, state, answer)) = next else {
-        return Ok(false);
+        return task_execution::verification::step(db, root, anchor);
     };
     let mut published = false;
     let result = (|| -> Result<()> {

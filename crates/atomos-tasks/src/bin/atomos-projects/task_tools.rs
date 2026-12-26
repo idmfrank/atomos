@@ -18,6 +18,8 @@ pub(super) enum Op {
     Unknown,
 }
 use Op::*;
+#[path = "guide_review.rs"]
+pub(super) mod review;
 
 impl Op {
     pub(super) fn label(self) -> &'static str {

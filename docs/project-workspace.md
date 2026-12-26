@@ -54,7 +54,13 @@ A saved maintenance plan can use the accepted browser application or the current
 
 Read the evidence under each task. The worker can inventory files, check literal filenames from your request, compare specification excerpts with entry source, inspect a browser save flow and prepare a root README. Unrecognized work stays blocked. An unavailable save flow is reported as unsupported. Possible storage code needs a browser test. A checked report does not establish that an item survived reopening.
 
-Choose **Read README** and **Download README.md** to keep the private candidate. Existing tracked guide text stays at the beginning. The worker verifies the complete changed path list and reads back the document. Your working copy, branches and published files stay unchanged. Review the guide for factual accuracy. No extra model use is authorized.
+Choose **Read README** and **Download README.md** to keep the private candidate. Existing tracked guide text stays at the beginning. The worker verifies the complete changed path list and reads back the document. Your working copy, branches and published files stay unchanged. A separate worker pass reviews the result automatically, including assignments left in review by an earlier release. No extra model use is authorized.
+
+**Local request complete** means the requested deliverable passed the supported checks. You can read or download a verified guide without another approval. The verifier checks literal file presence or a new guide with source citations, visible labels, specification excerpts, a test entry point and an isolated diff. An existing guide with prose, unfamiliar requirements or incomplete evidence stays in review. The worker does not run repository scripts or determine full application conformance from text.
+
+**Unsupported · documented** means the request explicitly allowed an evidence-backed report as an alternative to observing a saved item after reopening. The task stays outside the passing count. The report records which steps could not run. A possible storage path needs an actual browser check. Neither an unsupported observation nor a model opinion establishes persistence.
+
+If verification stops, inspect the original evidence in the task panel. No new model call or retry is scheduled. [Inbox reconciliation](issue-inbox.md#when-an-issue-closes) is separate from the local result.
 
 ## Everyday workflow
 

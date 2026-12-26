@@ -114,6 +114,7 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
         None
     };
     let mut items = Vec::new();
+    let verified = workspace::exists(db, "local_verification")?;
     while let Some(row) = rows.next()? {
         let mut item = json!({"kind":row.get::<_,String>(0)?,"state":row.get::<_,String>(1)?,
             "label":row.get::<_,String>(2)?,"plan":row.get::<_,Option<String>>(4)?});
@@ -136,8 +137,25 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
             if item["state"] == "planned" && workspace::exists(db, "local_step")? {
                 if let Some((state,note))=db.query_row("SELECT state,evidence FROM local_step WHERE project=? AND source=? AND ordinal=?",
                     params![id,row.get::<_,i64>(3)?,n],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).optional()?{
-                    item["state"]=json!(state);
-                    item["evidence"]=json!(note);
+                    let proof=if verified {
+                        db.query_row("SELECT note FROM local_verification JOIN local_result USING(task)
+                        JOIN commit_job USING(task,project) WHERE project=? AND source=? AND proof IS NOT NULL AND state='verified'",
+                            params![id,row.get::<_,i64>(3)?],|r|r.get::<_,String>(0)).optional()?
+                    }else{None};
+                    match (state.as_str(),proof){
+                        ("review_needed",Some(summary))=>{
+                            item["state"]=json!("verified");
+                            item["evidence"]=json!(summary);
+                        }
+                        ("unsupported",Some(_))=>{
+                            item["state"]=json!("reported");
+                            item["evidence"]=json!(note);
+                        }
+                        _=>{
+                            item["state"]=json!(state);
+                            item["evidence"]=json!(note);
+                        }
+                    }
                 }
             }
             item["after"] = json!(serde_json::from_str::<Vec<usize>>(

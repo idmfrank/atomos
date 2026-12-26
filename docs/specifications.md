@@ -2,6 +2,8 @@
 
 ## Active proposal
 
+[Local verification](../openspec/changes/verify-local-results/proposal.md) checks earlier evidence without reassigning work. See the [requirements](../openspec/changes/verify-local-results/specs/task-execution/spec.md).
+
 [Local task execution](../openspec/changes/execute-project-tasks/proposal.md) covers reviewed maintenance operations, independent evidence and private change delivery. See the [requirements](../openspec/changes/execute-project-tasks/specs/task-execution/spec.md) and [offline checks](../scripts/executor/test_local_tasks.py).
 
 [Inbox completion](../openspec/changes/close-inbox-requests/proposal.md) covers task visibility and verified issue closure. Review the [requirements](../openspec/changes/close-inbox-requests/specs/inbox-completion/spec.md), [catalog checks](../scripts/executor/test_inbox_catalog.py) and [delivery checks](../scripts/executor/test_issue_completion.py).
