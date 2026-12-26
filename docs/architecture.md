@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+The [continuation base](github-publication.md#continuing-from-a-verified-merge) is an immutable Git reference selected by the project catalog. The isolated publisher supplies only the envelope of an exact two-parent merge. A fast-forward already exists locally. No new service or credential is required.
+
 [Automatic merging](github-publication.md#automatic-merging) uses the existing isolated Git publisher and two catalog transactions for claim and confirmation. The operator pins the default branch on one binding. The worker remains offline. The browser shows the destination and result. The publisher reuses its private repository grant, without adding an API role, model call or persistent process.
 
 [README delivery](github-publication.md#verified-readme-delivery) reuses the project worker and isolated publisher. The catalog records a separate grant for one task and checks the exact commit and file digest. The inbox can recheck this receipt without sharing issue or application data between the two GitHub Apps.

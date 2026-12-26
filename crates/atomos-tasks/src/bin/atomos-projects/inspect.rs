@@ -118,12 +118,21 @@ fn coverage(files: &[(&str, &str)]) -> Value {
     json!({"baseline":baseline,"changes":changes.len(),"incomplete":incomplete,"examples":examples})
 }
 
+pub(super) fn base(db: &rusqlite::Connection, id: &str, root: &Path) -> Result<(String, String)> {
+    if let Some(base) = super::implementation::commit::github_sync::current(db, id, root)? {
+        return Ok(base);
+    }
+    repository::base(root)
+}
+
 pub(super) fn read(
+    db: &rusqlite::Connection,
+    id: &str,
     root: &Path,
     offset: usize,
     selection: Option<(String, String)>,
 ) -> Result<Value> {
-    let (reference, commit) = repository::base(root)?;
+    let (reference, commit) = base(db, id, root)?;
     if let Some((wanted, _)) = &selection {
         check(wanted == &commit)?;
     }
@@ -170,7 +179,7 @@ pub(super) fn read(
                         .chars()
                         .any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r')),
             )?;
-            check(repository::base(root)? == (reference, commit.clone()))?;
+            check(base(db, id, root)? == (reference, commit.clone()))?;
             return Ok(
                 json!({"commit":commit,"path":path,"category":kind,"summary":describe(&content),"content":content}),
             );
@@ -185,7 +194,7 @@ pub(super) fn read(
         .take(PAGE)
         .map(|(path, kind)| json!({"path":path,"category":kind}))
         .collect();
-    check(repository::base(root)? == (reference.clone(), commit.clone()))?;
+    check(base(db, id, root)? == (reference.clone(), commit.clone()))?;
     Ok(
         json!({"commit":commit,"reference":reference,"total":total,"counts":counts,"eligible":files.len(),"coverage":coverage(&files),"files":page,"offset":offset,"more":offset+PAGE<files.len()}),
     )

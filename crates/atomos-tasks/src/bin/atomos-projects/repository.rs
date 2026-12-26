@@ -354,9 +354,25 @@ fn pristine(root: &Path) -> Result<bool> {
         check(count <= 128)?;
     }
     Ok(empty(&dot.join("refs/tags"))?
-        && output(root, &["for-each-ref", "--format=%(refname)"], Some(12288))?
-            .lines()
-            .all(|name| name.starts_with("refs/heads/atomos-")))
+        && output(
+            root,
+            &[
+                "--no-replace-objects",
+                "for-each-ref",
+                "--format=%(refname) %(objectname)%(symref)",
+            ],
+            Some(32768),
+        )?
+        .lines()
+        .all(|line| {
+            let Some((name, value)) = line.split_once(' ') else {
+                return false;
+            };
+            value.len() == 40
+                && value.bytes().all(|c| c.is_ascii_hexdigit())
+                && (name.starts_with("refs/heads/atomos-")
+                    || name.strip_prefix("refs/atomos/bases/") == Some(value))
+        }))
 }
 
 #[cfg(feature = "project-changes")]

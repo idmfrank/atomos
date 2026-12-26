@@ -322,6 +322,24 @@ class Local(Work):
                 raise AssertionError("unexpected update")
         self.assertEqual(self.deliver(ReadOnly), "merged")
         self.assertEqual(self.remote_git("rev-parse", "HEAD"), merged)
+        self.assertEqual(self.action("inspect", offset=0)["commit"], merged)
+        self.assertEqual(self.git("rev-parse", "refs/atomos/bases/"+merged), merged)
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.config["base"])
+        self.assertEqual(self.git("rev-parse", merged+"^{tree}"), self.git("rev-parse", oid+"^{tree}"))
+        self.assertEqual(self.control("next")["state"], "idle")
+        # Reproduce the upgrade boundary using a previous verified receipt.
+        # Clearing enrollment preserves the task, history and immutable refs.
+        raw = self.remote_git("cat-file", "commit", merged) + "\n"
+        self.control("configure_merge", admin=True, branch=None)
+        self.control("configure_merge", admin=True, branch="main")
+        self.assertNotIn("synced_tip", self.page()["progress"]["github"])
+        self.control("sync_default", denied=True, task=task, tip=merged, envelope=raw)
+        for tip, data in [(oid, None), (merged, raw+"!"), (merged, raw.replace("parent "+oid, "parent "+merged)), (merged, "x"*4097)]:
+            self.control("sync_default", admin=True, denied=True, task=task, tip=tip, envelope=data)
+        self.assertEqual(self.control("sync_default", admin=True, task=task, tip=merged, envelope=raw),
+                         {"state":"synchronized", "tip":merged})
+        self.control("sync_default", admin=True, denied=True, task=task, tip=merged, envelope=raw)
+        self.assertEqual(self.action("inspect", offset=0)["commit"], merged)
         self.assertEqual(self.control("next")["state"], "idle")
 
     def interrupted(self):

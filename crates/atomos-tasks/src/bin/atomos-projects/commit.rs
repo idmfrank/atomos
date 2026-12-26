@@ -35,6 +35,8 @@ mod readme;
 pub(crate) mod github;
 #[path = "github_merge.rs"]
 pub(crate) mod github_merge;
+#[path = "github_sync.rs"]
+pub(in crate::work) mod github_sync;
 #[path = "guide_delivery.rs"]
 pub(crate) mod guide_delivery;
 
@@ -101,6 +103,14 @@ fn resolve(db: &Connection, root: &Path, anchor: &str, id: &str, change: &str) -
     check(path == Path::new(&bound))?;
     let (draft, _, _) = changes::published(db, id, change, &path)?;
     let (mut plan, prompt, numeric) = proposal::request(db, id, change, &path)?;
+    if let Some(parent) = github_sync::source(db, id, &path, change)? {
+        plan.base = parent;
+        plan.target = digest(&serde_json::to_vec(&(
+            "continued-rule-v1",
+            &plan.target,
+            &plan.base,
+        ))?);
+    }
     let mut local = if let Ok(code) = rules::compile(&draft) {
         plan.code = code;
         true
@@ -150,6 +160,11 @@ fn preflight(j: &Job) -> Result<()> {
             &j.bundle.path["openspec/changes/add-".len()..]
         ),
     )?;
+    if j.plan.base.0.starts_with("refs/atomos/bases/") {
+        for name in [&j.plan.package, &j.bundle.path] {
+            check(!readme::present(&j.path, &j.plan.base.1, name)?)?;
+        }
+    }
     if j.reuse {
         repository::untracked(&j.path, &j.plan.package, &j.plan.package)
     } else {
@@ -207,6 +222,7 @@ pub(crate) fn assign(
         "INSERT INTO commit_job(task,project,change_key,state,created) VALUES(?,?,?,'queued',?)",
         params![j.task, id, change, now()?],
     )?;
+    github_sync::remember(&tx, id, &j.task)?;
     if let Some((repo, policy)) = destination {
         tx.execute(
             "INSERT INTO github_delivery VALUES(?,?,?,'assigned')",

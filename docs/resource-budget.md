@@ -1,5 +1,7 @@
 # Resource requirements and validation
 
+Continuity retains one Git reference per verified tip and bounded metadata per assignment. Merge envelopes are limited to 4 KiB of UTF-8 within a 28 KiB publication frame. The worker reuses local trees and blobs. No periodic fetch or model call is added.
+
 Exercise [publisher scenarios](../scripts/executor/test_github_publish.py) and [maintenance scenarios](../scripts/executor/test_local_tasks.py) with real disposable Git remotes. The optional merge uses a separate publisher tick under the existing limits. The fresh verification store fetches only the selected default ref with depth three. Test drift, rejection, uncertain writes, exact prior merges, restart and inbox blocking. Confirm both catalog builds, workspace presentation and strict specifications.
 
 The [delivery tests](../scripts/executor/test_local_tasks.py) exercise the two catalog builds, real disposable Git branches, expired permissions, branch drift, conflicting refs, interrupted readback and simulated inbox closure. Each delivery adds one root file of at most 12 KiB. Allow space for two short-lived shallow Git repositories during publication. No provider budget is needed.

@@ -72,7 +72,7 @@ pub(super) fn audit(db: &Connection, root: &Path, id: &str, commit: &str) -> Res
         |r| r.get::<_, String>(0),
     )?);
     check(checkout == root.join(id).join("checkout"))?;
-    let current = inspect::read(&checkout, 0, None)?;
+    let current = inspect::read(db, id, &checkout, 0, None)?;
     check(current["commit"] == commit)?;
     Ok(current["coverage"].to_string())
 }
@@ -417,8 +417,8 @@ pub(super) fn apply(
             check(choice.key == task && assisted::worker::record(db, id, choice.pos)?.is_none())?;
             Ok(json!({"task":task,"prompt":choice.prompt}))
         }
-        Action::Inspect { offset } => inspect::read(&checkout, offset, None),
-        Action::Read { commit, path } => inspect::read(&checkout, 0, Some((commit, path))),
+        Action::Inspect { offset } => inspect::read(db, id, &checkout, offset, None),
+        Action::Read { commit, path } => inspect::read(db, id, &checkout, 0, Some((commit, path))),
         Action::PlanReply { review, key, text } => {
             assisted::clarification::answer(db, root, id, &review, key, text)
         }
@@ -572,7 +572,7 @@ pub(super) fn apply(
         Action::Audit { task, commit } => {
             key(&task)?;
             space(root)?;
-            check(repository::base(&checkout)?.1 == commit && commit != "unborn")?;
+            check(inspect::base(db, id, &checkout)?.1 == commit && commit != "unborn")?;
             execution::submit(db, root, id, &task, Job::AuditSpecs { commit }, true)
         }
         Action::Check { task } => {
