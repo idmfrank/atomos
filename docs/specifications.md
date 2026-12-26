@@ -1,5 +1,7 @@
 # Specifications and OpenSpec
 
+[Default branch verification](../openspec/changes/merge-verified-projects/specs/task-execution/spec.md) covers opt-in scope, fast-forward checks, independent readback and interruption recovery.
+
 [Verified guide delivery](../openspec/changes/deliver-verified-guides/specs/task-execution/spec.md) requires an authorized task commit and independent file readback before inbox completion.
 
 ## Active proposal

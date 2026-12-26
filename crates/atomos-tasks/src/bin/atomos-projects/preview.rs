@@ -218,11 +218,14 @@ pub(crate) fn summary(db: &Connection, id: &str) -> Result<Value> {
     let decision = verdict(db, id, &oid)?.map(|r| r.0);
     let mut view = json!({"commit":oid,"decision":decision});
     if workspace::exists(db, "preview_release")? {
-        let delivery: Option<(String,String)> = db.query_row(
-            "SELECT r.repository,d.state FROM preview_release r JOIN github_delivery d USING(task,project)
-             WHERE r.project=? AND r.oid=?", params![id,oid], |r| Ok((r.get(0)?,r.get(1)?))).optional()?;
-        if let Some((repository, state)) = delivery {
+        let delivery: Option<(String,String,String)> = db.query_row(
+            "SELECT r.repository,d.state,d.task FROM preview_release r JOIN github_delivery d USING(task,project)
+             WHERE r.project=? AND r.oid=?", params![id,oid], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?;
+        if let Some((repository, state, task)) = delivery {
             view["delivery"] = json!({"repository":repository,"state":state});
+            if let Some(tip) = super::super::github_merge::tip(db, &task)? {
+                view["delivery"]["default_tip"] = json!(tip);
+            }
         }
     }
     Ok(view)
@@ -512,7 +515,7 @@ pub(crate) fn load(
         result["review"] = json!(verdict(db, id, oid)?);
         if result["review"].is_null() {
             if let Some((repository, _, key)) = target(db, id, oid, &task)? {
-                result["publish"] = json!({"repository":repository,"target":key,"branch":format!("atomos-{task}"),"screenshot":docs.contains_key("preview.png")});
+                result["publish"] = json!({"repository":repository,"auto_merge":super::super::github_merge::branch(db,id)?,"target":super::super::github_merge::bind(db,id,key)?,"branch":format!("atomos-{task}"),"screenshot":docs.contains_key("preview.png")});
             }
         }
     }
@@ -559,7 +562,13 @@ pub(crate) fn review(
         };
         (task, dest)
     };
-    check(dest.as_ref().map(|(_, _, k)| k.as_str()) == publish)?;
+    check(
+        dest.as_ref()
+            .map(|(_, _, k)| super::super::github_merge::bind(db, id, k.clone()))
+            .transpose()?
+            .as_deref()
+            == publish,
+    )?;
     if let Some((prior, text)) = verdict(db, id, oid)? {
         check(prior == decision && text == note)?;
     } else {

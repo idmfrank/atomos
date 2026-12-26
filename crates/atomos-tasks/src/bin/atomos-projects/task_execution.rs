@@ -122,10 +122,12 @@ pub(super) fn assign(
         .map(|binding| {
             serde_json::to_vec(&("assign-guide-v1", &review, binding)).map(|bytes| digest(&bytes))
         })
+        .transpose()?
+        .map(|key| super::github_merge::bind(db, id, key))
         .transpose()?;
     let Some(target) = target else {
         return Ok(
-            json!({"state":"preview","local_tasks":true,"target":review,"publish_target":publish,"github":binding.map(|v|v.0),"base":b.oid,
+            json!({"state":"preview","local_tasks":true,"target":review,"publish_target":publish,"auto_merge":super::github_merge::branch(db,id)?,"github":binding.map(|v|v.0),"base":b.oid,
         "replace":old.is_some(),"steps":b.ops.iter().map(|op|op.label()).collect::<Vec<_>>(),"authorized_requests":0}),
         );
     };
@@ -301,7 +303,8 @@ pub(crate) fn progress(db: &Connection, id: &str, progress: &mut Value) -> Resul
         if let Some((source,base,tree,task,state))=db.query_row("SELECT source,base,tree,task,state FROM local_result JOIN commit_job USING(task,project) WHERE project=? ORDER BY commit_job.rowid DESC LIMIT 1",
             [id],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<String>>(2)?,r.get::<_,String>(3)?,r.get::<_,String>(4)?))).optional()?{
             progress["local_result"]=json!({"source":source,"base":base,"tree":tree,"task":task,"state":state});
-            if let Some(delivery)=super::guide_delivery::status(db,id,&task)? {
+            if let Some(mut delivery)=super::guide_delivery::status(db,id,&task)? {
+                if let Some(tip)=super::github_merge::tip(db,&task)? {delivery["default_tip"]=json!(tip);}
                 progress["local_result"]["delivery"]=delivery;
             }
             if reviewed{

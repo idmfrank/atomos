@@ -181,7 +181,7 @@ class Publisher:
         require(name == ref and valid_hex(oid, 40))
         return oid
 
-    def prepare(self, job, base):
+    def prepare(self, job, base, *, fetched=False):
         spec = job["payload"]
         guide = job.get("guide", False)
         if guide:
@@ -197,6 +197,9 @@ class Publisher:
             require(not self.git("ls-remote", self.remote))
             self.git("read-tree", "--empty")
             parents = []
+        elif fetched:
+            self.git("read-tree", base)
+            parents = ["-p", base]
         else:
             require(self.git("ls-remote", self.remote, "HEAD") == base + "\tHEAD")
             self.git("fetch", "--no-tags", "--depth=1", "--no-recurse-submodules", self.remote, "HEAD")
@@ -264,6 +267,92 @@ class Publisher:
         self.git("push", "--porcelain", "--no-follow-tags", "--no-verify",
                  "--force-with-lease=" + ref + ":", self.remote, oid + ":" + ref)
 
+    def default_tip(self, ref):
+        # Verify the symbolic default, even when two branches have the same tip.
+        rows = self.git("ls-remote", "--symref", self.remote, "HEAD").splitlines()
+        require(len(rows) == 2 and rows[0] == "ref: " + ref + "\tHEAD")
+        tip, head = rows[1].split("\t")
+        require(head == "HEAD" and valid_hex(tip, 40))
+        return tip
+
+    def parents(self, oid):
+        row = self.git("rev-list", "--parents", "-n1", oid).split()
+        require(row[0] == oid)
+        return row[1:]
+
+    def advance(self, job, ref, source):
+        """The only write is a compare-and-swap to a verified single child."""
+        base, oid = job["payload"]["base"], job["oid"]
+        require(self.parents(oid) == [base])
+        require(self.lookup(source) == oid and self.default_tip(ref) == base)
+        # An explicit expected old value also rejects deletion or rewind
+        # between preflight and receive. No arbitrary history replacement.
+        self.git("push", "--porcelain", "--no-follow-tags", "--no-verify",
+                 "--force-with-lease=" + ref + ":" + base, self.remote, oid + ":" + ref)
+
+    def verify_default(self, job, ref, configured_base):
+        # A prior run or a human can already have completed this operation.
+        # Never trust ancestry alone. A merge must have exactly our tree.
+        with tempfile.TemporaryDirectory(dir=self.root) as tmp:
+            reader = Publisher(Path(tmp), self.remote, self.env)
+            tip = reader.default_tip(ref)
+            oid, base = job["oid"], job["payload"]["base"]
+            require(valid_hex(base, 40))
+            reader.git("fetch", "--no-tags", "--depth=3", "--no-recurse-submodules",
+                       self.remote, ref)
+            require(reader.git("rev-parse", "FETCH_HEAD^{commit}") == tip)
+            if tip != oid:
+                require(reader.parents(tip) == [base, oid])
+                require(reader.git("rev-parse", tip + "^{tree}") ==
+                        reader.git("rev-parse", oid + "^{tree}"))
+            require(reader.parents(oid) == [base])
+            if job.get("guide"):
+                raw = reader.git("cat-file", "blob", tip + ":README.md", binary=True)
+                require(hashlib.sha256(raw).hexdigest() == job["payload"]["sha256"])
+            reader.prepare(job, configured_base, fetched=True)
+            require(reader.default_tip(ref) == tip)
+            return tip
+
+
+def merge_default(config, job, control, connect):
+    key = {"task": job["task"], "oid": job["oid"]}
+    source = "refs/heads/atomos-" + job["task"]
+    claimed = job["state"] == "merging"
+
+    def finish(tip):
+        return control("finish_merge", **key, tip=tip)["state"]
+
+    try:
+        require(config["visibility"] == "private")
+        branch = job["branch"]
+        require(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_./-]{0,179}", branch))
+        ref = "refs/heads/" + branch
+        require(ref != source)
+        base = job["payload"]["base"]
+        require(valid_hex(base, 40))
+        remote = connect()
+        remote.git("check-ref-format", ref)
+        tip = remote.default_tip(ref)
+        if tip == base and job["state"] == "merge_queued":
+            require(remote.lookup(source) == job["oid"])
+            remote.prepare(job, config["base"])
+            require(remote.parents(job["oid"]) == [base])
+            require(control("claim_merge", **key)["state"] == "merging")
+            claimed = True
+            try:
+                remote.advance(job, ref, source)
+            except (OSError, subprocess.SubprocessError, ValueError):
+                pass  # Resolve an uncertain write from a fresh Git store only.
+            tip = remote.default_tip(ref)
+        if tip == base:
+            return finish(None)
+        verified = remote.verify_default(job, ref, config["base"])
+    except (OSError, subprocess.SubprocessError):
+        return "pending" if claimed else finish(None)
+    except ValueError:
+        return finish(None)
+    return finish(verified)
+
 
 def deliver(config, rpc, connect):
     def control(op, **args):
@@ -273,8 +362,10 @@ def deliver(config, rpc, connect):
     state = job["state"]
     if state in ("idle", "held"):
         return state
-    require(state in ("queued", "sending") and job["repository"] == config["repository"])
+    require(state in ("queued", "sending", "merge_queued", "merging", "checking_default") and job["repository"] == config["repository"])
     require(valid_hex(job["task"], 64) and valid_hex(job["oid"], 40))
+    if state in ("merge_queued", "merging", "checking_default"):
+        return merge_default(config, job, control, connect)
     key = {"task": job["task"], "oid": job["oid"]}
     ref = "refs/heads/atomos-" + key["task"]
 
@@ -314,9 +405,9 @@ def deliver(config, rpc, connect):
 
 
 def main():
-    require(os.getuid() != 0 and sys.flags.isolated and len(sys.argv) == 3)
+    require(os.getuid() != 0 and sys.flags.isolated and len(sys.argv) >= 3)
     os.umask(0o077)
-    mode, filename = sys.argv[1:]
+    mode, filename, *extra = sys.argv[1:]
     path = Path(filename)
     require(path.resolve() == path and path.stat().st_uid == 0 and not path.stat().st_mode & 0o022)
     with path.open("rb") as src:
@@ -324,6 +415,16 @@ def main():
         require(len(raw) <= 4096)
         config = json.loads(raw)
     policy(config)
+    if mode in ("enable-merge", "disable-merge", "check-default"):
+        require(config["visibility"] == "private")
+        if mode == "check-default":
+            branch, task, oid = extra
+            print(json.dumps(frame(config, "check_default", branch=branch, task=task, oid=oid)))
+        else:
+            require(len(extra) == int(mode == "enable-merge"))
+            print(json.dumps(frame(config, "configure_merge", branch=extra[0] if extra else None)))
+        return
+    require(not extra)
     if mode == "offer":
         require(config["visibility"] == "private")
         print(json.dumps(frame(config, mode, repository=config["repository"], base=config["base"])))

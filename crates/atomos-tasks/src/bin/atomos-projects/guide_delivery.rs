@@ -74,9 +74,10 @@ pub(crate) fn review(
         digest(doc.as_bytes()),
         &binding,
     ))?);
+    let ticket = super::github_merge::bind(db, id, ticket)?;
     let Some(key) = target else {
         return Ok(
-            json!({"state":"preview","target":ticket,"repository":binding.0,"base":base,"tree":tree,"text":doc}),
+            json!({"state":"preview","auto_merge":super::github_merge::branch(db,id)?,"target":ticket,"repository":binding.0,"base":base,"tree":tree,"text":doc}),
         );
     };
     check(key == ticket)?;
@@ -111,7 +112,7 @@ fn guide(db: &Connection, root: &Path, anchor: &str, id: &str, task: &str) -> Re
     check(verification::current(db, root, anchor, id, source)?)?;
     g.released_base=workspace::exists(db,"preview_release")? && db.query_row(
         "SELECT EXISTS(SELECT 1 FROM preview_release r JOIN github_delivery d USING(project,task)
-          WHERE r.project=? AND r.oid=? AND r.repository=? AND d.policy=? AND d.state='published')",
+          WHERE r.project=? AND r.oid=? AND r.repository=? AND d.policy=? AND d.state IN ('published','merged'))",
           params![id,g.base,repo,policy],|r|r.get(0))?;
     Ok(g)
 }
@@ -228,7 +229,9 @@ pub(crate) fn complete(
         return Ok(false);
     }
     let g = guide(db, root, anchor, id, &task)?;
-    if g.state != "published" || g.sha != Some(digest(g.text.as_bytes())) || g.received != g.sha {
+    let delivered = g.state == "published"
+        || (g.state == "merged" && super::github_merge::tip(db, &task)?.is_some());
+    if !delivered || g.sha != Some(digest(g.text.as_bytes())) || g.received != g.sha {
         return Ok(false);
     }
     git::check_guide(

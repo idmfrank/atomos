@@ -1,5 +1,7 @@
 # Security and authority
 
+Default branch writes require per-project enrollment. Verify the private repository policy, symbolic HEAD, task tip and single tested parent. A Git lease pins the old value to that parent. A named ref update and a GitHub default branch setting change are separate operations. A concurrent rename can prevent confirmation even after a write. Keep branch rules in place and reconcile the exact refs before further action. A historical comparison has no write transition.
+
 Local verification alone grants no disclosure. A separate owner decision binds one new guide to the project, source and repository policy. Never publish repository paths supplied by a model or a message. The isolated publisher reconstructs the permitted README-only commit, requires a private destination and reads bytes back in a fresh object store. The inbox reader checks the active binding and receipt. Delivery proves the file at readback time. A later GitHub branch deletion or change is outside that evidence.
 
 An unsupported finding alone never authorizes completion. Require a positive alternative in the original check, evidence of the unsupported flow and a matching audited report. Unfamiliar requests, missing objects, changed assignments and possible storage paths withhold automatic completion. Source labels and specification quotations are untrusted observations. No application script executes. The inbox reader retains its original response format and sends no project files to the adapter.

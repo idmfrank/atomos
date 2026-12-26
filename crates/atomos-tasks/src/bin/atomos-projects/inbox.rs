@@ -138,6 +138,10 @@ fn accepted_build(db: &Connection, id: &str, source: i64) -> Result<bool> {
     if !workspace::exists(db, "preview_release")? {
         return Ok(true);
     }
+    if workspace::exists(db,"github_merge")? && db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM preview_release r JOIN github_delivery d USING(project,task)
+         JOIN github_merge m USING(task) WHERE r.project=? AND r.task=? AND r.oid=m.oid AND m.tip IS NOT NULL AND d.state='merged')",
+         params![id,task],|r|r.get::<_,bool>(0))? {return Ok(true);}
     Ok(db.query_row(
         "SELECT NOT EXISTS(SELECT 1 FROM preview_release r LEFT JOIN github_delivery d USING(project,task)
          WHERE r.project=? AND r.task=? AND d.state IS NOT 'published')",
