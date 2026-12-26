@@ -36,6 +36,7 @@ enum Action {
         task: String,
         oid: String,
         outcome: String,
+        readme_sha256: Option<String>,
     },
 }
 
@@ -320,34 +321,40 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
     check(revision == rev && valid_repository(&repo))?;
     let row = db
         .query_row(
-            "SELECT d.task,d.state,j.oid,j.change_key FROM github_delivery d JOIN commit_job j ON d.task=j.task
-        WHERE d.project=? AND j.project=d.project AND d.policy=? AND j.state='committed'
+            "SELECT d.task,d.state,j.oid,j.change_key,j.state FROM github_delivery d JOIN commit_job j ON d.task=j.task
+        WHERE d.project=? AND j.project=d.project AND d.policy=? AND j.state IN ('committed','verified')
         AND d.state IN ('queued','sending') ORDER BY d.state='sending' DESC,d.rowid LIMIT 1",
             params![id, policy],
             |r| {
                 Ok((
                     r.get::<_, String>(0)?,
                     r.get::<_, String>(1)?,
-                    r.get::<_, String>(2)?,
+                    r.get::<_, Option<String>>(2)?,
                     r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
                 ))
             },
         )
         .optional()?;
-    let Some((task, state, original, change)) = row else {
+    let Some((task, state, original, change, local)) = row else {
         check(matches!(action, Action::Next))?;
         return Ok(json!({"state":"idle"}));
     };
     // A document task and its tested application are sibling commits.
     // Use the saved release even during recovery, never a newer preview.
-    let app = change.starts_with("records:");
-    let oid = if app {
+    let guide = local == "verified";
+    let app = !guide && change.starts_with("records:");
+    let oid = if guide {
+        super::guide_delivery::oid(&db, &task)?
+    } else if app {
         super::records::preview::release_oid(&db, &id, &task)?
     } else {
-        original
+        original.ok_or("commit")?
     };
     let payload = || {
-        if app {
+        if guide {
+            super::guide_delivery::package(&db, &root, anchor, &id, &task, &oid)
+        } else if app {
             super::records::preview::package(&db, root.as_path(), anchor, &id, &task, &oid)
         } else {
             package(&db, &root, anchor, &id, &task, &oid)
@@ -357,6 +364,10 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
     if app {
         result["application"] = json!(true);
     }
+    if guide {
+        result["guide"] = json!(true);
+    }
+    let mut receipt = None;
     let (next, message) = match action {
         Action::Next if state == "sending" => return Ok(result),
         Action::Next => match payload() {
@@ -382,8 +393,16 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
             task: t,
             oid: o,
             outcome,
+            readme_sha256,
         } => {
             check(task == t && o == oid)?;
+            if guide && outcome == "published" {
+                let sha = readme_sha256.ok_or("missing readback")?;
+                check(payload()?["sha256"] == sha)?;
+                receipt = Some(sha);
+            } else {
+                check(readme_sha256.is_none())?;
+            }
             match (state.as_str(),outcome.as_str()){
                 ("sending","published")=>("published",format!("Verified GitHub branch atomos-{task}. https://github.com/{repo}/commit/{oid}")),
                 ("sending","unknown")=>("unknown","GitHub delivery uncertain. Inspect the remote branch. No automatic retry.".to_owned()),
@@ -401,6 +420,9 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
             params![next, task, state],
         )? == 1,
     )?;
+    if let Some(sha) = receipt {
+        super::guide_delivery::record(&tx, &task, &sha)?;
+    }
     log(&tx, &id, &task, "instance", &message)?;
     history::commit(tx)?;
     Ok(json!({"state":next}))

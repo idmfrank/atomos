@@ -5,6 +5,13 @@ import os
 import subprocess
 import sqlite3
 import runpy
+import sys
+import tempfile
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import github_publish as pub
+import issue_adapter
+import issue_completion
 import unittest
 
 Work = runpy.run_path(str(Path(__file__).resolve().parents[1]/"test-workspace-work.py"))["Work"]
@@ -93,13 +100,44 @@ class Local(Work):
         self.commit_control("enable")
         inbox("check")
         message = "Create a root README.md. Review the OpenSpec requirements and source files."
-        inbox("add", number=31, issue=93, actor=17, revision="a"*64, body=message, project=self.child)
+        body = json.dumps(dict(version=1, kind="create_task", project_id=self.child, intent=message))
+        inbox("add", number=31, issue=93, actor=17, revision=issue_completion.revision(body),
+              body=message, project=self.child)
         inbox("sent", marker=inbox("pending")["next"]["marker"])
         item, = self.chat(dict(kind="projects"))["inbox"]["items"]
         self.chat(dict(kind="review_issue", receipt=item["receipt"], decision="accept"))
         event = inbox("pending")["next"]
         ref = {k:event[k] for k in ("issue", "number", "marker")}
         inbox("sent", marker=ref["marker"])
+        # Run the actual reconciler against a disposable issue and journal.
+        url = "https://api.github.com/repos/example/mail"
+        issue = dict(user={"id":17}, id=93, number=31, body=body, repository_url=url,
+                     url=url+"/issues/31", updated_at="now", state="open", comments=1)
+        reply = dict(user={"id":5}, id=100, body="Accepted", issue_url=issue["url"],
+                     created_at="now", updated_at="now")
+        policy = dict(repository="example/mail", replies=True, submitters=[17],
+                      bot=5, close_completed={"after_issue":30})
+        journal = issue_adapter.State(":memory:")
+        self.addCleanup(journal.db.close)
+        issue_completion.enqueue(policy, journal, issue, reply, ref["marker"])
+        closes = []
+
+        def api(path, close_reason=None):
+            if path == "/issues/31/comments?per_page=30":
+                return [reply], None
+            self.assertEqual(path, "/issues/31")
+            if close_reason:
+                closes.append(close_reason)
+                issue.update(state="closed", state_reason=close_reason)
+            return dict(issue), None
+
+        def reconcile():
+            def proof(frame):
+                self.assertEqual(frame, dict(kind="completion", **ref))
+                return inbox("completion", **ref)
+            issue_completion.reconcile(policy, lambda:api, proof, journal)
+            return closes
+
         source = self.page()["events"][-1]
         link = dict(source=source["cursor"], source_revision=1)
 
@@ -119,8 +157,42 @@ class Local(Work):
                                                   receipt=receipt)})
         self.action("save_tasks", review=self.action("outline", **link)["review"])
         self.assertEqual(inbox("completion", **ref)["state"], "waiting")
-        self.run_plan(self.action("outline", **link)["build"])
+        task = self.run_plan(self.action("outline", **link)["build"])
+        self.assertEqual(inbox("completion", **ref)["state"], "waiting")
+        self.assertEqual(reconcile(), [])
+        self.action("publish_guide", 409, task=task)
+        self.link_guide()
+        self.assertEqual(self.deliver(), "idle")
+        preview = self.action("publish_guide", task=task)
+        self.assertEqual(preview["text"], self.action("task_guide", task=task)["text"])
+        self.action("publish_guide", 409, task=task, target="changed")
+        self.action("publish_guide", 409, self.project, task=task, target=preview["target"])
+        for _ in range(2):
+            self.assertEqual(self.action("publish_guide", task=task, target=preview["target"])["state"], "assigned")
+        self.assertEqual(inbox("completion", **ref)["state"], "waiting")
+        self.commit_drain()
+        self.assertEqual(inbox("completion", **ref)["state"], "waiting")
+        class FailRead(pub.Publisher):
+            def read_guide(self, ref, oid):
+                raise ValueError("lost readback")
+        self.assertEqual(self.deliver(FailRead), "pending")
+        self.assertEqual(inbox("completion", **ref)["state"], "waiting")
+        self.assertEqual(reconcile(), [])
+        job = self.control("next")
+        self.assertEqual(job["state"], "sending")
+        for fields in [{}, {"readme_sha256":"0"*64}]:
+            self.control("finish", denied=True, task=task, oid=job["oid"], outcome="published", **fields)
+        self.assertEqual(inbox("completion", **ref)["state"], "waiting")
+        class ReadOnly(pub.Publisher):
+            def create(self, *args):
+                raise AssertionError("repeated push")
+        self.assertEqual(self.deliver(ReadOnly), "published")
+        self.assertEqual(reconcile(), ["completed"])
+        self.assertEqual(reconcile(), ["completed"])
+        self.assertEqual(issue["state"], "closed")
         self.assertEqual(inbox("completion", **ref)["state"], "completed")
+        self.assertEqual(self.action("publish_guide", task=task, target=preview["target"])["state"], "published")
+        self.assertEqual(self.deliver(), "idle")
         with sqlite3.connect(self.root/"projects.db") as db:
             original, = db.execute("SELECT guide FROM local_result").fetchone()
             db.execute("UPDATE local_result SET guide='edited'")
@@ -131,6 +203,96 @@ class Local(Work):
         self.assertEqual(inbox("completion", **ref)["state"], "completed")
         self.git("commit", "--allow-empty", "-qm", "new base")
         self.assertEqual(inbox("completion", **ref)["state"], "waiting")
+
+    def control(self, op, admin=False, denied=False, **fields):
+        tail = ["--publication-admin", self.project] if admin else [
+            "--publication-control", self.project, self.child]
+        result = subprocess.run([self.projects_binary(), *tail], cwd=self.root, env={},
+            input=json.dumps(pub.frame(self.config, op, **fields)), text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, int(denied))
+        if not denied:
+            return json.loads(result.stdout)
+
+    def link_guide(self, visibility="private"):
+        self.remote = self.base/"remote.git"
+        self.git("init", "--bare", "--template=", "--initial-branch=main", str(self.remote))
+        subprocess.run([pub.GIT, "-c", "core.hooksPath=/dev/null", "push", "-q", str(self.remote),
+                        "HEAD:refs/heads/main"], cwd=self.checkout, timeout=10, check=True,
+                       env={"GIT_CONFIG_NOSYSTEM":"1", "GIT_CONFIG_GLOBAL":"/dev/null", "GIT_ALLOW_PROTOCOL":"file"})
+        self.config = dict(repository="example/reading", project=self.child,
+                           base=self.git("rev-parse", "HEAD"), app_id=10,
+                           installation_id=20, repository_id=30, visibility=visibility)
+        self.control("link", admin=True, repository=self.config["repository"])
+
+    def deliver(self, impl=pub.Publisher):
+        def rpc(frame):
+            action = dict(frame["action"])
+            return self.control(action.pop("op"), **action)
+        with tempfile.TemporaryDirectory(dir=self.base) as tmp:
+            return pub.deliver(self.config, rpc, lambda: impl(
+                Path(tmp), self.remote.as_uri(), {"GIT_ALLOW_PROTOCOL":"file"}))
+
+    def auto(self, visibility="private", mandatory=False):
+        args = self.documentation(not mandatory)
+        self.link_guide(visibility)
+        plan = self.action("build_tasks", **args)
+        self.assertEqual(plan["github"], self.config["repository"])
+        self.assertNotEqual(plan["target"], plan["publish_target"])
+        job = self.action("build_tasks", target=plan["publish_target"], **args)
+        self.commit_drain()
+        return job["task"]
+
+    def automatic(self):
+        task = self.auto()
+        job = self.control("next")
+        self.assertTrue(job["guide"])
+        self.assertEqual(list(job["payload"]["files"]), ["README.md"])
+        self.assertEqual(self.deliver(), "published")
+        local = self.git("rev-parse", "atomos-"+task)
+        self.assertEqual(self.git("--git-dir="+str(self.remote), "rev-parse", "atomos-"+task), local)
+        self.assertEqual(self.git("diff", "--name-only", "HEAD", local), "README.md")
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.config["base"])
+        self.assertFalse((self.checkout/"README.md").exists())
+        self.assertEqual(self.page()["progress"]["local_result"]["delivery"]["state"], "published")
+        self.assertTrue(any("https://github.com/example/reading/commit/"+local in r.get("text","")
+                            for r in self.page()["events"]))
+        self.commit_drain()
+        self.assertEqual(self.deliver(), "idle")
+
+    def changed_head(self):
+        task = self.auto()
+        self.git("--git-dir="+str(self.remote), "update-ref", "refs/heads/main", self.git("rev-parse", "HEAD^"))
+        self.assertEqual(self.deliver(), "held")
+        self.assertEqual(self.git("--git-dir="+str(self.remote), "branch", "--list", "atomos-*"), "")
+        self.assertEqual(self.action("publish_guide", task=task)["state"], "held")
+
+    def changed_scope(self):
+        args = self.documentation()
+        self.link_guide()
+        plan = self.action("build_tasks", **args)
+        self.control("revoke", admin=True)
+        self.action("build_tasks", 409, target=plan["publish_target"], **args)
+        task = self.run_plan(args)
+        self.assertNotIn("delivery", self.page()["progress"]["local_result"])
+        self.action("publish_guide", 409, task=task)
+
+    def no_public(self):
+        self.auto("public")
+        self.assertEqual(self.deliver(), "held")
+        self.assertEqual(self.git("--git-dir="+str(self.remote), "branch", "--list", "atomos-*"), "")
+
+    def unresolved(self):
+        self.auto(mandatory=True)
+        self.assertEqual(self.deliver(), "idle")
+        self.assertEqual(self.page()["progress"]["local_result"]["delivery"]["state"], "held")
+        self.assertEqual(self.git("branch", "--list", "atomos-*"), "")
+
+    def conflict(self):
+        task = self.auto()
+        ref = "refs/heads/atomos-"+task
+        self.git("--git-dir="+str(self.remote), "update-ref", ref, self.config["base"])
+        self.assertEqual(self.deliver(), "conflict")
+        self.assertEqual(self.git("--git-dir="+str(self.remote), "rev-parse", ref), self.config["base"])
 
     def sample(self, script=""):
         (self.checkout/"index.html").write_text(
@@ -291,7 +453,7 @@ class Local(Work):
 if __name__ == "__main__":
     os.umask(0o077)
     suite = unittest.TestSuite(Local(name) for name in ("guide", "blocked", "drift", "files", "protected",
-                                                    "alternative", "mandatory", "mixed", "storage", "literal", "inbox_verification"))
+                                                    "alternative", "mandatory", "mixed", "storage", "literal", "inbox_verification", "automatic", "unresolved", "no_public", "conflict", "changed_head", "changed_scope"))
     if os.environ.get("ATOMOS_PREVIOUS_PROJECTS"):
         suite.addTest(Local("legacy"))
     raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())

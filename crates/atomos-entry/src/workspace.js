@@ -313,8 +313,15 @@ conversation = (() => {
         const steps=part(box,"ol","");
         for(const step of result.steps) part(steps,"li",step);
         if(result.replace) part(box,"p","This replaces the waiting app design. Your original conversation stays here.");
-        part(box,"p","I will check the saved files and verify supported results automatically. Any README change stays in a private copy. No project code runs, no Codex request, commit or push.");
-        choice(box,"Run local tasks",()=>localAction({...action,target:result.target}));
+        part(box,"p","I will verify supported results automatically without running project code or calling Codex.");
+        if(result.publish_target && result.github) {
+            part(box,"p","Run and publish commits only a verified README.md to a new branch in "+result.github+". GitHub workflows may run. I will check the uploaded file. The default branch stays unchanged.");
+            choice(box,"Run and publish README",()=>localAction({...action,target:result.publish_target}));
+            choice(box,"Keep results local",()=>localAction({...action,target:result.target}),true);
+        } else {
+            part(box,"p","Files stay private. No commit or push.");
+            choice(box,"Run local tasks",()=>localAction({...action,target:result.target}));
+        }
     }
     function proposal(event, plan) {
         if (plan.route === "discussion") {
@@ -1140,10 +1147,16 @@ conversation = (() => {
         if((!plan || plan.state==="saved") && ["failed","blocked","invalid","unknown","paused"].includes(progress?.utility_state))
             return ["Program stopped","Check the last result. No automatic retry or publication."];
         if (progress?.local_offer) return ["Local tasks available",s.phase==="closed"?"Choose Review local tasks to replace the waiting app design.":"Stop live chat to review these tasks."];
-        if (progress?.local_result?.state==="verified" && events.at(-1)?.task===progress.local_result.task)
-            return ["Local request complete",progress.local_result.reported?
-                "The README documents an unsupported save flow. No restart test ran. No action needed.":
-                progress.local_result.tree?"Read the verified private README below. No action needed.":"All requested file checks passed. No action needed."];
+        if (progress?.local_result?.state==="verified" && events.at(-1)?.task===progress.local_result.task) {
+            const {delivery,tree,reported}=progress.local_result;
+            const finding=reported?"No restart test ran. ":"";
+            if(delivery?.state==="published") return ["GitHub delivery verified",finding+"Open the README on the verified task branch below. The default branch is unchanged."];
+            if(delivery && ["assigned","queued","sending"].includes(delivery.state))
+                return ["Delivering README",finding+"I will check the file on GitHub. No action needed."];
+            if(delivery) return ["Delivery needs attention",finding+"Check the delivery record. The local README is still available."];
+            if(tree) return ["README verified locally",finding+(progress.github?.linked?"Choose Review delivery to publish the README.":"Link a GitHub repository for delivery. Local work can continue.")];
+            return ["Local request complete","All requested file checks passed. No action needed."];
+        }
         if (progress?.local_result && events.at(-1)?.task===progress.local_result.task)
             return [progress.local_result.state==="blocked"?"Some tasks need attention":"Local results ready","Check the evidence for each task. The original app is unchanged."];
         if (progress?.writing_task)
@@ -1373,8 +1386,16 @@ conversation = (() => {
             const row=part(list,"li","");
             row.className="plan";
             row.append(planner());
-            part(row,"h3",(saved.state==="verified"?"Verified private README":"Private README")+" · Plan "+saved.source);
-            part(row,"small","Based on "+saved.base.slice(0,12)+" · No commit or push");
+            const delivery=saved.delivery;
+            part(row,"h3",(delivery?"README delivery":saved.state==="verified"?"Verified private README":"Private README")+" · Plan "+saved.source);
+            part(row,"small","Based on "+saved.base.slice(0,12)+(delivery?" · "+delivery.repository+" · "+delivery.state:" · No commit or push"));
+            if(delivery?.state==="published" && /^[a-f0-9]{40}$/.test(delivery.oid) &&
+                /^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(delivery.repository) && !delivery.repository.includes("..")) {
+                const link=part(row,"a","View README on GitHub");
+                link.href="https://github.com/"+delivery.repository+"/blob/"+delivery.oid+"/README.md";
+                link.target="_blank";
+                link.rel="noopener noreferrer";
+            }
             const open=part(row,"button","Read README");
             open.type="button";
             open.onclick=()=>epoch===generation && localAction({kind:"task_guide",task:saved.task},result=>{
@@ -1383,6 +1404,21 @@ conversation = (() => {
                 part(box,"pre",result.text);
                 choice(box,"Download README.md",()=>saveTested("README.md",result.text));
             });
+            if(!delivery && saved.state==="verified" && page.progress.github?.linked && s.phase==="closed") {
+                const review=part(row,"button","Review delivery");
+                review.type="button";
+                const action={kind:"publish_guide",task:saved.task};
+                review.onclick=()=>epoch===generation && localAction(action,result=>{
+                    if(result.state!=="preview" || result.tree!==saved.tree || result.base!==saved.base ||
+                        result.repository!==page.progress.github.repository || !result.text || !result.target) throw Error();
+                    const box=reply();
+                    part(box,"h3","Publish README.md to "+result.repository+"?");
+                    part(box,"p","This authorizes a commit and push of this file only, even if the earlier assignment was local. I will use a new branch and verify its contents. The default branch stays unchanged. GitHub workflows may run.");
+                    part(box,"pre",result.text);
+                    choice(box,"Publish README",()=>localAction({...action,target:result.target}));
+                    choice(box,"Cancel",()=>show(selected),true);
+                });
+            }
         }
         if(local && !older && page.progress?.local_offer && s.phase==="closed" && !page.commit_pending && !page.work_pending) {
             const action={kind:"build_tasks",...page.progress.local_offer};
@@ -1431,7 +1467,7 @@ conversation = (() => {
                 labels[s.phase] ?? "Live chat unavailable.";
         if (canStart && local && s.phase === "closed") note.textContent = "";
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
-        const publishing=["queued","sending"].includes(page.progress?.preview?.delivery?.state);
+        const publishing=["queued","sending"].includes(page.progress?.preview?.delivery?.state) || ["assigned","queued","sending"].includes(page.progress?.local_result?.delivery?.state);
         const fast=waiting || page.work_pending || page.commit_pending || plan?.state==="sending";
         if ((fast || publishing) && !older && reads > 0 && !draft.value && !field("work-panel").open)
             poll = setTimeout(() => {

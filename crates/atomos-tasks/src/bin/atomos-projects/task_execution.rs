@@ -112,13 +112,25 @@ pub(super) fn assign(
         return Ok(json!({"state":"needs_source","authorized_requests":0}));
     };
     let review = digest(&serde_json::to_vec(&(&b.task, &a.review, &old))?);
+    let binding = if b.ops.contains(&tools::Op::Guide) {
+        super::github::destination(db, id)?
+    } else {
+        None
+    };
+    let publish = binding
+        .as_ref()
+        .map(|binding| {
+            serde_json::to_vec(&("assign-guide-v1", &review, binding)).map(|bytes| digest(&bytes))
+        })
+        .transpose()?;
     let Some(target) = target else {
         return Ok(
-            json!({"state":"preview","local_tasks":true,"target":review,"base":b.oid,
+            json!({"state":"preview","local_tasks":true,"target":review,"publish_target":publish,"github":binding.map(|v|v.0),"base":b.oid,
         "replace":old.is_some(),"steps":b.ops.iter().map(|op|op.label()).collect::<Vec<_>>(),"authorized_requests":0}),
         );
     };
-    check(target == review)?;
+    let deliver = publish.as_ref() == Some(&target);
+    check(deliver || target == review)?;
     space(root)?;
     let tx = db.transaction()?;
     if let Some((task, _)) = old {
@@ -137,7 +149,21 @@ pub(super) fn assign(
             params![b.task, id, key, now()?],
         )? == 1,
     )?;
-    log(&tx,id,&b.task,"owner",&format!("Assign local checks for plan {source} against {}. Private results only. No provider, commit or push.",b.oid))?;
+    if deliver {
+        log(
+            &tx,
+            id,
+            &b.task,
+            "owner",
+            &format!(
+                "Assign local checks for plan {source} against {}. No provider request.",
+                b.oid
+            ),
+        )?;
+        super::guide_delivery::authorize(&tx, id, &b.task, &b.oid, &binding.ok_or("unlinked")?)?;
+    } else {
+        log(&tx,id,&b.task,"owner",&format!("Assign local checks for plan {source} against {}. Private results only. No provider, commit or push.",b.oid))?;
+    }
     history::commit(tx)?;
     Ok(json!({"task":b.task,"state":"queued"}))
 }
@@ -275,6 +301,9 @@ pub(crate) fn progress(db: &Connection, id: &str, progress: &mut Value) -> Resul
         if let Some((source,base,tree,task,state))=db.query_row("SELECT source,base,tree,task,state FROM local_result JOIN commit_job USING(task,project) WHERE project=? ORDER BY commit_job.rowid DESC LIMIT 1",
             [id],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<String>>(2)?,r.get::<_,String>(3)?,r.get::<_,String>(4)?))).optional()?{
             progress["local_result"]=json!({"source":source,"base":base,"tree":tree,"task":task,"state":state});
+            if let Some(delivery)=super::guide_delivery::status(db,id,&task)? {
+                progress["local_result"]["delivery"]=delivery;
+            }
             if reviewed{
                 if let Some(finding)=db.query_row("SELECT finding FROM local_verification WHERE task=? AND proof IS NOT NULL",
                     [&task],|r|r.get::<_,bool>(0)).optional()?{

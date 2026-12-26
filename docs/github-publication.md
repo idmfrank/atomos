@@ -2,6 +2,18 @@
 
 An owner can give one project standing permission to publish future branch tasks assigned with **Start work** to one GitHub repository. This is an optional operator setup. Project creation still provisions a private local Git origin. The local worker keeps its network isolation. An independent [publisher](../scripts/executor/github_publish.py) checks one delivery at a time after the browser closes. Neither prompts nor provider responses grant GitHub access.
 
+## Verified README delivery
+
+Choose **Run and publish README** when assigning a new guide to a linked private repository. That decision covers one task, its current source, the linked repository and its current publishing policy. It allows the verified root file, including its source excerpts and reported limitations, to reach repository readers. A push can trigger GitHub workflows. Use **Keep results local** if the project contains sensitive information or the request excludes publication. Linking, importing an issue and upgrading the service never release a private file.
+
+For an earlier local assignment, use **Review delivery** in the project conversation. Review the displayed text and destination. Only **Publish README** authorizes this separate delivery. Cancel leaves all branches untouched. A new guide must pass independent verification. A missing file, existing guide with prose, uncertain evidence or unrelated changes prevent delivery.
+
+The worker creates an immutable child commit on a separate local task branch. The private publisher requires the exact configured base or the application previously delivered under the same binding, with that parent at remote HEAD and no existing README. It reconstructs the commit with only README.md added and creates a new `atomos-<task>` ref. An existing different ref is a conflict. The default branch is unchanged. To see the file, open **View README on GitHub** from the conversation. Merging is separate.
+
+A fresh temporary Git repository fetches the remote branch and checks its commit, root file mode, full file digest and branch tip. The catalog checks the current local proof again before recording the readback. Lost confirmation after a send allows readback only. A held, cancelled, conflicting or unknown delivery leaves the issue open. Preserve the receipts and inspect both branches before taking any further action.
+
+Pause the inbox and publishing timers and check for outstanding sends. Back up the stopped catalog, repository objects, journal and previous programs. Update the worker and workspace catalog, inbox catalog reader, web entry and publisher script together. Verify local-only results still lack a grant before restoring timers. Keep the new catalog and receipts on rollback. An older inbox reader lacks this delivery requirement, so keep closure off until the compatible reader is restored.
+
 ## Accepted applications
 
 Open **Preview app** and check the repository shown next to **Accept and publish**. That single decision queues the checked commit on a new `atomos-<task>` branch. It includes `index.html`, `tests.cjs`, the task briefs, their specifications and any generated [README](git-projects.md#project-documentation) and reviewed screenshot. Review these materials for sensitive information. Feedback and conversation records stay local. GitHub workflows may run. In an empty repository the first branch may become the default. The publisher never updates an existing branch or merges into main.

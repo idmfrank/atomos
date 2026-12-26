@@ -1,5 +1,7 @@
 # Specifications and OpenSpec
 
+[Verified guide delivery](../openspec/changes/deliver-verified-guides/specs/task-execution/spec.md) requires an authorized task commit and independent file readback before inbox completion.
+
 ## Active proposal
 
 [Local verification](../openspec/changes/verify-local-results/proposal.md) checks earlier evidence without reassigning work. See the [requirements](../openspec/changes/verify-local-results/specs/task-execution/spec.md).

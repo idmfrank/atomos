@@ -1,5 +1,7 @@
 # Resource requirements and validation
 
+The [delivery tests](../scripts/executor/test_local_tasks.py) exercise the two catalog builds, real disposable Git branches, expired permissions, branch drift, conflicting refs, interrupted readback and simulated inbox closure. Each delivery adds one root file of at most 12 KiB. Allow space for two short-lived shallow Git repositories during publication. No provider budget is needed.
+
 ## Local plan checks
 
 Exercise both catalog builds with the worker and inbox tests. Reopen a disposable copy with an assigned result, compare its original evidence, verify the task counts and private output, then restart and check for duplicate activity. Confirm a required restart, a possible save path, changed files and a mixed request cannot be completed from an unsupported observation. Verify the inbox cutoff separately with simulated API responses.

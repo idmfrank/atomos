@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Deliver verified README files before inbox completion
+
+The [delivery change](openspec/changes/deliver-verified-guides/proposal.md) separates local review, permission to publish and remote evidence. A linked assignment can include delivery. A previously private README requires a new decision bound to the exact file and destination. The worker commits the checked tree to a new branch. The isolated publisher retrieves the remote file independently. A README issue stays open until the proof, active binding and readback agree.
+
+The [previous release](https://github.com/idmfrank/atomos/commit/0688700907d5c204ce540ab8323175f170a37f49) allowed a local result to qualify. [Offline checks](scripts/executor/test_local_tasks.py) use disposable remotes and simulated issues. Live delivery remains a separate acceptance check. Upgrade both catalog readers, the web entry and the publisher together with polling paused. Follow the [release procedure](docs/github-publication.md#verified-readme-delivery).
+
 ## Verify local work and reconcile completed requests
 
 The [verification change](openspec/changes/verify-local-results/proposal.md) adds an independent worker pass over eligible new and previously assigned local results. It checks the original scope, stored evidence and actual Git objects. The task panel distinguishes verified documentation from an unsupported observation. Only an explicit alternative in the original check permits a documented limitation to satisfy that request. The existing [private inbox policy](docs/issue-inbox.md#when-an-issue-closes) still controls external closure.

@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+[README delivery](github-publication.md#verified-readme-delivery) reuses the project worker and isolated publisher. The catalog records a separate grant for one task and checks the exact commit and file digest. The inbox can recheck this receipt without sharing issue or application data between the two GitHub Apps.
+
 [Local verification](task-runtime.md) runs in the existing worker after queued changes. The original local result and evidence remain separate from the verification receipt. The workspace reads both. The private inbox can request a fresh proof for its original receipt without starting new work or accessing the model.
 
 [Program revisions](offline-program.md#workspace-revisions) reuse the project job, account control, isolated checker and child-branch writer. The latest checked program remains the delivery target throughout review and verification. Only a committed result advances it. The owner can inspect the prior version without restoring or overwriting anything.

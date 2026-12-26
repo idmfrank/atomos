@@ -186,6 +186,10 @@ pub(super) enum Action {
         key: String,
         text: String,
     },
+    PublishGuide {
+        task: String,
+        target: Option<String>,
+    },
     TaskGuide {
         task: String,
     },
@@ -417,6 +421,10 @@ pub(super) fn apply(
         Action::Read { commit, path } => inspect::read(&checkout, 0, Some((commit, path))),
         Action::PlanReply { review, key, text } => {
             assisted::clarification::answer(db, root, id, &review, key, text)
+        }
+        Action::PublishGuide { task, target } => {
+            check(crate::dialog::describe(db, id)?["phase"] == "closed")?;
+            implementation::commit::guide_delivery::review(db, root, anchor, id, &task, target)
         }
         Action::TaskGuide { task } => implementation::commit::task_execution::guide(db, id, &task),
         Action::DesignTasks {
