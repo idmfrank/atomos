@@ -371,3 +371,75 @@ pub(super) fn guide_tree(repo: &Path, base: &str, task: &str, doc: &str) -> Resu
     fs::remove_dir(stage)?;
     result
 }
+
+// Commit the already verified private tree. Never stage the checkout, move
+// HEAD, or replace an existing branch, including recovery after a crash.
+pub(super) fn commit_guide(
+    repo: &Path,
+    task: &str,
+    date: i64,
+    base: &str,
+    tree: &str,
+) -> Result<String> {
+    check(task.len() == 64 && task.bytes().all(|b| b.is_ascii_hexdigit()))?;
+    inspect(repo)?;
+    check(
+        [base, tree]
+            .iter()
+            .all(|s| s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit())),
+    )?;
+    let index = repo.join(".git/index");
+    let git = Git {
+        repo,
+        index: &index,
+        date,
+    };
+    let branch = format!("refs/heads/atomos-{task}");
+    let oid = git.run(
+        &["commit-tree", tree, "-p", base],
+        format!("Implement approved project task {task}\n").as_bytes(),
+    )?;
+    let head = repository::base(repo)?;
+    check(head.0 != format!("ref: {branch}"))?;
+    if git
+        .run(
+            &["for-each-ref", "--format=%(objectname)%(symref)", &branch],
+            b"",
+        )?
+        .is_empty()
+    {
+        let parent = if head.1 == "unborn" {
+            "0000000000000000000000000000000000000000"
+        } else {
+            &head.1
+        };
+        git.run(&["update-ref","--stdin"],format!("start\nverify HEAD {parent}\noption no-deref\ncreate {branch} {oid}\nprepare\ncommit\n").as_bytes())?;
+    }
+    check_guide(repo, task, date, base, tree, &oid)?;
+    Ok(oid)
+}
+
+pub(super) fn check_guide(
+    repo: &Path,
+    task: &str,
+    date: i64,
+    base: &str,
+    tree: &str,
+    oid: &str,
+) -> Result<()> {
+    check(task.len() == 64 && task.bytes().all(|b| b.is_ascii_hexdigit()))?;
+    check(oid.len() == 40 && oid.bytes().all(|b| b.is_ascii_hexdigit()))?;
+    let branch = format!("refs/heads/atomos-{task}");
+    let read = |args: &[&str]| repository::output(repo, args, Some(1024));
+    check(
+        read(&[
+            "--no-replace-objects",
+            "for-each-ref",
+            "--format=%(refname) %(objectname)%(symref)",
+            &branch,
+        ])? == format!("{branch} {oid}\n"),
+    )?;
+    let author = format!("AtomOS <worker@atomos.invalid> {date} +0000");
+    check(read(&["--no-replace-objects","cat-file","commit",oid])?==
+        format!("tree {tree}\nparent {base}\nauthor {author}\ncommitter {author}\n\nImplement approved project task {task}\n"))
+}

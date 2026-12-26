@@ -1,5 +1,7 @@
 # Durable task runtime
 
+For an authorized README the worker consumes an assigned delivery after verification, records a deterministic branch commit and queues the publisher. The original local job stays verified. A held assignment cannot be sent. The publisher claims the queued delivery once. A sending record permits only remote reconciliation. The catalog writes the published state, file digest receipt and commit link in one transaction.
+
 An idle commit worker selects one unreviewed local result from its active workspace. It never reassigns the plan. The verifier reconstructs the assignment, replays pure checks and independently reads the Git tree, guide, source references and specification excerpts. A single transaction stores a verification record and an activity entry, advancing the job to `verified` only when complete. The initial step rows remain intact. A recorded inconclusive review stays visible and prevents automatic retries. The inbox reader rechecks the proof and active scope before returning completion.
 
 [Local plan tasks](project-workspace.md#local-project-tasks) share the existing assignment key with the design route to keep a saved source exclusive. Local work starts queued with an empty provider prompt. An explicit replacement preserves the old job and marks it superseded. Only a waiting design with its original prompt, a single owner event and no answer or commit qualifies. A worker restart can recompute an unfinished local check. A stale scratch index stops the run for inspection.

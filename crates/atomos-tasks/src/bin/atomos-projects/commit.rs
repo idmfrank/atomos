@@ -33,6 +33,8 @@ mod readme;
 
 #[path = "github.rs"]
 pub(crate) mod github;
+#[path = "guide_delivery.rs"]
+pub(crate) mod guide_delivery;
 
 const SCHEMA:&str="
 CREATE TABLE IF NOT EXISTS commit_job(
@@ -261,7 +263,10 @@ pub(crate) fn step(db: &mut Connection, root: &Path, anchor: &str) -> Result<boo
         )
         .optional()?;
     let Some((id, change, task, created, state, answer)) = next else {
-        return task_execution::verification::step(db, root, anchor);
+        if task_execution::verification::step(db, root, anchor)? {
+            return Ok(true);
+        }
+        return guide_delivery::step(db, root, anchor);
     };
     let mut published = false;
     let result = (|| -> Result<()> {

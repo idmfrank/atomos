@@ -154,7 +154,7 @@ class Publisher:
                     "PATH": "/usr/bin:/bin", "HOME": str(root), "LC_ALL": "C", **env}
         self.git("init", "--bare", "--template=", "--initial-branch=main", ".")
 
-    def git(self, *args, data=b""):
+    def git(self, *args, data=b"", binary=False):
         cmd = [GIT, "--no-replace-objects", "-c", "core.hooksPath=/dev/null",
                "-c", "gc.auto=0", "-c", "fetch.fsckObjects=true", *args]
         with tempfile.TemporaryFile(dir=self.root) as output:
@@ -171,7 +171,7 @@ class Publisher:
                     raise
                 require(child.returncode == 0 and output.tell() <= 65536)
             output.seek(0)
-            return output.read().decode("ascii").strip()
+            return output.read() if binary else output.read().decode("ascii").strip()
 
     def lookup(self, ref):
         line = self.git("ls-remote", "--refs", self.remote, ref)
@@ -183,6 +183,14 @@ class Publisher:
 
     def prepare(self, job, base):
         spec = job["payload"]
+        guide = job.get("guide", False)
+        if guide:
+            require(not job.get("application") and valid_hex(spec["base"], 40))
+            # A previously empty policy may have published this exact app.
+            # Only an attested release under the same binding can advance it.
+            require(base == spec["base"] or spec.get("released_base") is True)
+            base = spec["base"]
+            require(set(spec["files"]) == {"README.md"})
         require((spec["base"] == "unborn" and base == "empty") or
                 (spec["base"] == base and valid_hex(base, 40)))
         if base == "empty":
@@ -199,11 +207,13 @@ class Publisher:
         files = dict(files)
         if "README.md" in files:
             doc = files.pop("README.md")
-            require(type(doc) is str and 0 < len(doc.encode()) <= 8192)
+            require(type(doc) is str and 0 < len(doc.encode()) <= (12288 if guide else 8192))
             require(not self.git("ls-files", "--", "README.md"))
         application = job.get("application", False)
         commit_key = job["task"]
-        if application:
+        if guide:
+            require(hashlib.sha256(doc.encode()).hexdigest() == spec["sha256"])
+        elif application:
             commit_key = spec["preview"]
             require(valid_hex(commit_key, 64))
             if "preview.png" in files:
@@ -237,6 +247,18 @@ class Publisher:
         message = "Implement approved project task " + commit_key + "\n"
         require(self.git("commit-tree", tree, *parents, data=message.encode()) == job["oid"])
 
+    def read_guide(self, ref, oid):
+        # A fresh object store cannot satisfy the fetch with prepared bytes.
+        with tempfile.TemporaryDirectory(dir=self.root) as tmp:
+            reader = Publisher(Path(tmp), self.remote, self.env)
+            reader.git("fetch", "--no-tags", "--depth=1", "--no-recurse-submodules",
+                       self.remote, ref)
+            require(reader.git("rev-parse", "FETCH_HEAD^{commit}") == oid)
+            require(reader.git("ls-tree", oid, "--", "README.md").startswith("100644 blob "))
+            raw = reader.git("cat-file", "blob", oid + ":README.md", binary=True)
+            require(0 < len(raw) <= 12288 and reader.lookup(ref) == oid)
+            return hashlib.sha256(raw).hexdigest()
+
     def create(self, ref, oid):
         # Empty expected old value means the ref MUST be absent at receive time.
         self.git("push", "--porcelain", "--no-follow-tags", "--no-verify",
@@ -256,11 +278,11 @@ def deliver(config, rpc, connect):
     key = {"task": job["task"], "oid": job["oid"]}
     ref = "refs/heads/atomos-" + key["task"]
 
-    def finish(outcome):
-        return control("finish", **key, outcome=outcome)["state"]
+    def finish(outcome, **evidence):
+        return control("finish", **key, outcome=outcome, **evidence)["state"]
 
     try:
-        if job.get("application"):
+        if job.get("application") or job.get("guide"):
             require(config["visibility"] == "private")
         remote = connect()
         found = remote.lookup(ref)
@@ -282,6 +304,10 @@ def deliver(config, rpc, connect):
                 pass  # The server could have accepted the ref. Only read it back.
     try:
         current = remote.lookup(ref)
+        if job.get("guide") and current == key["oid"]:
+            sha = remote.read_guide(ref, current)
+            require(valid_hex(sha, 64))
+            return finish("published", readme_sha256=sha)
     except (OSError, subprocess.SubprocessError, ValueError):
         return "pending"
     return finish("published" if current == key["oid"] else "conflict" if current else "unknown")

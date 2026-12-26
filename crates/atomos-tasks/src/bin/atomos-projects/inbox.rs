@@ -196,7 +196,7 @@ fn completion(
             return Ok(json!({"state":"held"}));
         };
         if !accepted_build(db, &project, pos)?
-            && !work::implementation::commit::task_execution::verification::current(
+            && !work::implementation::commit::guide_delivery::complete(
                 db, root, anchor, &project, pos,
             )
             .unwrap_or(false)

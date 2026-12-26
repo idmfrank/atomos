@@ -147,6 +147,15 @@ async function fetch(path, options) {
                 answers:[action.text],review:{source:1,target:"final"}});
             return Response.json({live:false,project,result});
         }
+        if(action.kind==="publish_guide"){
+            assert.equal(action.task,"task");
+            if(!action.target) return Response.json({live:false,project,result:{
+                state:"preview",target:"guide-bound",tree:"tree",base:"b".repeat(40),
+                repository:"example/reading",text:"<b>Private guide</b>"}});
+            assert.equal(action.target,"guide-bound");
+            progress.local_result.delivery={state:"assigned",repository:"example/reading"};
+            return Response.json({live:false,project,result:{state:"assigned"}});
+        }
         if(action.kind==="task_guide"){
             assert.equal(action.task,"task");
             return Response.json({live:false,project,result:{tree:"tree",text:"<b>Private guide</b>"}});
@@ -852,17 +861,37 @@ Object.assign(progress,{reported_tasks:1,saved_tasks:2,checked_tasks:1});
 taskRows=["verified","reported"].map((state,i)=>({kind:"step",plan:"1",label:"Inspect",check:"Evidence",number:i+1,after:[],state}));
 await e.latest.onclick();
 await tick();
-assert.equal(e.phase.textContent,"Local request complete");
+assert.equal(e.phase.textContent,"README verified locally");
+assert.equal(choice("Review delivery"),undefined);
 assert.match(e["next-step"].textContent,/No restart test ran/);
 assert.equal(e["queue-title"].textContent,"Tasks · 1/2 checked · 1 unsupported");
 assert.equal(e["queue-list"].children[0].children[2].textContent,"Verified");
 assert.equal(e["queue-list"].children[1].children[2].textContent,"Unsupported · documented");
 assert.ok(choice("Read README"));
+progress.github={linked:true,repository:"example/reading"};
+await e.latest.onclick();
+await choice("Review delivery").onclick();
+assert.ok(choice("Publish README.md to example/reading?"));
+assert.equal(choice("<b>Private guide</b>").tagName,"PRE");
+await choice("Cancel").onclick();
+assert.equal(progress.local_result.delivery,undefined);
+await choice("Review delivery").onclick();
+await choice("Publish README").onclick();
+assert.equal(e.phase.textContent,"Delivering README");
+assert.equal(choice("Review delivery"),undefined);
+progress.local_result.delivery.state="held";
+await e.latest.onclick();
+assert.equal(e.phase.textContent,"Delivery needs attention");
+Object.assign(progress.local_result.delivery,{state:"published",oid:"8".repeat(40)});
+await e.latest.onclick();
+assert.equal(e.phase.textContent,"GitHub delivery verified");
+assert.equal(choice("View README on GitHub").href,"https://github.com/example/reading/blob/"+"8".repeat(40)+"/README.md");
+delete progress.github;
 turns.pop();
 taskRows=[];
 delete progress.reported_tasks;
 delete progress.local_result;
-assert.deepEqual(jobs.slice(baseline[0]).map(x=>x.kind),["build_tasks","build_tasks","task_guide"]);
+assert.deepEqual(jobs.slice(baseline[0]).map(x=>x.kind),["build_tasks","build_tasks","task_guide","publish_guide","publish_guide","publish_guide"]);
 assert.deepEqual([messages.length,control.length],baseline.slice(1));
 const assisted = turn("complex","Build a project", {route:"assisted",state:"needs_planner",authorized_requests:0});
 await e.latest.onclick();
