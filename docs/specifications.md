@@ -1,5 +1,7 @@
 # Specifications and OpenSpec
 
+[Project progress](../openspec/changes/read-project-progress/specs/private-discovery/spec.md) requires explicit opt-in on both sides. Test the projection and withdrawal with the [renewal fixture](../scripts/test-renewable-discovery.py).
+
 [Workspace discovery](../openspec/changes/discover-active-workspace/specs/private-discovery/spec.md) adds an explicit alternative to a fixed project list. It never changes inbox enrollment.
 
 [Renewal requests](../openspec/changes/request-discovery-renewal/specs/private-discovery/spec.md) bind client-facing OAuth scopes to active local grants.

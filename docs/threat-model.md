@@ -1,12 +1,14 @@
 # Security and authority
 
+[Progress access](renewable-discovery.md#read-project-progress) exposes task titles to the connected account. Titles can contain sensitive data or instructions. Treat them as untrusted and review future project exposure before enrollment. A caller may select only a canonical member ID. The cursor binds a page to a result and grants no authority. Do not enable this policy for a name-only grant. Stop routing, withdraw access, revoke prior refresh credentials and require fresh consent before switching.
+
 Workspace discovery discloses names and identifiers of future projects to the connected account while the policy is active. Choose fixed discovery if a project name could be sensitive. Keep the credential handler separate from the catalog. A removed and restored project requires fresh fixed selection.
 
 A [renewable connection](renewable-discovery.md#recovery-and-evidence) extends the impact of a stolen client session. Bound it by issuer rotation, an independent local deadline and explicit project generations. Revoke the entire family before reenrollment. Neither an assistant name nor a device label identifies the holder. Review the separate inbox for broader disclosure.
 
 The [OAuth adapter](oauth-discovery.md) requires a trusted local peer and an independently issued short-lived access token. Enroll an owner, dedicated client, exact audience and pinned issuer key. Reject other subjects and input-based claims of authority. A bearer token can be reused before expiry or local revocation. Protect the tunnel identity, issuer, socket, policy directory and approval channels independently.
 
-The [discovery probe](private-execution.md) restricts requests to two empty-input reads. Scope comes from the operator. The catalog reader checks the connecting process and the stdio adapter checks the listener. Local credentials cannot establish a remote user's identity. Keep the probe on disposable data until the actual client's authentication, policy binding, revocation and separate service identities are verified. Never assign the transport a privileged operator identity.
+The [discovery probe](private-execution.md) defaults to two empty-input reads. Scope comes from the operator. The catalog reader checks the connecting process and the stdio adapter checks the listener. Local credentials cannot establish a remote user's identity. Keep the probe on disposable data until the actual client's authentication, policy binding, revocation and separate service identities are verified. Never assign the transport a privileged operator identity.
 
 Only a matching enrolled delivery can advance the working base. A merge envelope must reproduce the verified object ID, local tree and ordered parents. Preserve HEAD, index, local drafts and previous refs. Never trust a ref alone as authorization. Remote drift must not lead to a forced replacement.
 

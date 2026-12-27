@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import runpy
 import secrets
+import sqlite3
 import subprocess as sp
 import sys
 import tempfile
@@ -319,6 +320,90 @@ class Selection(fixture["Work"]):
                 configure(dynamic)
                 assert members() == after
                 print("PASS workspace opt-in, new members beyond eight, hidden anchor, Trash, restore and withdrawal")
+                # A names-only reader or account cannot expose task data.
+                name = "get_project_status"
+                query = call(name, project_id=child)
+                assert "error" in send(path, query, second)[2]
+                detailed = dict(dynamic, selection="active_with_progress")
+                configure(detailed)
+                def denied(request=query):
+                    code, _, response = send(path, request, second)
+                    assert code == 200 and response["result"]["isError"]
+                    assert "structuredContent" not in response["result"]
+                    assert child not in json.dumps(response) and "Private" not in json.dumps(response)
+                denied()
+                select(selection=detailed["selection"])
+                configure(dynamic)
+                unavailable()
+                configure(detailed)
+                assert members() == after
+                tools = send(path, fixture["rpc"]("tools/list"), second)[2]["result"]["tools"]
+                assert [t["name"] for t in tools] == ["health", "list_projects", name]
+                assert tools[-1]["annotations"]["readOnlyHint"]
+                assert tools[-1]["inputSchema"]["required"] == ["project_id"]
+                assert tools[-1]["securitySchemes"][0]["scopes"] == OFFLINE.split()
+                for target in [self.other, self.child, self.project, new, "f"*32]:
+                    denied(call(name, project_id=target))
+                reads = self.connections
+                for args in [{}, {"project_id": True}, {"project_id": "../"}, {"project_id": child, "write": True},
+                             {"project_id": child, "cursor": None}, {"project_id": child, "cursor": "1:"+64*"b"}]:
+                    assert "error" in send(path, call(name, **args), second)[2]
+                assert self.connections == reads
+                def read(request=query):
+                    return fixture["result"](send(path, request, second)[2])
+                assert read()["status"] == "no_saved_tasks"
+                fresh = self.chat(dict(kind="create", name="New client", key=f"{810:032x}"))["id"]
+                assert read(call(name, project_id=fresh))["tasks"] == []
+                # Use disposable rows to force multiple pages and a changed snapshot.
+                with sqlite3.connect(self.root / "projects.db") as db:
+                    db.execute("CREATE TABLE planned_task(project,source,ordinal,action,acceptance,dependencies,state)")
+                    db.execute("CREATE TABLE github_delivery(project,state,task)")
+                    db.execute("INSERT INTO github_delivery VALUES(?, 'merged', 'Private reference')", (child,))
+                    db.executemany("INSERT INTO planned_task VALUES(?, ?, ?, ?, 'Private check','[]', ?)",
+                        [(child, 1+i//10, 1+i%10, f'Action {i}', state) for i, state in enumerate(
+                            ["checked"]*8 + ["verified"]*4 + ["reported"] + ["planned"]*5)])
+                    db.execute("INSERT INTO planned_task VALUES(?,1,1,'Private task','Private','[]','planned')", (fresh,))
+                before = fingerprint()
+                proxy_home = home / "status"
+                proxy_home.mkdir()
+                oauth["through_proxy"](proxy_home, path, second,
+                                       fixture["result"](send(path, listing, second)[2]), OFFLINE, child)
+                first_page = read()
+                assert first_page["status"] == "needs_attention"
+                assert first_page["progress"] == dict(total=18, checked_or_verified=12,
+                    by_state=dict(checked=8, verified=4, reported=1, planned=5))
+                assert first_page["activity_by_state"] == {"delivery": {"merged": 1}}
+                cursor = first_page["next_cursor"]
+                more = call(name, project_id=child, cursor=cursor)
+                rest = read(more)
+                assert rest["next_cursor"] is None and rest["progress"] == first_page["progress"]
+                assert "Private" not in json.dumps([first_page, rest])
+                tasks = first_page["tasks"] + rest["tasks"]
+                assert len(first_page["tasks"]) == 16 and len(tasks) == 18
+                assert all(set(t) == {"plan", "number", "title", "state"} for t in tasks)
+                assert {t["title"] for t in tasks} == {f"Action {i}" for i in range(18)}
+                denied(call(name, project_id=fresh, cursor=cursor))
+                self.withdraw = True
+                assert send(path, query, second)[0] == 401
+                self.withdraw = False
+                configure(detailed)
+                assert fingerprint() == before
+                with sqlite3.connect(self.root / "projects.db") as db:
+                    db.execute("UPDATE planned_task SET state='checked' WHERE project=? AND state='planned'", (child,))
+                denied(more)
+                assert read()["progress"]["checked_or_verified"] == 17
+                with sqlite3.connect(self.root / "projects.db") as db:
+                    db.execute("UPDATE planned_task SET state='Private status' WHERE project=?", (child,))
+                denied()
+                with sqlite3.connect(self.root / "projects.db") as db:
+                    db.execute("UPDATE planned_task SET state='checked' WHERE project=?", (child,))
+                    db.executemany("INSERT INTO planned_task VALUES(?, ?, 1, 'Boundary','Private','[]','checked')",
+                                   [(child, 1000+i) for i in range(237)])
+                assert read()["status"] == "all_tasks_checked"
+                with sqlite3.connect(self.root / "projects.db") as db:
+                    db.execute("INSERT INTO planned_task VALUES(?,9999,1,'Overflow','Private','[]','checked')", (child,))
+                denied()
+                print("PASS project progress, eligible projects, pagination, privacy, stale cursor and withdrawal")
 
 
 if __name__ == "__main__":

@@ -185,7 +185,7 @@ def send(path, body=None, token=None, route="/mcp", extra=None, verb=None):
         return response.status, response.headers, json.loads(data) if data else None
 
 
-def through_proxy(home, path, token, expected, scope=SCOPE):
+def through_proxy(home, path, token, expected, scope=SCOPE, progress=None):
     info, ingress = home / "ready", home / "proxy.sock"
     cmd = [client, "dev", "proxy", "--duration", "45s", "--listen-unix-socket", ingress,
            "--url-file", info, "--mcp-server-url", f"channel=main,url=http://localhost/mcp,unix-socket={path}"]
@@ -212,7 +212,16 @@ def through_proxy(home, path, token, expected, scope=SCOPE):
             headers["MCP-Protocol-Version"] = hello["result"]["protocolVersion"]
             assert request(rpc("notifications/initialized", {}, None))[0] in (200, 202, 204)
             catalog = request(listing)[1]
-            fixture["check_tools"](catalog)
+            if progress is None:
+                fixture["check_tools"](catalog)
+            else:
+                tools = catalog["result"]["tools"]
+                assert [t["name"] for t in tools] == ["health", "list_projects", "get_project_status"]
+                assert all(t["annotations"]["readOnlyHint"] and not t["inputSchema"]["additionalProperties"]
+                           for t in tools)
+                result = fixture["result"](request(call("get_project_status", project_id=progress))[1])
+                assert result["project_id"] == progress and result["progress"]["total"] == 18
+                assert len(result["tasks"]) == 16 and "Private" not in json.dumps(result)
             for tool in catalog["result"]["tools"]:
                 assert tool["securitySchemes"] == tool["_meta"]["securitySchemes"] == [
                     dict(type="oauth2", scopes=scope.split())]

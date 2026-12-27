@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Read project progress
+
+The [previous release](https://github.com/idmfrank/atomos/commit/3ad632dd14758764ca0ce519b48ca3c11671ae59) added names-only workspace selection. The [new option](docs/renewable-discovery.md#read-project-progress) reads one eligible project's task panel, with separate job and delivery counts. Existing grants keep their original tools. See the [specification](openspec/changes/read-project-progress/specs/private-discovery/spec.md). Verify private enrollment, phone readback and renewal separately. No remote execution is enabled.
+
 ## Optional workspace discovery
 
 [Workspace selection](docs/renewable-discovery.md#automatically-include-new-projects) adds an explicit read-only policy for current and new projects. Existing lists, the private inbox and write permissions stay unchanged. The [proposal](openspec/changes/discover-active-workspace/proposal.md) separates disposable checks from owner enrollment. The [previous adapter](https://github.com/idmfrank/atomos/commit/a033186d2978fe54944411930867b885f1cf3854) requests renewal for eligible connections. Verify the existing account after refreshing its tools and relinking. Require a real issuer refresh and a fresh phone read after expiry before widening a sample grant.

@@ -1,5 +1,7 @@
 # Durable task runtime
 
+The optional [project status tool](renewable-discovery.md#read-project-progress) uses the workspace queue. Only individual checked and verified steps count toward checked progress. A reported limitation, a passing example suite, a committed build and a merged delivery are distinct outcomes. A status read creates no work.
+
 On an enrolled merge, the catalog retains the verified commit before recording the receipt and current base together. A crash can leave an unselected reference. Recovery accepts only the same object. New work pins the base at assignment. Changing that base invalidates stale decisions while completed jobs reconstruct their own inputs.
 
 A verified delivery with merge enrollment enters `merge_queued`. The publisher records `merging` before one update. Only the original claim can write. Later polls read the default branch. A separate `checking_default` operation reconciles a historical publication without a write. The catalog persists the target, candidate, observed tip and `merged` status. Conflicts or missing evidence can leave `merge_held` for inspection. Queue removal and revocation protect in-flight claims.

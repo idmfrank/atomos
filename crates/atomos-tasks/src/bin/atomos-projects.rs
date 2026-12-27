@@ -35,6 +35,9 @@ mod history;
 mod inbox;
 #[path = "shared/input.rs"]
 mod input;
+#[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
+#[path = "shared/progress.rs"]
+mod progress;
 #[cfg(feature = "provider-replay")]
 #[path = "atomos-projects/replay.rs"]
 mod replay;
@@ -494,7 +497,10 @@ impl DiscoverySelection {
         key(&value.anchor)?;
         match &value.selection {
             ProjectAccess::Fixed(ids) => check((1..=8).contains(&ids.len()))?,
-            ProjectAccess::Workspace(mode) => check(mode == "active_and_new")?,
+            ProjectAccess::Workspace(mode) => check(matches!(
+                mode.as_str(),
+                "active_and_new" | "active_with_progress"
+            ))?,
         }
         value.current()?;
         Ok(value)
@@ -596,16 +602,43 @@ fn discovery(flag: &str, anchor: &str, args: &[String]) -> Result<Value> {
         None => (anchor, scope),
     };
     check(active || (1..=8).contains(&scope.len()))?;
+    // Only the progress reader accepts input. A closed write half means
+    // discovery. The sole selector is exactly one canonical project ID.
+    let detailed = selected.as_ref().is_some_and(
+        |s| matches!(&s.selection, ProjectAccess::Workspace(m) if m == "active_with_progress"),
+    );
+    let mut target = String::new();
+    if detailed {
+        use rustix::net::sockopt::{set_socket_timeout, Timeout};
+        use std::io::Read;
+        set_socket_timeout(
+            io::stdin(),
+            Timeout::Recv,
+            Some(std::time::Duration::from_secs(1)),
+        )?;
+        io::stdin().take(33).read_to_string(&mut target)?;
+        if !target.is_empty() {
+            key(&target)?;
+        }
+    }
     let (_lock, _, db, ready) = acquire_catalog(false, false, true, true)?;
     check(ready && work::enabled(&db, anchor)?)?;
     open(&db, anchor)?;
     if let Some(s) = selected.as_ref().filter(|_| active) {
         let projects = active_projects(&db, anchor)?;
-        s.current()?;
+        let mode = if detailed { "progress" } else { "active" };
         let binding = format!(
-            "active:{}",
-            digest(format!("discovery-active-v1\n{anchor}\n{}", s.expires_at).as_bytes())
+            "{mode}:{}",
+            digest(format!("discovery-{mode}-v1\n{anchor}\n{}", s.expires_at).as_bytes())
         );
+        if !target.is_empty() {
+            check(projects.iter().any(|p| p["id"] == target))?;
+            let view = work::project_progress(&db, &target)?;
+            let snapshot = digest(&serde_json::to_vec(&view)?);
+            s.current()?;
+            return Ok(json!({"binding":binding,"snapshot":snapshot,"progress":view}));
+        }
+        s.current()?;
         return Ok(json!({"binding":binding,"projects":projects}));
     }
     if review {
@@ -640,7 +673,18 @@ fn run() -> Result<(Value, usize)> {
             flag.as_str(),
             "--discovery-read" | "--discovery-selected" | "--discovery-review"
         ) {
-            return Ok((discovery(flag, anchor, args)?, 4096));
+            let reply = discovery(flag, anchor, args)?;
+            let limit = if reply.get("progress").is_some() {
+                progress::READ_LIMIT
+            } else if reply["binding"]
+                .as_str()
+                .is_some_and(|b| b.starts_with("active:") || b.starts_with("progress:"))
+            {
+                8192
+            } else {
+                4096
+            };
+            return Ok((reply, limit));
         }
     }
     #[cfg(feature = "workspace-work")]
