@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 import jwt
 
 SCOPE = "projects:read"
+WRITE = "projects:write"
 META = "/.well-known/oauth-protected-resource"
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 LIMIT = 16384
@@ -136,12 +137,12 @@ def verify(auth, p, key):
     if "grant" in p:
         grant = p["grant"]
         require(time.time() < grant["expires_at"])
-        if "intake" in p:
-            allowed = sorted(scope.split(" ")) in (sorted([SCOPE, WRITE]), sorted([SCOPE, WRITE, "offline_access"]))
-            return c["exp"] if allowed else None
+        if "intake" in p and sorted(scope.split(" ")) in (
+                sorted([SCOPE, WRITE]), sorted([SCOPE, WRITE, "offline_access"])):
+            return c["exp"], True
         if grant["renewable"] and scope in (SCOPE + " offline_access", "offline_access " + SCOPE):
-            return c["exp"]
-    return c["exp"] if scope == SCOPE else None
+            return c["exp"], False
+    return (c["exp"], False) if scope == SCOPE else None
 
 
 def wire(value):
@@ -149,7 +150,6 @@ def wire(value):
 
 
 
-WRITE = "projects:write"
 MUTATIONS = ("create_project", "submit_task")
 ID = {"type": "string", "pattern": "^[a-f0-9]{32}$"}
 
@@ -246,7 +246,15 @@ def dispatch(msg, binary, reader, listener, version, pin, scopes, writer=None):
         tools_allowed.append("get_project_status")
     if method == "tools/call":
         name, args = params.get("name"), params.get("arguments", {})
-        if writer and name in MUTATIONS:
+        if name in MUTATIONS and WRITE in scopes:
+            if writer is None:
+                # A previously connected client needs to see the new tools before
+                # it can ask the owner to approve their additional permission.
+                challenge = (bearer_challenge(scopes) + ', error="insufficient_scope", '
+                             'error_description="Approve project creation and task submission to continue"')
+                return dict(jsonrpc="2.0", id=ident, result=dict(
+                    isError=True, _meta={"mcp/www_authenticate": [challenge]},
+                    content=[dict(type="text", text="Write permission required. No request was saved.")]))
             return mutation(ident, params, scopes, writer)
         valid = name in tools_allowed and not set(params) - {"name", "arguments", "_meta"}
         if name == "get_project_status":
@@ -286,10 +294,10 @@ def dispatch(msg, binary, reader, listener, version, pin, scopes, writer=None):
         require([t["name"] for t in tools] == tools_allowed)
         for tool in tools:
             require(tool["annotations"]["readOnlyHint"] is True)
-            auth = [{"type": "oauth2", "scopes": scopes}]
+            auth = [{"type": "oauth2", "scopes": [s for s in scopes if s != WRITE]}]
             tool["securitySchemes"] = auth
             tool["_meta"] = {"securitySchemes": auth}
-        if writer:
+        if WRITE in scopes:
             tools.extend(intake_tools(scopes))
     if writer and method == "tools/call" and params.get("name") == "health":
         result = reply.get("result", {})
@@ -367,10 +375,10 @@ def serve(conn, peer, config, binary, reader, listener, writer_path=None):
     if not auth:
         return respond(conn, 401, challenge=prompt)
     try:
-        expires = verify(auth, p, key)
+        access = verify(auth, p, key)
     except (jwt.PyJWTError, ValueError, TypeError, OverflowError, RecursionError, KeyError):
         return respond(conn, 401, challenge=prompt + ', error="invalid_token"')
-    if not expires:
+    if not access:
         return respond(conn, 403, challenge=prompt + ', error="insufficient_scope"')
     if method != "POST":
         return respond(conn, 405)
@@ -381,12 +389,13 @@ def serve(conn, peer, config, binary, reader, listener, writer_path=None):
         return respond(conn, 400)
     try:
         msg = parse(body)
-        writer = (writer_path, listener, stamp, expires) if writer_path else None
+        expires, may_write = access
+        writer = (writer_path, listener, stamp, expires) if writer_path and may_write else None
         reply = dispatch(msg, binary, reader, listener, version, pin, scopes, writer)
     except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
         return respond(conn, 400)
     # Suppress even an in-flight result after revocation, rotation or expiry.
-    if policy(config)[3] != stamp or not verify(auth, p, key):
+    if policy(config)[3] != stamp or verify(auth, p, key) != access:
         return respond(conn, 401, challenge=bearer_challenge([SCOPE]) + ', error="invalid_token"')
     respond(conn, 202 if reply is None else 200, reply)
 
