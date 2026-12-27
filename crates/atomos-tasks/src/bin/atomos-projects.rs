@@ -447,7 +447,44 @@ fn create(
     open(db, &id)
 }
 
+// Only the fixed local service command selects the scope. There is no
+// request parser on this socket and no access to the owner action router.
+#[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
+fn discovery(anchor: &str, peer: &str, scope: &[String]) -> Result<Value> {
+    let uid: u32 = peer.parse()?;
+    check(uid != 0 && (1..=8).contains(&scope.len()))?;
+    check(
+        rustix::net::sockopt::socket_peercred(io::stdin())?
+            .uid
+            .as_raw()
+            == uid,
+    )?;
+    let (_lock, _, db, ready) = acquire(false, false, true)?;
+    db.execute_batch("PRAGMA query_only=ON")?;
+    check(ready && work::enabled(&db, anchor)?)?;
+    open(&db, anchor)?;
+    let mut seen = std::collections::BTreeSet::new();
+    let mut projects = Vec::new();
+    for selected in scope {
+        let (id, generation) = selected.split_once('@').ok_or("scope")?;
+        check(seen.insert(id))?;
+        workspace::member(&db, anchor, id)?;
+        check(workspace::trash_revision(&db, id)?.to_string() == generation)?;
+        let item = open(&db, id)?;
+        let name = item["name"].as_str().ok_or("name")?;
+        label(name)?;
+        projects.push(json!({"id":id,"name":name}));
+    }
+    Ok(json!({"projects":projects}))
+}
+
 fn run() -> Result<(Value, usize)> {
+    #[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
+    if let [flag, anchor, peer, scope @ ..] = env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        if flag == "--discovery-read" {
+            return Ok((discovery(anchor, peer, scope)?, 4096));
+        }
+    }
     #[cfg(feature = "workspace-work")]
     if let [flag, anchor, repo, repository, alias] =
         env::args().skip(1).collect::<Vec<_>>().as_slice()

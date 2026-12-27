@@ -1,5 +1,7 @@
 # Security and authority
 
+The [discovery probe](private-execution.md) restricts requests to two empty-input reads. Scope comes from the operator. The catalog reader checks the connecting process and the stdio adapter checks the listener. Local credentials cannot establish a remote user's identity. Keep the probe on disposable data until the actual client's authentication, policy binding, revocation and separate service identities are verified. Never assign the transport a privileged operator identity.
+
 Only a matching enrolled delivery can advance the working base. A merge envelope must reproduce the verified object ID, local tree and ordered parents. Preserve HEAD, index, local drafts and previous refs. Never trust a ref alone as authorization. Remote drift must not lead to a forced replacement.
 
 Default branch writes require per-project enrollment. Verify the private repository policy, symbolic HEAD, task tip and single tested parent. A Git lease pins the old value to that parent. A named ref update and a GitHub default branch setting change are separate operations. A concurrent rename can prevent confirmation even after a write. Keep branch rules in place and reconcile the exact refs before further action. A historical comparison has no write transition.

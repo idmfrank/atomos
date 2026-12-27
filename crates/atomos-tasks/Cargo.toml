@@ -20,6 +20,7 @@ atomos-spec = { path = "../atomos-spec", optional = true }
 sha2 = { version = "=0.10.9", optional = true }
 
 [features]
+private-discovery = ["dep:serde", "dep:serde_json", "dep:rustix"]
 offline-chat = ["provider-replay"]
 sdk-chat = ["offline-chat"]
 browser-plan = ["sdk-chat"]
@@ -63,3 +64,7 @@ required-features = ["local-tools"]
 [[bin]]
 name = "atomos-projects"
 required-features = ["git-projects"]
+
+[[bin]]
+name = "atomos-discovery"
+required-features = ["private-discovery"]

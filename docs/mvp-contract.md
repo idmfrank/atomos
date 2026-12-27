@@ -1,5 +1,9 @@
 # Hybrid execution and memory contract
 
+## Client migration gate
+
+For [private execution](private-execution.md), prove the complete routine journey in the original client without a terminal, local screen, password relay or separate coding session. Include ambiguous project selection, durable receipt, approval, progress, cancellation, verified results and reconnect. Preserve operator recovery. A local proxy test alone cannot pass this gate.
+
 Release requirements. [Roadmap](agent-roadmap.md) · [State](../PROJECT_STATE.md) · [Architecture](architecture.md)
 
 ## Proposed workspace and release scope

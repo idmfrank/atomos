@@ -1,5 +1,7 @@
 # Specifications and OpenSpec
 
+[Private discovery](../openspec/changes/connect-private-discovery/specs/private-discovery/spec.md) separates read-only protocol checks and actual remote client acceptance. [Test procedure](private-execution.md#reproduce-the-private-test).
+
 [Repository continuity](../openspec/changes/sync-verified-projects/specs/task-execution/spec.md) binds later work to verified Git history and preserves historical evidence.
 
 [Default branch verification](../openspec/changes/merge-verified-projects/specs/task-execution/spec.md) covers opt-in scope, fast-forward checks, independent readback and interruption recovery.
