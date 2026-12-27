@@ -39,6 +39,8 @@ listing = rpc("tools/list")
 
 class Issuer(RequestValidator):
     """In-memory test authority. Nothing here is part of the service."""
+    expected_scope = SCOPE
+
     def __init__(self):
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.client = SimpleNamespace(client_id="test-client")
@@ -100,9 +102,11 @@ class Issuer(RequestValidator):
     def save_bearer_token(self, token, request):
         assert request.user == "owner" and request.scopes == [SCOPE]
 
-    def exchange(self, metadata, *, server=None, scope=SCOPE, credentials=None):
+    def exchange(self, metadata, *, server=None, credentials=None):
+        # Simulate a client using only the advertised permissions.
+        scope = " ".join(metadata["scopes_supported"])
         assert metadata == dict(resource=RESOURCE, authorization_servers=[ISSUER],
-                                scopes_supported=[SCOPE], bearer_methods_supported=["header"])
+                                scopes_supported=self.expected_scope.split(), bearer_methods_supported=["header"])
         server = server or WebApplicationServer(
             self, token_generator=lambda req: self.sign(sub=req.user),
             refresh_token_generator=lambda _: secrets.token_urlsafe(48))
@@ -181,7 +185,7 @@ def send(path, body=None, token=None, route="/mcp", extra=None, verb=None):
         return response.status, response.headers, json.loads(data) if data else None
 
 
-def through_proxy(home, path, token, expected):
+def through_proxy(home, path, token, expected, scope=SCOPE):
     info, ingress = home / "ready", home / "proxy.sock"
     cmd = [client, "dev", "proxy", "--duration", "45s", "--listen-unix-socket", ingress,
            "--url-file", info, "--mcp-server-url", f"channel=main,url=http://localhost/mcp,unix-socket={path}"]
@@ -207,7 +211,11 @@ def through_proxy(home, path, token, expected):
             assert status == 200 and "result" in hello, status
             headers["MCP-Protocol-Version"] = hello["result"]["protocolVersion"]
             assert request(rpc("notifications/initialized", {}, None))[0] in (200, 202, 204)
-            fixture["check_tools"](request(listing)[1])
+            catalog = request(listing)[1]
+            fixture["check_tools"](catalog)
+            for tool in catalog["result"]["tools"]:
+                assert tool["securitySchemes"] == tool["_meta"]["securitySchemes"] == [
+                    dict(type="oauth2", scopes=scope.split())]
             assert fixture["result"](request(call("health"))[1])["ready"]
             assert fixture["result"](request(call("list_projects"))[1]) == expected
             assert "error" in request(call("submit_task"))[1]
@@ -215,6 +223,7 @@ def through_proxy(home, path, token, expected):
             assert request(call("health"), "untrusted")[0] == 401
             status, challenge, _ = send(ingress, init, None, cfg["mcp_url_path"])
             assert status == 401 and "resource_metadata=" in challenge.get("WWW-Authenticate", "")
+            assert f'scope="{scope}"' in challenge["WWW-Authenticate"]
         finally:
             proc.terminate()
             try:
@@ -260,6 +269,8 @@ class OAuth(fixture["Work"]):
                     assert status == 200 and headers["Cache-Control"] == "no-store"
                 status, headers, _ = send(path, init)
                 assert status == 401 and 'resource_metadata="http://localhost/.well-known/' in headers["WWW-Authenticate"]
+                assert meta["scopes_supported"] == [SCOPE]
+                assert headers["WWW-Authenticate"].endswith('scope="projects:read"')
                 token = issuer.exchange(meta)
                 with socket.socket(socket.AF_UNIX) as raw:
                     raw.settimeout(5)

@@ -20,7 +20,7 @@ Keep the current route untouched until the new path passes offline. Start with a
 | --- | --- |
 | Identity provider | Require a stable owner subject, exact issuer and single resource audience, signed RFC 9068 RS256 access tokens valid for at most 900 seconds and an approved signing key. Verify S256 and `offline_access` in issuer discovery. For production, use owner-controlled social login credentials or an appropriate dedicated login. |
 | OAuth application | Use a dedicated confidential web client with the exact ChatGPT redirect, authorization code with S256 and refresh grants only. No wildcard redirects, machine grants or password grants. Keep the secret only in the provider and secure client setup. |
-| Authorization | Enable offline access for the dedicated API. Request `projects:read offline_access`. Verify both authorization and exchange bind the approved resource. Reject unrelated permissions. The protected resource advertises only `projects:read`. The issuer handles the offline grant. |
+| Authorization | Enable offline access for the dedicated API. Request `projects:read offline_access`. Verify both authorization and exchange bind the approved resource. Reject unrelated permissions. An active renewable resource advertises both scopes in its challenge, metadata and tool declarations. Only the issuer handles refresh credentials. |
 | Persistence | Enable refresh token rotation and reuse detection. A starting policy is seven days idle, 30 days maximum and no reuse leeway. Confirm the client serializes renewal. Review [rotation](https://auth0.com/docs/secure/tokens/refresh-tokens/configure-refresh-token-rotation) and [expiration](https://auth0.com/docs/secure/tokens/refresh-tokens/configure-refresh-token-expiration) before authorizing. |
 | ChatGPT | Check the web plugin's discovery metadata and reconnect after configuration changes. If it cached old capabilities, follow the [custom server guidance](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) to recreate the test integration. Verify actual renewal before exposing any real names. |
 
@@ -52,6 +52,12 @@ Compare all entries with the owner's selection. Copy only the returned `anchor` 
 ## Separate private inbox
 
 This optional fallback uses its own enrolled GitHub author, private repository and bot. Before relying on the same limits, enable [restricted inbox selection](issue-inbox.md#restricted-project-selection) separately. The existing broad discovery mode remains unchanged until migrated. All repository readers can see comments. Request a fresh lookup, verify the bot response and wait for an explicit destination before filing a separate task draft. No OAuth grant authorizes GitHub writes. A reply proves neither execution nor acceptance.
+
+## Verify renewal
+
+An initial successful call proves only that the current token works. The [MCP authorization rules](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#scope-selection-strategy) give the challenge priority over resource metadata. Verify both on the deployed route. Inactive and short grants request only `projects:read`.
+
+After upgrading an existing connection, use **Reconnect** on the enrolled account and check the requested permissions. If the client retained the original scopes, review the [plugin setup instructions](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) before creating a replacement. Avoid deleting the prior registration while troubleshooting. Require a successful refresh exchange at the issuer and fresh reads after expiry without another login. A successful authorization code exchange alone is insufficient.
 
 ## Recovery and evidence
 

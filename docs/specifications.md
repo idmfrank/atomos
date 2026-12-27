@@ -1,5 +1,7 @@
 # Specifications and OpenSpec
 
+[Renewal requests](../openspec/changes/request-discovery-renewal/specs/private-discovery/spec.md) bind client-facing OAuth scopes to active local grants.
+
 [Selected discovery](../openspec/changes/scope-renewable-discovery/specs/private-discovery/spec.md) binds both reads to an owner selection, keeps refresh at the client and distinguishes mobile acceptance from offline simulation.
 
 The [OAuth change](../openspec/changes/authenticate-private-discovery/specs/private-discovery/spec.md) requires a locally pinned grant on every protected request and separates offline proof from hosted acceptance.
