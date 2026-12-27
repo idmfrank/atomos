@@ -1,5 +1,7 @@
 # Security and authority
 
+Workspace discovery discloses names and identifiers of future projects to the connected account while the policy is active. Choose fixed discovery if a project name could be sensitive. Keep the credential handler separate from the catalog. A removed and restored project requires fresh fixed selection.
+
 A [renewable connection](renewable-discovery.md#recovery-and-evidence) extends the impact of a stolen client session. Bound it by issuer rotation, an independent local deadline and explicit project generations. Revoke the entire family before reenrollment. Neither an assistant name nor a device label identifies the holder. Review the separate inbox for broader disclosure.
 
 The [OAuth adapter](oauth-discovery.md) requires a trusted local peer and an independently issued short-lived access token. Enroll an owner, dedicated client, exact audience and pinned issuer key. Reject other subjects and input-based claims of authority. A bearer token can be reused before expiry or local revocation. Protect the tunnel identity, issuer, socket, policy directory and approval channels independently.

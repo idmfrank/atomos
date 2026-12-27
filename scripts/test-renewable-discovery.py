@@ -274,6 +274,52 @@ class Selection(fixture["Work"]):
                 assert fixture["result"](send(path, listing, second)[2]) == expected
                 print("PASS new project excluded, ordered selection, no partial list and explicit restore review")
 
+                # Workspace discovery is an independent, dual opt-in. A
+                # restored project requires explicit review even in this mode.
+                dynamic = dict(grant, selection="active_and_new")
+                configure(dynamic)
+                unavailable()
+                select(selection="active_and_new")
+                def members():
+                    value = fixture["result"](send(path, listing, second)[2])
+                    assert list(value) == ["projects"]
+                    rows = value["projects"]
+                    assert all(set(row) == {"id", "name"} for row in rows)
+                    return {row["id"] for row in rows}
+                assert members() == {self.project, new}
+                configure()
+                unavailable()
+                configure(dynamic)
+                for change in (dict(expires_at=1), dict(expires_at=dynamic["expires_at"]-1),
+                               dict(anchor=self.other), dict(selection="all")):
+                    select(**(dict(selection="active_and_new") | change))
+                    unavailable()
+                select(selection="active_and_new")
+                configure(dict(dynamic, selection="all"))
+                assert send(path, listing, second)[0] == 503
+                configure(dynamic)
+                bad = call("list_projects", project=self.other)
+                assert "error" in send(path, bad, second)[2]
+                self.chat(dict(kind="delete_project", project=self.project,
+                               name=self.review(self.project)["projects"][0]["name"], expected=0))
+                assert members() == {new}
+                for i in range(9):
+                    child = self.chat(dict(kind="create", name=f"Fresh {i}", key=f"{740+i:032x}"))["id"]
+                    if i == 0:
+                        assert members() == {new, child}
+                assert len(members()) == 10
+                self.chat(dict(kind="delete_project", project=new, name="Workshop", expected=0))
+                after = members()
+                assert new not in after and len(after) == 9
+                self.chat(dict(kind="restore_project", project=new, name="Workshop", expected=1))
+                assert members() == after
+                self.withdraw = True
+                assert send(path, listing, second)[0] == 401
+                self.withdraw = False
+                configure(dynamic)
+                assert members() == after
+                print("PASS workspace opt-in, new members beyond eight, hidden anchor, Trash, restore and withdrawal")
+
 
 if __name__ == "__main__":
     assert os.getuid() and sys.flags.isolated and __debug__

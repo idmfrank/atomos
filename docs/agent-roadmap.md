@@ -1,5 +1,7 @@
 # Hybrid execution and memory roadmap
 
+For the optional [workspace selection](renewable-discovery.md#automatically-include-new-projects), separately verify a fresh grant and the actual phone result against the private operator review. A sample and a real list can have the same count.
+
 Next qualify [client renewal and phone access](renewable-discovery.md) on one disposable selection. Verify the intended client after expiration, reconnect and withdrawal before enabling selected real projects. Qualify the optional restricted inbox independently.
 
 **Current priority.** Verify [private client connectivity](private-execution.md#connection-and-handoff-gates) with the intended client before adding remote execution. Reuse the existing queue. The next acceptance test requires zero routine operator sessions, including approval and recovery from a transport disconnect. Keep other clients and the private inbox working during migration.

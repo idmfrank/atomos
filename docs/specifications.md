@@ -1,5 +1,7 @@
 # Specifications and OpenSpec
 
+[Workspace discovery](../openspec/changes/discover-active-workspace/specs/private-discovery/spec.md) adds an explicit alternative to a fixed project list. It never changes inbox enrollment.
+
 [Renewal requests](../openspec/changes/request-discovery-renewal/specs/private-discovery/spec.md) bind client-facing OAuth scopes to active local grants.
 
 [Selected discovery](../openspec/changes/scope-renewable-discovery/specs/private-discovery/spec.md) binds both reads to an owner selection, keeps refresh at the client and distinguishes mobile acceptance from offline simulation.

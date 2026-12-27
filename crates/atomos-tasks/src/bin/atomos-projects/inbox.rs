@@ -233,7 +233,7 @@ pub(super) fn control(
     let permitted = |db: &Connection, path: &str| -> Result<Vec<Value>> {
         let policy = DiscoverySelection::load(path)?;
         check(policy.anchor == anchor)?;
-        let rows = selected_projects(db, anchor, &policy.selection)?;
+        let rows = selected_projects(db, anchor, policy.fixed()?)?;
         policy.current()?;
         Ok(rows)
     };
