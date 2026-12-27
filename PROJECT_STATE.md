@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Delegated planning and local approval
+
+[Remote planning](docs/delegated-planning.md) extends intake through an explicit opt-in. Test a pending private request, a clarification, exact review and worker readback. A saved backlog alone does not establish execution. Check device authorization and renewal separately. See the [specification](openspec/changes/delegate-project-planning/specs/private-discovery/spec.md).
+
 ## Private project intake
 
 The [previous release](https://github.com/idmfrank/atomos/commit/eec3039f410fc4faf99663b5ce7ef271dcd12305) added project progress. [Separate enrollment](docs/project-intake.md) now permits local creation and submission for planning. Delivery, execution and approvals remain separate. Verify the deployed service and client independently before relying on remote writes.

@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
 
+#[path = "delegated.rs"]
+pub(crate) mod delegated;
+
 const SCHEMA:&str="
 CREATE TABLE IF NOT EXISTS project_plan(
  project TEXT NOT NULL, source INTEGER NOT NULL, binding TEXT NOT NULL UNIQUE,
@@ -260,6 +263,16 @@ pub(in crate::work) fn at(
             }
         }
     }
+    if t.input == 0 && t.output == 0 {
+        out["local_plan"] = json!(true);
+    }
+    if let Some((alias, state)) = delegated::approval(db, id, source)? {
+        out["approved_by"] = json!(alias);
+        out["local_state"] = json!(state);
+        if state != "planned" {
+            out.as_object_mut().unwrap().remove("build");
+        }
+    }
     if current && t.saved.is_none() {
         out["review"] = json!(t.review);
     }
@@ -316,30 +329,35 @@ pub(in crate::work) fn save(
         check(saved == review.target)?;
     } else {
         check(t.review == *review)?;
-        crate::work::queue::stamp(&tx, id, "step", &review.source.to_string())?;
-        for (i, task) in t.plan.tasks.iter().enumerate() {
-            tx.execute(
-                "INSERT INTO planned_task VALUES(?,?,?,?,?,?,?,'planned')",
-                params![
-                    id,
-                    review.source,
-                    i + 1,
-                    task.source,
-                    task.action,
-                    task.check,
-                    serde_json::to_string(&task.after)?
-                ],
-            )?;
-        }
-        check(
-            tx.execute(
-                "UPDATE project_plan SET saved=? WHERE project=? AND source=? AND saved IS NULL",
-                params![review.target, id, review.source],
-            )? == 1,
-        )?;
+        persist(&tx, id, review, &t.plan)?;
         history::commit(tx)?;
     }
     Ok(json!({"state":"saved","tasks":count,"authorized_requests":0}))
+}
+
+fn persist(tx: &Connection, id: &str, review: &Review, plan: &Plan) -> Result<()> {
+    crate::work::queue::stamp(tx, id, "step", &review.source.to_string())?;
+    for (i, task) in plan.tasks.iter().enumerate() {
+        tx.execute(
+            "INSERT INTO planned_task VALUES(?,?,?,?,?,?,?,'planned')",
+            params![
+                id,
+                review.source,
+                i + 1,
+                task.source,
+                task.action,
+                task.check,
+                serde_json::to_string(&task.after)?
+            ],
+        )?;
+    }
+    check(
+        tx.execute(
+            "UPDATE project_plan SET saved=? WHERE project=? AND source=? AND saved IS NULL",
+            params![review.target, id, review.source],
+        )? == 1,
+    )?;
+    Ok(())
 }
 
 // Compare every persisted row, including prerequisite order, with the bound proposal.

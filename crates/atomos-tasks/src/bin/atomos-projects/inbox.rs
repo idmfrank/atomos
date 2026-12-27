@@ -416,8 +416,14 @@ pub(super) fn list(db: &Connection, anchor: &str) -> Result<Option<Value>> {
 // A name in the message body is never evidence of who sent it.
 pub(super) fn annotate(db: &Connection, anchor: &str, id: &str, page: &mut Value) -> Result<()> {
     if workspace::exists(db, "mcp_submission")? {
-        let mut q =
-            db.prepare("SELECT sender FROM mcp_submission WHERE project=? AND position=?")?;
+        let mut query =
+            String::from("SELECT sender FROM mcp_submission WHERE project=?1 AND position=?2");
+        if workspace::exists(db, "mcp_decision")? {
+            query.push_str(
+                " UNION ALL SELECT sender FROM mcp_decision WHERE project=?1 AND reply=?2",
+            );
+        }
+        let mut q = db.prepare(&query)?;
         if let Some(events) = page["events"].as_array_mut() {
             for event in events {
                 if event["kind"] == "message"

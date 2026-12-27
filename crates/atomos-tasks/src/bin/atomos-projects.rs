@@ -688,7 +688,7 @@ fn discovery(flag: &str, anchor: &str, args: &[String]) -> Result<Value> {
 fn run() -> Result<(Value, usize)> {
     #[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
     if env::args().nth(1).as_deref() == Some("--mcp-intake") {
-        return Ok((intake::serve()?, 1024));
+        return Ok((intake::serve()?, 8192));
     }
     #[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
     if let [flag, anchor, args @ ..] = env::args().skip(1).collect::<Vec<_>>().as_slice() {

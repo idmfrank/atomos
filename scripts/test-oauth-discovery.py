@@ -227,8 +227,10 @@ def through_proxy(home, path, token, expected, scope=SCOPE, progress=None, intak
                 assert len(result["tasks"]) == 16 and "Private" not in json.dumps(result)
             for tool in catalog["result"]["tools"]:
                 expected_scopes = scope.split()
-                if intake is not None and tool["annotations"]["readOnlyHint"]:
-                    expected_scopes.remove("projects:write")
+                if intake is not None:
+                    n = {"start_planning": 3, "answer_clarification": 3, "approve_work": 4}.get(
+                        tool["name"], 1 if tool["annotations"]["readOnlyHint"] else 2)
+                    expected_scopes = expected_scopes[:n] + ["offline_access"]
                 assert tool["securitySchemes"] == tool["_meta"]["securitySchemes"] == [
                     dict(type="oauth2", scopes=expected_scopes)]
             assert fixture["result"](request(call("health"))[1])["ready"]

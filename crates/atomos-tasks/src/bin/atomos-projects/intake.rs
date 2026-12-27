@@ -12,9 +12,27 @@ struct Envelope {
     operation: Operation,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(tag = "name", rename_all = "snake_case", deny_unknown_fields)]
 enum Operation {
+    StartPlanning {
+        project_id: String,
+        project_name: String,
+        position: i64,
+    },
+    AnswerClarification {
+        project_id: String,
+        project_name: String,
+        position: i64,
+        review: String,
+        answer: String,
+    },
+    ApproveWork {
+        project_id: String,
+        project_name: String,
+        position: i64,
+        review: String,
+    },
     CreateProject {
         project_name: String,
     },
@@ -45,6 +63,12 @@ fn current(path: &Path, env: &Envelope, selection: &str) -> Result<(String, Stri
     file.take(16385).read_to_end(&mut raw)?;
     check(raw.len() as u64 == meta.len() && digest(&raw) == env.policy_sha256)?;
     let p: Value = serde_json::from_slice(&raw)?;
+    if !matches!(
+        env.operation,
+        Operation::CreateProject { .. } | Operation::SubmitTask { .. }
+    ) {
+        check(p["planning"] == true)?;
+    }
     let g = &p["grant"];
     let anchor = g["anchor"].as_str().ok_or("anchor")?;
     let sender = p["intake"].as_str().ok_or("sender")?;
@@ -114,9 +138,65 @@ pub(super) fn serve() -> Result<Value> {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
+    use work::assisted::clarification::delegated::{self, Action};
+    let prior = workspace::exists(&db, "mcp_decision")?
+        && db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM mcp_decision WHERE token=?)",
+            [&token],
+            |r| r.get::<_, bool>(0),
+        )?;
     let receipt = match &env.operation {
+        Operation::StartPlanning {
+            project_id: id,
+            project_name,
+            position,
+        }
+        | Operation::AnswerClarification {
+            project_id: id,
+            project_name,
+            position,
+            ..
+        }
+        | Operation::ApproveWork {
+            project_id: id,
+            project_name,
+            position,
+            ..
+        } => {
+            check(created.is_none() && (submitted.is_none() || prior) && *position > 1)?;
+            key(id)?;
+            label(project_name)?;
+            check(
+                active_projects(&db, &anchor)?
+                    .iter()
+                    .any(|item| item["id"] == *id && item["name"] == *project_name),
+            )?;
+            check(dialog::describe(&db, id)?["phase"] == "closed")?;
+            let action = match &env.operation {
+                Operation::StartPlanning { .. } => Action::Start,
+                Operation::AnswerClarification { review, answer, .. } => {
+                    Action::Answer(review, answer)
+                }
+                Operation::ApproveWork { review, .. } => Action::Approve(review),
+                _ => unreachable!(),
+            };
+            let request = delegated::Request {
+                id,
+                source: *position,
+                action,
+                token: &token,
+                sender: &sender,
+                policy: &env.policy_sha256,
+                intent: digest(&serde_json::to_vec(&env.operation)?),
+            };
+            let mut out = request.apply(&mut db, &root, || permit().map(|_| ()))?;
+            out["request_id"] = json!(env.request_id);
+            out["project_id"] = json!(id);
+            out["position"] = json!(position);
+            out
+        }
         Operation::CreateProject { project_name } => {
-            check(submitted.is_none())?;
+            check(!prior && submitted.is_none())?;
             if let Some(id) = created {
                 check(workspace::trash_revision(&db, &id)? == 0)?;
             } else {
@@ -141,7 +221,8 @@ pub(super) fn serve() -> Result<Value> {
             details,
         } => {
             check(
-                created.is_none()
+                !prior
+                    && created.is_none()
                     && (1..=240).contains(&title.len())
                     && title.trim() == title
                     && !title.chars().any(char::is_control)
