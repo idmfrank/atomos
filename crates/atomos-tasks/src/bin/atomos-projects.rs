@@ -175,7 +175,7 @@ fn space(root: &Path) -> Result<()> {
     check(v.f_bavail.saturating_mul(v.f_frsize) >= 16 << 20)
 }
 
-fn catalog(root: &Path, init: bool) -> Result<Connection> {
+fn catalog(root: &Path, init: bool, read_only: bool) -> Result<Connection> {
     let uid = rustix::process::geteuid();
     check(
         uid == rustix::process::getuid()
@@ -206,10 +206,13 @@ fn catalog(root: &Path, init: bool) -> Result<Connection> {
             && m.mode() & 0o777 == 0o600
             && m.len() <= 4 << 20,
     )?;
-    let mut db = Connection::open_with_flags(
-        DB,
-        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
-    )?;
+    let access = if read_only {
+        check(!init)?;
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+    } else {
+        OpenFlags::SQLITE_OPEN_READ_WRITE
+    };
+    let mut db = Connection::open_with_flags(DB, access | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;")?;
     if !init {
         check(
@@ -447,56 +450,156 @@ fn create(
     open(db, &id)
 }
 
-// Only the fixed local service command selects the scope. There is no
-// request parser on this socket and no access to the owner action router.
-#[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
-fn discovery(anchor: &str, peer: &str, scope: &[String]) -> Result<Value> {
-    let uid: u32 = peer.parse()?;
-    check(uid != 0 && (1..=8).contains(&scope.len()))?;
-    check(
-        rustix::net::sockopt::socket_peercred(io::stdin())?
-            .uid
-            .as_raw()
-            == uid,
-    )?;
-    let (_lock, _, db, ready) = acquire(false, false, true)?;
-    db.execute_batch("PRAGMA query_only=ON")?;
-    check(ready && work::enabled(&db, anchor)?)?;
-    open(&db, anchor)?;
+// Only the operator supplies the selection. Keep the IDs out of the reader
+// command line and the user's access token out of the catalog service.
+#[cfg(feature = "workspace-work")]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DiscoverySelection {
+    anchor: String,
+    selection: Vec<String>,
+    expires_at: i64,
+}
+
+#[cfg(feature = "workspace-work")]
+impl DiscoverySelection {
+    fn load(path: &str) -> Result<Self> {
+        use rustix::fs::OFlags;
+        use std::io::Read;
+        check(Path::new(path).is_absolute())?;
+        let file = File::options()
+            .read(true)
+            .custom_flags((OFlags::NOFOLLOW | OFlags::NONBLOCK).bits() as i32)
+            .open(path)?;
+        let meta = file.metadata()?;
+        check(
+            meta.is_file()
+                && meta.nlink() == 1
+                && meta.len() <= 2048
+                && (meta.uid() == 0 || meta.uid() == rustix::process::geteuid().as_raw())
+                && matches!(meta.mode() & 0o7777, 0o400 | 0o440 | 0o600 | 0o640),
+        )?;
+        let mut data = Vec::new();
+        file.take(2049).read_to_end(&mut data)?;
+        check(data.len() as u64 == meta.len())?;
+        let value: Self = serde_json::from_slice(&data)?;
+        key(&value.anchor)?;
+        check((1..=8).contains(&value.selection.len()))?;
+        value.current()?;
+        Ok(value)
+    }
+
+    fn current(&self) -> Result<()> {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
+        check(i64::try_from(now.as_secs())? < self.expires_at)
+    }
+}
+
+#[cfg(feature = "workspace-work")]
+fn selected_projects(db: &Connection, anchor: &str, scope: &[String]) -> Result<Vec<Value>> {
+    check((1..=8).contains(&scope.len()))?;
     let mut seen = std::collections::BTreeSet::new();
     let mut projects = Vec::new();
     for selected in scope {
         let (id, generation) = selected.split_once('@').ok_or("scope")?;
         check(seen.insert(id))?;
-        workspace::member(&db, anchor, id)?;
-        check(workspace::trash_revision(&db, id)?.to_string() == generation)?;
-        let item = open(&db, id)?;
+        workspace::member(db, anchor, id)?;
+        check(workspace::trash_revision(db, id)?.to_string() == generation)?;
+        let item = open(db, id)?;
         let name = item["name"].as_str().ok_or("name")?;
         label(name)?;
         projects.push(json!({"id":id,"name":name}));
+    }
+    Ok(projects)
+}
+
+#[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
+fn discovery(flag: &str, anchor: &str, args: &[String]) -> Result<Value> {
+    let review = flag == "--discovery-review";
+    let scope = if review {
+        args
+    } else {
+        let (peer, scope) = args.split_first().ok_or("peer")?;
+        let uid: u32 = peer.parse()?;
+        check(
+            uid != 0
+                && rustix::net::sockopt::socket_peercred(io::stdin())?
+                    .uid
+                    .as_raw()
+                    == uid,
+        )?;
+        scope
+    };
+    let selected = if flag == "--discovery-selected" {
+        check(scope.is_empty())?;
+        Some(DiscoverySelection::load(anchor)?)
+    } else {
+        None
+    };
+    let (anchor, scope) = match &selected {
+        Some(s) => (s.anchor.as_str(), s.selection.as_slice()),
+        None => (anchor, scope),
+    };
+    check((1..=8).contains(&scope.len()))?;
+    let (_lock, _, db, ready) = acquire_catalog(false, false, true, true)?;
+    check(ready && work::enabled(&db, anchor)?)?;
+    open(&db, anchor)?;
+    if review {
+        let mut pins = Vec::new();
+        for id in scope {
+            workspace::member(&db, anchor, id)?;
+            pins.push(format!("{id}@{}", workspace::trash_revision(&db, id)?));
+        }
+        let projects = selected_projects(&db, anchor, &pins)?;
+        return Ok(json!({"anchor":anchor,"projects":projects,"selection":pins}));
+    }
+    let projects = selected_projects(&db, anchor, scope)?;
+    if let Some(s) = &selected {
+        s.current()?;
+        let binding = digest(
+            format!(
+                "discovery-v1\n{anchor}\n{}\n{}",
+                s.expires_at,
+                scope.join("\n")
+            )
+            .as_bytes(),
+        );
+        return Ok(json!({"binding":binding,"projects":projects}));
     }
     Ok(json!({"projects":projects}))
 }
 
 fn run() -> Result<(Value, usize)> {
     #[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
-    if let [flag, anchor, peer, scope @ ..] = env::args().skip(1).collect::<Vec<_>>().as_slice() {
-        if flag == "--discovery-read" {
-            return Ok((discovery(anchor, peer, scope)?, 4096));
+    if let [flag, anchor, args @ ..] = env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        if matches!(
+            flag.as_str(),
+            "--discovery-read" | "--discovery-selected" | "--discovery-review"
+        ) {
+            return Ok((discovery(flag, anchor, args)?, 4096));
         }
     }
     #[cfg(feature = "workspace-work")]
-    if let [flag, anchor, repo, repository, alias] =
+    if let [flag, anchor, repo, repository, alias, scope @ ..] =
         env::args().skip(1).collect::<Vec<_>>().as_slice()
     {
-        if matches!(flag.as_str(), "--issue-inbox" | "--issue-inbox-discovery") {
+        if matches!(
+            flag.as_str(),
+            "--issue-inbox" | "--issue-inbox-discovery" | "--issue-inbox-selected"
+        ) {
+            let selection = match (flag.as_str(), scope) {
+                ("--issue-inbox-selected", [path]) => Some(path.as_str()),
+                ("--issue-inbox" | "--issue-inbox-discovery", []) => None,
+                _ => return Err("scope".into()),
+            };
             return Ok((
                 inbox::control(
                     anchor,
                     repo.parse()?,
                     repository,
                     alias,
-                    flag == "--issue-inbox-discovery",
+                    flag != "--issue-inbox",
+                    selection,
                 )?,
                 8192,
             ));
@@ -713,6 +816,15 @@ fn acquire(
     enable: bool,
     conversation: bool,
 ) -> Result<(File, PathBuf, Connection, bool)> {
+    acquire_catalog(init, enable, conversation, false)
+}
+
+fn acquire_catalog(
+    init: bool,
+    enable: bool,
+    conversation: bool,
+    read_only: bool,
+) -> Result<(File, PathBuf, Connection, bool)> {
     let root = env::current_dir()?;
     let lock = File::open(&root)?;
     // Serialize short-lived conversation clients without changing fail-fast catalog operations.
@@ -728,8 +840,16 @@ fn acquire(
             Err(e) => return Err(e.into()),
         }
     }
-    let mut db = catalog(&root, init)?;
+    let mut db = catalog(&root, init, read_only)?;
     let enabled = history::attach(&mut db, &root, enable)?;
+    if read_only {
+        check(
+            enabled
+                && db.is_readonly(rusqlite::DatabaseName::Main)?
+                && db.is_readonly(rusqlite::DatabaseName::Attached("guard"))?,
+        )?;
+        db.execute_batch("PRAGMA query_only=ON")?;
+    }
     Ok((lock, root, db, enabled))
 }
 

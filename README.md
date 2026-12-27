@@ -4,7 +4,7 @@
 
 [How it works](#how-it-works) · [Try it offline](#try-it-offline) · [Current scope](PROJECT_STATE.md) · [MVP review](docs/mvp-review.md) · [Roadmap](docs/agent-roadmap.md) · [Architecture](docs/architecture.md)
 
-**Private client preview.** The [execution plan and connection checklist](docs/private-execution.md) describe how an existing assistant can coordinate work while AtomOS retains permissions and verification. The [OAuth discovery adapter](docs/oauth-discovery.md) checks access to two read-only tools in a disposable offline test. Hosted sign-in and remote task control are pending.
+**Private client preview.** Use an [authenticated assistant](docs/oauth-discovery.md) to check readiness and list explicitly selected projects. The [phone and renewal guide](docs/renewable-discovery.md) covers first sign-in, client-managed renewal and recovery. Verify the intended device with a sample before granting access. MCP task control remains [planned](docs/private-execution.md).
 
 [![Illustrated walkthrough of a scoring rule, from a project conversation through plan review and testing to a Git branch.](assets/how-it-works.svg)](assets/atomos.mp4)
 

@@ -100,15 +100,18 @@ class Issuer(RequestValidator):
     def save_bearer_token(self, token, request):
         assert request.user == "owner" and request.scopes == [SCOPE]
 
-    def exchange(self, metadata):
+    def exchange(self, metadata, *, server=None, scope=SCOPE, credentials=None):
         assert metadata == dict(resource=RESOURCE, authorization_servers=[ISSUER],
                                 scopes_supported=[SCOPE], bearer_methods_supported=["header"])
-        server = WebApplicationServer(self, token_generator=lambda req: self.sign(sub=req.user))
+        server = server or WebApplicationServer(
+            self, token_generator=lambda req: self.sign(sub=req.user),
+            refresh_token_generator=lambda _: secrets.token_urlsafe(48))
         verifier = secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=")
         common = dict(client_id=self.client.client_id, redirect_uri=REDIRECT, resource=metadata["resource"])
+        client_auth = credentials or {}
         state = secrets.token_urlsafe(20)
-        uri = ISSUER + "/authorize?" + urlencode(dict(common, response_type="code", scope=SCOPE,
+        uri = ISSUER + "/authorize?" + urlencode(dict(common, response_type="code", scope=scope,
                                                       code_challenge=challenge, state=state,
                                                       code_challenge_method="S256"))
         scopes, credentials = server.validate_authorization_request(uri)
@@ -118,7 +121,7 @@ class Issuer(RequestValidator):
 
         def redeem(proof):
             data = dict(common, grant_type="authorization_code", code=callback["code"][0], code_verifier=proof)
-            _, reply, status = server.create_token_response(ISSUER + "/token", body=urlencode(data))
+            _, reply, status = server.create_token_response(ISSUER + "/token", body=urlencode(data | client_auth))
             return status, json.loads(reply)
 
         assert redeem(secrets.token_urlsafe(48))[0] == 400
@@ -159,6 +162,7 @@ def resource(home, case):
             done.set()
             thread.join(14)
             assert not thread.is_alive() and not errors, errors
+            path.unlink()
 
 
 def send(path, body=None, token=None, route="/mcp", extra=None, verb=None):

@@ -64,8 +64,10 @@ def serving(path, case, before_read=None):
                         case.connections += 1
                         if before_read:
                             before_read()
-                        sp.run([case.projects_binary(), "--discovery-read", case.project,
-                                str(case.peer), *case.scope], cwd=case.root, stdin=peer,
+                        mode = getattr(case, "reader_mode", "--discovery-read")
+                        args = ([case.selection_file, str(case.peer)] if mode == "--discovery-selected"
+                                else [case.project, str(case.peer), *case.scope])
+                        sp.run([case.projects_binary(), mode, *args], cwd=case.root, stdin=peer,
                                stdout=peer, stderr=sp.DEVNULL, env={}, timeout=9)
             except Exception as exc:
                 errors.append(exc)

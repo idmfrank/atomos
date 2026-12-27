@@ -1,5 +1,7 @@
 # Resource requirements and validation
 
+[Renewal tests](renewable-discovery.md) use disposable OAuthLib state and the local proxy. No token cache or scheduler runs in the resource. The selected reader limits its policy to 2 KiB and eight entries. Test it with `python3 -I -B scripts/test-renewable-discovery.py` in the same isolated environment as the OAuth fixture.
+
 The [OAuth discovery fixture](oauth-discovery.md#offline-acceptance) runs separately. The optional HTTP adapter limits headers and bodies to 16 KiB each and Authorization to 8 KiB. Allow four simultaneous private connections, one request each, a seven-second probe deadline and a twelve-second service limit. Use the existing private reader and a separate test policy.
 
 The optional [discovery probe](private-execution.md) serializes calls, limits each input to 16 KiB and checks at most eight selections per call. Its local response cap is 4 KiB with a five-second socket read deadline. The existing catalog lock and validation limits still apply. Run the disposable protocol test separately and distinguish direct tests from an official local proxy run.

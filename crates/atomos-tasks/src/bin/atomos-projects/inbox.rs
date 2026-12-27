@@ -228,7 +228,15 @@ pub(super) fn control(
     repository: &str,
     alias: &str,
     discovery: bool,
+    selection: Option<&str>,
 ) -> Result<Value> {
+    let permitted = |db: &Connection, path: &str| -> Result<Vec<Value>> {
+        let policy = DiscoverySelection::load(path)?;
+        check(policy.anchor == anchor)?;
+        let rows = selected_projects(db, anchor, &policy.selection)?;
+        policy.current()?;
+        Ok(rows)
+    };
     label(alias)?;
     let op: Action = serde_json::from_slice(&input::read_frame(16384)?)?;
     let (_lock, root, mut db, ready) = acquire(false, false, true)?;
@@ -274,6 +282,11 @@ pub(super) fn control(
             repository: slug,
         } => {
             check(discovery && expected == anchor && number == repo && slug == repository)?;
+            if let Some(scope) = selection {
+                let mut items = permitted(&tx, scope)?;
+                items.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
+                return Ok(json!({"total":items.len(),"pages":[items]}));
+            }
             return projects(&tx, anchor);
         }
         Action::Question { issue } => {
@@ -355,6 +368,11 @@ pub(super) fn control(
     if tx.query_row("SELECT EXISTS(SELECT 1 FROM inbox_draft WHERE receipt=? OR (issue=? AND state IN ('accepting','accepted','dismissed')) OR (?!=0 AND comment=?))",
         params![receipt,issue,comment,comment],|r|r.get::<_,bool>(0))?{return Ok(json!({"state":"seen"}))}
     let generation = if let Some(id) = &target {
+        if let Some(scope) = selection {
+            if !permitted(&tx, scope)?.iter().any(|item| item["id"] == *id) {
+                return Ok(json!({"state":"refused"}));
+            }
+        }
         if destination(&tx, anchor, id).is_err() {
             return Ok(json!({"state":"refused"}));
         }

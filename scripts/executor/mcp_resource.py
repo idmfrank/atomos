@@ -1,5 +1,6 @@
 """One stateless OAuth-protected discovery request on an accepted Unix socket."""
 import base64
+import hashlib
 from http import HTTPStatus
 import json
 import os
@@ -48,6 +49,27 @@ def text(value):
     return type(value) is str and re.fullmatch(r"[!-~]{1,256}", value)
 
 
+def selection_pin(p):
+    # The local reader computes the same digest from its own selection file.
+    # A sample and a selected reader deliberately use different wire formats.
+    if "grant" not in p:
+        return None
+    g = p["grant"]
+    require(type(g) is dict and set(g) == {"anchor", "selection", "renewable", "expires_at"})
+    entries = g["selection"]
+    require(type(g["renewable"]) is bool and type(g["expires_at"]) is int
+            and p["valid_from"] < g["expires_at"] < 2**63
+            and text(g["anchor"]) and re.fullmatch("[a-f0-9]{32}", g["anchor"])
+            and type(entries) is list and 1 <= len(entries) <= 8)
+    ids = set()
+    for entry in entries:
+        require(text(entry) and re.fullmatch(r"[a-f0-9]{32}@(0|[1-9][0-9]{0,18})", entry))
+        project, revision = entry.split("@")
+        require(project not in ids and int(revision) < 2**63 and int(revision) % 2 == 0)
+        ids.add(project)
+    return hashlib.sha256("\n".join(["discovery-v1", g["anchor"], str(g["expires_at"]), *entries]).encode("ascii")).hexdigest()
+
+
 def policy(path):
     # Open anew on each request. Use a trusted directory and atomic replacement.
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -59,7 +81,7 @@ def policy(path):
         raw = file.read(LIMIT + 1)
         require(len(raw) == info.st_size)
     p = parse(raw)
-    require(set(p) == FIELDS and re.fullmatch(DNS + r"/mcp", p["resource"]) and
+    require(set(p) in (FIELDS, FIELDS | {"grant"}) and re.fullmatch(DNS + r"/mcp", p["resource"]) and
             re.fullmatch(DNS + r"(?:/[A-Za-z0-9_-]+)*/?", p["issuer"]) and
             all(text(p[k]) for k in ("kid", "client_id", "subject")) and
             type(p["valid_from"]) is int and p["valid_from"] > 0 and
@@ -67,7 +89,7 @@ def policy(path):
             all(text(v) for v in p["revoked"]))
     key = serialization.load_pem_public_key(p["public_key"].encode("ascii"))
     require(isinstance(key, rsa.RSAPublicKey) and 2048 <= key.key_size <= 4096)
-    return p, key
+    return p, key, selection_pin(p)
 
 
 def verify(auth, p, key):
@@ -86,14 +108,22 @@ def verify(auth, p, key):
             text(c["jti"]) and c["jti"] not in p["revoked"] and
             all(type(c[k]) is int for k in ("exp", "iat", "nbf") if k in c) and
             p["valid_from"] <= c["iat"] <= time.time() < c["exp"] <= c["iat"] + 900)
-    return c["scope"] == SCOPE
+    # A refresh grant never extends local authority. Some issuers omit the
+    # offline marker on replacement access tokens. It is never a tool scope.
+    scope = c["scope"]
+    if "grant" in p:
+        grant = p["grant"]
+        require(time.time() < grant["expires_at"])
+        if grant["renewable"] and scope in (SCOPE + " offline_access", "offline_access " + SCOPE):
+            return True
+    return scope == SCOPE
 
 
 def wire(value):
     return json.dumps(value, separators=(",", ":"), allow_nan=False).encode()
 
 
-def dispatch(msg, binary, reader, listener, version):
+def dispatch(msg, binary, reader, listener, version, pin):
     # Give each HTTP exchange an independent stdio session. No bearer, client
     # metadata, session state or caller-controlled command reaches the child.
     require(msg.get("jsonrpc") == "2.0" and set(msg) <= {"jsonrpc", "id", "method", "params"})
@@ -126,7 +156,8 @@ def dispatch(msg, binary, reader, listener, version):
     if method != "initialize":
         frames.extend([dict(jsonrpc="2.0", method="notifications/initialized"),
                        dict(jsonrpc="2.0", id=2, method=method, params=params)])
-    proc = subprocess.run([binary, reader, listener], env={}, cwd="/", timeout=7,
+    command = [binary, reader, listener] + ([pin] if pin else [])
+    proc = subprocess.run(command, env={}, cwd="/", timeout=7,
                           input=b"".join(wire(v) + b"\n" for v in frames),
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
     lines = proc.stdout.splitlines()
@@ -199,7 +230,7 @@ def serve(conn, peer, config, binary, reader, listener):
         return respond(conn, 400)
     if "origin" in headers and headers["origin"] != "https://chatgpt.com":
         return respond(conn, 403)
-    p, key = policy(config)
+    p, key, pin = policy(config)
     if path in (META, META + "/mcp") and method == "GET" and not body:
         return respond(conn, 200, dict(resource=p["resource"], authorization_servers=[p["issuer"]],
                                        scopes_supported=[SCOPE], bearer_methods_supported=["header"]))
@@ -223,7 +254,7 @@ def serve(conn, peer, config, binary, reader, listener):
         return respond(conn, 400)
     try:
         msg = parse(body)
-        reply = dispatch(msg, binary, reader, listener, version)
+        reply = dispatch(msg, binary, reader, listener, version, pin)
     except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
         return respond(conn, 400)
     # Suppress even an in-flight result after revocation, rotation or expiry.

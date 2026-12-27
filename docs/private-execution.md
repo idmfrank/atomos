@@ -23,6 +23,8 @@ The [OAuth resource](oauth-discovery.md) adds authenticated HTTP around the loca
 
 ## Discovery v1
 
+For a selected catalog use the [bound protocol](renewable-discovery.md#select-projects-privately). The resource supplies a third argument to the probe, the expected selection digest. Reserve the following original mode for isolated samples.
+
 The official tunnel client can launch an MCP stdio server. The optional `atomos-discovery` binary takes an absolute Unix socket path and the expected listener UID from trusted local configuration. It initiates one connection per valid call. It sends no user data to the catalog. The listener runs the separate `atomos-projects --discovery-read <anchor> <allowed-peer-uid> <id>@<trash-revision> ...` reader on the accepted socket, with the catalog as its working directory. Only an operator selects these arguments. No application caller controls the path, command or scope.
 
 | Tool | Input | Result |

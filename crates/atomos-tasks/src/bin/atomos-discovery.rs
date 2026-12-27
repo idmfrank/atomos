@@ -28,7 +28,17 @@ struct Scope {
     projects: Vec<Project>,
 }
 
+// Only the selected reader includes this binding. Neither legacy samples
+// nor an unbound probe may consume a selected workspace response.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Selected {
+    binding: String,
+    projects: Vec<Project>,
+}
+
 struct Source {
+    binding: Option<String>,
     socket: PathBuf,
     listener_uid: u32,
 }
@@ -65,7 +75,17 @@ impl Source {
                 return Err("limit".into());
             }
         }
-        let scope: Scope = serde_json::from_slice(&bytes[..used])?;
+        let scope: Scope = if let Some(expected) = &self.binding {
+            let selected: Selected = serde_json::from_slice(&bytes[..used])?;
+            if &selected.binding != expected {
+                return Err("selection".into());
+            }
+            Scope {
+                projects: selected.projects,
+            }
+        } else {
+            serde_json::from_slice(&bytes[..used])?
+        };
         let mut ids = std::collections::BTreeSet::new();
         if !(1..=8).contains(&scope.projects.len())
             || scope.projects.iter().any(|p| {
@@ -213,10 +233,16 @@ fn handle(bytes: &[u8], phase: &mut Phase, src: &Source) -> Option<Value> {
 fn run() -> Result<()> {
     let uid = rustix::process::geteuid();
     let args = env::args().skip(1).collect::<Vec<_>>();
-    let [socket, listener] = args.as_slice() else {
+    let [socket, listener, extra @ ..] = args.as_slice() else {
         return Err("usage".into());
     };
+    let binding = match extra {
+        [] => None,
+        [pin] if pin.len() == 64 && pin.bytes().all(|b| b.is_ascii_hexdigit()) => Some(pin.clone()),
+        _ => return Err("binding".into()),
+    };
     let src = Source {
+        binding,
         socket: socket.into(),
         listener_uid: listener.parse()?,
     };

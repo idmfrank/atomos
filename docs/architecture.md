@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+The [selected reader](renewable-discovery.md#select-projects-privately) opens both catalog databases read-only. The probe compares the resource selection with the reader binding on each call. Rotation belongs to the OAuth client and issuer. An optional inbox selection uses independent credentials and the same selection schema.
+
 The [OAuth resource](oauth-discovery.md) runs between an outbound tunnel and the local probe. The tunnel presents the caller access token over a Unix socket. The resource uses a pinned issuer key and an owner policy. The catalog process receives no token or caller-specified selection.
 
 The [private execution plan](private-execution.md) assigns interaction to the chosen client and evidence to the worker. The discovery probe uses two independent processes. Only the local reader handles project identities and checkout verification. It never parses model input. Existing transports and workers remain independent.
