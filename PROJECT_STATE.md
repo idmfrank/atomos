@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## OAuth discovery candidate
+
+The [authenticated resource](docs/oauth-discovery.md) wraps the [reviewed discovery adapter](https://github.com/idmfrank/atomos/commit/017173ae027736de2d8659d7c4487195ba58101b). The [OpenSpec proposal](openspec/changes/authenticate-private-discovery/proposal.md) separates local OAuth verification from hosted enrollment. A disposable issuer exercises authorization code with S256 PKCE. The official development proxy carries both authenticated reads. Revocation during a read withholds the result.
+
+Pending owner qualification includes selecting a compatible issuer, enrolling an exact owner and client, isolated service installation, real OAuth redirects, plugin discovery, client-specific calls and revocation. No public endpoint or live grant is installed by these changes.
+
 ## Private client discovery
 
 The [execution proposal](docs/private-execution.md) builds on the [verified continuity release](https://github.com/idmfrank/atomos/commit/1c71be1c66ca75b01cddf2a6c94437e5a2945164). The [OpenSpec change](openspec/changes/connect-private-discovery/proposal.md) adds a feature-gated stdio probe and a local project reader. Supported tools are `health` and `list_projects`. A disposable catalog and the official local tunnel proxy exercise the protocol offline.

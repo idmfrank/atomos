@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+The [OAuth resource](oauth-discovery.md) runs between an outbound tunnel and the local probe. The tunnel presents the caller access token over a Unix socket. The resource uses a pinned issuer key and an owner policy. The catalog process receives no token or caller-specified selection.
+
 The [private execution plan](private-execution.md) assigns interaction to the chosen client and evidence to the worker. The discovery probe uses two independent processes. Only the local reader handles project identities and checkout verification. It never parses model input. Existing transports and workers remain independent.
 
 The [continuation base](github-publication.md#continuing-from-a-verified-merge) is an immutable Git reference selected by the project catalog. The isolated publisher supplies only the envelope of an exact two-parent merge. A fast-forward already exists locally. No new service or credential is required.

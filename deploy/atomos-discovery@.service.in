@@ -1,0 +1,29 @@
+[Unit]
+Description=Serve one authenticated read-only discovery request
+
+[Service]
+User=@PROBE_USER@
+WorkingDirectory=/
+ExecStart=/usr/bin/python3 -I -B @LIB@/mcp_resource.py @TUNNEL_UID@ @POLICY@ @LIB@/atomos-discovery @READER_SOCKET@ @LISTENER_UID@
+StandardInput=socket
+StandardOutput=null
+StandardError=null
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+UMask=0077
+LimitCORE=0
+MemoryMax=96M
+TasksMax=4
+RuntimeMaxSec=12s

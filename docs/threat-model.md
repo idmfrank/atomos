@@ -1,5 +1,7 @@
 # Security and authority
 
+The [OAuth adapter](oauth-discovery.md) requires a trusted local peer and an independently issued short-lived access token. Enroll an owner, dedicated client, exact audience and pinned issuer key. Reject other subjects and input-based claims of authority. A bearer token can be reused before expiry or local revocation. Protect the tunnel identity, issuer, socket, policy directory and approval channels independently.
+
 The [discovery probe](private-execution.md) restricts requests to two empty-input reads. Scope comes from the operator. The catalog reader checks the connecting process and the stdio adapter checks the listener. Local credentials cannot establish a remote user's identity. Keep the probe on disposable data until the actual client's authentication, policy binding, revocation and separate service identities are verified. Never assign the transport a privileged operator identity.
 
 Only a matching enrolled delivery can advance the working base. A merge envelope must reproduce the verified object ID, local tree and ordered parents. Preserve HEAD, index, local drafts and previous refs. Never trust a ref alone as authorization. Remote drift must not lead to a forced replacement.

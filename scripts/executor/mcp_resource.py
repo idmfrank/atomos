@@ -1,0 +1,251 @@
+"""One stateless OAuth-protected discovery request on an accepted Unix socket."""
+import base64
+from http import HTTPStatus
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import stat
+import struct
+import subprocess
+import sys
+import time
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+import jwt
+
+SCOPE = "projects:read"
+META = "/.well-known/oauth-protected-resource"
+CHALLENGE = f'Bearer resource_metadata="http://localhost{META}/mcp", scope="{SCOPE}"'
+VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
+LIMIT = 16384
+DNS = r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
+REQUIRED = ("exp", "iat", "sub", "aud", "iss", "jti", "client_id", "scope")
+FIELDS = {"issuer", "resource", "subject", "client_id", "kid", "public_key", "valid_from", "revoked"}
+
+
+def require(condition):
+    if not condition:
+        raise ValueError("invalid")
+
+
+def unique(pairs):
+    result = dict(pairs)
+    require(len(result) == len(pairs))
+    return result
+
+
+def parse(raw):
+    value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique,
+                       parse_constant=lambda _: require(False))
+    require(type(value) is dict)
+    return value
+
+
+def text(value):
+    return type(value) is str and re.fullmatch(r"[!-~]{1,256}", value)
+
+
+def policy(path):
+    # Open anew on each request. Use a trusted directory and atomic replacement.
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as file:
+        info = os.fstat(fd)
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and
+                info.st_uid in (0, os.geteuid()) and stat.S_IMODE(info.st_mode) in (0o400, 0o440, 0o600, 0o640) and
+                0 < info.st_size <= LIMIT)
+        raw = file.read(LIMIT + 1)
+        require(len(raw) == info.st_size)
+    p = parse(raw)
+    require(set(p) == FIELDS and re.fullmatch(DNS + r"/mcp", p["resource"]) and
+            re.fullmatch(DNS + r"(?:/[A-Za-z0-9_-]+)*/?", p["issuer"]) and
+            all(text(p[k]) for k in ("kid", "client_id", "subject")) and
+            type(p["valid_from"]) is int and p["valid_from"] > 0 and
+            type(p["revoked"]) is list and len(p["revoked"]) <= 128 and
+            all(text(v) for v in p["revoked"]))
+    key = serialization.load_pem_public_key(p["public_key"].encode("ascii"))
+    require(isinstance(key, rsa.RSAPublicKey) and 2048 <= key.key_size <= 4096)
+    return p, key
+
+
+def verify(auth, p, key):
+    require(len(auth) <= 8192 and re.fullmatch(r"(?i:Bearer) [\w-]+\.[\w-]+\.[\w-]+", auth, re.ASCII))
+    token = auth[7:]
+    header, body, _ = token.split(".")
+    # Reject ambiguous JSON and key selectors. Only the configured key is used.
+    h = parse(base64.urlsafe_b64decode(header + "==="))
+    require(set(h) == {"kid", "alg", "typ"} and h["kid"] == p["kid"] and
+            h["alg"] == "RS256" and h["typ"] in ("at+jwt", "application/at+jwt"))
+    parse(base64.urlsafe_b64decode(body + "==="))
+    c = jwt.decode(token, key, algorithms=["RS256"], audience=p["resource"],
+                   issuer=p["issuer"], options={"require": list(REQUIRED), "strict_aud": True})
+    require(c["iss"] == p["issuer"] and c["aud"] == p["resource"] and
+            c["sub"] == p["subject"] and c["client_id"] == p["client_id"] and
+            text(c["jti"]) and c["jti"] not in p["revoked"] and
+            all(type(c[k]) is int for k in ("exp", "iat", "nbf") if k in c) and
+            p["valid_from"] <= c["iat"] <= time.time() < c["exp"] <= c["iat"] + 900)
+    return c["scope"] == SCOPE
+
+
+def wire(value):
+    return json.dumps(value, separators=(",", ":"), allow_nan=False).encode()
+
+
+def dispatch(msg, binary, reader, listener, version):
+    # Give each HTTP exchange an independent stdio session. No bearer, client
+    # metadata, session state or caller-controlled command reaches the child.
+    require(msg.get("jsonrpc") == "2.0" and set(msg) <= {"jsonrpc", "id", "method", "params"})
+    method = msg["method"]
+    params = msg.get("params", {})
+    require(type(params) is dict and type(params.get("_meta", {})) is dict)
+    if "id" not in msg:
+        require(method == "notifications/initialized" and set(params) <= {"_meta"})
+        return None
+    ident = msg["id"]
+    require((type(ident) is int and abs(ident) < 2**53) or
+            (type(ident) is str and len(ident.encode()) <= 256))
+    if method not in ("initialize", "tools/list", "tools/call", "ping"):
+        return dict(jsonrpc="2.0", id=ident, error=dict(code=-32601, message="Method not found"))
+    if method == "tools/call":
+        if (params.get("name") not in ("health", "list_projects") or
+                params.get("arguments", {}) != {} or set(params) - {"name", "arguments", "_meta"}):
+            return dict(jsonrpc="2.0", id=ident, error=dict(code=-32602, message="Invalid parameters"))
+        params = {"name": params["name"], "arguments": {}}
+    elif method == "initialize":
+        require(isinstance(params.get("protocolVersion"), str) and
+                type(params.get("clientInfo")) is dict and type(params.get("capabilities")) is dict)
+        version = params["protocolVersion"] if params["protocolVersion"] in VERSIONS else VERSIONS[0]
+    else:
+        require(set(params) <= {"_meta"})
+        params = {}
+    frames = [dict(jsonrpc="2.0", id=1, method="initialize",
+                   params=dict(protocolVersion=version, clientInfo=dict(name="resource", version="1"),
+                               capabilities={}))]
+    if method != "initialize":
+        frames.extend([dict(jsonrpc="2.0", method="notifications/initialized"),
+                       dict(jsonrpc="2.0", id=2, method=method, params=params)])
+    proc = subprocess.run([binary, reader, listener], env={}, cwd="/", timeout=7,
+                          input=b"".join(wire(v) + b"\n" for v in frames),
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+    lines = proc.stdout.splitlines()
+    require(len(lines) == (1 if method == "initialize" else 2))
+    reply = parse(lines[-1])
+    require(reply["id"] == len(lines) and reply["jsonrpc"] == "2.0")
+    reply["id"] = ident
+    if method == "tools/list":
+        tools = reply["result"]["tools"]
+        require([t["name"] for t in tools] == ["health", "list_projects"])
+        for tool in tools:
+            require(tool["annotations"]["readOnlyHint"] is True)
+            auth = [{"type": "oauth2", "scopes": [SCOPE]}]
+            tool["securitySchemes"] = auth
+            tool["_meta"] = {"securitySchemes": auth}
+    return reply
+
+
+def respond(conn, code, data=None, challenge=None):
+    body = wire(data) if data is not None else b""
+    headers = [f"HTTP/1.1 {code} {HTTPStatus(code).phrase}", "Cache-Control: no-store",
+               "Connection: close", f"Content-Length: {len(body)}"]
+    if body:
+        headers.append("Content-Type: application/json")
+    if challenge:
+        headers.append("WWW-Authenticate: " + challenge)
+    if code == 405:
+        headers.append("Allow: POST")
+    conn.sendall(("\r\n".join(headers) + "\r\n\r\n").encode() + body)
+
+
+def receive(conn):
+    # One bounded HTTP/1.1 message. Never reuse or forward the HTTP connection.
+    raw = bytearray()
+    while b"\r\n\r\n" not in raw:
+        chunk = conn.recv(4096)
+        require(chunk and len(raw) + len(chunk) <= LIMIT + 4096)
+        raw.extend(chunk)
+    head, body = bytes(raw).split(b"\r\n\r\n", 1)
+    require(len(head) <= LIMIT)
+    first, *rest = head.decode("ascii").split("\r\n")
+    method, path, http = first.split(" ")
+    require(http == "HTTP/1.1" and len(rest) <= 64)
+    headers = {}
+    for line in rest:
+        name, value = line.split(":", 1)
+        name = name.lower()
+        require(re.fullmatch("[a-z0-9_-]+", name) and name not in headers and
+                re.fullmatch("[ -~]*", value))
+        headers[name] = value.strip()
+    require(headers["host"] == "localhost" and
+            not headers.keys() & {"transfer-encoding", "content-encoding", "expect", "upgrade"})
+    length = headers.get("content-length", "0")
+    require(re.fullmatch("[0-9]{1,5}", length) and len(body) <= int(length) <= LIMIT)
+    while len(body) < int(length):
+        chunk = conn.recv(int(length) - len(body))
+        require(chunk)
+        body += chunk
+    return method, path, headers, body
+
+
+def serve(conn, peer, config, binary, reader, listener):
+    _, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+    if not peer or uid != peer:
+        return
+    conn.settimeout(3)
+    try:
+        method, path, headers, body = receive(conn)
+    except (ValueError, KeyError):
+        return respond(conn, 400)
+    if "origin" in headers and headers["origin"] != "https://chatgpt.com":
+        return respond(conn, 403)
+    p, key = policy(config)
+    if path in (META, META + "/mcp") and method == "GET" and not body:
+        return respond(conn, 200, dict(resource=p["resource"], authorization_servers=[p["issuer"]],
+                                       scopes_supported=[SCOPE], bearer_methods_supported=["header"]))
+    if path != "/mcp":
+        return respond(conn, 404)
+    auth = headers.get("authorization", "")
+    if not auth:
+        return respond(conn, 401, challenge=CHALLENGE)
+    try:
+        allowed = verify(auth, p, key)
+    except (jwt.PyJWTError, ValueError, TypeError, OverflowError, RecursionError, KeyError):
+        return respond(conn, 401, challenge=CHALLENGE + ', error="invalid_token"')
+    if not allowed:
+        return respond(conn, 403, challenge=CHALLENGE + ', error="insufficient_scope"')
+    if method != "POST":
+        return respond(conn, 405)
+    if headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        return respond(conn, 415)
+    version = headers.get("mcp-protocol-version", "2025-03-26")
+    if version not in VERSIONS:
+        return respond(conn, 400)
+    try:
+        msg = parse(body)
+        reply = dispatch(msg, binary, reader, listener, version)
+    except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
+        return respond(conn, 400)
+    # Suppress even an in-flight result after revocation, rotation or expiry.
+    if policy(config)[0] != p or not verify(auth, p, key):
+        return respond(conn, 401, challenge=CHALLENGE + ', error="invalid_token"')
+    respond(conn, 202 if reply is None else 200, reply)
+
+
+def main():
+    peer, config, binary, reader, listener = sys.argv[1:]
+    require(sys.flags.isolated and os.getuid() == os.geteuid() != 0 and
+            all(Path(s).is_absolute() for s in (config, binary, reader)))
+    with socket.socket(fileno=0) as conn:
+        require(conn.family == socket.AF_UNIX and conn.type == socket.SOCK_STREAM)
+        try:
+            serve(conn, int(peer), config, binary, reader, listener)
+        except Exception:
+            respond(conn, 503)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        sys.exit(1)

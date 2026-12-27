@@ -1,5 +1,7 @@
 # Specifications and OpenSpec
 
+The [OAuth change](../openspec/changes/authenticate-private-discovery/specs/private-discovery/spec.md) requires a locally pinned grant on every protected request and separates offline proof from hosted acceptance.
+
 [Private discovery](../openspec/changes/connect-private-discovery/specs/private-discovery/spec.md) separates read-only protocol checks and actual remote client acceptance. [Test procedure](private-execution.md#reproduce-the-private-test).
 
 [Repository continuity](../openspec/changes/sync-verified-projects/specs/task-execution/spec.md) binds later work to verified Git history and preserves historical evidence.
