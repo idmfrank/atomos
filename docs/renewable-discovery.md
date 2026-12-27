@@ -1,5 +1,7 @@
 # Use a private assistant from a phone
 
+For the optional two write tools follow [project intake](project-intake.md) after qualifying read access. The existing read selection alone never enables submission.
+
 The default MCP tools are `health` and `list_projects`. The optional [progress tool](#read-project-progress) adds task titles and counts. The list tool discloses names and stable IDs to the connected client. It cannot open a file, read a conversation, choose a different workspace, create a task or authorize work. The login identifies an owner and a client. Anyone using that connection may have the same visibility, including in other conversations. Use a private, unshared account and workspace.
 
 ## On iPhone

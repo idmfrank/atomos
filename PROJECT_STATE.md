@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Private project intake
+
+The [previous release](https://github.com/idmfrank/atomos/commit/eec3039f410fc4faf99663b5ce7ef271dcd12305) added project progress. [Separate enrollment](docs/project-intake.md) now permits local creation and submission for planning. Delivery, execution and approvals remain separate. Verify the deployed service and client independently before relying on remote writes.
+
 ## Read project progress
 
 The [previous release](https://github.com/idmfrank/atomos/commit/3ad632dd14758764ca0ce519b48ca3c11671ae59) added names-only workspace selection. The [new option](docs/renewable-discovery.md#read-project-progress) reads one eligible project's task panel, with separate job and delivery counts. Existing grants keep their original tools. See the [specification](openspec/changes/read-project-progress/specs/private-discovery/spec.md). Verify private enrollment, phone readback and renewal separately. No remote execution is enabled.

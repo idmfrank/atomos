@@ -1,5 +1,7 @@
 # Resource requirements and validation
 
+The [intake exercise](project-intake.md) uses the same test environment as renewable discovery. The writer accepts one 16 KiB frame, one operation and a receipt up to 1 KiB per connection. Keep at most two concurrent writers. Admission shares the catalog lock, history capacity and bounded queue.
+
 [Progress reads](renewable-discovery.md#read-project-progress) use up to 16 existing queue pages of 16 rows and a 128 KiB local projection within the five-second probe deadline. The external response includes up to 16 titles of 240 bytes each plus counts. Oversized queues fail as a whole. The probe never caches a partial list.
 
 The opt-in workspace reader examines at most 256 registered children plus the anchor and returns up to 33 projects in an 8 KiB reader frame. It fails instead of truncating. Fixed readers retain the eight-item and 4 KiB limits. No polling worker or membership cache is added.

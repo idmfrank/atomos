@@ -23,7 +23,15 @@ pub struct Activity {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct Pending {
+    pub position: u64,
+    pub title: String,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Progress {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub requests: Vec<Pending>,
     pub project_id: String,
     pub tasks: Vec<Task>,
     pub activity: Vec<Activity>,
@@ -92,7 +100,13 @@ impl Progress {
     pub fn valid(&self) -> bool {
         let mut keys = std::collections::BTreeSet::new();
         valid_id(&self.project_id)
-            && self.tasks.len() + self.activity.len() <= MAX_ROWS
+            && self.tasks.len() + self.activity.len() + self.requests.len() <= MAX_ROWS
+            && self.requests.iter().all(|r| {
+                r.position > 0
+                    && !r.title.trim().is_empty()
+                    && r.title.len() <= 240
+                    && !r.title.chars().any(char::is_control)
+            })
             && self.tasks.iter().all(|t| {
                 t.plan > 0
                     && t.number > 0

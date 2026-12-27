@@ -53,15 +53,15 @@ class Rotating(oauth["Issuer"]):
         return grant_type in ("authorization_code", "refresh_token")
 
     def validate_scopes(self, client_id, scopes, client, request):
-        return scopes == OFFLINE.split()
+        return scopes == self.expected_scope.split()
 
     def validate_code(self, client_id, code, client, request):
         valid = super().validate_code(client_id, code, client, request)
-        request.scopes = OFFLINE.split()
+        request.scopes = self.expected_scope.split()
         return valid
 
     def save_bearer_token(self, token, request):
-        assert request.user == "owner" and request.scopes == OFFLINE.split()
+        assert request.user == "owner" and request.scopes == self.expected_scope.split()
         if self.current:
             self.spent.add(self.current)
         self.current = token["refresh_token"]
@@ -74,7 +74,7 @@ class Rotating(oauth["Issuer"]):
         return request.resource == RESOURCE and refresh_token == self.current and bool(refresh_token)
 
     def get_original_scopes(self, refresh_token, request):
-        return OFFLINE.split()
+        return self.expected_scope.split()
 
     def refresh(self, credential, expected=200, **changes):
         args = dict(grant_type="refresh_token", refresh_token=credential, resource=RESOURCE,

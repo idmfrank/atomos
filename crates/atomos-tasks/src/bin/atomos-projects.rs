@@ -36,6 +36,9 @@ mod inbox;
 #[path = "shared/input.rs"]
 mod input;
 #[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
+#[path = "atomos-projects/intake.rs"]
+mod intake;
+#[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
 #[path = "shared/progress.rs"]
 mod progress;
 #[cfg(feature = "provider-replay")]
@@ -320,6 +323,18 @@ fn create(
     request: &Request,
     workspace: Option<&str>,
 ) -> Result<Value> {
+    create_checked(db, root, request, workspace, |_, _| Ok(()))
+}
+
+fn create_checked(
+    db: &mut Connection,
+    root: &Path,
+    request: &Request,
+    workspace: Option<&str>,
+    before_insert: impl FnOnce(&Connection, &str) -> Result<()>,
+) -> Result<Value> {
+    #[cfg(not(feature = "chat-session"))]
+    let _ = before_insert;
     let (token, name, existing) = match request {
         Request::Create { key, name } => (key, name, None),
         Request::Bind {
@@ -385,6 +400,7 @@ fn create(
         #[cfg(feature = "chat-session")]
         if let Some(anchor) = workspace {
             workspace::enroll(&tx, anchor, &id)?;
+            before_insert(&tx, &id)?;
         }
         if existing.is_some() {
             let pin = repository::verify(&checkout, origin.as_deref())?;
@@ -632,7 +648,10 @@ fn discovery(flag: &str, anchor: &str, args: &[String]) -> Result<Value> {
             digest(format!("discovery-{mode}-v1\n{anchor}\n{}", s.expires_at).as_bytes())
         );
         if !target.is_empty() {
-            check(projects.iter().any(|p| p["id"] == target))?;
+            if !projects.iter().any(|p| p["id"] == target) {
+                // No identity or data. The probe requires a full bound Report.
+                return Ok(json!({"denied":true}));
+            }
             let view = work::project_progress(&db, &target)?;
             let snapshot = digest(&serde_json::to_vec(&view)?);
             s.current()?;
@@ -667,6 +686,10 @@ fn discovery(flag: &str, anchor: &str, args: &[String]) -> Result<Value> {
 }
 
 fn run() -> Result<(Value, usize)> {
+    #[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
+    if env::args().nth(1).as_deref() == Some("--mcp-intake") {
+        return Ok((intake::serve()?, 1024));
+    }
     #[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
     if let [flag, anchor, args @ ..] = env::args().skip(1).collect::<Vec<_>>().as_slice() {
         if matches!(

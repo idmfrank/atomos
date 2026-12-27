@@ -1,5 +1,7 @@
 # Specifications and OpenSpec
 
+[Private intake](../openspec/changes/receive-project-requests/specs/private-discovery/spec.md) separates receipt from authority to execute and checks replay and membership.
+
 [Project progress](../openspec/changes/read-project-progress/specs/private-discovery/spec.md) requires explicit opt-in on both sides. Test the projection and withdrawal with the [renewal fixture](../scripts/test-renewable-discovery.py).
 
 [Workspace discovery](../openspec/changes/discover-active-workspace/specs/private-discovery/spec.md) adds an explicit alternative to a fixed project list. It never changes inbox enrollment.

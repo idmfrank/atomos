@@ -633,7 +633,7 @@ conversation = (() => {
                 const row=part(body,"article","");
                 const step=item.kind==="step";
                 if(item.plan) part(row,"small","Plan "+item.plan+(step?" · Task "+item.number:" · Whole build"));
-                const label=step||item.kind==="inbox"?item.label:(labels[item.label]??item.kind.replaceAll("_"," "));
+                const label=step||item.kind==="inbox"||item.kind==="request"?item.label:(labels[item.label]??item.kind.replaceAll("_"," "));
                 if(step) {
                     const detail=part(row,"details","");
                     part(detail,"summary",label);

@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+The [intake path](project-intake.md) joins authenticated HTTP to a dedicated catalog writer over an operator-selected socket. Creation uses the existing local Git provisioner. Task messages, sender attribution and planning markers share one guarded transaction. The queue derives pending titles from the original live message.
+
 For [progress](renewable-discovery.md#read-project-progress), the probe sends only the canonical project ID over the existing reader socket and closes its write half. An empty selector requests ordinary discovery. The reader resolves membership and projects the same queue pages as the workspace under one catalog lock. The probe validates the typed projection, computes counts across the snapshot and returns one task page. No second task store or background synchronization is needed.
 
 [Workspace discovery](renewable-discovery.md#automatically-include-new-projects) binds an explicit membership rule, anchor and deadline on both sides. The reader resolves the rule under the catalog lock for each call. Fixed mode still binds the ordered project generations.
