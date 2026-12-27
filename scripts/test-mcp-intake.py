@@ -105,7 +105,21 @@ class Intake(fixture["Work"]):
         create = dict(request_id="a"*32, project_name="Practice")
         project = call("create_project", **create)
         task = dict(request_id="b"*32, title="Check the printed layout", details="Private instructions")
-        for scope in ("projects:read", "projects:write", SCOPES+" tasks:run", SCOPES+" projects:read"):
+        for scope in ("projects:read", "projects:read offline_access", "offline_access projects:read"):
+            limited = self.issuer.sign(scope=scope)
+            assert result(send(path, listing, limited)[2]) == initial
+            assert "create_project" not in result(send(path, call("health"), limited)[2])["capabilities"]
+            assert send(path, oauth["listing"], limited)[2] == send(path, oauth["listing"], token)[2]
+            for body in (project, call("submit_task", project_id=self.child, project_name="Reading", **task)):
+                code, _, data = send(path, body, limited)
+                assert code == 200 and data["result"]["isError"] is True
+                challenge, = data["result"]["_meta"]["mcp/www_authenticate"]
+                assert 'error="insufficient_scope"' in challenge and 'error_description="' in challenge
+                assert f'scope="{SCOPES}"' in challenge and 'resource_metadata="' in challenge
+                assert "Private" not in str(data) and "structuredContent" not in data["result"]
+                assert self.writes == 0
+        print("PASS read-only discovery, renewable read tokens and per-tool consent without a writer connection")
+        for scope in ("projects:write", SCOPES+" tasks:run", SCOPES+" projects:read", "projects:read  offline_access"):
             assert send(path, project, self.issuer.sign(scope=scope))[0] == 403
         assert send(path, project, self.issuer.sign(scope=SCOPES, sub="other"))[0] == 401
         assert send(path, project, self.issuer.sign(scope=SCOPES, client_id="wrong"))[0] == 401
@@ -136,6 +150,12 @@ class Intake(fixture["Work"]):
             for i, t in enumerate(tools):
                 assert t["annotations"]["readOnlyHint"] == (i < 3)
                 assert not t["inputSchema"]["additionalProperties"]
+            # Simulate a client caching the scopes of the original read-only connection.
+            status, catalog = request(oauth["listing"], limited)
+            assert status == 200 and catalog["result"]["tools"] == tools
+            status, blocked = request(project, limited)
+            assert status == 200 and blocked["result"]["isError"]
+            assert SCOPES in blocked["result"]["_meta"]["mcp/www_authenticate"][0]
             receipt = result(request(project)[1])
             pid = receipt["project_id"]
             assert receipt == dict(state="created", request_id=create["request_id"], project_id=pid)
@@ -156,6 +176,8 @@ class Intake(fixture["Work"]):
         assert (self.root / pid / "checkout" / ".git").is_dir()
         print("PASS official local proxy, private Git creation and matching durable submission receipts")
         status = call("get_project_status", project_id=pid)
+        assert result(send(path, status, limited)[2]) == read(status)
+        assert send(path, call("submit_task", **task), limited)[2]["result"]["isError"]
         view = read(status)
         assert view["status"] == "needs_review" and view["progress"]["total"] == 0
         assert view["requests"] == [dict(title=task["title"], position=2)]

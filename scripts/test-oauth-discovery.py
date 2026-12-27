@@ -226,8 +226,11 @@ def through_proxy(home, path, token, expected, scope=SCOPE, progress=None, intak
                 assert result["project_id"] == progress and result["progress"]["total"] == 18
                 assert len(result["tasks"]) == 16 and "Private" not in json.dumps(result)
             for tool in catalog["result"]["tools"]:
+                expected_scopes = scope.split()
+                if intake is not None and tool["annotations"]["readOnlyHint"]:
+                    expected_scopes.remove("projects:write")
                 assert tool["securitySchemes"] == tool["_meta"]["securitySchemes"] == [
-                    dict(type="oauth2", scopes=scope.split())]
+                    dict(type="oauth2", scopes=expected_scopes)]
             assert fixture["result"](request(call("health"))[1])["ready"]
             assert fixture["result"](request(call("list_projects"))[1]) == expected
             assert "error" in request(call("submit_task"))[1]
