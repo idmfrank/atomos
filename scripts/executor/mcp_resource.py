@@ -19,12 +19,25 @@ import jwt
 
 SCOPE = "projects:read"
 META = "/.well-known/oauth-protected-resource"
-CHALLENGE = f'Bearer resource_metadata="http://localhost{META}/mcp", scope="{SCOPE}"'
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 LIMIT = 16384
 DNS = r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
 REQUIRED = ("exp", "iat", "sub", "aud", "iss", "jti", "client_id", "scope")
 FIELDS = {"issuer", "resource", "subject", "client_id", "kid", "public_key", "valid_from", "revoked"}
+
+
+def requested_scopes(policy):
+    # OAuth clients use the challenge first and discovery metadata as fallback.
+    # The issuer owns renewal. The resource still accepts access tokens only.
+    grant = policy.get("grant")
+    if grant and grant["renewable"] and policy["valid_from"] <= time.time() < grant["expires_at"]:
+        return [SCOPE, "offline_access"]
+    return [SCOPE]
+
+
+def bearer_challenge(scopes):
+    scope = " ".join(scopes)
+    return f'Bearer resource_metadata="http://localhost{META}/mcp", scope="{scope}"'
 
 
 def require(condition):
@@ -123,7 +136,7 @@ def wire(value):
     return json.dumps(value, separators=(",", ":"), allow_nan=False).encode()
 
 
-def dispatch(msg, binary, reader, listener, version, pin):
+def dispatch(msg, binary, reader, listener, version, pin, scopes):
     # Give each HTTP exchange an independent stdio session. No bearer, client
     # metadata, session state or caller-controlled command reaches the child.
     require(msg.get("jsonrpc") == "2.0" and set(msg) <= {"jsonrpc", "id", "method", "params"})
@@ -170,7 +183,7 @@ def dispatch(msg, binary, reader, listener, version, pin):
         require([t["name"] for t in tools] == ["health", "list_projects"])
         for tool in tools:
             require(tool["annotations"]["readOnlyHint"] is True)
-            auth = [{"type": "oauth2", "scopes": [SCOPE]}]
+            auth = [{"type": "oauth2", "scopes": scopes}]
             tool["securitySchemes"] = auth
             tool["_meta"] = {"securitySchemes": auth}
     return reply
@@ -231,20 +244,22 @@ def serve(conn, peer, config, binary, reader, listener):
     if "origin" in headers and headers["origin"] != "https://chatgpt.com":
         return respond(conn, 403)
     p, key, pin = policy(config)
+    scopes = requested_scopes(p)
+    prompt = bearer_challenge(scopes)
     if path in (META, META + "/mcp") and method == "GET" and not body:
         return respond(conn, 200, dict(resource=p["resource"], authorization_servers=[p["issuer"]],
-                                       scopes_supported=[SCOPE], bearer_methods_supported=["header"]))
+                                       scopes_supported=scopes, bearer_methods_supported=["header"]))
     if path != "/mcp":
         return respond(conn, 404)
     auth = headers.get("authorization", "")
     if not auth:
-        return respond(conn, 401, challenge=CHALLENGE)
+        return respond(conn, 401, challenge=prompt)
     try:
         allowed = verify(auth, p, key)
     except (jwt.PyJWTError, ValueError, TypeError, OverflowError, RecursionError, KeyError):
-        return respond(conn, 401, challenge=CHALLENGE + ', error="invalid_token"')
+        return respond(conn, 401, challenge=prompt + ', error="invalid_token"')
     if not allowed:
-        return respond(conn, 403, challenge=CHALLENGE + ', error="insufficient_scope"')
+        return respond(conn, 403, challenge=prompt + ', error="insufficient_scope"')
     if method != "POST":
         return respond(conn, 405)
     if headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
@@ -254,12 +269,12 @@ def serve(conn, peer, config, binary, reader, listener):
         return respond(conn, 400)
     try:
         msg = parse(body)
-        reply = dispatch(msg, binary, reader, listener, version, pin)
+        reply = dispatch(msg, binary, reader, listener, version, pin, scopes)
     except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
         return respond(conn, 400)
     # Suppress even an in-flight result after revocation, rotation or expiry.
     if policy(config)[0] != p or not verify(auth, p, key):
-        return respond(conn, 401, challenge=CHALLENGE + ', error="invalid_token"')
+        return respond(conn, 401, challenge=bearer_challenge([SCOPE]) + ', error="invalid_token"')
     respond(conn, 202 if reply is None else 200, reply)
 
 

@@ -24,6 +24,8 @@ OFFLINE = SCOPE + " offline_access"
 class Rotating(oauth["Issuer"]):
     """A single confidential client and one disposable refresh family."""
 
+    expected_scope = OFFLINE
+
     def __init__(self):
         super().__init__()
         self.secret = secrets.token_urlsafe()
@@ -146,8 +148,19 @@ class Selection(fixture["Work"]):
             with resource(home, self) as path:
                 status, _, metadata = send(path, route="/.well-known/oauth-protected-resource/mcp")
                 assert status == 200
-                first = issuer.exchange(metadata, scope=OFFLINE, server=issuer.server,
+                def advertised(expected):
+                    status, headers, _ = send(path, oauth["init"])
+                    assert status == 401
+                    assert headers["WWW-Authenticate"].endswith(f'scope="{expected}"')
+                    for suffix in ("", "/mcp"):
+                        code, _, info = send(path, route="/.well-known/oauth-protected-resource"+suffix)
+                        assert code == 200 and info["scopes_supported"] == expected.split()
+
+                advertised(OFFLINE)
+                assert metadata["scopes_supported"] == OFFLINE.split()
+                first = issuer.exchange(metadata, server=issuer.server,
                                         credentials=dict(client_secret=issuer.secret))
+                print("PASS OAuth challenge and metadata supply both requested scopes")
                 prior = issuer.current
                 listing = call("list_projects")
                 assert fixture["result"](send(path, listing, first)[2]) == expected
@@ -165,7 +178,7 @@ class Selection(fixture["Work"]):
 
             # Reconnect through the official proxy with a replacement access token.
             with resource(home, self) as path:
-                oauth["through_proxy"](home, path, second, expected)
+                oauth["through_proxy"](home, path, second, expected, OFFLINE)
                 assert self.connections == 3
                 current = issuer.current
                 issuer.refresh(prior, 400)
@@ -184,11 +197,15 @@ class Selection(fixture["Work"]):
                             dict(unknown=True), dict(expires_at=False)):
                     configure(grant | bad)
                     assert send(path, listing, second)[0] == 503
+                configure(valid_from=int(time.time())+120)
+                advertised(SCOPE)
                 configure(dict(grant, renewable=False))
+                advertised(SCOPE)
                 assert send(path, listing, second)[0] == 403
                 configure(None)
                 assert send(path, listing, second)[0] == 403
                 configure(dict(grant, expires_at=int(time.time())))
+                advertised(SCOPE)
                 assert send(path, listing, issuer.sign())[0] == 401
                 configure(revoked=["example"])
                 assert send(path, listing, issuer.sign())[0] == 401
@@ -226,7 +243,8 @@ class Selection(fixture["Work"]):
                     unavailable()
                 configure()
                 self.withdraw = True
-                assert send(path, listing, second)[0] == 401
+                status, headers, _ = send(path, listing, second)
+                assert status == 401 and "offline_access" not in headers["WWW-Authenticate"]
                 self.withdraw = False
                 configure()
                 assert before == fingerprint()
