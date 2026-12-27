@@ -1,6 +1,6 @@
 //! Private planning intake. No browser supplied result, authority or execution.
 #[path = "clarification.rs"]
-pub(super) mod clarification;
+pub(crate) mod clarification;
 #[path = "resume.rs"]
 pub(in crate::work) mod resume;
 #[path = "planner_worker.rs"]

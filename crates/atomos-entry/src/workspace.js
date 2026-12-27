@@ -214,9 +214,9 @@ conversation = (() => {
     function discussion(plan, active) {
         const p = plan.proposal;
         if (p) {
-            const box = reply(speaker("codex","Codex \u00b7 saved proposal"));
+            const box = plan.local_plan ? reply() : reply(speaker("codex","Codex \u00b7 saved proposal"));
             part(box,"h3",p.objective);
-            part(box,"small","Unverified suggestion. " + plan.usage.input + " input and " + plan.usage.output + " output tokens reported.");
+            part(box,"small",plan.local_plan ? "Local plan. No model call." : "Unverified suggestion. " + plan.usage.input + " input and " + plan.usage.output + " output tokens reported.");
             for (const item of p.assumptions) part(box,"p","Assumption \u00b7 " + item);
             if (!plan.question) {
                 const tasks = part(box,"ol","");
@@ -243,6 +243,10 @@ conversation = (() => {
         }
         const count = p.tasks.length + (p.tasks.length === 1 ? " task" : " tasks");
         if (plan.state === "saved") {
+            if (plan.approved_by) {
+                part(box,"p","Approved by " + plan.approved_by + " · " + plan.local_state);
+                if (plan.local_state !== "planned") return;
+            }
             if (plan.build_state) {
                 part(box,"p","Saved " + count + ". Build status · " + (plan.build_state==="waiting"?"waiting for owner review":plan.build_state));
                 return;
@@ -1225,6 +1229,8 @@ conversation = (() => {
         if (plan?.route === "discussion") {
             if (plan.question) return ["Waiting for you",plan.question];
             if (plan.state === "review") return ["Review the plan","Check the proposed tasks and decisions before saving."];
+            if (plan.local_state && plan.local_state !== "planned")
+                return ["Local check · " + plan.local_state, "Approved by " + plan.approved_by + ". See the task panel for the check."];
             if (plan.build_state === "committed") return ["Committed locally","Review the result. Publication is separate."];
             if (plan.build_state) return ["Build status",plan.build_state + " · Check project activity."];
             return ["Tasks saved","Review the scope before assigning a build."];

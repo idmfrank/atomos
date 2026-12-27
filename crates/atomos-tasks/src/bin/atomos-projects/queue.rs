@@ -185,6 +185,13 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
                     }
                 }
             }
+            if item["kind"] == "step" && item["state"] == "planned" {
+                if let Some((_, state)) =
+                    assisted::clarification::delegated::approval(db, id, row.get(3)?)?
+                {
+                    item["state"] = json!(state);
+                }
+            }
             item["after"] = json!(serde_json::from_str::<Vec<usize>>(
                 &row.get::<_, String>(7)?
             )?);

@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 #[path = "assisted.rs"]
-pub(super) mod assisted;
+pub(crate) mod assisted;
 #[path = "implementation.rs"]
 pub(super) mod implementation;
 #[path = "inspect.rs"]
@@ -135,6 +135,9 @@ pub(super) fn step(anchor: &str) -> Result<bool> {
             utility::step(anchor, project, task)?;
             return Ok(true);
         }
+    }
+    if assisted::clarification::delegated::step(&mut db, &root, anchor)? {
+        return Ok(true);
     }
     if implementation::proposal::expire(&mut db)? {
         return Ok(true);
