@@ -1,5 +1,7 @@
 # Resource requirements and validation
 
+[Progress reads](renewable-discovery.md#read-project-progress) use up to 16 existing queue pages of 16 rows and a 128 KiB local projection within the five-second probe deadline. The external response includes up to 16 titles of 240 bytes each plus counts. Oversized queues fail as a whole. The probe never caches a partial list.
+
 The opt-in workspace reader examines at most 256 registered children plus the anchor and returns up to 33 projects in an 8 KiB reader frame. It fails instead of truncating. Fixed readers retain the eight-item and 4 KiB limits. No polling worker or membership cache is added.
 
 [Renewal tests](renewable-discovery.md) use disposable OAuthLib state and the local proxy. No token cache or scheduler runs in the resource. The selected reader limits its policy to 2 KiB and eight entries. Test it with `python3 -I -B scripts/test-renewable-discovery.py` in the same isolated environment as the OAuth fixture.

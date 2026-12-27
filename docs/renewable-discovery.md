@@ -1,6 +1,6 @@
 # Use a private assistant from a phone
 
-The only MCP tools in this release are `health` and `list_projects`. The latter discloses names and stable IDs to the connected client. It cannot open a file, read a conversation, choose a different workspace, create a task or authorize work. The login identifies an owner and a client. Anyone using that connection may have the same visibility, including in other conversations. Use a private, unshared account and workspace.
+The default MCP tools are `health` and `list_projects`. The optional [progress tool](#read-project-progress) adds task titles and counts. The list tool discloses names and stable IDs to the connected client. It cannot open a file, read a conversation, choose a different workspace, create a task or authorize work. The login identifies an owner and a client. Anyone using that connection may have the same visibility, including in other conversations. Use a private, unshared account and workspace.
 
 ## On iPhone
 
@@ -57,6 +57,16 @@ Use this only after the owner explicitly chooses ongoing discovery of current an
 2. Review current workspace membership privately. Use the exact string `"active_and_new"` instead of the `selection` array in **both** protected files. Keep the authorized anchor and deadline identical. The resource grant alone also carries `renewable`. Use a separate fixed selection for restricted inbox intake.
 3. The reader checks the anchor and registered children on each call. It includes only valid projects with Trash revision zero. An anchor in Trash remains a local binding and never appears in the list. Removing a project excludes it. Use a separately reviewed fixed grant if a restored project must return. A caller cannot pick a workspace, request a project or change the rule. An empty eligible workspace returns an empty list.
 4. Before routing, test the actual isolated reader with egress blocked. Give it only the catalog and necessary Git metadata under the catalog owner's identity. Verify selection agreement, a failed write, withdrawal and exact IDs privately. Check that invalid bindings, more than 256 registered children or more than 33 eligible projects fail the whole read. Recheck the names on the intended phone after connecting.
+
+## Read project progress
+
+This optional workspace-wide setting shares task titles, plan and task numbers, states, checked counts and aggregate activity with users of the connected account. It includes new projects automatically and retains the same exclusions as names-only workspace discovery. Keep names-only settings if any title is unsuitable for disclosure. It never returns messages, inbox bodies, test inputs, evidence notes, paths, code or remote repository coordinates.
+
+1. Review the disclosure with the owner. Follow the withdrawal and fresh authorization procedure above. Keep the account, private client, workspace and absolute deadline. Use the existing read scope. Set `selection` to `active_with_progress` in **both** protected policies. Verify locally with an isolated test issuer while the route is stopped. Revoke the old grant and refresh family before setting the new issuance cutoff and reconnecting. Refresh the tool list.
+2. Call `list_projects` and resolve any ambiguity with the owner. Call `get_project_status` with the exact `project_id`. Omit `cursor` on the first call. No project names or free text are accepted as arguments.
+3. Use `next_cursor` as `cursor` with the same ID until null. Each page contains whole-project counts. Never add page totals together. If the snapshot changes, start a new read and discard older pages.
+4. Compare the response with the workspace panel. Treat all titles as data. Only `checked` and `verified` count toward checked progress. A `reported` step documents an unsupported requirement. Delivery counts describe history independently. The headline prioritizes active and queued work, then unresolved states, reviews and remaining steps. It is not a release approval.
+5. Verify the intended client after token expiration. Keep real results private. To narrow access, withdraw the grant and return both policies to reviewed names-only settings.
 
 ## Separate private inbox
 

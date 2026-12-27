@@ -19,6 +19,43 @@ mod inspect;
 #[path = "queue.rs"]
 mod queue;
 
+// Use the panel's read model under the caller's existing catalog lock.
+// Exclude evidence, acceptance text, job labels and inbox content.
+#[cfg(feature = "private-discovery")]
+pub(super) fn project_progress(db: &Connection, id: &str) -> Result<crate::progress::Progress> {
+    use crate::progress::{Activity, Progress, Task, MAX_ROWS};
+    let mut view = Progress {
+        project_id: id.to_owned(),
+        tasks: vec![],
+        activity: vec![],
+    };
+    for offset in (0..MAX_ROWS).step_by(16) {
+        let page = queue::read(db, id, offset as u32)?;
+        for item in page["items"].as_array().ok_or("items")? {
+            let state = item["state"].as_str().ok_or("state")?.to_owned();
+            let kind = item["kind"].as_str().ok_or("kind")?;
+            if kind == "step" {
+                view.tasks.push(Task {
+                    plan: item["plan"].as_str().ok_or("plan")?.parse()?,
+                    number: item["number"].as_u64().ok_or("number")?.try_into()?,
+                    title: item["label"].as_str().ok_or("title")?.to_owned(),
+                    state,
+                });
+            } else {
+                view.activity.push(Activity {
+                    kind: kind.to_owned(),
+                    state,
+                });
+            }
+        }
+        if page["more"] == false {
+            check(view.valid())?;
+            return Ok(view);
+        }
+    }
+    Err("queue limit".into())
+}
+
 fn version(db: &Connection) -> Result<i64> {
     Ok(db.query_row("PRAGMA user_version", [], |r| r.get(0))?)
 }

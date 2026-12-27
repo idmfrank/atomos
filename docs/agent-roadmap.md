@@ -1,5 +1,7 @@
 # Hybrid execution and memory roadmap
 
+Qualify [task progress](renewable-discovery.md#read-project-progress) on the intended phone. Compare individual outcomes to the workspace panel before and after token expiry. Keep submission, cancellation and access to evidence separate.
+
 For the optional [workspace selection](renewable-discovery.md#automatically-include-new-projects), separately verify a fresh grant and the actual phone result against the private operator review. A sample and a real list can have the same count.
 
 Next qualify [client renewal and phone access](renewable-discovery.md) on one disposable selection. Verify the intended client after expiration, reconnect and withdrawal before enabling selected real projects. Qualify the optional restricted inbox independently.

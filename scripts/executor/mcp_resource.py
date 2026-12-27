@@ -73,10 +73,11 @@ def selection_pin(p):
     require(type(g["renewable"]) is bool and type(g["expires_at"]) is int
             and p["valid_from"] < g["expires_at"] < 2**63
             and text(g["anchor"]) and re.fullmatch("[a-f0-9]{32}", g["anchor"])
-            and (entries == "active_and_new" or (type(entries) is list and 1 <= len(entries) <= 8)))
-    if entries == "active_and_new":
-        raw = f"discovery-active-v1\n{g['anchor']}\n{g['expires_at']}"
-        return "active:" + hashlib.sha256(raw.encode("ascii")).hexdigest()
+            and (entries in ("active_and_new", "active_with_progress") or (type(entries) is list and 1 <= len(entries) <= 8)))
+    if entries in ("active_and_new", "active_with_progress"):
+        mode = "progress" if entries == "active_with_progress" else "active"
+        raw = f"discovery-{mode}-v1\n{g['anchor']}\n{g['expires_at']}"
+        return mode + ":" + hashlib.sha256(raw.encode("ascii")).hexdigest()
     ids = set()
     for entry in entries:
         require(text(entry) and re.fullmatch(r"[a-f0-9]{32}@(0|[1-9][0-9]{0,18})", entry))
@@ -154,11 +155,22 @@ def dispatch(msg, binary, reader, listener, version, pin, scopes):
             (type(ident) is str and len(ident.encode()) <= 256))
     if method not in ("initialize", "tools/list", "tools/call", "ping"):
         return dict(jsonrpc="2.0", id=ident, error=dict(code=-32601, message="Method not found"))
+    tools_allowed = ["health", "list_projects"]
+    if pin and pin.startswith("progress:"):
+        tools_allowed.append("get_project_status")
     if method == "tools/call":
-        if (params.get("name") not in ("health", "list_projects") or
-                params.get("arguments", {}) != {} or set(params) - {"name", "arguments", "_meta"}):
+        name, args = params.get("name"), params.get("arguments", {})
+        valid = name in tools_allowed and not set(params) - {"name", "arguments", "_meta"}
+        if name == "get_project_status":
+            valid = (valid and type(args) is dict and set(args) <= {"project_id", "cursor"}
+                     and text(args.get("project_id")) and re.fullmatch("[0-9a-f]{32}", args["project_id"])
+                     and ("cursor" not in args or (text(args["cursor"]) and
+                          re.fullmatch("[1-9][0-9]{0,2}:[0-9a-f]{64}", args["cursor"]))))
+        else:
+            valid = valid and args == {}
+        if not valid:
             return dict(jsonrpc="2.0", id=ident, error=dict(code=-32602, message="Invalid parameters"))
-        params = {"name": params["name"], "arguments": {}}
+        params = {"name": name, "arguments": args}
     elif method == "initialize":
         require(isinstance(params.get("protocolVersion"), str) and
                 type(params.get("clientInfo")) is dict and type(params.get("capabilities")) is dict)
@@ -183,7 +195,7 @@ def dispatch(msg, binary, reader, listener, version, pin, scopes):
     reply["id"] = ident
     if method == "tools/list":
         tools = reply["result"]["tools"]
-        require([t["name"] for t in tools] == ["health", "list_projects"])
+        require([t["name"] for t in tools] == tools_allowed)
         for tool in tools:
             require(tool["annotations"]["readOnlyHint"] is True)
             auth = [{"type": "oauth2", "scopes": scopes}]
