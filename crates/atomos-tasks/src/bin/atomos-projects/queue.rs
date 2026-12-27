@@ -87,6 +87,30 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
         }
         sources.push(&inbox);
     }
+    // Match the original, unedited message only. Never retain a second
+    // copy of its title or details after a correction or forget operation.
+    let mut request = String::new();
+    if workspace::exists(db, "mcp_submission")? {
+        request.push_str(
+            "SELECT 'request','requested',substr(e.body,1,instr(e.body||char(10),char(10))-1),
+         e.position,NULL,NULL,NULL,NULL,h.recorded_s,m.token
+         FROM mcp_submission m JOIN message_event e USING(project,position)
+         JOIN history h USING(project,position)
+         WHERE m.project=?1 AND e.token=m.token AND e.revision=1 AND e.body IS NOT NULL",
+        );
+        if workspace::exists(db, "planned_task")? {
+            request.push_str(" AND NOT EXISTS(SELECT 1 FROM planned_task t WHERE t.project=e.project AND t.source=e.position)");
+        }
+        if workspace::exists(db, "commit_job")? {
+            request.push_str(
+                " AND NOT EXISTS(SELECT 1 FROM commit_job j WHERE j.project=e.project
+                AND j.change_key IN ('collection:'||e.position,'collection-files:'||e.position,
+                'utility:'||e.position,'conversation:'||e.position,'program:'||e.position,
+                'application:'||e.position,'records:'||e.position))",
+            );
+        }
+        sources.push(&request);
+    }
     let stamped = if workspace::exists(db, "queue_created")? {
         "coalesce(q.created,(SELECT seconds FROM queue_created c WHERE c.project=?1 AND c.kind=q.kind AND c.reference=q.reference))"
     } else {
@@ -118,6 +142,9 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     while let Some(row) = rows.next()? {
         let mut item = json!({"kind":row.get::<_,String>(0)?,"state":row.get::<_,String>(1)?,
             "label":row.get::<_,String>(2)?,"plan":row.get::<_,Option<String>>(4)?});
+        if item["kind"] == "request" {
+            item["position"] = json!(row.get::<_, i64>(3)?);
+        }
         if let Some(n) = row.get::<_, Option<i64>>(5)? {
             item["number"] = json!(n);
             item["check"] = json!(row.get::<_, String>(6)?);

@@ -415,6 +415,28 @@ pub(super) fn list(db: &Connection, anchor: &str) -> Result<Option<Value>> {
 
 // A name in the message body is never evidence of who sent it.
 pub(super) fn annotate(db: &Connection, anchor: &str, id: &str, page: &mut Value) -> Result<()> {
+    if workspace::exists(db, "mcp_submission")? {
+        let mut q =
+            db.prepare("SELECT sender FROM mcp_submission WHERE project=? AND position=?")?;
+        if let Some(events) = page["events"].as_array_mut() {
+            for event in events {
+                if event["kind"] == "message"
+                    && event["revision"] == 1
+                    && event["forgotten"] != true
+                {
+                    if let Some((_, pos)) = event["cursor"].as_str().and_then(|x| x.split_once(':'))
+                    {
+                        if let Some(alias) = q
+                            .query_row(params![id, pos.parse::<i64>()?], |r| r.get::<_, String>(0))
+                            .optional()?
+                        {
+                            event["inbox_sender"] = json!(alias);
+                        }
+                    }
+                }
+            }
+        }
+    }
     if !workspace::exists(db, "inbox_source")? {
         return Ok(());
     }

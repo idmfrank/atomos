@@ -1,5 +1,7 @@
 # Private execution from an existing assistant
 
+[Project intake](project-intake.md) adds two opt-in writes through a separate socket. The discovery executable remains read-only. Client acceptance still requires the actual device.
+
 ## Decision
 
 Use the owner's chosen client for conversation, clarification and orchestration. Keep AtomOS responsible for authorization, local work, persistence and independently checked evidence. The client can disappear after receipt. The worker must not need the client to stay connected. A second assistant or control dashboard is unnecessary.

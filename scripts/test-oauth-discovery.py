@@ -153,7 +153,8 @@ def resource(home, case):
                         continue
                     with conn:
                         proc = sp.run([sys.executable, "-I", "-B", adapter, str(case.tunnel_uid),
-                                       home / "policy", binary, home / "reader.sock", str(UID)],
+                                       home / "policy", binary, home / "reader.sock", str(UID),
+                                       *([case.writer] if hasattr(case, "writer") else [])],
                                       cwd=home, env={}, timeout=12, stdin=conn, capture_output=True)
                         assert not proc.stderr and not proc.stdout
             except Exception as exc:
@@ -185,7 +186,7 @@ def send(path, body=None, token=None, route="/mcp", extra=None, verb=None):
         return response.status, response.headers, json.loads(data) if data else None
 
 
-def through_proxy(home, path, token, expected, scope=SCOPE, progress=None):
+def through_proxy(home, path, token, expected, scope=SCOPE, progress=None, intake=None):
     info, ingress = home / "ready", home / "proxy.sock"
     cmd = [client, "dev", "proxy", "--duration", "45s", "--listen-unix-socket", ingress,
            "--url-file", info, "--mcp-server-url", f"channel=main,url=http://localhost/mcp,unix-socket={path}"]
@@ -212,7 +213,9 @@ def through_proxy(home, path, token, expected, scope=SCOPE, progress=None):
             headers["MCP-Protocol-Version"] = hello["result"]["protocolVersion"]
             assert request(rpc("notifications/initialized", {}, None))[0] in (200, 202, 204)
             catalog = request(listing)[1]
-            if progress is None:
+            if intake is not None:
+                intake(request, catalog["result"]["tools"])
+            elif progress is None:
                 fixture["check_tools"](catalog)
             else:
                 tools = catalog["result"]["tools"]

@@ -1,5 +1,7 @@
 # Durable task runtime
 
+A [submitted request](project-intake.md) is ready to plan. Show it separately from assigned work until superseded by planning or a build. Only the existing assignment flow starts a worker.
+
 The optional [project status tool](renewable-discovery.md#read-project-progress) uses the workspace queue. Only individual checked and verified steps count toward checked progress. A reported limitation, a passing example suite, a committed build and a merged delivery are distinct outcomes. A status read creates no work.
 
 On an enrolled merge, the catalog retains the verified commit before recording the receipt and current base together. A crash can leave an unselected reference. Recovery accepts only the same object. New work pins the base at assignment. Changing that base invalidates stale decisions while completed jobs reconstruct their own inputs.

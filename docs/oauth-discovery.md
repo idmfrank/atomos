@@ -1,5 +1,7 @@
 # Private OAuth discovery
 
+These read profiles remain the default. [Project intake](project-intake.md) requires separate configuration and a new grant including `projects:write`.
+
 A separate [progress policy](renewable-discovery.md#read-project-progress) uses the same read scope and requires renewed authorization. Existing settings keep their original read tools.
 
 The original sample profile below requires only `projects:read`. See [renewable access and project selection](renewable-discovery.md) for the optional grant, private reader and native phone tests.

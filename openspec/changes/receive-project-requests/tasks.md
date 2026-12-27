@@ -1,0 +1,4 @@
+- [x] Gate a separate writer and expose two accurately annotated tools.
+- [x] Store durable, replay-safe requests and show pending titles in status and the workspace.
+- [x] Exercise renewal, rejection, membership changes, restart and transition to planned steps with disposable data.
+- [ ] Independently qualify the installed client after owner enrollment.

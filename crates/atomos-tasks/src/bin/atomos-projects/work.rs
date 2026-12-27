@@ -28,13 +28,20 @@ pub(super) fn project_progress(db: &Connection, id: &str) -> Result<crate::progr
         project_id: id.to_owned(),
         tasks: vec![],
         activity: vec![],
+        requests: vec![],
     };
     for offset in (0..MAX_ROWS).step_by(16) {
         let page = queue::read(db, id, offset as u32)?;
         for item in page["items"].as_array().ok_or("items")? {
             let state = item["state"].as_str().ok_or("state")?.to_owned();
             let kind = item["kind"].as_str().ok_or("kind")?;
-            if kind == "step" {
+            if kind == "request" {
+                check(state == "requested")?;
+                view.requests.push(crate::progress::Pending {
+                    title: item["label"].as_str().ok_or("title")?.to_owned(),
+                    position: item["position"].as_u64().ok_or("position")?,
+                });
+            } else if kind == "step" {
                 view.tasks.push(Task {
                     plan: item["plan"].as_str().ok_or("plan")?.parse()?,
                     number: item["number"].as_u64().ok_or("number")?.try_into()?,
@@ -655,6 +662,17 @@ fn post_turn(
     key: String,
     text: String,
 ) -> Result<Value> {
+    post_checked(db, root, id, key, text, |_, _| Ok(()))
+}
+
+pub(super) fn post_checked(
+    db: &mut Connection,
+    root: &Path,
+    id: &str,
+    key: String,
+    text: String,
+    inserted: impl FnOnce(&Connection, i64) -> Result<()>,
+) -> Result<Value> {
     let head = db.query_row(
         "SELECT max(position) FROM history WHERE project=?",
         [id],
@@ -678,7 +696,7 @@ fn post_turn(
                 "INSERT INTO planning_turn(project,position) VALUES(?,?)",
                 params![id, pos],
             )?;
-            Ok(())
+            inserted(tx, pos)
         },
     )
 }

@@ -1,5 +1,7 @@
 # Hybrid execution and memory roadmap
 
+Qualify [project intake](project-intake.md) through the intended client. Verify the receipt against the saved request, repeat after renewal and confirm no worker assignment. Execution approval, cancellation and results remain separate milestones.
+
 Qualify [task progress](renewable-discovery.md#read-project-progress) on the intended phone. Compare individual outcomes to the workspace panel before and after token expiry. Keep submission, cancellation and access to evidence separate.
 
 For the optional [workspace selection](renewable-discovery.md#automatically-include-new-projects), separately verify a fresh grant and the actual phone result against the private operator review. A sample and a real list can have the same count.

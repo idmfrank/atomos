@@ -1,0 +1,205 @@
+//! One write on a dedicated authenticated Unix connection. No worker or model calls.
+use super::*;
+use rustix::net::sockopt::{set_socket_timeout, socket_peercred, Timeout};
+use std::io::Read;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Envelope {
+    policy_sha256: String,
+    expires: i64,
+    request_id: String,
+    operation: Operation,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "name", rename_all = "snake_case", deny_unknown_fields)]
+enum Operation {
+    CreateProject {
+        project_name: String,
+    },
+    SubmitTask {
+        project_id: String,
+        project_name: String,
+        title: String,
+        #[serde(default)]
+        details: String,
+    },
+}
+
+fn current(path: &Path, env: &Envelope, selection: &str) -> Result<(String, String)> {
+    let file = File::options()
+        .read(true)
+        .custom_flags((rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK).bits() as i32)
+        .open(path)?;
+    let meta = file.metadata()?;
+    check(
+        path.is_absolute()
+            && meta.is_file()
+            && meta.nlink() == 1
+            && meta.len() <= 16384
+            && (meta.uid() == 0 || meta.uid() == rustix::process::geteuid().as_raw())
+            && matches!(meta.mode() & 0o7777, 0o400 | 0o440 | 0o600 | 0o640),
+    )?;
+    let mut raw = Vec::new();
+    file.take(16385).read_to_end(&mut raw)?;
+    check(raw.len() as u64 == meta.len() && digest(&raw) == env.policy_sha256)?;
+    let p: Value = serde_json::from_slice(&raw)?;
+    let g = &p["grant"];
+    let anchor = g["anchor"].as_str().ok_or("anchor")?;
+    let sender = p["intake"].as_str().ok_or("sender")?;
+    key(anchor)?;
+    label(sender)?;
+    let selected = DiscoverySelection::load(selection)?;
+    check(
+        matches!(selected.selection,ProjectAccess::Workspace(mode) if mode=="active_with_progress")
+            && selected.anchor == anchor
+            && selected.expires_at == g["expires_at"].as_i64().ok_or("deadline")?,
+    )?;
+    let now = i64::try_from(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_secs(),
+    )?;
+    check(
+        g["selection"] == "active_with_progress"
+            && g["renewable"] == true
+            && p["valid_from"].as_i64().ok_or("grant")? <= now
+            && now < g["expires_at"].as_i64().ok_or("deadline")?
+            && now < env.expires
+            && env.expires <= now + 900,
+    )?;
+    Ok((anchor.into(), sender.into()))
+}
+
+pub(super) fn serve() -> Result<Value> {
+    let args = env::args().skip(2).collect::<Vec<_>>();
+    let [policy, selection, peer] = args.as_slice() else {
+        return Err("usage".into());
+    };
+    let uid = peer.parse::<u32>()?;
+    let cred = socket_peercred(io::stdin())?;
+    check(uid != 0 && cred.uid.as_raw() == uid && cred.pid.as_raw_nonzero().get() > 0)?;
+    set_socket_timeout(
+        io::stdin(),
+        Timeout::Recv,
+        Some(std::time::Duration::from_secs(2)),
+    )?;
+    let mut raw = Vec::new();
+    io::stdin().take(16385).read_to_end(&mut raw)?;
+    check(raw.len() <= 16384)?;
+    let env: Envelope = serde_json::from_slice(&raw)?;
+    key(&env.request_id)?;
+    let permit = || current(Path::new(policy), &env, selection);
+    permit()?;
+    let (_lock, root, mut db, ready) = acquire(false, false, true)?;
+    let (anchor, sender) = permit()?;
+    check(ready && work::enabled(&db, &anchor)?)?;
+    open(&db, &anchor)?;
+    // Stable across access-token rotation. Bind a retry to its original
+    // operation, destination and exact content, including after a lost reply.
+    let token =
+        digest(format!("mcp-intake-v1\n{anchor}\n{}", env.request_id).as_bytes())[..32].to_owned();
+    let created: Option<String> = db
+        .query_row(
+            "SELECT id FROM project WHERE request_key=?",
+            [&token],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let submitted: Option<(String, i64)> = db
+        .query_row(
+            "SELECT project,position FROM message_event WHERE token=?",
+            [&token],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let receipt = match &env.operation {
+        Operation::CreateProject { project_name } => {
+            check(submitted.is_none())?;
+            if let Some(id) = created {
+                check(workspace::trash_revision(&db, &id)? == 0)?;
+            } else {
+                check(active_projects(&db, &anchor)?.len() < 33)?;
+            }
+            let value = create_checked(
+                &mut db,
+                &root,
+                &Request::Create {
+                    key: token,
+                    name: project_name.clone(),
+                },
+                Some(&anchor),
+                |_, _| permit().map(|_| ()),
+            )?;
+            json!({"state":"created","project_id":value["id"],"request_id":env.request_id})
+        }
+        Operation::SubmitTask {
+            project_id: id,
+            project_name,
+            title,
+            details,
+        } => {
+            check(
+                created.is_none()
+                    && (1..=240).contains(&title.len())
+                    && title.trim() == title
+                    && !title.chars().any(char::is_control)
+                    && details.len() <= 3000
+                    && details.trim() == details,
+            )?;
+            label(project_name)?;
+            key(id)?;
+            check(
+                active_projects(&db, &anchor)?
+                    .iter()
+                    .any(|item| item["id"] == *id && item["name"] == *project_name),
+            )?;
+            let body = if details.is_empty() {
+                title.clone()
+            } else {
+                format!("{title}\n{details}")
+            };
+            if let Some((other, pos)) = submitted {
+                check(other==*id && db.query_row("SELECT EXISTS(SELECT 1 FROM mcp_submission WHERE project=? AND position=? AND token=?)",
+                    params![id,pos,token],|r|r.get::<_,bool>(0))?)?;
+            } else {
+                check(dialog::describe(&db, id)?["phase"] == "closed")?;
+                let view = work::project_progress(&db, id)?;
+                check(
+                    view.tasks.len() + view.activity.len() + view.requests.len()
+                        < progress::MAX_ROWS,
+                )?;
+                check(!db.query_row("SELECT EXISTS(SELECT 1 FROM message_event WHERE project=? AND body=? AND revision=1)",
+                    params![id,body],|r|r.get::<_,bool>(0))?)?;
+            }
+            let result = work::post_checked(&mut db, &root, id, token.clone(), body, |tx, pos| {
+                tx.execute_batch("CREATE TABLE IF NOT EXISTS mcp_submission(
+                   project TEXT NOT NULL, position INTEGER NOT NULL, token TEXT NOT NULL UNIQUE,
+                   sender TEXT NOT NULL, PRIMARY KEY(project,position),
+                   FOREIGN KEY(project,position) REFERENCES message_event(project,position)) STRICT;")?;
+                tx.execute(
+                    "INSERT INTO mcp_submission VALUES(?,?,?,?)",
+                    params![id, pos, token, sender],
+                )?;
+                let view = work::project_progress(tx, id)?;
+                check(
+                    view.requests
+                        .iter()
+                        .any(|t| t.position == pos as u64 && t.title == *title),
+                )?;
+                check(serde_json::to_vec(&view)?.len() + 512 < progress::READ_LIMIT)?;
+                permit().map(|_| ())
+            })?;
+            check(result["state"] == "committed")?;
+            let pos: i64 = db.query_row(
+                "SELECT position FROM mcp_submission WHERE token=?",
+                [&token],
+                |r| r.get(0),
+            )?;
+            json!({"state":"received","request_id":env.request_id,"project_id":id,"position":pos})
+        }
+    };
+    permit()?;
+    Ok(receipt)
+}
