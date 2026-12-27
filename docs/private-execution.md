@@ -6,7 +6,7 @@ Use the owner's chosen client for conversation, clarification and orchestration.
 
 **Acceptance rule.** After enrollment the owner must be able to select or create a project, clarify, authorize, check status, cancel eligible work and inspect evidence in the original conversation. No routine SSH login, local interface, copied prompts, vault passphrase relay or separate coding session. If an action cannot be approved safely there, report the blocker once, retain the request and continue other authorized work. Reserve operator access for initial setup, revocation and genuine recovery.
 
-Today only an offline discovery probe is implemented here. It does not grant remote access or retire the existing workflow.
+The [OAuth resource](oauth-discovery.md) adds authenticated HTTP around the local discovery probe. Its disposable tests grant no remote access. Keep the existing workflow until hosted acceptance passes.
 
 ## Component review
 

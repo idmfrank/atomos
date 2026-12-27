@@ -45,7 +45,7 @@ def result(data):
 
 
 @contextlib.contextmanager
-def serving(path, case):
+def serving(path, case, before_read=None):
     done = threading.Event()
     errors = []
     with socket.socket(socket.AF_UNIX) as listener:
@@ -62,6 +62,8 @@ def serving(path, case):
                         continue
                     with peer:
                         case.connections += 1
+                        if before_read:
+                            before_read()
                         sp.run([case.projects_binary(), "--discovery-read", case.project,
                                 str(case.peer), *case.scope], cwd=case.root, stdin=peer,
                                stdout=peer, stderr=sp.DEVNULL, env={}, timeout=9)

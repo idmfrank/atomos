@@ -1,0 +1,13 @@
+[Unit]
+Description=Private HTTP discovery for one tunnel identity
+
+[Socket]
+ListenStream=@RESOURCE_SOCKET@
+SocketUser=@TUNNEL_USER@
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
