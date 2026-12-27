@@ -1,16 +1,22 @@
 # AtomOS current engineering state
 
+## Renewable project discovery
+
+The [selected reader and renewal policy](docs/renewable-discovery.md) build on the [authenticated discovery release](https://github.com/idmfrank/atomos/commit/7cf00fbf07826b667b4f4f83f6b8ab37ee6efc1f). The [change](openspec/changes/scope-renewable-discovery/proposal.md) binds each read to an explicit expiring selection. A separate inbox option limits its picker and new targeted drafts. Existing settings retain their prior scope.
+
+Disposable tests cover rotation, replay denial, reconnect, independent policy pins, history preservation and Trash recovery. No hosted changes ship with this candidate. Require separate sample renewal, phone availability, revocation, service isolation and owner selection checks before any real disclosure. Remote execution remains outside this grant.
+
 ## OAuth discovery candidate
 
 The [authenticated resource](docs/oauth-discovery.md) wraps the [reviewed discovery adapter](https://github.com/idmfrank/atomos/commit/017173ae027736de2d8659d7c4487195ba58101b). The [OpenSpec proposal](openspec/changes/authenticate-private-discovery/proposal.md) separates local OAuth verification from hosted enrollment. A disposable issuer exercises authorization code with S256 PKCE. The official development proxy carries both authenticated reads. Revocation during a read withholds the result.
 
-Pending owner qualification includes selecting a compatible issuer, enrolling an exact owner and client, isolated service installation, real OAuth redirects, plugin discovery, client-specific calls and revocation. No public endpoint or live grant is installed by these changes.
+Each installation requires private issuer and client enrollment, isolated services and separate hosted checks. A successful sample read alone does not establish renewal or mobile access.
 
 ## Private client discovery
 
 The [execution proposal](docs/private-execution.md) builds on the [verified continuity release](https://github.com/idmfrank/atomos/commit/1c71be1c66ca75b01cddf2a6c94437e5a2945164). The [OpenSpec change](openspec/changes/connect-private-discovery/proposal.md) adds a feature-gated stdio probe and a local project reader. Supported tools are `health` and `list_projects`. A disposable catalog and the official local tunnel proxy exercise the protocol offline.
 
-Hosted user authentication, client-specific discovery, remote task submission and in-conversation approval remain open. The probe confers no execution or administration rights. Keep the existing workspace, delivery and fallback inbox available.
+The probe confers no execution or administration rights. Keep the existing workspace, delivery and fallback inbox available while remote task submission and in-conversation approval remain open.
 
 ## Continue from a verified default branch
 

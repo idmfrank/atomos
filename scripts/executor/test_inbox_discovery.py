@@ -7,6 +7,7 @@ import subprocess as sp
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_inbox_catalog import Work
@@ -23,10 +24,18 @@ class Discovery(Work):
         posts = []
         policy = Enrollment(cfg["repo"], cfg["installation"], cfg["bot"], frozenset(cfg["submitters"]))
 
-        def catalog(frame, enabled=True, ok=True):
+        def catalog(frame, enabled=True, ok=True, selection=None):
             route = "--issue-inbox-discovery" if enabled else "--issue-inbox"
+            args = []
+            if selection is not None:
+                route = "--issue-inbox-selected"
+                path = self.base / "selection"
+                path.write_text(json.dumps(dict(anchor=self.project, selection=selection,
+                                                expires_at=int(time.time()) + 600)))
+                path.chmod(0o600)
+                args.append(path)
             reply = sp.run([self.projects_binary(), route, self.project, str(cfg["repo"]),
-                            cfg["repository"], "Assistant"], cwd=self.root, env={},
+                            cfg["repository"], "Assistant", *args], cwd=self.root, env={},
                            input=json.dumps(frame), text=True, capture_output=True, timeout=8)
             self.assertEqual(reply.returncode == 0, ok, reply.stderr)
             if ok:
@@ -91,11 +100,24 @@ class Discovery(Work):
         self.assertIn(self.child, dict(choices))
         self.assertEqual([len(page) for page in catalog(frame)["pages"]], [8, 3])
 
+        # A limited picker must not reveal the anchor or newly added projects.
+        scope = [self.child+"@0"]
+        limited = catalog(frame, selection=scope)
+        self.assertEqual(picker.validate(limited), [self.child])
+        self.assertEqual(limited["pages"][0][0]["name"], "Reading")
+        for bad in ([], scope * 2, [self.other+"@0"], scope+[self.project+"@2"]):
+            catalog(frame, selection=bad, ok=False)
+        draft = dict(kind="add", issue=37, number=37, actor=8, revision="e"*64,
+                     body="Unselected project", project=self.project)
+        self.assertEqual(catalog(draft, selection=scope)["state"], "refused")
+        self.assertEqual(self.sql("SELECT count(*) FROM inbox_draft"), [(0,)])
         pending = picker.PendingTask.prepare("Count books", ["Local"], ["Count"], ["Empty gives zero"])
         task = pending.select(policy, 17, 3, 8, issue["body"], posts[0], issue["url"],
                               confirmed_id=self.child)
         second = dict(issue, number=4, id=18, url=issue["url"][:-1]+"4", body=task)
-        self.assertEqual(adapter.process(cfg, second, fake, catalog)["state"], "received")
+        def limited_catalog(request):
+            return catalog(request, selection=scope)
+        self.assertEqual(adapter.process(cfg, second, fake, limited_catalog)["state"], "received")
         item, = self.chat(dict(kind="projects"))["inbox"]["items"]
         self.assertIn("Count books", item["body"])
         self.assertIn(self.child, item.values())
@@ -112,9 +134,13 @@ class Discovery(Work):
         delete = dict(kind="delete_project", project=self.child, name="Reading", expected=0)
         self.chat(delete)
         self.assertNotIn(self.child, json.dumps(catalog(frame)))
+        catalog(frame, selection=scope, ok=False)
         self.assertEqual(adapter.process(cfg, dict(second, number=6, id=20), fake, catalog)["state"], "refused")
         self.chat(dict(delete, kind="restore_project", expected=1))
         self.chat(dict(decision, receipt=item["receipt"]), 409)
+        catalog(frame, selection=scope, ok=False)
+        self.assertEqual(catalog(frame, selection=[self.child+"@2"]), limited)
+        print("PASS selected inbox, excluded destination and explicit restore review")
         # Synthetic catalog faults only. No real project is modified.
         self.sql("UPDATE workspace_member SET anchor='%s' WHERE project='%s'" % (self.other,self.child))
         self.assertNotIn(self.child, json.dumps(catalog(frame)))

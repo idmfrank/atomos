@@ -1,5 +1,7 @@
 # Private OAuth discovery
 
+The original sample profile below requires only `projects:read`. See [renewable access and project selection](renewable-discovery.md) for the optional grant, private reader and native phone tests.
+
 An owner can authorize a client to make two reads. The discovery resource accepts a short-lived OAuth access token on each request. It returns only the existing `health` and `list_projects` results for a fixed local selection. Authentication identifies the enrolled user and OAuth application. It cannot establish which assistant thread is running. Verify the intended assistant's own inventory separately.
 
 ## Boundary

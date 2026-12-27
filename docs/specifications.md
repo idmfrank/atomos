@@ -1,5 +1,7 @@
 # Specifications and OpenSpec
 
+[Selected discovery](../openspec/changes/scope-renewable-discovery/specs/private-discovery/spec.md) binds both reads to an owner selection, keeps refresh at the client and distinguishes mobile acceptance from offline simulation.
+
 The [OAuth change](../openspec/changes/authenticate-private-discovery/specs/private-discovery/spec.md) requires a locally pinned grant on every protected request and separates offline proof from hosted acceptance.
 
 [Private discovery](../openspec/changes/connect-private-discovery/specs/private-discovery/spec.md) separates read-only protocol checks and actual remote client acceptance. [Test procedure](private-execution.md#reproduce-the-private-test).

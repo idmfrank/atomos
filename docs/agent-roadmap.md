@@ -1,6 +1,6 @@
 # Hybrid execution and memory roadmap
 
-Next verify a [dedicated OAuth client](oauth-discovery.md#deployment-gates), compatible issuer, denial for another user and revocation on a disposable selection before changing the existing workflow.
+Next qualify [client renewal and phone access](renewable-discovery.md) on one disposable selection. Verify the intended client after expiration, reconnect and withdrawal before enabling selected real projects. Qualify the optional restricted inbox independently.
 
 **Current priority.** Verify [private client connectivity](private-execution.md#connection-and-handoff-gates) with the intended client before adding remote execution. Reuse the existing queue. The next acceptance test requires zero routine operator sessions, including approval and recovery from a transport disconnect. Keep other clients and the private inbox working during migration.
 

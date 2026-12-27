@@ -1,5 +1,7 @@
 # Security and authority
 
+A [renewable connection](renewable-discovery.md#recovery-and-evidence) extends the impact of a stolen client session. Bound it by issuer rotation, an independent local deadline and explicit project generations. Revoke the entire family before reenrollment. Neither an assistant name nor a device label identifies the holder. Review the separate inbox for broader disclosure.
+
 The [OAuth adapter](oauth-discovery.md) requires a trusted local peer and an independently issued short-lived access token. Enroll an owner, dedicated client, exact audience and pinned issuer key. Reject other subjects and input-based claims of authority. A bearer token can be reused before expiry or local revocation. Protect the tunnel identity, issuer, socket, policy directory and approval channels independently.
 
 The [discovery probe](private-execution.md) restricts requests to two empty-input reads. Scope comes from the operator. The catalog reader checks the connecting process and the stdio adapter checks the listener. Local credentials cannot establish a remote user's identity. Keep the probe on disposable data until the actual client's authentication, policy binding, revocation and separate service identities are verified. Never assign the transport a privileged operator identity.

@@ -52,6 +52,12 @@ Open **Inbox** to review up to four waiting requests. Compare the name or destin
 
 **Create project and add request** creates a local project. **Add to conversation** routes a task request to an existing project. Both save a planning message. Use the normal planning and assignment workflow to create executable work. A name collision requires a changed request. Resolve a moved project by dismissing the stale request and opening a new issue. After acceptance or dismissal, use a fresh issue for additional requests. Review is bound to the last imported revision. Edits made between polls can be missed. If a save is interrupted, reload and use **Resume** on the existing receipt.
 
+## Restricted project selection
+
+For a limited picker, use `--issue-inbox-selected <anchor> <repository-number> <owner/repository> <alias> <absolute-selection-file>` in the existing private catalog service instead of `--issue-inbox-discovery` and its arguments. Require the [reviewed selection format](renewable-discovery.md#select-projects-privately) and an explicit operator decision for this separate channel. Retain the adapter enrollment, fresh issue cutoff, repository and author checks. Do not leave an unrestricted discovery listener alongside it.
+
+Only selected active IDs appear in the list, in inbox ID order. New targeted drafts must also match. An expired or stale list blocks both. The policy does not withdraw old comments or pending drafts, restrict new-project proposals or revoke previously authorized notifications. Review these separately. A failed lookup never falls back to the unrestricted catalog.
+
 ## When an issue closes
 
 A [verified maintenance result](project-workspace.md#local-project-tasks) can qualify for an enrolled request. A draft, an unsupported observation alone or an earlier application acceptance cannot complete a later task. A README requires [verified GitHub delivery](github-publication.md#verified-readme-delivery), even if the local evidence is complete. Projects without a destination can continue working locally. Earlier issues remain outside automatic closure. Check the remote file and close those issues separately.

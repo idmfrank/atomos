@@ -1,0 +1,29 @@
+[Unit]
+Description=Read a fixed project selection for one local probe
+
+[Service]
+User=@CATALOG_USER@
+WorkingDirectory=@CATALOG@
+ExecStart=@LIB@/atomos-projects --discovery-selected @SELECTION@ @PROBE_UID@
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+UMask=0077
+LimitCORE=0
+MemoryMax=96M
+TasksMax=4
+RuntimeMaxSec=6s
