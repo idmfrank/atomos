@@ -1,5 +1,7 @@
 # Hybrid execution and memory roadmap
 
+**Current priority.** Verify [private client connectivity](private-execution.md#connection-and-handoff-gates) with the intended client before adding remote execution. Reuse the existing queue. The next acceptance test requires zero routine operator sessions, including approval and recovery from a transport disconnect. Keep other clients and the private inbox working during migration.
+
 Exercise [verified fast-forwards](github-publication.md#automatic-merging) in a private project. Treat a successful read of an existing merge separately from a new write. Test [successive assignments](github-publication.md#continuing-from-a-verified-merge) across restarts. Importing unrelated upstream changes and resolving conflicts automatically remain future work.
 
 [Local plan execution](project-workspace.md#local-project-tasks) covers bounded inspection, documentation and automatic verification of supported results. Extend it with independent runtime checks and verified changes for additional file types. Each new operation needs an explicit effect boundary and a way to distinguish a failed test from an unavailable test.

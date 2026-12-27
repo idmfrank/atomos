@@ -4,6 +4,8 @@
 
 [How it works](#how-it-works) · [Try it offline](#try-it-offline) · [Current scope](PROJECT_STATE.md) · [MVP review](docs/mvp-review.md) · [Roadmap](docs/agent-roadmap.md) · [Architecture](docs/architecture.md)
 
+**Private client preview.** The [execution plan and connection checklist](docs/private-execution.md) describe how an existing assistant can coordinate work while AtomOS retains permissions and verification. The offline probe offers two read-only tools. Remote task control is pending.
+
 [![Illustrated walkthrough of a scoring rule, from a project conversation through plan review and testing to a Git branch.](assets/how-it-works.svg)](assets/atomos.mp4)
 
 [Watch the 30-second walkthrough](assets/atomos.mp4?raw=true) · [Read the example](#how-it-works)

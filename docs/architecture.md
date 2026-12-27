@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+The [private execution plan](private-execution.md) assigns interaction to the chosen client and evidence to the worker. The discovery probe uses two independent processes. Only the local reader handles project identities and checkout verification. It never parses model input. Existing transports and workers remain independent.
+
 The [continuation base](github-publication.md#continuing-from-a-verified-merge) is an immutable Git reference selected by the project catalog. The isolated publisher supplies only the envelope of an exact two-parent merge. A fast-forward already exists locally. No new service or credential is required.
 
 [Automatic merging](github-publication.md#automatic-merging) uses the existing isolated Git publisher and two catalog transactions for claim and confirmation. The operator pins the default branch on one binding. The worker remains offline. The browser shows the destination and result. The publisher reuses its private repository grant, without adding an API role, model call or persistent process.

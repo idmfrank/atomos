@@ -1,5 +1,11 @@
 # AtomOS current engineering state
 
+## Private client discovery
+
+The [execution proposal](docs/private-execution.md) builds on the [verified continuity release](https://github.com/idmfrank/atomos/commit/1c71be1c66ca75b01cddf2a6c94437e5a2945164). The [OpenSpec change](openspec/changes/connect-private-discovery/proposal.md) adds a feature-gated stdio probe and a local project reader. Supported tools are `health` and `list_projects`. A disposable catalog and the official local tunnel proxy exercise the protocol offline.
+
+Hosted user authentication, client-specific discovery, remote task submission and in-conversation approval remain open. The probe confers no execution or administration rights. Keep the existing workspace, delivery and fallback inbox available.
+
 ## Continue from a verified default branch
 
 The [previous release](https://github.com/idmfrank/atomos/commit/2fa895e9d080f32b88d6345096368b644ec31c5b) verified delivery but left new assignments on older source. The [continuity change](openspec/changes/sync-verified-projects/proposal.md) retains the exact verified tip without checking out remote files. Enrolled merges advance the working base automatically. Existing verified receipts have a separate [upgrade procedure](docs/github-publication.md#upgrading-an-existing-verified-delivery).
