@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+[Workspace discovery](renewable-discovery.md#automatically-include-new-projects) binds an explicit membership rule, anchor and deadline on both sides. The reader resolves the rule under the catalog lock for each call. Fixed mode still binds the ordered project generations.
+
 The [selected reader](renewable-discovery.md#select-projects-privately) opens both catalog databases read-only. The probe compares the resource selection with the reader binding on each call. Rotation belongs to the OAuth client and issuer. An optional inbox selection uses independent credentials and the same selection schema.
 
 The [OAuth resource](oauth-discovery.md) runs between an outbound tunnel and the local probe. The tunnel presents the caller access token over a Unix socket. The resource uses a pinned issuer key and an owner policy. The catalog process receives no token or caller-specified selection.

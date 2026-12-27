@@ -457,8 +457,16 @@ fn create(
 #[serde(deny_unknown_fields)]
 struct DiscoverySelection {
     anchor: String,
-    selection: Vec<String>,
+    selection: ProjectAccess,
     expires_at: i64,
+}
+
+#[cfg(feature = "workspace-work")]
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ProjectAccess {
+    Fixed(Vec<String>),
+    Workspace(String),
 }
 
 #[cfg(feature = "workspace-work")]
@@ -484,9 +492,19 @@ impl DiscoverySelection {
         check(data.len() as u64 == meta.len())?;
         let value: Self = serde_json::from_slice(&data)?;
         key(&value.anchor)?;
-        check((1..=8).contains(&value.selection.len()))?;
+        match &value.selection {
+            ProjectAccess::Fixed(ids) => check((1..=8).contains(&ids.len()))?,
+            ProjectAccess::Workspace(mode) => check(mode == "active_and_new")?,
+        }
         value.current()?;
         Ok(value)
+    }
+
+    fn fixed(&self) -> Result<&[String]> {
+        match &self.selection {
+            ProjectAccess::Fixed(ids) => Ok(ids),
+            ProjectAccess::Workspace(_) => Err("fixed selection required".into()),
+        }
     }
 
     fn current(&self) -> Result<()> {
@@ -506,6 +524,39 @@ fn selected_projects(db: &Connection, anchor: &str, scope: &[String]) -> Result<
         workspace::member(db, anchor, id)?;
         check(workspace::trash_revision(db, id)?.to_string() == generation)?;
         let item = open(db, id)?;
+        let name = item["name"].as_str().ok_or("name")?;
+        label(name)?;
+        projects.push(json!({"id":id,"name":name}));
+    }
+    Ok(projects)
+}
+
+#[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
+fn active_projects(db: &Connection, anchor: &str) -> Result<Vec<Value>> {
+    // Snapshot membership under the same catalog lock as identity checks.
+    // A restore is not a new project. Never silently re-enroll it.
+    let mut ids = vec![anchor.to_owned()];
+    if workspace::exists(db, "workspace_member")? {
+        let mut q = db.prepare(
+            "SELECT project FROM workspace_member WHERE anchor=? ORDER BY project LIMIT 257",
+        )?;
+        ids.extend(
+            q.query_map([anchor], |r| r.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?,
+        );
+    }
+    check(ids.len() <= 257)?;
+    let mut projects = Vec::new();
+    for id in ids {
+        key(&id)?;
+        let revision = workspace::trash_revision(db, &id)?;
+        check(revision >= 0)?;
+        if revision != 0 {
+            continue;
+        }
+        check(projects.len() < 33)?;
+        workspace::member(db, anchor, &id)?;
+        let item = open(db, &id)?;
         let name = item["name"].as_str().ok_or("name")?;
         label(name)?;
         projects.push(json!({"id":id,"name":name}));
@@ -536,14 +587,27 @@ fn discovery(flag: &str, anchor: &str, args: &[String]) -> Result<Value> {
     } else {
         None
     };
+    let active = selected
+        .as_ref()
+        .is_some_and(|s| matches!(s.selection, ProjectAccess::Workspace(_)));
     let (anchor, scope) = match &selected {
-        Some(s) => (s.anchor.as_str(), s.selection.as_slice()),
+        Some(s) if active => (s.anchor.as_str(), &[][..]),
+        Some(s) => (s.anchor.as_str(), s.fixed()?),
         None => (anchor, scope),
     };
-    check((1..=8).contains(&scope.len()))?;
+    check(active || (1..=8).contains(&scope.len()))?;
     let (_lock, _, db, ready) = acquire_catalog(false, false, true, true)?;
     check(ready && work::enabled(&db, anchor)?)?;
     open(&db, anchor)?;
+    if let Some(s) = selected.as_ref().filter(|_| active) {
+        let projects = active_projects(&db, anchor)?;
+        s.current()?;
+        let binding = format!(
+            "active:{}",
+            digest(format!("discovery-active-v1\n{anchor}\n{}", s.expires_at).as_bytes())
+        );
+        return Ok(json!({"binding":binding,"projects":projects}));
+    }
     if review {
         let mut pins = Vec::new();
         for id in scope {

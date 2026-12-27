@@ -59,7 +59,11 @@ impl Source {
         }
         stream.set_nonblocking(false)?;
         let end = Instant::now() + Duration::from_secs(5);
-        let mut bytes = [0; 4097];
+        let active = self
+            .binding
+            .as_ref()
+            .is_some_and(|b| b.starts_with("active:"));
+        let mut bytes = vec![0; if active { 8193 } else { 4097 }];
         let mut used = 0;
         loop {
             stream.set_read_timeout(Some(
@@ -87,7 +91,8 @@ impl Source {
             serde_json::from_slice(&bytes[..used])?
         };
         let mut ids = std::collections::BTreeSet::new();
-        if !(1..=8).contains(&scope.projects.len())
+        let sizes = if active { 0..=33 } else { 1..=8 };
+        if !sizes.contains(&scope.projects.len())
             || scope.projects.iter().any(|p| {
                 !ids.insert(&p.id)
                     || p.id.len() != 32
@@ -238,7 +243,13 @@ fn run() -> Result<()> {
     };
     let binding = match extra {
         [] => None,
-        [pin] if pin.len() == 64 && pin.bytes().all(|b| b.is_ascii_hexdigit()) => Some(pin.clone()),
+        [pin] => {
+            let value = pin.strip_prefix("active:").unwrap_or(pin);
+            if value.len() != 64 || !value.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("binding".into());
+            }
+            Some(pin.clone())
+        }
         _ => return Err("binding".into()),
     };
     let src = Source {

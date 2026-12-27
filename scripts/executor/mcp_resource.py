@@ -73,7 +73,10 @@ def selection_pin(p):
     require(type(g["renewable"]) is bool and type(g["expires_at"]) is int
             and p["valid_from"] < g["expires_at"] < 2**63
             and text(g["anchor"]) and re.fullmatch("[a-f0-9]{32}", g["anchor"])
-            and type(entries) is list and 1 <= len(entries) <= 8)
+            and (entries == "active_and_new" or (type(entries) is list and 1 <= len(entries) <= 8)))
+    if entries == "active_and_new":
+        raw = f"discovery-active-v1\n{g['anchor']}\n{g['expires_at']}"
+        return "active:" + hashlib.sha256(raw.encode("ascii")).hexdigest()
     ids = set()
     for entry in entries:
         require(text(entry) and re.fullmatch(r"[a-f0-9]{32}@(0|[1-9][0-9]{0,18})", entry))

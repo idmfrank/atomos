@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Optional workspace discovery
+
+[Workspace selection](docs/renewable-discovery.md#automatically-include-new-projects) adds an explicit read-only policy for current and new projects. Existing lists, the private inbox and write permissions stay unchanged. The [proposal](openspec/changes/discover-active-workspace/proposal.md) separates disposable checks from owner enrollment. The [previous adapter](https://github.com/idmfrank/atomos/commit/a033186d2978fe54944411930867b885f1cf3854) requests renewal for eligible connections. Verify the existing account after refreshing its tools and relinking. Require a real issuer refresh and a fresh phone read after expiry before widening a sample grant.
+
 ## Request renewal during authorization
 
 The [previous release](https://github.com/idmfrank/atomos/commit/1c217983c88d55c635af1cd6d04370890b74f9a7) could verify a renewable token but advertised only read access. Its offline client supplied the missing permission. The [correction](openspec/changes/request-discovery-renewal/proposal.md) derives the login from the advertised scopes. The disposable test checks the challenge, both metadata paths and the proxy tool descriptions. Require [a real refresh and fresh reads](docs/renewable-discovery.md#verify-renewal) separately.
