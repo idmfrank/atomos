@@ -79,7 +79,12 @@ class Planning(suite["Work"]):
             address = self.root/"workspace.sock"
             if delegation:
                 address = delegation/"atomos-delegate.sock"
-                target.write_text(target.read_text().replace("'/run/atomos-delegate.sock'", json.dumps(str(address)))
+                # Model cold socket activation. The caller must receive a durable
+                # reservation even if the account service starts after five seconds.
+                startup = "server.listen({fd:3});"
+                assert startup in target.read_text()
+                target.write_text(target.read_text().replace(startup, "setTimeout(()=>server.listen({fd:3}),6000);", 1)
+                    .replace("'/run/atomos-delegate.sock'", json.dumps(str(address)))
                     .replace("'/run/credentials/atomos-delegate.service/delegation-policy'", json.dumps(str(delegation/"policy"))))
             listener.bind(str(address))
             address.chmod(0o600)
