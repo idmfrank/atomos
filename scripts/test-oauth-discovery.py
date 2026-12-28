@@ -231,6 +231,10 @@ def through_proxy(home, path, token, expected, scope=SCOPE, progress=None, intak
                     n = {"start_planning": 3, "answer_clarification": 3, "approve_work": 4}.get(
                         tool["name"], 1 if tool["annotations"]["readOnlyHint"] else 2)
                     expected_scopes = expected_scopes[:n] + ["offline_access"]
+                    if tool["name"] in ("get_task_status", "get_task_result", "cancel_task"):
+                        expected_scopes.insert(-1, "projects:results")
+                        if tool["name"] == "cancel_task":
+                            expected_scopes.insert(-1, "projects:cancel")
                 assert tool["securitySchemes"] == tool["_meta"]["securitySchemes"] == [
                     dict(type="oauth2", scopes=expected_scopes)]
             assert fixture["result"](request(call("health"))[1])["ready"]

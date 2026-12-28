@@ -181,6 +181,12 @@ impl Source {
             "needs_review"
         } else if total > 0 && passed == total {
             "all_tasks_checked"
+        } else if total > 0 && passed + states.get("cancelled").copied().unwrap_or(0) == total {
+            if passed == 0 {
+                "cancelled"
+            } else {
+                "completed_with_cancellations"
+            }
         } else if total > 0 {
             "tasks_pending"
         } else {

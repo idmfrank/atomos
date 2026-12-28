@@ -109,6 +109,16 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
                 'application:'||e.position,'records:'||e.position))",
             );
         }
+        if workspace::exists(db, "mcp_cancellation")? {
+            request.push_str(" AND NOT EXISTS(SELECT 1 FROM mcp_cancellation c WHERE c.project=e.project AND c.source=e.position)");
+            // Keep withdrawn requests distinct from successful work. A queued
+            // check already has a planned_task row and retains that title.
+            sources.push("SELECT 'step','cancelled',substr(e.body,1,instr(e.body||char(10),char(10))-1),
+              e.position,CAST(e.position AS TEXT),1,'Cancelled before planning','[]',h.recorded_s,m.token
+              FROM mcp_submission m JOIN message_event e USING(project,position,token)
+              JOIN history h USING(project,position) JOIN mcp_cancellation c ON c.project=m.project AND c.source=m.position
+              WHERE m.project=?1 AND c.stage='request' AND e.revision=1 AND e.body IS NOT NULL");
+        }
         sources.push(&request);
     }
     let stamped = if workspace::exists(db, "queue_created")? {

@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Individual task results and cancellation
+
+[Task controls](docs/task-controls.md) add two separate permissions to the existing delegated client. Verify an earlier completed check and a disposable cancellation through the same phone account. Confirm both outcomes after renewal. [Specification](openspec/changes/control-delegated-tasks/specs/private-discovery/spec.md).
+
 ## Delegated planning and local approval
 
 [Remote planning](docs/delegated-planning.md) extends intake through an explicit opt-in. Test a pending private request, a clarification, exact review and worker readback. A saved backlog alone does not establish execution. Check device authorization and renewal separately. See the [specification](openspec/changes/delegate-project-planning/specs/private-discovery/spec.md).

@@ -161,6 +161,14 @@ fn save(
     draft: Draft,
 ) -> Result<()> {
     let n = position(id, source, i64::MAX)?;
+    #[cfg(feature = "chat-session")]
+    if super::workspace::exists(db, "mcp_cancellation")? {
+        check(!db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM mcp_cancellation WHERE project=? AND source=?)",
+            params![id, n],
+            |r| r.get::<_, bool>(0),
+        )?)?;
+    }
     source_active(db, id, n, rev)?;
     let tx = db.transaction()?;
     if let Some(prior) = load(&tx, id, k)? {
