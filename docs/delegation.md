@@ -35,7 +35,7 @@ The service reports only coarse exit codes. Code 41 means the notification was r
 
 ## Installation boundary
 
-Build both catalog and intake with `conversation-build,private-discovery`. Install the socket and service from `deploy/atomos-delegate.*.in` with the isolated account user, existing mapped directories, sealed credential, fixed catalog bridge and planner. Keep intake and the adapter off the account filesystem. The wake frame contains only project and task keys. The account worker reopens the exact reservation and rechecks the protected account review. Stop the socket and service before changing or withdrawing policy.
+Build both catalog and intake with `conversation-build,private-discovery`. Install the socket and service from `deploy/atomos-delegate.*.in` with the isolated account user, existing mapped directories, sealed credential, fixed catalog bridge and planner. Pass the administrator-owned Python catalog bridge as a read-only systemd credential with the service template. Install the matching planner at the same time. Keep intake and the adapter off the account filesystem. The wake frame contains only project and task keys. The account worker reopens the exact reservation and rechecks the protected account review. Stop the socket and service before changing or withdrawing policy.
 
 For single-task mode, add a `delegation` object to the protected policy with `project`, `max_calls` equal to 1, `max_units` equal to 1050000 and `approval_sha256`. Generate a fresh random 16-byte approval value for this trial. Store only the lowercase SHA-256 hex digest of three UTF-8 lines joined by LF without a final newline.
 
