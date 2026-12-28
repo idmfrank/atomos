@@ -31,7 +31,22 @@ In mobile mode, ask for a fresh `review_delegation` on the original task. Only a
 
 This handoff uses the same slot. It is available once, only after the original deadline and only when the worker never took the reservation. Any claim, usage, result, commit, changed policy, changed task or different account serial blocks recovery. Never retry a provider attempt or recover an unknown result. If this handoff also fails, stop and diagnose the service.
 
-The service reports only coarse exit codes. Code 41 means the notification was rejected, 42 means the worker threw an error, 43 means an abnormal worker exit and 44 means the session failed. The catalog remains authoritative for whether a claim occurred.
+The adapter sends one notification and closes the HTTP connection before waiting up to eight seconds for the worker socket to close. This keeps the sending endpoint available during startup. No reply on that socket changes the receipt or triggers another send. The catalog remains authoritative for whether a claim occurred.
+
+Use the account service exit status to locate a failed handoff without recording any identifiers or frame contents.
+
+| Code | Observation |
+| --- | --- |
+| 41 | Connection error or timeout before a complete notification |
+| 42 | Worker error |
+| 43 | Abnormal worker exit |
+| 44 | Session failed |
+| 45 | Empty notification |
+| 46 | Incorrect notification length |
+| 47 | Invalid notification characters |
+| 48 | Project differs from the enrolled project |
+
+Older builds reported 41 for multiple rejection conditions. For an installation test, use a disposable catalog and credential, the same sender and receiver service restrictions, and a delayed receiver. Verify the receipt arrives before the receiver starts and the disposable catalog receives exactly one claim. Never probe a production socket with an outstanding reservation.
 
 ## Installation boundary
 

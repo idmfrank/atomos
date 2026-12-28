@@ -1,4 +1,5 @@
 """Disposable OAuth and isolated Codex with simulated SDK transport. Never uses an owner's project."""
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -23,22 +24,32 @@ def check_handoff(home):
     expected = dict(args, state="reserved")
     path = home/"request.sock"
 
-    def notify(uid):
+    def notify(uid, cleanup):
         result = dict(expected, wake="c"*64)
-        check(path, uid, args, "delegate_task", result)
+        check(path, uid, args, "authorize_inference", result, cleanup)
         assert result == expected
 
-    notify(os.getuid())
+    with ExitStack() as cleanup:
+        notify(os.getuid(), cleanup)
     address = home/"atomos-delegate.sock"
     with socket.socket(socket.AF_UNIX) as server:
         server.bind(str(address))
         server.listen()
         server.settimeout(2)
         for uid, frame in ((os.getuid()+1, b""), (os.getuid(), b"a"*32+b"c"*64)):
-            notify(uid)
-            conn, _ = server.accept()
-            with conn:
-                assert conn.recv(97) == frame and conn.recv(1) == b""
+            with ExitStack() as cleanup:
+                notify(uid, cleanup)
+                conn, _ = server.accept()
+                with conn:
+                    conn.settimeout(2)
+                    if frame:
+                        assert conn.recv(97) == frame and conn.recv(1) == b""
+                        # Admission has returned. The client still listens until
+                        # the cold service ends its side of the exchange.
+                        conn.sendall(b"1")
+                    else:
+                        cleanup.close()
+                        assert conn.recv(1) == b""
     address.unlink()
     print("PASS saved receipt survives unavailable, mismatched and silent worker sockets")
 

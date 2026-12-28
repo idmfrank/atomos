@@ -193,6 +193,15 @@ export function controller({dir,catalog,project,workspace=false,planning=false,s
   };
 }
 
+// Return only a fixed service status. Never log frame data or identifiers.
+export function notificationError(key,project) {
+  if(!key.length) return 45;
+  if(key.length!==96) return 46;
+  if(!valid(key,96)) return 47;
+  if(key.slice(0,32)!==project) return 48;
+  return 0;
+}
+
 // Separate socket activation. The only frame is a wake-up key. No prompt,
 // credential, consent value or provider response can travel on this channel.
 function delegatedListener(dir,catalog,anchor) {
@@ -210,18 +219,25 @@ function delegatedListener(dir,catalog,anchor) {
   preflight(true);
   const server=net.createServer({allowHalfOpen:true}, socket=>{
     server.close();
-    socket.setTimeout(2000,()=>socket.destroy());
-    socket.on('error',()=>socket.destroy());
-    let key='';
+    let key='', finished=false;
+    const rejectFrame=code=>{
+      if(finished) return;
+      finished=true;
+      process.exitCode=code;
+      socket.destroy();
+    };
+    socket.setTimeout(2000,()=>rejectFrame(41));
+    socket.on('error',()=>rejectFrame(41));
     socket.on('data',chunk=>{
       key+=chunk.toString('latin1');
-      if(key.length>96) socket.destroy();
+      if(key.length>96) rejectFrame(46);
     });
     socket.on('end',()=>{
-      if(socket.destroyed || !valid(key,96) || key.slice(0,32)!==delegation.project) {
-        process.exitCode=41;
-        return socket.destroy();
-      }
+      if(finished) return;
+      const error=socket.destroyed ? 41 : notificationError(key,delegation.project);
+      if(error) return rejectFrame(error);
+      finished=true;
+      socket.setTimeout(0);
       const worker=new Worker(new URL(import.meta.url),{workerData:{dir,catalog,anchor,project:delegation.project,
         task:key.slice(32),utility:true,saved:true,delegated}});
       // No credential, request key or exception text enters service logs.

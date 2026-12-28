@@ -1,5 +1,6 @@
 """One OAuth-protected read or explicitly enrolled intake request on a private socket."""
 import base64
+from contextlib import ExitStack
 import hashlib
 from http import HTTPStatus
 import json
@@ -383,7 +384,18 @@ def check_budget(budget, project):
             and budget["units_per_call"] == 1050000)
 
 
-def check_delegation(path, listener, args, name, result):
+def drain_notification(sock):
+    # The HTTP connection has already closed. Keep the sending endpoint
+    # alive through cold activation, bounded by the discovery service limit.
+    # EOF is transport cleanup only. It can never authorize a second send.
+    try:
+        sock.settimeout(8)
+        sock.recv(1)
+    except OSError:
+        pass
+
+
+def check_delegation(path, listener, args, name, result, cleanup):
     if name == "get_inference_budget":
         return check_budget(result, args["project_id"])
     fields = {"project_id", "plan", "number"}
@@ -399,13 +411,14 @@ def check_delegation(path, listener, args, name, result):
             # Notify once. A cold service may start well after the RPC deadline.
             # Only task status and result establish what the worker did.
             try:
-                with socket.socket(socket.AF_UNIX) as sock:
-                    sock.settimeout(1)
-                    sock.connect(str(Path(path).with_name("atomos-delegate.sock")))
-                    _, uid, _ = struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
-                    if uid == int(listener):
-                        sock.sendall((args["project_id"] + wake).encode("ascii"))
-                        sock.shutdown(socket.SHUT_WR)
+                sock = cleanup.enter_context(socket.socket(socket.AF_UNIX))
+                sock.settimeout(1)
+                sock.connect(str(Path(path).with_name("atomos-delegate.sock")))
+                _, uid, _ = struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+                if uid == int(listener):
+                    sock.sendall((args["project_id"] + wake).encode("ascii"))
+                    sock.shutdown(socket.SHUT_WR)
+                    cleanup.callback(drain_notification, sock)
             except OSError:
                 # A lost handoff can leave the slot held. Never resend or
                 # misreport a validated receipt as an invalid request.
@@ -439,7 +452,7 @@ def check_delegation(path, listener, args, name, result):
                              reasoning=dict(effort="low"), stream=True, store=False))
 
 
-def submit(path, listener, stamp, expires, name, args):
+def submit(path, listener, stamp, expires, cleanup, name, args):
     # A single bounded connection to the designated receiver. No bearer,
     # request metadata, file name or executable ever crosses this socket.
     record = dict(policy_sha256=stamp, expires=expires, request_id=args.get("request_id", "0"*32),
@@ -462,7 +475,7 @@ def submit(path, listener, stamp, expires, name, args):
     if name not in CONTROLS + DELEGATION:
         require(result["request_id"] == args["request_id"] and re.fullmatch(ID["pattern"], result["project_id"]))
     if name in DELEGATION:
-        check_delegation(path, listener, args, name, result)
+        check_delegation(path, listener, args, name, result, cleanup)
     elif name in CONTROLS:
         check_task(name, args, result)
     elif name in PLANNING:
@@ -646,7 +659,7 @@ def receive(conn):
     return method, path, headers, body
 
 
-def serve(conn, peer, config, binary, reader, listener, writer_path=None):
+def serve(conn, cleanup, peer, config, binary, reader, listener, writer_path=None):
     _, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
     if not peer or uid != peer:
         return
@@ -685,7 +698,7 @@ def serve(conn, peer, config, binary, reader, listener, writer_path=None):
     try:
         msg = parse(body)
         expires, rights = access
-        writer = (writer_path, listener, stamp, expires) if writer_path and (WRITE in rights or RESULTS in rights) else None
+        writer = (writer_path, listener, stamp, expires, cleanup) if writer_path and (WRITE in rights or RESULTS in rights) else None
         reply = dispatch(msg, binary, reader, listener, version, pin, scopes, writer, rights)
     except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
         return respond(conn, 400)
@@ -700,10 +713,11 @@ def main():
     require(not writer or (len(writer) == 1 and Path(writer[0]).is_absolute() and writer[0] != reader))
     require(sys.flags.isolated and os.getuid() == os.geteuid() != 0 and
             all(Path(s).is_absolute() for s in (config, binary, reader)))
-    with socket.socket(fileno=0) as conn:
+    # Exit in reverse order so the client sees EOF before any worker wait.
+    with ExitStack() as cleanup, socket.socket(fileno=0) as conn:
         require(conn.family == socket.AF_UNIX and conn.type == socket.SOCK_STREAM)
         try:
-            serve(conn, int(peer), config, binary, reader, listener, *writer)
+            serve(conn, cleanup, int(peer), config, binary, reader, listener, *writer)
         except Exception:
             respond(conn, 503)
 
