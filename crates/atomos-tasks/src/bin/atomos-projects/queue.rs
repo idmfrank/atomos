@@ -138,15 +138,7 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
     let revision = implementation::commit::revision::status(db, id)?;
     // A passing utility suite covers only the saved machine-readable checks.
     // Prose requirements still need independent acceptance.
-    let tested: Option<String> = if workspace::exists(db, "commit_job")?
-        && workspace::exists(db, "utility_claim")?
-    {
-        db.query_row("SELECT CAST(c.position AS TEXT) FROM utility_claim c JOIN commit_job j USING(project,task)
-         WHERE c.project=? AND j.state='committed' AND c.state='committed' AND j.change_key='utility:'||c.position
-         ORDER BY j.rowid DESC LIMIT 1",[id],|r|r.get(0)).optional()?
-    } else {
-        None
-    };
+    let has_tests = workspace::exists(db, "commit_job")? && workspace::exists(db, "utility_claim")?;
     let mut items = Vec::new();
     let verified = workspace::exists(db, "local_verification")?;
     while let Some(row) = rows.next()? {
@@ -158,9 +150,10 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
         if let Some(n) = row.get::<_, Option<i64>>(5)? {
             item["number"] = json!(n);
             item["check"] = json!(row.get::<_, String>(6)?);
-            if tested.is_some()
-                && item["plan"].as_str() == tested.as_deref()
-                && item["state"] == "planned"
+            if has_tests && item["state"] == "planned" && db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM utility_claim c JOIN commit_job j USING(project,task)
+                WHERE c.project=? AND c.position=? AND j.state='committed' AND c.state='committed'
+                AND j.change_key='utility:'||c.position)",params![id,item["plan"].as_str()],|r|r.get::<_,bool>(0))?
             {
                 item["state"] = json!(if item["check"]
                     .as_str()

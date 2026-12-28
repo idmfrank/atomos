@@ -1,16 +1,85 @@
-//! A single nonrenewable reservation per enrolled project. The OAuth receiver
+//! A nonrenewable reservation per approved plan within a project ceiling. The OAuth receiver
 //! can reserve work but cannot read a credential or supply a provider prompt.
 use super::*;
 use work::assisted::{clarification::delegated, worker};
 use work::implementation::commit::program::conversation;
 
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS mcp_delegation(
- project TEXT PRIMARY KEY,source INTEGER NOT NULL,token TEXT NOT NULL UNIQUE,
+ project TEXT NOT NULL,source INTEGER NOT NULL,token TEXT NOT NULL UNIQUE,
  intent TEXT NOT NULL,task TEXT NOT NULL UNIQUE,policy TEXT NOT NULL,sender TEXT NOT NULL,
  serial INTEGER NOT NULL, deadline INTEGER NOT NULL, taken INTEGER,
  units INTEGER, passed INTEGER,total INTEGER,pinned INTEGER,
- FOREIGN KEY(project,source) REFERENCES mcp_approval(project,source)
+ PRIMARY KEY(project,source), FOREIGN KEY(project,source) REFERENCES mcp_approval(project,source)
 ) STRICT;";
+
+// Explicit policy modes. A legacy one-shot grant never unlocks mobile budgets.
+pub(super) fn allowed(rule: &Value, op: &Operation) -> bool {
+    let fixed = rule["approval_sha256"]
+        .as_str()
+        .is_some_and(|s| s.len() == 64);
+    let mobile = rule["lifetime_calls"]
+        .as_u64()
+        .is_some_and(|n| (1..=128).contains(&n));
+    rule.as_object().is_some_and(|r| r.len() == 4)
+        && match op {
+            Operation::DelegateTask { .. } => fixed,
+            Operation::ReviewDelegation { .. } => fixed || mobile,
+            _ => mobile,
+        }
+}
+
+fn count(db: &Connection, id: &str) -> Result<i64> {
+    if !workspace::exists(db, "mcp_delegation")? {
+        return Ok(0);
+    }
+    Ok(db.query_row(
+        "SELECT count(*) FROM mcp_delegation WHERE project=?",
+        [id],
+        |r| r.get(0),
+    )?)
+}
+
+pub(super) fn status(
+    db: &Connection,
+    budget: &Value,
+    anchor: &str,
+    id: &str,
+    name: &str,
+) -> Result<Value> {
+    check(
+        active_projects(db, anchor)?
+            .iter()
+            .any(|p| p["id"] == id && p["name"] == name),
+    )?;
+    let ceiling = budget["lifetime_calls"].as_i64().ok_or("policy")?;
+    let used = count(db, id)?;
+    Ok(
+        json!({"project_id":id,"lifetime_calls":ceiling,"reserved_calls":used,
+        "remaining_calls":(ceiling-used).max(0),"units_per_call":1050000}),
+    )
+}
+
+// Preserve every old receipt including expired, interrupted and unknown sends.
+// The catalog lock and transaction also cover the first mobile reservation.
+fn prepare(tx: &Connection) -> Result<()> {
+    if workspace::exists(tx, "mcp_delegation")?
+        && tx.query_row(
+            "SELECT pk=0 FROM pragma_table_info('mcp_delegation') WHERE name='source'",
+            [],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
+        tx.execute_batch("ALTER TABLE mcp_delegation RENAME TO previous_delegations;")?;
+        tx.execute_batch(SCHEMA)?;
+        tx.execute_batch(
+            "INSERT INTO mcp_delegation SELECT * FROM previous_delegations;
+            DROP TABLE previous_delegations;",
+        )?;
+    } else {
+        tx.execute_batch(SCHEMA)?;
+    }
+    Ok(())
+}
 
 fn clock(db: &Connection) -> Result<i64> {
     Ok(db.query_row("SELECT unixepoch()", [], |r| r.get(0))?)
@@ -44,13 +113,13 @@ fn selection(
     let cases: Vec<(Value, Value)> =
         serde_json::from_str(examples.strip_prefix("Examples ").ok_or("examples")?)?;
     check((3..=8).contains(&cases.len()))?;
-    let (source, text, _) = conversation::saved(db, id, 0)?.ok_or("changed")?;
+    let (source, text, fingerprint) = conversation::saved(db, id, 0)?.ok_or("changed")?;
     check(source == pos && text == body)?;
     // Require the single-turn JSON contract as well as the saved-plan checks.
-    let prompt = conversation::utility::request(db, id, pos, &body, false)?;
-    let offer = conversation::utility::offer(db, root, anchor, id)?;
-    check(offer["prompt"] == prompt)?;
-    Ok(offer)
+    let prompt = conversation::utility::independent(db, id, pos, &body)?;
+    let (_, _, task) =
+        conversation::binding(db, root, anchor, id, pos, &prompt, Some(&fingerprint), true)?;
+    Ok(json!({"task":task,"prompt":prompt}))
 }
 
 pub(super) fn apply(
@@ -69,6 +138,13 @@ pub(super) fn apply(
             project_name,
             plan,
             number,
+        }
+        | Operation::AuthorizeInference {
+            project_id,
+            project_name,
+            plan,
+            number,
+            ..
         }
         | Operation::DelegateTask {
             project_id,
@@ -100,8 +176,8 @@ pub(super) fn apply(
     if workspace::exists(db, "mcp_delegation")? {
         if let Some((t, i, p)) = db
             .query_row(
-                "SELECT token,intent,policy FROM mcp_delegation WHERE project=? OR token=?",
-                params![id, token],
+                "SELECT token,intent,policy FROM mcp_delegation WHERE (project=? AND source=?) OR token=?",
+                params![id,pos, token],
                 |r| {
                     Ok((
                         r.get::<_, String>(0)?,
@@ -116,12 +192,23 @@ pub(super) fn apply(
             return Ok(receipt());
         }
     }
+    let limit = budget["lifetime_calls"].as_i64().unwrap_or(1);
+    let spent = count(db, id)?;
+    check(spent < limit)?;
     let offer = selection(db, root, anchor, id, pos, sender)?;
     let task = offer["task"].as_str().ok_or("task")?;
     let serial = worker::serial(db)?.ok_or("busy")?;
     let now = clock(db)?;
     let deadline = match &env.operation {
         Operation::ReviewDelegation { .. } => now + 600,
+        Operation::AuthorizeInference {
+            expires_at,
+            max_calls: 1,
+            max_units: 1050000,
+            owner_confirmed: true,
+            included_only: true,
+            ..
+        } => *expires_at,
         Operation::DelegateTask {
             expires_at,
             max_calls: 1,
@@ -153,6 +240,9 @@ pub(super) fn apply(
          "reasoning":{"effort":"low"},"stream":true,"store":false},
         "route":"chatgpt_plan","max_calls":1,"max_units":1050000,"provider_output_token_cap":null,
         "tools":0,"retries":0,"redirects":0,"incremental_spend":0,"publish":false});
+    if budget.get("lifetime_calls").is_some() {
+        view["budget"] = status(db, budget, anchor, id, name)?;
+    }
     let expected = digest(&serde_json::to_vec(&(
         "delegation-v1",
         anchor,
@@ -163,10 +253,13 @@ pub(super) fn apply(
         serial,
         &view,
     ))?);
-    if let Operation::DelegateTask { review, .. } = &env.operation {
+    if let Operation::DelegateTask { review, .. } | Operation::AuthorizeInference { review, .. } =
+        &env.operation
+    {
         check(*review == expected)?;
         let tx = db.transaction()?;
-        tx.execute_batch(SCHEMA)?;
+        prepare(&tx)?;
+        check(count(&tx, id)? == spent && spent < limit)?;
         tx.execute("INSERT INTO mcp_delegation(project,source,token,intent,task,policy,sender,serial,deadline)
           VALUES(?,?,?,?,?,?,?,?,?)",params![id,pos,token,intent,task,env.policy_sha256,sender,serial,deadline.min(env.expires)])?;
         permit()?;
@@ -197,7 +290,7 @@ pub(crate) fn take(
     check(worker::serial(&tx)? == Some(serial))?;
     let offer = selection(&tx, root, anchor, id, pos, &sender)?;
     check(offer["task"] == task)?;
-    check(tx.execute("UPDATE mcp_delegation SET taken=unixepoch() WHERE project=? AND taken IS NULL AND deadline>unixepoch()",[id])?==1)?;
+    check(tx.execute("UPDATE mcp_delegation SET taken=unixepoch() WHERE project=? AND task=? AND taken IS NULL AND deadline>unixepoch()",params![id,task])?==1)?;
     history::commit(tx)?;
     Ok(
         json!({"project":id,"task":task,"serial":serial,"prompt":offer["prompt"],"deadline":deadline}),

@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Mobile budget
+
+[Mobile approval](docs/delegation.md#mobile-budget) releases one reviewed computation per authorization under a project ceiling. Test migration with a disposable ledger, then verify the permitted client, old receipts, remaining capacity and new task evidence. Independent computations use separate private branches. Hosted consent and live usage require owner action.
+
 ## Optional program delegation
 
 [Budgeted delegation](docs/delegation.md) extends task controls for one enrolled local repository. Test a supported check, a rejected review and a disposable simulated program before enabling phone consent. A saved plan alone cannot consume the reservation. A durable receipt survives delayed worker startup. Check status and results separately before reporting execution.

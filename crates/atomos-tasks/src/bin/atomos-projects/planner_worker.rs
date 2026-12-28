@@ -110,7 +110,14 @@ fn handle(anchor: &str, application: bool, browser: bool) -> Result<Value> {
         if update::pending(&db, id)? {
             return update::control(&mut db, &root, anchor, id, action);
         }
-        if repair::exists(&db, id)? {
+        let reserved=match &action {
+            Action::Next=>false,
+            Action::Disclosure{task}|Action::Authorize{task,..}|Action::Recheck{task,..}|Action::Settle{task,..}=>
+                workspace::exists(&db,"mcp_delegation")? && db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM mcp_delegation WHERE project=? AND task=? AND taken IS NOT NULL)",
+                params![id,task],|r|r.get::<_,bool>(0))?
+        };
+        if !reserved && repair::exists(&db, id)? {
             return repair::control(&mut db, &root, anchor, id, action);
         }
     }

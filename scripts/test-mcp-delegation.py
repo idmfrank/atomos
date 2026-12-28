@@ -140,6 +140,78 @@ class Delegate(suite["Controls"]):
         print("PASS one simulated turn, single consumption, six checks, usage evidence and private Git branch")
 
 
+
+        # Exercise migration from the original single-row schema.
+        import sqlite3
+        with sqlite3.connect(self.root/"projects.db") as db:
+            sql = db.execute("SELECT sql FROM sqlite_schema WHERE name='mcp_delegation'").fetchone()[0]
+            db.execute("ALTER TABLE mcp_delegation RENAME TO old_receipt")
+            db.execute(sql.replace("PRIMARY KEY(project,source)", "PRIMARY KEY(project)"))
+            db.execute("INSERT INTO mcp_delegation SELECT * FROM old_receipt")
+            db.execute("DROP TABLE old_receipt")
+        self.configure(planning=True, task_controls=True, delegation=dict(
+            project=pid, max_calls=1, max_units=1050000, lifetime_calls=2))
+        budget = call("get_inference_budget", **dest)
+        assert len(ok(call("health"))["capabilities"]) == 12
+        reject(budget)
+        reject(delegate)
+        self.issuer.expected_scope = ALL.replace("offline_access", "projects:budget offline_access")
+        metadata = send(path, route="/.well-known/oauth-protected-resource/mcp")[2]
+        self.issuer.exchange(metadata, server=self.issuer.server, credentials=dict(client_secret=self.issuer.secret))
+        mobile = self.issuer.refresh(self.issuer.current)
+        def read(msg):
+            return ok(msg, mobile)
+        assert len(read(call("health"))["capabilities"]) == 14
+        assert send(path, call("health"), self.issuer.sign(scope="projects:read projects:budget"))[0] == 403
+        reject(call("get_inference_budget", **(dest | dict(project_id=self.project))), mobile)
+        assert read(call("review_delegation", **local))["max_calls"] == 0
+        balance = read(budget)
+        assert balance == dict(project_id=pid, lifetime_calls=2, reserved_calls=1, remaining_calls=1, units_per_call=1050000)
+        print("PASS mobile grant, previous slot counted, old scope and wrong project denied")
+        title = "Build a command-line JSON tool. Return the running totals of a list of integers."
+        sample = save(title, "Examples [[[4,-6,3],[4,-2,1]],[[],[]],[[0],[0]]]", "7")
+        review = read(call("review_delegation", **sample))
+        prompt = review["body"]["input"][0]["content"]
+        assert review["budget"] == balance and json.loads(prompt.splitlines()[-1]) == {"request": title}
+        args = dict(sample, review=review["review"], expires_at=review["expires_at"], max_calls=1,
+                    max_units=1050000, owner_confirmed=True, included_only=True, request_id="8"*32)
+        authorize = call("authorize_inference", **args)
+        reject(authorize)
+        for bad in (dict(max_calls=2), dict(max_units=0), dict(review="e"*64), dict(expires_at=1),
+                    dict(owner_confirmed=False), dict(included_only=1), dict(confirmation=confirmation),
+                    dict(request_id="5"*32), dict(plan=selected["plan"]), dict(project_id=self.project)):
+            reject(call("authorize_inference", **(args | bad)), mobile)
+        assert read(budget) == balance
+        print("PASS exact request only, legacy approval, changed limits and stale reviews denied")
+        answer = dict(summary="Running totals", helper="",
+                      main="def solve(value): return [sum(value[:i+1]) for i in range(len(value))]",
+                      examples=[[[7], [7]], [[1,-4], [1,-3]], [[5,5,0],[5,10,10]]])
+        (home/"atomos-delegate.sock").unlink(missing_ok=True)
+        proc, peer = Planning.exercise(self, None, prompt, answer, None, utility=True, correction=True, delegation=home)
+        reserved = read(authorize)
+        assert reserved["state"] == "reserved" and "wake" not in reserved and read(authorize) == reserved
+        reject(call("authorize_inference", **(args | dict(request_id="9"*32))), mobile)
+        assert read(budget) == balance | dict(reserved_calls=2, remaining_calls=0)
+        assert proc.wait(timeout=180) == 0 and peer.wait(timeout=10) == 0
+        self.start()
+        self.login()
+        drain_program(self)
+        assert read(project)["progress"]["by_state"] == {"checked":1, "cancelled":1, "examples_passed":2}
+        assert read(call("get_task_result", project_id=pid, plan=selected["plan"], number=1)) == evidence
+        assert self.git("rev-parse", "atomos-"+task).strip() == fact["commit"]
+        other = read(call("get_task_result", project_id=pid, plan=sample["plan"], number=1))["evidence"]
+        assert other["passed"] == other["total"] == 6 and other["pinned"] == 3 and other["units"] > 0
+        assert other["commit"] != fact["commit"]
+        assert read(authorize) == reserved
+        assert read(budget)["remaining_calls"] == 0
+        third = save("Build a command-line JSON tool. Return all entries unchanged.", "Examples [[[1],[1]],[[],[]],[[0],[0]]]", "b")
+        reject(call("review_delegation", **third), mobile)
+        assert read(budget)["reserved_calls"] == 2
+        reject(call("authorize_inference", **(args | third | dict(request_id="a"*32))), mobile)
+        assert read(budget)["remaining_calls"] == 0
+        print("PASS two distinct commits, earlier evidence preserved, six more checks, project ceiling enforced")
+
+
 if __name__ == "__main__":
     assert sys.flags.isolated and __debug__ and os.getuid()
     os.umask(0o077)
