@@ -218,12 +218,22 @@ function delegatedListener(dir,catalog,anchor) {
       if(key.length>96) socket.destroy();
     });
     socket.on('end',()=>{
-      if(socket.destroyed || !valid(key,96) || key.slice(0,32)!==delegation.project) return socket.destroy();
+      if(socket.destroyed || !valid(key,96) || key.slice(0,32)!==delegation.project) {
+        process.exitCode=41;
+        return socket.destroy();
+      }
       const worker=new Worker(new URL(import.meta.url),{workerData:{dir,catalog,anchor,project:delegation.project,
         task:key.slice(32),utility:true,saved:true,delegated}});
-      worker.on('error',()=>{process.exitCode=1;});
+      // No credential, request key or exception text enters service logs.
+      // A worker thread's exit code does not propagate to Node automatically.
+      worker.on('error',()=>{process.exitCode=42;});
+      worker.once('exit',code=>{
+        if(code && !process.exitCode) process.exitCode=code===44 ? 44 : 43;
+      });
       process.once('SIGTERM',()=>worker.postMessage('cancel'));
-      socket.end('1');
+      // The durable receipt is returned independently. The notifying peer
+      // may already have closed its socket before this process started.
+      socket.end();
     });
   });
   server.maxConnections=1;
@@ -277,7 +287,7 @@ function listen() {
   setInterval(()=>{if(!broker.busy() && performance.now()-last>120000) server.close();},30000).unref();
 }
 
-if(!isMainThread) sessionWorker().catch(()=>{process.exitCode=1;});
+if(!isMainThread) sessionWorker().catch(()=>{process.exitCode=workerData.delegated ? 44 : 1;});
 else if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   try {listen();} catch {process.exitCode=1;}
 }

@@ -187,9 +187,38 @@ class Delegate(suite["Controls"]):
                       main="def solve(value): return [sum(value[:i+1]) for i in range(len(value))]",
                       examples=[[[7], [7]], [[1,-4], [1,-3]], [[5,5,0],[5,10,10]]])
         (home/"atomos-delegate.sock").unlink(missing_ok=True)
+        # Lose the notification before the worker has ever been started.
+        initial = read(authorize)
+        assert initial["state"] == "reserved" and "wake" not in initial
+        full = balance | dict(reserved_calls=2, remaining_calls=0)
+        assert read(budget) == full
+        inspect = call("review_delegation", **sample)
+        reject(inspect, mobile)
+        def set_fixture(change):
+            with sqlite3.connect(self.root/"projects.db") as db:
+                assert db.execute("UPDATE mcp_delegation SET "+change+" WHERE source=? AND project=?",
+                                  (sample["plan"],pid)).rowcount == 1
+        set_fixture("deadline=unixepoch()-1")
+        for change, undo in [("taken=unixepoch()", "taken=NULL"), ("units=0", "units=NULL"),
+                             ("passed=0", "passed=NULL"), ("serial=serial+1", "serial=serial-1")]:
+            set_fixture(change)
+            reject(inspect, mobile)
+            set_fixture(undo)
+        assert read(authorize) == initial
+        retry = read(inspect)
+        assert retry["recovery"] == "unclaimed" and retry["body"] == review["body"]
+        assert retry["budget"] == full and retry["review"] != args["review"]
+        reject(call("authorize_inference", **(args | dict(request_id="d"*32))), mobile)
+        restore = args | dict(request_id="e"*32,review=retry["review"],expires_at=retry["expires_at"])
+        resume = call("authorize_inference", **restore)
+        reject(resume)
+        for bad in (dict(request_id=args["request_id"]), dict(max_units=1), dict(included_only=False),
+                    dict(owner_confirmed=False), dict(expires_at=1),dict(plan=selected["plan"])):
+            reject(call("authorize_inference", **(restore | bad)), mobile)
+        print("PASS lost notification, unchanged ceiling, claimed, usage, stale and wrong consent refused")
         proc, peer = Planning.exercise(self, None, prompt, answer, None, utility=True, correction=True, delegation=home)
-        reserved = read(authorize)
-        assert reserved["state"] == "reserved" and "wake" not in reserved and read(authorize) == reserved
+        reserved = read(resume)
+        assert reserved["state"] == "reserved" and "wake" not in reserved and read(resume) == reserved
         reject(call("authorize_inference", **(args | dict(request_id="9"*32))), mobile)
         assert read(budget) == balance | dict(reserved_calls=2, remaining_calls=0)
         assert proc.wait(timeout=180) == 0 and peer.wait(timeout=10) == 0
@@ -202,7 +231,12 @@ class Delegate(suite["Controls"]):
         other = read(call("get_task_result", project_id=pid, plan=sample["plan"], number=1))["evidence"]
         assert other["passed"] == other["total"] == 6 and other["pinned"] == 3 and other["units"] > 0
         assert other["commit"] != fact["commit"]
-        assert read(authorize) == reserved
+        assert read(authorize) == initial and read(resume) == reserved
+        reject(inspect, mobile)
+        with sqlite3.connect(self.root/"projects.db") as db:
+            assert db.execute("SELECT count(*) FROM mcp_dispatch").fetchone()==(1,)
+            assert db.execute("SELECT count(*) FROM mcp_delegation").fetchone()==(2,)
+        print("PASS same slot recovered once, original receipt retained and replay silent")
         assert read(budget)["remaining_calls"] == 0
         third = save("Build a command-line JSON tool. Return all entries unchanged.", "Examples [[[1],[1]],[[],[]],[[0],[0]]]", "b")
         reject(call("review_delegation", **third), mobile)

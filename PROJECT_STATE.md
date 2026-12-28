@@ -2,7 +2,7 @@
 
 ## Mobile budget
 
-[Mobile approval](docs/delegation.md#mobile-budget) releases one reviewed computation per authorization under a project ceiling. Test migration with a disposable ledger, then verify the permitted client, old receipts, remaining capacity and new task evidence. Independent computations use separate private branches. Hosted consent and live usage require owner action.
+[Mobile approval](docs/delegation.md#mobile-budget) releases one reviewed computation per authorization under a project ceiling. Test migration with a disposable ledger, then verify the permitted client, old receipts, remaining capacity and new task evidence. Independent computations use separate private branches. Hosted consent and live usage require owner action. [Unclaimed handoff recovery](docs/delegation.md#an-expired-reservation-with-no-worker-claim) requires a fresh review, preserves the ceiling and never reopens a provider attempt.
 
 ## Optional program delegation
 
