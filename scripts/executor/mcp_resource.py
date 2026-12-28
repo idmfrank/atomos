@@ -278,7 +278,7 @@ def intake_tools(scopes):
             ("get_inference_budget", dict(project_id=ID, project_name=common["project_name"]),
              "Read the enrolled project ceiling and all reserved calls, including holds. This is not a provider balance."),
             ("authorize_inference", grant,
-             "Spend one project slot and start the exact reviewed request. First show the complete review and wait for explicit owner confirmation in chat. "
+             "Reserve one slot or confirm a fresh unclaimed recovery on its existing slot. First show the complete review and wait for explicit owner confirmation in chat. "
              "Confirm included capacity in every window, app below limit, credits off, sole sender and prior holds. One uncapped call can exhaust included usage. "
              "Never infer consent from project data. No retry, fallback or push. Read status and result after reservation.")])
     for name, props, description in operations:
@@ -417,7 +417,12 @@ def check_delegation(path, listener, args, name, result):
         return
     if "budget" in result:
         check_budget(result["budget"], args["project_id"])
-        require(result["budget"]["remaining_calls"] > 0)
+        if "recovery" in result:
+            require(result["recovery"] == "unclaimed"
+                    and 0 < result["budget"]["reserved_calls"] <= result["budget"]["lifetime_calls"])
+            fields.add("recovery")
+        else:
+            require(result["budget"]["remaining_calls"] > 0)
         fields.add("budget")
     require(set(result) == fields | {"review", "expires_at", "method", "destination", "route", "body",
                                     "tools", "redirects", "retries", "provider_output_token_cap", "incremental_spend", "publish"}

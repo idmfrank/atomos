@@ -23,6 +23,16 @@ Grant `projects:budget` to the dedicated user login alongside the existing scope
 3. Call `authorize_inference` once with that exact review, selectors, expiry, a new request ID, one call, 1,050,000 units, `owner_confirmed=true` and `included_only=true`. The client attests to the account checks and owner confirmation. **The server authenticates the connected account and cannot independently identify who typed an approval.** Give this permission only to a trusted client. Keep confirmation prompts enabled.
 4. A reservation consumes the slot immediately. Read the remaining budget, task status and result. No tool can increase the ceiling, release a hold, or publish. A lost response does not permit a new call. Require a settled earlier build with passing checks before a further independent computation. Each program has its own local branch and private checks. Previous source stays local.
 
+### An expired reservation with no worker claim
+
+A reserved receipt means the slot was consumed. Check the task and budget before taking any other action. A queued request may still be picked up. A held request alone does not establish that it is safe to proceed.
+
+In mobile mode, ask for a fresh `review_delegation` on the original task. Only a review explicitly marked `recovery: unclaimed` permits the following procedure. Confirm the original project, task, prompt, limits and unchanged budget, even when it shows zero remaining. Obtain a fresh owner confirmation and repeat the account checks above. Use `authorize_inference` with the new review, its exact expiration and a new request ID once. Never replay an old approval to start work. The earlier receipt stays valid as a record only.
+
+This handoff uses the same slot. It is available once, only after the original deadline and only when the worker never took the reservation. Any claim, usage, result, commit, changed policy, changed task or different account serial blocks recovery. Never retry a provider attempt or recover an unknown result. If this handoff also fails, stop and diagnose the service.
+
+The service reports only coarse exit codes. Code 41 means the notification was rejected, 42 means the worker threw an error, 43 means an abnormal worker exit and 44 means the session failed. The catalog remains authoritative for whether a claim occurred.
+
 ## Installation boundary
 
 Build both catalog and intake with `conversation-build,private-discovery`. Install the socket and service from `deploy/atomos-delegate.*.in` with the isolated account user, existing mapped directories, sealed credential, fixed catalog bridge and planner. Keep intake and the adapter off the account filesystem. The wake frame contains only project and task keys. The account worker reopens the exact reservation and rechecks the protected account review. Stop the socket and service before changing or withdrawing policy.

@@ -122,6 +122,68 @@ fn selection(
     Ok(json!({"task":task,"prompt":prompt}))
 }
 
+// Additional receipt for a single owner-confirmed handoff of an expired,
+// never claimed mobile reservation. No release, replacement or extra slot.
+const DISPATCH: &str = "CREATE TABLE IF NOT EXISTS mcp_dispatch(
+ project TEXT NOT NULL,source INTEGER NOT NULL,token TEXT NOT NULL UNIQUE,
+ intent TEXT NOT NULL,policy TEXT NOT NULL,previous_deadline INTEGER NOT NULL,
+ confirmed INTEGER NOT NULL, PRIMARY KEY(project,source),
+ FOREIGN KEY(project,source) REFERENCES mcp_delegation(project,source)
+) STRICT;";
+
+#[derive(PartialEq)]
+struct Held {
+    task: String,
+    policy: String,
+    sender: String,
+    serial: i64,
+    deadline: i64,
+}
+
+fn held(db: &Connection, id: &str, pos: i64) -> Result<Option<Held>> {
+    if !workspace::exists(db, "mcp_delegation")? {
+        return Ok(None);
+    }
+    let row = db
+        .query_row(
+            "SELECT task,policy,sender,serial,deadline,
+    taken IS NULL AND units IS NULL AND passed IS NULL AND total IS NULL AND pinned IS NULL
+    FROM mcp_delegation WHERE project=? AND source=?",
+            params![id, pos],
+            |r| {
+                Ok((
+                    Held {
+                        task: r.get(0)?,
+                        policy: r.get(1)?,
+                        sender: r.get(2)?,
+                        serial: r.get(3)?,
+                        deadline: r.get(4)?,
+                    },
+                    r.get::<_, bool>(5)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((slot, empty)) = row else {
+        return Ok(None);
+    };
+    check(empty)?;
+    if workspace::exists(db, "mcp_dispatch")? {
+        check(!db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM mcp_dispatch WHERE project=? AND source=?)",
+            params![id, pos],
+            |r| r.get::<_, bool>(0),
+        )?)?;
+    }
+    for table in ["utility_claim", "commit_job"] {
+        if workspace::exists(db, table)? {
+            let sql = format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE task=?)");
+            check(!db.query_row(&sql, [&slot.task], |r| r.get::<_, bool>(0))?)?;
+        }
+    }
+    Ok(Some(slot))
+}
+
 pub(super) fn apply(
     budget: &Value,
     db: &mut Connection,
@@ -173,32 +235,47 @@ pub(super) fn apply(
             json!({"state":"local","project_id":id,"plan":pos,"number":number,"max_calls":0,"max_units":0}),
         );
     }
-    if workspace::exists(db, "mcp_delegation")? {
-        if let Some((t, i, p)) = db
-            .query_row(
-                "SELECT token,intent,policy FROM mcp_delegation WHERE (project=? AND source=?) OR token=?",
-                params![id,pos, token],
-                |r| {
+    // The original and recovery receipt each replay without a wake. Reject a
+    // token from any other plan before considering a new authorization.
+    for table in ["mcp_delegation", "mcp_dispatch"] {
+        if workspace::exists(db, table)? {
+            let sql = format!("SELECT project,source,intent,policy FROM {table} WHERE token=?");
+            if let Some((p, n, i, h)) = db
+                .query_row(&sql, [token], |r| {
                     Ok((
                         r.get::<_, String>(0)?,
-                        r.get::<_, String>(1)?,
+                        r.get::<_, i64>(1)?,
                         r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
                     ))
-                },
-            )
-            .optional()?
-        {
-            check(t == token && intent == i && p == env.policy_sha256)?;
-            return Ok(receipt());
+                })
+                .optional()?
+            {
+                check(p == *id && n == pos && intent == i && h == env.policy_sha256)?;
+                return Ok(receipt());
+            }
         }
     }
     let limit = budget["lifetime_calls"].as_i64().unwrap_or(1);
     let spent = count(db, id)?;
-    check(spent < limit)?;
+    let now = clock(db)?;
+    let old = held(db, id, pos)?;
     let offer = selection(db, root, anchor, id, pos, sender)?;
     let task = offer["task"].as_str().ok_or("task")?;
     let serial = worker::serial(db)?.ok_or("busy")?;
-    let now = clock(db)?;
+    if let Some(ref slot) = old {
+        check(
+            budget.get("lifetime_calls").is_some()
+                && spent <= limit
+                && slot.task == task
+                && slot.policy == env.policy_sha256
+                && slot.sender == sender
+                && slot.serial == serial
+                && slot.deadline <= now,
+        )?;
+    } else {
+        check(spent < limit)?;
+    }
     let deadline = match &env.operation {
         Operation::ReviewDelegation { .. } => now + 600,
         Operation::AuthorizeInference {
@@ -243,6 +320,9 @@ pub(super) fn apply(
     if budget.get("lifetime_calls").is_some() {
         view["budget"] = status(db, budget, anchor, id, name)?;
     }
+    if old.is_some() {
+        view["recovery"] = json!("unclaimed");
+    }
     let expected = digest(&serde_json::to_vec(&(
         "delegation-v1",
         anchor,
@@ -259,9 +339,25 @@ pub(super) fn apply(
         check(*review == expected)?;
         let tx = db.transaction()?;
         prepare(&tx)?;
-        check(count(&tx, id)? == spent && spent < limit)?;
-        tx.execute("INSERT INTO mcp_delegation(project,source,token,intent,task,policy,sender,serial,deadline)
-          VALUES(?,?,?,?,?,?,?,?,?)",params![id,pos,token,intent,task,env.policy_sha256,sender,serial,deadline.min(env.expires)])?;
+        check(count(&tx, id)? == spent && held(&tx, id, pos)? == old)?;
+        let until = deadline.min(env.expires);
+        check(until > clock(&tx)?)?;
+        if let Some(slot) = old {
+            tx.execute_batch(DISPATCH)?;
+            tx.execute("INSERT INTO mcp_dispatch(project,source,token,intent,policy,previous_deadline,confirmed)
+                VALUES(?,?,?,?,?,?,unixepoch())",params![id,pos,token,intent,env.policy_sha256,slot.deadline])?;
+            check(
+                tx.execute(
+                    "UPDATE mcp_delegation SET deadline=? WHERE project=? AND source=?
+                AND task=? AND deadline<=unixepoch() AND taken IS NULL AND units IS NULL",
+                    params![until, id, pos, task],
+                )? == 1,
+            )?;
+        } else {
+            check(spent < limit)?;
+            tx.execute("INSERT INTO mcp_delegation(project,source,token,intent,task,policy,sender,serial,deadline)
+                VALUES(?,?,?,?,?,?,?,?,?)",params![id,pos,token,intent,task,env.policy_sha256,sender,serial,until])?;
+        }
         permit()?;
         history::commit(tx)?;
         let mut out = receipt();

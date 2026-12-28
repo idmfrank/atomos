@@ -42,7 +42,7 @@ A mobile enrollment SHALL require its own user permission and a current exact re
 #### Scenario: Refuse wider authority
 
 - **WHEN** the budget is exhausted, confirmation is absent, or the caller supplies only the original delegation grant
-- **THEN** no new reservation or worker notification is issued
+- **THEN** no additional slot can be reserved and no unrelated or unconfirmed work can start
 
 ### Requirement: Distinguish examples from acceptance
 
@@ -52,3 +52,17 @@ The project SHALL retain its previous tasks and report private execution evidenc
 
 - **WHEN** the worker commits a program after running the private and proposed examples
 - **THEN** the result gives test counts, reported usage and a commit reference without disclosing source files or publishing changes
+
+### Requirement: Recover a lost mobile dispatch
+
+The system SHALL preserve the original receipt and call count and permit at most one new handoff of the identical expired and unclaimed mobile reservation after a fresh owner-confirmed review.
+
+#### Scenario: Dispatch was lost before the account worker claimed it
+
+- **WHEN** the original deadline passed with no claim, usage, results or commit and the authorized owner confirms the unchanged review with a new request ID
+- **THEN** Buzz records a separate receipt, preserves the previous deadline and uses the same reserved slot even at the ceiling
+
+#### Scenario: No second provider attempt
+
+- **WHEN** the worker already claimed the task, the earlier authorization is still current, the task or policy changed, or the recovery was already confirmed
+- **THEN** a fresh dispatch is refused and replaying either receipt cannot wake a worker

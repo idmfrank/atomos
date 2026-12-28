@@ -277,6 +277,13 @@ pub(super) fn serve() -> Result<Value> {
             [&token],
             |r| r.get::<_, bool>(0),
         )?;
+    let recovered = workspace::exists(&db, "mcp_dispatch")?
+        && db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM mcp_dispatch WHERE token=?)",
+            [&token],
+            |r| r.get::<_, bool>(0),
+        )?;
+    let reserved = reserved || recovered;
     #[cfg(feature = "conversation-build")]
     let reserved = reserved
         && !matches!(
