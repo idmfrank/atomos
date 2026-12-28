@@ -32,7 +32,7 @@ async function* lines(socket) {
 }
 
 // Test doubles are supplied in process only, never from the listener.
-export async function planOnce({dir,catalog,anchor,project,task,pass,confirm,stopped,writing=false,utility=false},
+export async function planOnce({dir,catalog,anchor,project,task,pass,confirm,stopped,writing=false,utility=false,delegated=null},
   {connect=client,turn=ownerProjectTurn,bin=fileURLToPath(new URL('./atomos-projects',import.meta.url))}={}) {
   require(!utility || !writing,'invalid_scope');
   const control=(kind,more={})=>{
@@ -42,7 +42,26 @@ export async function planOnce({dir,catalog,anchor,project,task,pass,confirm,sto
     require(result.status===0,'selection_changed');
     return JSON.parse(result.stdout);
   };
+  const permit=delegated ? control('take_delegation',{policy:delegated}) : null;
+  if(delegated) {
+    require(utility && permit?.project===project && permit.task===task && Number.isSafeInteger(permit.deadline),'not_reserved');
+    const original=stopped;
+    stopped=()=>original() || Date.now()>=permit.deadline*1000;
+    confirm=async r=>{
+      const expected={model:'gpt-6.3-astra',input:[{role:'user',content:permit.prompt}],
+        reasoning:{effort:'low'},store:false,stream:true};
+      require(r.method==='POST' && r.destination==='https://api.openai.com/v1/responses' &&
+        JSON.stringify(r.body)===JSON.stringify(expected) && r.route==='chatgpt_plan' &&
+        r.new_calls===1 && r.max_requests===1 && r.tools===0 && r.retries===0 && r.redirects===0 &&
+        r.app_credits===false && r.app_limit_below_100_percent===true && r.incremental_spend===0 &&
+        r.provider_output_token_cap===null && r.reserved_units===1050000 &&
+        Number.isSafeInteger(r.prior_retained_units) && r.aggregate_planning_units===r.prior_retained_units+1050000 &&
+        r.aggregate_calls===r.prior_calls+1 && r.serial===permit.serial && !stopped(),'terms_changed');
+      return r.grant;
+    };
+  }
   const scope=control('disclosure');
+  if(permit) require(scope.prompt===permit.prompt && scope.serial===permit.serial,'stale');
   require(scope.project===project && scope.task===task && !stopped(),'stale');
   const {prompt,serial}=scope;
   if(utility) require(prompt.startsWith('Build one small offline command-line application.'),'selection_changed');

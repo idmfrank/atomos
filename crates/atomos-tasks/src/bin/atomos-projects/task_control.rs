@@ -68,6 +68,14 @@ fn eligible(
 // Project only fixed facts from the matching record. Never copy free-form
 // evidence, logs, notes or raw acceptance criteria across the socket.
 fn evidence(db: &Connection, id: &str, pos: i64, n: u32, state: &str) -> Result<Value> {
+    if n == 1 && state == "examples_passed" && workspace::exists(db, "mcp_delegation")? {
+        if let Some(proof)=db.query_row("SELECT j.oid,d.passed,d.total,d.pinned,d.units FROM mcp_delegation d
+          JOIN commit_job j USING(project,task) WHERE d.project=? AND d.source=? AND j.state='committed'
+          AND d.total=d.passed AND d.pinned>=3",params![id,pos],|r|Ok(json!({"kind":"program","commit":r.get::<_,String>(0)?,
+           "passed":r.get::<_,u32>(1)?,"total":r.get::<_,u32>(2)?,"pinned":r.get::<_,u32>(3)?,"units":r.get::<_,u32>(4)?}))).optional()?{
+            return Ok(proof);
+        }
+    }
     if state == "cancelled" && workspace::exists(db, "mcp_cancellation")? {
         if let Some((stage, time)) = db
             .query_row(

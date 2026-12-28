@@ -142,7 +142,7 @@ CREATE TABLE IF NOT EXISTS mcp_approval(
         pub action: Action<'a>,
     }
 
-    fn choice(title: &str) -> Option<(&'static str, &'static str)> {
+    pub(crate) fn choice(title: &str) -> Option<(&'static str, &'static str)> {
         let lower = title.to_ascii_lowercase();
         if !["check ", "verify ", "confirm ", "test "]
             .iter()

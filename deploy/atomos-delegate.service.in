@@ -1,0 +1,41 @@
+[Unit]
+Description=One reserved private project proposal
+Requires=atomos-delegate.socket atomos-access-map.service atomos-account-catalog.socket atomos-planner.socket
+After=atomos-delegate.socket atomos-access-map.service atomos-account-catalog.socket atomos-planner.socket
+
+[Service]
+Type=exec
+User=@ACCOUNT_USER@
+Group=@ACCOUNT_USER@
+SupplementaryGroups=@PLANNER_GROUP@
+RuntimeDirectory=atomos-delegate
+RuntimeDirectoryMode=0700
+WorkingDirectory=/run/atomos-delegate/code/scripts/auth
+ExecStart=/usr/bin/node /run/atomos-delegate/code/scripts/auth/browser-session.mjs /run/atomos-delegate/account @CATALOG@ @ANCHOR@ --delegated
+BindReadOnlyPaths=@RELEASE@:/run/atomos-delegate/code @BRIDGE@:/run/atomos-delegate/code/atomos-projects @MAPPED_DB@:@CATALOG@
+BindPaths=@MAPPED_ACCOUNT@:/run/atomos-delegate/account
+ReadWritePaths=/run/atomos-delegate/account
+LoadCredentialEncrypted=atomos-vault:@SEALED@
+LoadCredential=delegation-policy:@POLICY@
+StandardInput=null
+StandardOutput=null
+StandardError=null
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=tmpfs
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LimitCORE=0
+MemoryMax=512M
+TasksMax=48
+RuntimeMaxSec=300
+TimeoutStopSec=45
+Restart=no
