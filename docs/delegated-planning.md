@@ -34,3 +34,5 @@ Only the fixed local checks can be queued here. Select a check by its exact answ
 ## Offline verification
 
 In the [private test environment](private-execution.md#reproduce-the-private-test), run `python3 -I -B scripts/test-mcp-planning.py`, `python3 -I -B scripts/test-mcp-intake.py` and `node scripts/test-workspace-ui.mjs`. The planning test uses a disposable issuer and catalog, private sockets, a local proxy, the task panel and a restarted worker. It also checks replay, review expiry, policy changes, negative permissions, multiple questions, dependent tasks and a changed file.
+
+See [task results and cancellation](task-controls.md) for the optional follow-up permissions.

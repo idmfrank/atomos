@@ -1,5 +1,7 @@
-//! One write on a dedicated authenticated Unix connection. No worker or model calls.
+//! One operation on a dedicated authenticated Unix connection. No worker or model calls.
 use super::*;
+#[path = "task_control.rs"]
+mod task_control;
 use rustix::net::sockopt::{set_socket_timeout, socket_peercred, Timeout};
 use std::io::Read;
 
@@ -15,6 +17,23 @@ struct Envelope {
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "name", rename_all = "snake_case", deny_unknown_fields)]
 enum Operation {
+    GetTaskStatus {
+        project_id: String,
+        plan: i64,
+        number: u32,
+    },
+    GetTaskResult {
+        project_id: String,
+        plan: i64,
+        number: u32,
+    },
+    CancelTask {
+        project_id: String,
+        project_name: String,
+        plan: i64,
+        number: u32,
+        review: String,
+    },
     StartPlanning {
         project_id: String,
         project_name: String,
@@ -69,6 +88,14 @@ fn current(path: &Path, env: &Envelope, selection: &str) -> Result<(String, Stri
     ) {
         check(p["planning"] == true)?;
     }
+    if matches!(
+        env.operation,
+        Operation::GetTaskStatus { .. }
+            | Operation::GetTaskResult { .. }
+            | Operation::CancelTask { .. }
+    ) {
+        check(p["task_controls"] == true)?;
+    }
     let g = &p["grant"];
     let anchor = g["anchor"].as_str().ok_or("anchor")?;
     let sender = p["intake"].as_str().ok_or("sender")?;
@@ -116,10 +143,34 @@ pub(super) fn serve() -> Result<Value> {
     key(&env.request_id)?;
     let permit = || current(Path::new(policy), &env, selection);
     permit()?;
-    let (_lock, root, mut db, ready) = acquire(false, false, true)?;
+    let (_lock, root, mut db, ready) = acquire_catalog(
+        false,
+        false,
+        true,
+        matches!(
+            env.operation,
+            Operation::GetTaskStatus { .. } | Operation::GetTaskResult { .. }
+        ),
+    )?;
     let (anchor, sender) = permit()?;
     check(ready && work::enabled(&db, &anchor)?)?;
     open(&db, &anchor)?;
+    if let Operation::GetTaskStatus {
+        project_id,
+        plan,
+        number,
+    }
+    | Operation::GetTaskResult {
+        project_id,
+        plan,
+        number,
+    } = &env.operation
+    {
+        let response =
+            task_control::inspect(&db, &env, &anchor, &sender, project_id, *plan, *number)?;
+        permit()?;
+        return Ok(response);
+    }
     // Stable across access-token rotation. Bind a retry to its original
     // operation, destination and exact content, including after a lost reply.
     let token =
@@ -145,7 +196,16 @@ pub(super) fn serve() -> Result<Value> {
             [&token],
             |r| r.get::<_, bool>(0),
         )?;
+    let cancelled = task_control::previous(&db, &token)?;
+    check(cancelled.is_none() || matches!(env.operation, Operation::CancelTask { .. }))?;
     let receipt = match &env.operation {
+        Operation::GetTaskStatus { .. } | Operation::GetTaskResult { .. } => unreachable!(),
+        Operation::CancelTask { .. } => {
+            check(!prior && created.is_none() && submitted.is_none())?;
+            task_control::cancel(&mut db, &env, &anchor, &sender, &token, cancelled, || {
+                permit().map(|_| ())
+            })?
+        }
         Operation::StartPlanning {
             project_id: id,
             project_name,
