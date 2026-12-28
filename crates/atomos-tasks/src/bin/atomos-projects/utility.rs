@@ -65,6 +65,39 @@ fn pinned(a: &Assignment) -> Result<Cases> {
     Ok(tests)
 }
 
+// Each independently approved computation gets a new local branch. Only
+// completed, tested delegations may coexist. Never inherit their source.
+pub(crate) fn independent(db: &Connection, id: &str, pos: i64, text: &str) -> Result<String> {
+    if workspace::exists(db, "mcp_delegation")? {
+        check(!db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM mcp_delegation d
+        WHERE d.project=? AND d.source<>? AND (d.taken IS NULL OR d.units IS NULL OR
+        d.total IS NULL OR d.passed IS NOT d.total OR coalesce(d.pinned,0)<3 OR NOT EXISTS
+        (SELECT 1 FROM commit_job j WHERE j.project=d.project AND j.task=d.task
+        AND j.state='committed' AND j.oid IS NOT NULL AND j.change_key='utility:'||d.source)))",
+            params![id, pos],
+            |r| r.get::<_, bool>(0),
+        )?)?;
+        check(!db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM commit_job j
+        WHERE j.project=? AND NOT EXISTS(SELECT 1 FROM mcp_delegation d
+        WHERE d.project=j.project AND d.task=j.task AND j.change_key='utility:'||d.source))",
+            [id],
+            |r| r.get::<_, bool>(0),
+        )?)?;
+    } else {
+        check(!db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=?)",
+            [id],
+            |r| r.get::<_, bool>(0),
+        )?)?;
+    }
+    let a = assignment(db, id, pos)?;
+    let checks = pinned(&a)?;
+    check((3..=8).contains(&checks.len()))?;
+    body(text, false)
+}
+
 pub(crate) fn request(
     db: &Connection,
     id: &str,
@@ -72,6 +105,16 @@ pub(crate) fn request(
     text: &str,
     planned: bool,
 ) -> Result<String> {
+    if planned && workspace::exists(db,"mcp_delegation")? && db.query_row(
+       "SELECT EXISTS(SELECT 1 FROM mcp_delegation WHERE project=? AND source=? AND taken IS NOT NULL)",
+       params![id,pos],|r|r.get::<_,bool>(0))? {
+        return independent(db,id,pos,text)
+    }
+    check(!db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND change_key<>?)",
+        params![id, format!("utility:{pos}")],
+        |r| r.get::<_, bool>(0),
+    )?)?;
     if planned {
         let a = assignment(db, id, pos)?;
         let mut owner = a.sources.join(" ");
@@ -81,7 +124,11 @@ pub(crate) fn request(
         }
         check(supported(&owner))?;
         pinned(&a)?;
-    } else {
+    }
+    body(text, planned)
+}
+fn body(text: &str, planned: bool) -> Result<String> {
+    if !planned {
         // A single-turn build needs an explicit machine-readable interface.
         // Never consume an ambiguous planning turn or a recovered fragment.
         let lower = text.to_ascii_lowercase();
@@ -95,11 +142,6 @@ pub(crate) fn request(
                     .any(|w| lower.contains(w)),
         )?;
     }
-    check(!db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND change_key<>?)",
-        params![id, format!("utility:{pos}")],
-        |r| r.get::<_, bool>(0),
-    )?)?;
     let body = prompt(text);
     check(body.len() <= 2048)?;
     Ok(body)

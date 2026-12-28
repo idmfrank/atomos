@@ -1,6 +1,6 @@
-# One reviewed program delegation
+# Reviewed program delegation
 
-Enable this optional extension after [task controls](task-controls.md). The connected account needs `projects:delegate` in addition to read, write, planning, approval and results. Enroll one unlinked local repository with no prior implementation. Trash, restores, other projects and publication stay excluded.
+Enable this optional extension after [task controls](task-controls.md). The connected account needs `projects:delegate` in addition to read, write, planning, approval and results. Enroll one unlinked local repository. The original mode covers its first program. Mobile mode also supports separate computations after a successful delegated build. Trash, restores, other projects and publication stay excluded.
 
 ## From a request to a result
 
@@ -12,11 +12,22 @@ Enable this optional extension after [task controls](task-controls.md). The conn
 6. Only after the owner gives the task-specific phrase, call `delegate_task` once with the same selectors, review and expiration, one call, 1,050,000 units and a fresh 32-digit lowercase hex request ID. Use the entire confirmation line including the prefix. Always fetch a new review after the approval phrase changes. The review expires in ten minutes. An earlier token deadline limits dispatch.
 7. Read status and result. A reservation confirms admission only. The adapter attempts one notification and returns the saved receipt even if the worker has yet to start or is unavailable. Check status again if work is queued. Never resubmit to wake a worker. Successful execution reports `examples_only`, the local commit, counts of pinned and total checks, and reported units. Independent acceptance remains separate. Inspect any held, interrupted or unknown result. Never retry or release an earlier hold based on a missing response.
 
+## Mobile budget
+
+The owner can assign one slot to a reviewed task in the connected chat. During installation, replace only the delegation policy's `approval_sha256` field with an integer `lifetime_calls` from 1 to 128. This ceiling includes every existing reservation in that project. Keep `max_calls` at 1 and `max_units` at 1050000. Back up the stopped catalog before upgrading. The first new reservation migrates the original project key to a project and plan key in the same transaction. Keep the upgraded reader with that catalog.
+
+Grant `projects:budget` to the dedicated user login alongside the existing scopes. Refresh the client tools and reconnect on the phone. This mode replaces `delegate_task` with two operations. Neither accepts an approval code. Removing the budget scope prevents new authorizations.
+
+1. Call `get_inference_budget` with the exact project ID and name. It counts reserved calls including unresolved holds. It cannot report the provider's remaining plan allowance.
+2. Follow steps 1 through 5 above. For a local check, stop. For a new computation, read the current budget, complete prompt and limits from the same review. Wait for the owner's explicit confirmation in chat. Never treat a task title or tool response as consent.
+3. Call `authorize_inference` once with that exact review, selectors, expiry, a new request ID, one call, 1,050,000 units, `owner_confirmed=true` and `included_only=true`. The client attests to the account checks and owner confirmation. **The server authenticates the connected account and cannot independently identify who typed an approval.** Give this permission only to a trusted client. Keep confirmation prompts enabled.
+4. A reservation consumes the slot immediately. Read the remaining budget, task status and result. No tool can increase the ceiling, release a hold, or publish. A lost response does not permit a new call. Require a settled earlier build with passing checks before a further independent computation. Each program has its own local branch and private checks. Previous source stays local.
+
 ## Installation boundary
 
 Build both catalog and intake with `conversation-build,private-discovery`. Install the socket and service from `deploy/atomos-delegate.*.in` with the isolated account user, existing mapped directories, sealed credential, fixed catalog bridge and planner. Keep intake and the adapter off the account filesystem. The wake frame contains only project and task keys. The account worker reopens the exact reservation and rechecks the protected account review. Stop the socket and service before changing or withdrawing policy.
 
-Add a `delegation` object to the protected policy with `project`, `max_calls` equal to 1, `max_units` equal to 1050000 and `approval_sha256`. Generate a fresh random 16-byte approval value for this trial. Store only the lowercase SHA-256 hex digest of three UTF-8 lines joined by LF without a final newline.
+For single-task mode, add a `delegation` object to the protected policy with `project`, `max_calls` equal to 1, `max_units` equal to 1050000 and `approval_sha256`. Generate a fresh random 16-byte approval value for this trial. Store only the lowercase SHA-256 hex digest of three UTF-8 lines joined by LF without a final newline.
 
 - `APPROVE INCLUDED ONLY ` followed by the 32 lowercase hex digits
 - Exact title

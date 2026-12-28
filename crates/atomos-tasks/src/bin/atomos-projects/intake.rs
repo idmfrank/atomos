@@ -28,6 +28,24 @@ enum Operation {
         number: u32,
     },
     #[cfg(feature = "conversation-build")]
+    GetInferenceBudget {
+        project_id: String,
+        project_name: String,
+    },
+    #[cfg(feature = "conversation-build")]
+    AuthorizeInference {
+        project_id: String,
+        project_name: String,
+        plan: i64,
+        number: u32,
+        review: String,
+        expires_at: i64,
+        max_calls: u32,
+        max_units: u32,
+        owner_confirmed: bool,
+        included_only: bool,
+    },
+    #[cfg(feature = "conversation-build")]
     DelegateTask {
         project_id: String,
         project_name: String,
@@ -120,6 +138,8 @@ fn current(path: &Path, env: &Envelope, selection: &str) -> Result<(String, Stri
     }
     #[cfg(feature = "conversation-build")]
     if let Operation::ReviewDelegation { project_id, .. }
+    | Operation::GetInferenceBudget { project_id, .. }
+    | Operation::AuthorizeInference { project_id, .. }
     | Operation::DelegateTask { project_id, .. } = &env.operation
     {
         check(
@@ -127,9 +147,7 @@ fn current(path: &Path, env: &Envelope, selection: &str) -> Result<(String, Stri
                 && p["delegation"]["project"] == *project_id
                 && p["delegation"]["max_calls"] == 1
                 && p["delegation"]["max_units"] == 1050000
-                && p["delegation"]["approval_sha256"]
-                    .as_str()
-                    .is_some_and(|s| s.len() == 64)
+                && delegation::allowed(&p["delegation"], &env.operation)
                 && env.expires <= p["grant"]["expires_at"].as_i64().ok_or("deadline")?,
         )?;
     }
@@ -182,7 +200,11 @@ pub(super) fn serve() -> Result<Value> {
     permit()?;
     let read_review = false;
     #[cfg(feature = "conversation-build")]
-    let read_review = read_review || matches!(env.operation, Operation::ReviewDelegation { .. });
+    let read_review = read_review
+        || matches!(
+            env.operation,
+            Operation::ReviewDelegation { .. } | Operation::GetInferenceBudget { .. }
+        );
     let (_lock, root, mut db, ready) = acquire_catalog(
         false,
         false,
@@ -211,6 +233,16 @@ pub(super) fn serve() -> Result<Value> {
             task_control::inspect(&db, &env, &anchor, &sender, project_id, *plan, *number)?;
         permit()?;
         return Ok(response);
+    }
+    #[cfg(feature = "conversation-build")]
+    if let Operation::GetInferenceBudget {
+        project_id,
+        project_name,
+    } = &env.operation
+    {
+        let result = delegation::status(&db, &_budget, &anchor, project_id, project_name)?;
+        permit()?;
+        return Ok(result);
     }
     // Stable across access-token rotation. Bind a retry to its original
     // operation, destination and exact content, including after a lost reply.
@@ -246,11 +278,19 @@ pub(super) fn serve() -> Result<Value> {
             |r| r.get::<_, bool>(0),
         )?;
     #[cfg(feature = "conversation-build")]
-    let reserved = reserved && !matches!(env.operation, Operation::DelegateTask { .. });
+    let reserved = reserved
+        && !matches!(
+            env.operation,
+            Operation::DelegateTask { .. } | Operation::AuthorizeInference { .. }
+        );
     check(!reserved)?;
     let receipt = match &env.operation {
         #[cfg(feature = "conversation-build")]
-        Operation::ReviewDelegation { .. } | Operation::DelegateTask { .. } => {
+        Operation::GetInferenceBudget { .. } => unreachable!(),
+        #[cfg(feature = "conversation-build")]
+        Operation::ReviewDelegation { .. }
+        | Operation::DelegateTask { .. }
+        | Operation::AuthorizeInference { .. } => {
             check(!prior && created.is_none() && submitted.is_none())?;
             delegation::apply(
                 &_budget,
