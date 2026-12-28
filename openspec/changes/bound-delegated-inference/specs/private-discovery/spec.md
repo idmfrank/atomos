@@ -14,6 +14,12 @@ The service SHALL prefer existing local checks, require a separate delegation gr
 - **WHEN** a current eligible computation has an exact review and matching owner confirmation
 - **THEN** the receiver durably reserves at most one included call and sends only a wake key to the private account service
 
+#### Scenario: Delayed or unavailable notification
+
+- **WHEN** the receiver confirms a durable reservation but the private worker is slow or unavailable
+- **THEN** the adapter returns the reservation without claiming execution, disclosing the wake key or retrying the notification
+- **AND** the caller checks status and results separately
+
 #### Scenario: Changed or repeated request
 
 - **WHEN** approval is stale, a limit changes or the reservation already exists

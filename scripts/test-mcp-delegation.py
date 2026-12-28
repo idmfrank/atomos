@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import socket
 import subprocess
 import sys
 
@@ -15,10 +16,38 @@ call, send, result = (suite[k] for k in ("call", "send", "result"))
 ALL = suite["ALL"].replace("offline_access", "projects:delegate offline_access")
 
 
+def check_handoff(home):
+    # No notification listener, wrong peer, and a valid socket that never replies.
+    check = runpy.run_path(str(HERE / "executor/mcp_resource.py"))["check_delegation"]
+    args = dict(project_id="a"*32, plan=5, number=1, request_id="b"*32)
+    expected = dict(args, state="reserved")
+    path = home/"request.sock"
+
+    def notify(uid):
+        result = dict(expected, wake="c"*64)
+        check(path, uid, args, "delegate_task", result)
+        assert result == expected
+
+    notify(os.getuid())
+    address = home/"atomos-delegate.sock"
+    with socket.socket(socket.AF_UNIX) as server:
+        server.bind(str(address))
+        server.listen()
+        server.settimeout(2)
+        for uid, frame in ((os.getuid()+1, b""), (os.getuid(), b"a"*32+b"c"*64)):
+            notify(uid)
+            conn, _ = server.accept()
+            with conn:
+                assert conn.recv(97) == frame and conn.recv(1) == b""
+    address.unlink()
+    print("PASS saved receipt survives unavailable, mismatched and silent worker sockets")
+
+
 class Delegate(suite["Controls"]):
     saved = True
 
     def exercise(self, home, path):
+        check_handoff(home)
         self.commit_control("enable")
         title = "Build a command-line JSON tool. Return a list of the sums of consecutive pairs of integers. Leave a final unpaired integer unchanged."
         checks = "Examples [[[2,3,7],[5,7]],[[-1,2,3,4],[1,7]],[[],[]]]"

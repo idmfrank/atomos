@@ -2,7 +2,7 @@
 
 ## Optional program delegation
 
-[Budgeted delegation](docs/delegation.md) extends task controls for one enrolled local repository. Test a supported check, a rejected review and a disposable simulated program before enabling phone consent. A saved plan alone cannot consume the reservation.
+[Budgeted delegation](docs/delegation.md) extends task controls for one enrolled local repository. Test a supported check, a rejected review and a disposable simulated program before enabling phone consent. A saved plan alone cannot consume the reservation. A durable receipt survives delayed worker startup. Check status and results separately before reporting execution.
 
 ## Individual task results and cancellation
 
