@@ -1,5 +1,8 @@
 //! One operation on a dedicated authenticated Unix connection. No worker or model calls.
 use super::*;
+#[cfg(feature = "conversation-build")]
+#[path = "delegation.rs"]
+pub(crate) mod delegation;
 #[path = "task_control.rs"]
 mod task_control;
 use rustix::net::sockopt::{set_socket_timeout, socket_peercred, Timeout};
@@ -17,6 +20,25 @@ struct Envelope {
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "name", rename_all = "snake_case", deny_unknown_fields)]
 enum Operation {
+    #[cfg(feature = "conversation-build")]
+    ReviewDelegation {
+        project_id: String,
+        project_name: String,
+        plan: i64,
+        number: u32,
+    },
+    #[cfg(feature = "conversation-build")]
+    DelegateTask {
+        project_id: String,
+        project_name: String,
+        plan: i64,
+        number: u32,
+        review: String,
+        expires_at: i64,
+        max_calls: u32,
+        max_units: u32,
+        confirmation: String,
+    },
     GetTaskStatus {
         project_id: String,
         plan: i64,
@@ -64,7 +86,7 @@ enum Operation {
     },
 }
 
-fn current(path: &Path, env: &Envelope, selection: &str) -> Result<(String, String)> {
+fn current(path: &Path, env: &Envelope, selection: &str) -> Result<(String, String, Value)> {
     let file = File::options()
         .read(true)
         .custom_flags((rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK).bits() as i32)
@@ -96,6 +118,21 @@ fn current(path: &Path, env: &Envelope, selection: &str) -> Result<(String, Stri
     ) {
         check(p["task_controls"] == true)?;
     }
+    #[cfg(feature = "conversation-build")]
+    if let Operation::ReviewDelegation { project_id, .. }
+    | Operation::DelegateTask { project_id, .. } = &env.operation
+    {
+        check(
+            p["task_controls"] == true
+                && p["delegation"]["project"] == *project_id
+                && p["delegation"]["max_calls"] == 1
+                && p["delegation"]["max_units"] == 1050000
+                && p["delegation"]["approval_sha256"]
+                    .as_str()
+                    .is_some_and(|s| s.len() == 64)
+                && env.expires <= p["grant"]["expires_at"].as_i64().ok_or("deadline")?,
+        )?;
+    }
     let g = &p["grant"];
     let anchor = g["anchor"].as_str().ok_or("anchor")?;
     let sender = p["intake"].as_str().ok_or("sender")?;
@@ -120,7 +157,7 @@ fn current(path: &Path, env: &Envelope, selection: &str) -> Result<(String, Stri
             && now < env.expires
             && env.expires <= now + 900,
     )?;
-    Ok((anchor.into(), sender.into()))
+    Ok((anchor.into(), sender.into(), p["delegation"].clone()))
 }
 
 pub(super) fn serve() -> Result<Value> {
@@ -143,16 +180,20 @@ pub(super) fn serve() -> Result<Value> {
     key(&env.request_id)?;
     let permit = || current(Path::new(policy), &env, selection);
     permit()?;
+    let read_review = false;
+    #[cfg(feature = "conversation-build")]
+    let read_review = read_review || matches!(env.operation, Operation::ReviewDelegation { .. });
     let (_lock, root, mut db, ready) = acquire_catalog(
         false,
         false,
         true,
-        matches!(
-            env.operation,
-            Operation::GetTaskStatus { .. } | Operation::GetTaskResult { .. }
-        ),
+        read_review
+            || matches!(
+                env.operation,
+                Operation::GetTaskStatus { .. } | Operation::GetTaskResult { .. }
+            ),
     )?;
-    let (anchor, sender) = permit()?;
+    let (anchor, sender, _budget) = permit()?;
     check(ready && work::enabled(&db, &anchor)?)?;
     open(&db, &anchor)?;
     if let Operation::GetTaskStatus {
@@ -198,7 +239,30 @@ pub(super) fn serve() -> Result<Value> {
         )?;
     let cancelled = task_control::previous(&db, &token)?;
     check(cancelled.is_none() || matches!(env.operation, Operation::CancelTask { .. }))?;
+    let reserved = workspace::exists(&db, "mcp_delegation")?
+        && db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM mcp_delegation WHERE token=?)",
+            [&token],
+            |r| r.get::<_, bool>(0),
+        )?;
+    #[cfg(feature = "conversation-build")]
+    let reserved = reserved && !matches!(env.operation, Operation::DelegateTask { .. });
+    check(!reserved)?;
     let receipt = match &env.operation {
+        #[cfg(feature = "conversation-build")]
+        Operation::ReviewDelegation { .. } | Operation::DelegateTask { .. } => {
+            check(!prior && created.is_none() && submitted.is_none())?;
+            delegation::apply(
+                &_budget,
+                &mut db,
+                &root,
+                &anchor,
+                &sender,
+                &env,
+                &token,
+                || permit().map(|_| ()),
+            )?
+        }
         Operation::GetTaskStatus { .. } | Operation::GetTaskResult { .. } => unreachable!(),
         Operation::CancelTask { .. } => {
             check(!prior && created.is_none() && submitted.is_none())?;

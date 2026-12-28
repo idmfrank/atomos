@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Optional program delegation
+
+[Budgeted delegation](docs/delegation.md) extends task controls for one enrolled local repository. Test a supported check, a rejected review and a disposable simulated program before enabling phone consent. A saved plan alone cannot consume the reservation.
+
 ## Individual task results and cancellation
 
 [Task controls](docs/task-controls.md) add two separate permissions to the existing delegated client. Verify an earlier completed check and a disposable cancellation through the same phone account. Confirm both outcomes after renewal. [Specification](openspec/changes/control-delegated-tasks/specs/private-discovery/spec.md).

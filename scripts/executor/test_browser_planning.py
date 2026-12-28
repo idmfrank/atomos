@@ -38,7 +38,7 @@ class Planning(suite["Work"]):
                              dict(source=second, action="Print", check="Totals printed", after=[1])])
         self.exercise(task, prompt, answer, page)
 
-    def exercise(self, task, prompt, answer, page, writing=False, utility=False, correction=False):
+    def exercise(self, task, prompt, answer, page, writing=False, utility=False, correction=False, delegation=None):
         self.stop(self.proc)
         root = self.base/"broker"
         seed = fixture.SEED.replace("'a'.repeat(32)", json.dumps(self.project))
@@ -77,6 +77,10 @@ class Planning(suite["Work"]):
             target.write_text(source.replace("privateEntry(fields[7])", "true"))
         with socket.socket(socket.AF_UNIX) as listener:
             address = self.root/"workspace.sock"
+            if delegation:
+                address = delegation/"atomos-delegate.sock"
+                target.write_text(target.read_text().replace("'/run/atomos-delegate.sock'", json.dumps(str(address)))
+                    .replace("'/run/credentials/atomos-delegate.service/delegation-policy'", json.dumps(str(delegation/"policy"))))
             listener.bind(str(address))
             address.chmod(0o600)
             listener.listen(4)
@@ -93,9 +97,12 @@ class Planning(suite["Work"]):
                     "connect=()=>new net.Socket({fd:"+str(broker.fileno())+"}),"))
                 proc = sp.Popen([sys.executable,"-I","-c",suite["web"]["launcher"],str(listener.fileno()),
                                  "browser-session.mjs",str(root/"account"),str(self.root),self.project,
-                                 "--workspace","--planning",*(["--server-vault"] if self.saved else [])],cwd=app,env={"HOME":str(app),"PATH":os.environ["PATH"]},
+                                 *(["--delegated"] if delegation else ["--workspace","--planning"]+
+                                   (["--server-vault"] if self.saved else []))],cwd=app,env={"HOME":str(app),"PATH":os.environ["PATH"]},
                                 pass_fds=(listener.fileno(),broker.fileno()))
                 self.addCleanup(self.stop,proc)
+        if delegation:
+            return proc,peer
         self.start()
         self.login()
         prefix = (self.child+"f"*32).encode()

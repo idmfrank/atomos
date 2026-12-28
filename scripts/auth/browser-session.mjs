@@ -1,6 +1,7 @@
 // Dedicated owner process. Only a protected, supervisor-owned Unix listener.
 // One disposable worker holds the unlocked account. The listener never calls a provider.
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import net from 'node:net';
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
@@ -93,7 +94,7 @@ async function sessionWorker() {
     });
     if(workerData.task) {
       const {planOnce}=await import('./browser-planner.mjs');
-      const state=await planOnce({dir,catalog,project,anchor,task:workerData.task,writing:workerData.writing,utility:workerData.utility,pass,confirm,
+      const state=await planOnce({dir,catalog,project,anchor,task:workerData.task,delegated:workerData.delegated,writing:workerData.writing,utility:workerData.utility,pass,confirm,
         stopped:()=>stopped});
       // Distinguish the catalog's pending tests from the account review in progress.
       parentPort.postMessage(workerData.utility && state==='checking' ? 'candidate' :
@@ -192,8 +193,47 @@ export function controller({dir,catalog,project,workspace=false,planning=false,s
   };
 }
 
+// Separate socket activation. The only frame is a wake-up key. No prompt,
+// credential, consent value or provider response can travel on this channel.
+function delegatedListener(dir,catalog,anchor) {
+  const policyPath='/run/credentials/atomos-delegate.service/delegation-policy';
+  const raw=fs.readFileSync(policyPath);
+  const {delegation,grant}=JSON.parse(raw);
+  require(hex.test(delegation.project) && delegation.max_calls===1 && delegation.max_units===1050000 &&
+    grant.anchor===anchor && grant.expires_at*1000>Date.now(),'missing_policy');
+  const delegated=createHash('sha256').update(raw).digest('hex');
+  const inode=String(fs.fstatSync(3).ino);
+  require(fs.readFileSync('/proc/net/unix','utf8').split('\n').some(line=>{
+    const fields=line.trim().split(/\s+/);
+    return fields[4]==='0001' && fields[6]===inode && fields[7]==='/run/atomos-delegate.sock';
+  }),'private_listener_required');
+  preflight(true);
+  const server=net.createServer({allowHalfOpen:true}, socket=>{
+    server.close();
+    socket.setTimeout(2000,()=>socket.destroy());
+    socket.on('error',()=>socket.destroy());
+    let key='';
+    socket.on('data',chunk=>{
+      key+=chunk.toString('latin1');
+      if(key.length>96) socket.destroy();
+    });
+    socket.on('end',()=>{
+      if(socket.destroyed || !valid(key,96) || key.slice(0,32)!==delegation.project) return socket.destroy();
+      const worker=new Worker(new URL(import.meta.url),{workerData:{dir,catalog,anchor,project:delegation.project,
+        task:key.slice(32),utility:true,saved:true,delegated}});
+      worker.on('error',()=>{process.exitCode=1;});
+      process.once('SIGTERM',()=>worker.postMessage('cancel'));
+      socket.end('1');
+    });
+  });
+  server.maxConnections=1;
+  server.listen({fd:3});
+}
+
 function listen() {
   const [dir,catalog,project,...rest]=process.argv.slice(2);
+  const one=rest.length===1 && rest[0]==='--delegated';
+  if(one) rest.pop();
   const serverVault=rest.at(-1)==='--server-vault';
   if(serverVault) rest.pop();
   const planning=rest.length===2 && rest[1]==='--planning';
@@ -201,6 +241,7 @@ function listen() {
   require((!serverVault || workspace) && (!rest.length || workspace) && dir?.startsWith('/') && catalog?.startsWith('/') && hex.test(project??'') &&
     process.getuid()!==0 && process.env.LISTEN_PID===String(process.pid) &&
     process.env.LISTEN_FDS==='1' && fs.fstatSync(3).isSocket(),'private_listener_required');
+  if(one) return delegatedListener(dir,catalog,project);
   // Refuse an inherited TCP descriptor, even if misconfigured by a supervisor.
   const inode=String(fs.fstatSync(3).ino);
   require(fs.readFileSync('/proc/net/unix','utf8').split('\n').some(line=>{

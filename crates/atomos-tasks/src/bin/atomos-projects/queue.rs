@@ -200,6 +200,20 @@ pub(super) fn read(db: &Connection, id: &str, offset: u32) -> Result<Value> {
                     assisted::clarification::delegated::approval(db, id, row.get(3)?)?
                 {
                     item["state"] = json!(state);
+                    if state == "planned" && workspace::exists(db, "mcp_delegation")? {
+                        if let Some((task,phase))=db.query_row(
+                           "SELECT task,CASE WHEN taken IS NULL AND deadline>unixepoch() THEN 'queued'
+                            WHEN taken IS NOT NULL AND taken+300>unixepoch() THEN 'running' ELSE 'held' END
+                            FROM mcp_delegation WHERE project=? AND source=?",params![id,row.get::<_,i64>(3)?],
+                            |r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).optional()?{
+                            item["state"]=json!(phase);
+                            if workspace::exists(db,"utility_claim")? {
+                                if let Some(s)=db.query_row("SELECT state FROM utility_claim WHERE project=? AND task=?",params![id,task],|r|r.get::<_,String>(0)).optional()?{
+                                    item["state"]=json!(s);
+                                }
+                            }
+                        }
+                    }
                 }
             }
             item["after"] = json!(serde_json::from_str::<Vec<usize>>(

@@ -83,7 +83,13 @@ pub(crate) fn saved(
         return Ok(None);
     }
     let mut request = a.sources.join(" ");
+    // Machine-readable acceptance cases remain private holdouts for MCP tasks.
+    let local = workspace::exists(db,"mcp_approval")? && db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM mcp_approval WHERE project=? AND source=? AND effect='plan_only')",params![id,pos],|r|r.get::<_,bool>(0))?;
     for (question, answer) in a.decisions {
+        if local && answer.starts_with("Examples ") {
+            continue;
+        }
         request.push_str(&format!("\nQuestion: {question}\nDecision: {answer}"));
     }
     Ok(Some((pos, request, a.fingerprint)))
@@ -171,6 +177,12 @@ pub(crate) fn save(
     let tx = db.transaction()?;
     check(tx.execute(&format!("UPDATE {table} SET state=? WHERE project=? AND position=? AND task=? AND state='sending'"),
         params![state,id,pos,key])?==1)?;
+    if browser && workspace::exists(&tx, "mcp_delegation")? {
+        tx.execute(
+            "UPDATE mcp_delegation SET units=? WHERE project=? AND task=? AND taken IS NOT NULL",
+            params![input.checked_add(output).ok_or("usage")?, id, key],
+        )?;
+    }
     let change = if browser {
         format!("utility:{pos}")
     } else {
@@ -421,6 +433,9 @@ fn run(anchor: &str, s: &Selection, browser: bool) -> Result<Value> {
         record.save(&tx, &s.task)?;
     }
     let passed = if fixed { count } else { passed };
+    if browser && workspace::exists(&tx, "mcp_delegation")? {
+        tx.execute("UPDATE mcp_delegation SET passed=?,total=?,pinned=? WHERE project=? AND task=? AND taken IS NOT NULL",params![passed,count,previous,s.project,s.task])?;
+    }
     check(
         tx.execute(
             "UPDATE commit_job SET state=?,oid=? WHERE task=? AND state='checking'",

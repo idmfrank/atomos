@@ -83,12 +83,24 @@ fn handle(anchor: &str, application: bool, browser: bool) -> Result<Value> {
         .and_then(|x| x.remove("project"))
         .ok_or("project")?;
     let id = project.as_str().ok_or("project")?;
-    let action: Action = serde_json::from_value(frame)?;
     let (_lock, root, mut db, ready) = acquire(false, false, true)?;
     check(ready && super::super::enabled(&db, anchor)?)?;
     open(&db, anchor)?;
     workspace::member(&db, anchor, id)?;
     open(&db, id)?;
+    #[cfg(all(feature = "conversation-build", feature = "private-discovery"))]
+    if browser && frame["kind"] == "take_delegation" {
+        check(frame.as_object().ok_or("frame")?.len() == 3)?;
+        return crate::intake::delegation::take(
+            &mut db,
+            &root,
+            anchor,
+            id,
+            frame["task"].as_str().ok_or("task")?,
+            frame["policy"].as_str().ok_or("policy")?,
+        );
+    }
+    let action: Action = serde_json::from_value(frame)?;
     if !workspace::exists(&db, "planning_turn")? {
         return idle(&action);
     }
@@ -320,7 +332,7 @@ pub(super) fn finish(db: &Connection, id: &str, key: &str, state: &str) -> Resul
     Ok(())
 }
 
-pub(in crate::work) fn serial(db: &Connection) -> Result<Option<i64>> {
+pub(crate) fn serial(db: &Connection) -> Result<Option<i64>> {
     let serial: i64 = if workspace::exists(db, "chat_grant")? {
         if db.query_row("SELECT EXISTS(SELECT 1 FROM chat_grant WHERE phase NOT IN ('closed','expired','paused'))",[],|r|r.get::<_,bool>(0))? {return Ok(None);}
         db.query_row("SELECT coalesce(sum(serial),0) FROM chat_grant", [], |r| {
