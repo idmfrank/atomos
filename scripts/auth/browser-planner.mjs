@@ -36,7 +36,11 @@ export async function planOnce({dir,catalog,anchor,project,task,pass,confirm,sto
   {connect=client,turn=ownerProjectTurn,bin=fileURLToPath(new URL('./atomos-projects',import.meta.url))}={}) {
   require(!utility || !writing,'invalid_scope');
   const control=(kind,more={})=>{
-    const result=spawnSync(bin,[utility?'--utility-control':writing?'--writing-control':'--planner-control',anchor],{cwd:catalog,env:{},
+    // The service manager supplies this fixed, read-only helper separately
+    // from the replaceable catalog binary. Never take a path from the caller.
+    const bridge=delegated ? '/run/credentials/atomos-delegate.service/catalog-bridge' : null;
+    const flags=[utility?'--utility-control':writing?'--writing-control':'--planner-control',anchor];
+    const result=spawnSync(bridge?'/usr/bin/python3':bin,bridge?['-I','-B',bridge,...flags]:flags,{cwd:catalog,env:{},
       input:JSON.stringify({kind,project,task,...more}),timeout:5000,maxBuffer:16384,encoding:'utf8',
       stdio:['pipe','pipe','ignore']});
     require(result.status===0,'selection_changed');

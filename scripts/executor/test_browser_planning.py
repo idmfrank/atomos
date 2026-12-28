@@ -98,6 +98,15 @@ class Planning(suite["Work"]):
                                  "client",os.environ["ATOMOS_CODEX_TEST"]],stdin=client,stdout=client)
                 self.addCleanup(self.stop, peer)
                 target = app/"browser-planner.mjs"
+                if delegation:
+                    bridge = root/"catalog-bridge"
+                    bridge.write_text("import os,sys\n"
+                                      "assert sys.flags.isolated and sys.argv[1]=='--utility-control'\n"
+                                      f"program={str(app/'atomos-projects')!r}\n"
+                                      "os.execv(program,[program,*sys.argv[1:]])\n")
+                    bridge.chmod(0o400)
+                    target.write_text(target.read_text().replace(
+                        "'/run/credentials/atomos-delegate.service/catalog-bridge'", json.dumps(str(bridge))))
                 target.write_text(target.read_text().replace("connect=client,",
                     "connect=()=>new net.Socket({fd:"+str(broker.fileno())+"}),"))
                 proc = sp.Popen([sys.executable,"-I","-c",suite["web"]["launcher"],str(listener.fileno()),
