@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {controller,exactServiceACL} from './browser-session.mjs';
+import {controller,exactServiceACL,notificationError} from './browser-session.mjs';
 
 const project='a'.repeat(32), login='b'.repeat(64), tab='c'.repeat(32);
 const digest='d'.repeat(64);
@@ -174,4 +174,14 @@ test('only the exact service reader ACL grants access',()=>{
     mutated[i]^=4;
     assert.equal(exactServiceACL(mutated,1234),false);
   }
+});
+
+test('only a complete delegation frame for the enrolled project can start a worker',()=>{
+  const frame=project+digest;
+  assert.equal(notificationError('',project),45);
+  assert.equal(notificationError(frame.slice(1),project),46);
+  assert.equal(notificationError(frame+'0',project),46);
+  assert.equal(notificationError(frame.slice(0,-1)+'X',project),47);
+  assert.equal(notificationError(frame,tab),48);
+  assert.equal(notificationError(frame,project),0);
 });
