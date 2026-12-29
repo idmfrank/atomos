@@ -7,6 +7,7 @@ conversation = (() => {
     const earlier = field("older"), latest = field("latest"), note = field("session-note");
     const controls = sessionControls(() => selected);
     const key = () => crypto.randomUUID().replaceAll("-", "");
+    let hosting;
     let selected, grant, before, poll, expiry, createKey, generation = 0, pending = false;
 
     // Fetch each fixed same-origin image once per sign-in, even during polling.
@@ -542,7 +543,12 @@ conversation = (() => {
                     button.onclick=()=>{
                         if(!inbox.open || !ready()) return;
                         closeInbox();
-                        return show(undefined,{kind:"review_issue",receipt:request.receipt,decision});
+                        let repository;
+                        if(hosting && request.name && decision==="accept"){
+                            repository=approveRepository(request.name);
+                            if(!repository) return;
+                        }
+                        return show(undefined,{kind:"review_issue",receipt:request.receipt,decision,repository});
                     };
                 }
                 if(request.state==="question") part(row,"p","Waiting for a clarification on GitHub.");
@@ -1090,6 +1096,7 @@ conversation = (() => {
             button.type = "button";
             button.title = p.name;
             button.textContent = p.name + (p === active ? " · Live" : "");
+            if (p.repository) part(button,"small",p.repository+" · private main");
             timestamp(button,p.created_s,true);
             button.setAttribute("aria-current", String(p.id === selected));
             button.onclick = () => {
@@ -1467,7 +1474,7 @@ conversation = (() => {
         if (page.planning_task && plan?.state==="needs_planner" && !older && other)
             field("next-step").textContent="Stop live chat in "+active.name+" before starting this planning review.";
         if(page.work_enabled) {
-            if(!older) projectTools(page.progress);
+            if(!older && !page.hosted) projectTools(page.progress);
             const count=page.progress?.saved_tasks??0;
             const checked=page.progress?.checked_tasks??0;
             field("queue-title").textContent=page.progress?.utility_files && count ? "Tasks · Review checks" : "Tasks"+(checked?" · "+checked+"/"+count+" checked"+(page.progress.reported_tasks?" · "+page.progress.reported_tasks+" unsupported":""):count?" · "+count+" planned":"");
@@ -1487,7 +1494,7 @@ conversation = (() => {
         if (canStart && local && s.phase === "closed") note.textContent = "";
         if (older) notice.textContent = "Earlier messages. Choose Latest to return.";
         const publishing=["merge_queued","merging","checking_default","queued","sending"].includes(page.progress?.preview?.delivery?.state) || ["merge_queued","merging","checking_default","assigned","queued","sending"].includes(page.progress?.local_result?.delivery?.state);
-        const fast=waiting || page.work_pending || page.commit_pending || plan?.state==="sending";
+        const fast=hosting?.requests.some(r=>r.state==="pending" || r.state==="unknown") || waiting || page.work_pending || page.commit_pending || plan?.state==="sending";
         if ((fast || publishing) && !older && reads > 0 && !draft.value && !field("work-panel").open)
             poll = setTimeout(() => {
                 if (!draft.value && !app.open && !repo.open && !review.open && !field("work-panel").open && field("unlock-form").hidden &&
@@ -1519,7 +1526,7 @@ conversation = (() => {
             } else if (adding) {
                 const created = await request(action, token);
                 if (epoch !== generation) return;
-                chosen = created.id;
+                chosen = created.id ?? selected;
                 create.hidden = true;
                 name.value = "";
                 createKey = undefined;
@@ -1532,7 +1539,10 @@ conversation = (() => {
             if (epoch !== generation) return;
             if (!action && chosen && !index.projects.some(p => p.id===chosen) &&
                 index.trash?.some(p => p.id===chosen)) chosen = undefined;
+            hosting=index.hosting;
             const active = sidebar(index.projects,chosen);
+            if(hosting) for(const row of hosting.requests)
+                part(projects,"small",hosting.owner+"/"+row.slug+" · "+row.state);
             const page = await request(wrap({kind:"page",before:action?.before}),token);
             if (epoch !== generation || page.project !== selected) throw Error();
             present(page,active,!!action?.before,reads,action?.query);
@@ -1574,6 +1584,15 @@ conversation = (() => {
         name.focus();
     };
     field("dismiss").onclick = () => {create.hidden = true; name.value = "";};
+    function approveRepository(title) {
+        const slug=title.replaceAll(" ","-").toLowerCase();
+        if(!/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/.test(slug)) {
+            notice.textContent="Use letters A to Z, numbers, spaces or hyphens, starting and ending with a letter or number.";
+            return false;
+        }
+        const target=hosting.owner+"/"+slug;
+        return window.confirm("Create or resume private GitHub repository "+target+" on main? No project files or messages will be uploaded.") ? target : null;
+    }
     create.onsubmit = event => {
         event.preventDefault();
         const title = name.value.trim();
@@ -1589,7 +1608,10 @@ conversation = (() => {
             notice.textContent = "Finish your review or draft first.";
             return;
         }
-        if (createKey?.name !== title) createKey = {kind:"create",name:title,key:key()};
+        const repository=hosting ? approveRepository(title) : undefined;
+        if(hosting && !repository) return;
+        if (createKey?.name !== title || createKey.repository !== repository)
+            createKey = {kind:"create",name:title,key:key(),repository};
         return show(selected,createKey);
     };
     compose.onsubmit = event => {

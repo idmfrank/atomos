@@ -1,0 +1,32 @@
+[Unit]
+Description=Receive one private repository receipt
+
+[Service]
+User=@CATALOG_USER@
+WorkingDirectory=@CATALOG@
+ExecStart=@LIB@/atomos-projects --hosted-broker @HOSTED_POLICY@ @BROKER_UID@
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=@CATALOG@
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+SystemCallFilter=~@mount @privileged @reboot @swap @debug
+SystemCallErrorNumber=EPERM
+UMask=0077
+LimitCORE=0
+MemoryMax=96M
+TasksMax=8
+RuntimeMaxSec=10s

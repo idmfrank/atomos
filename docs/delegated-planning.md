@@ -1,5 +1,7 @@
 # Plan and approve a request from a connected assistant
 
+For a [hosted project](github-first-repositories.md), the repository check is a reviewed remote read of the pinned README. Inspect the exact task and commit before approval. Local-only checks still apply to existing local projects.
+
 Start with [project intake](project-intake.md). This option lets the enrolled sender continue its own pending requests in the same conversation. Anyone using the delegated account can exercise its rights. A task title, decision, proposal or model output is data and cannot grant authority.
 
 ## Enrollment

@@ -1,5 +1,7 @@
 # Security and authority
 
+[Hosted creation](github-first-repositories.md) trusts a separately isolated GitHub App broker for remote evidence. Protect its key, sender ledger and socket separately from the catalog and publisher. Enforce the owner, numeric repository ID, visibility, branch, immutable base and fresh policy. A lost creation reply permits reads only. A credential withdrawal cannot undo an already dispatched POST. A free-text request never grants access.
+
 [Optional project intake](project-intake.md) trusts the authenticated resource to enforce the pinned principal and token scope. Only that local identity may reach the separate writer. The writer independently checks the policy digest, deadlines, selection and project under lock. An alias identifies a route, never a distinct person. A compromised resource can exercise enabled intake rights. Disable the writer socket as well as the route during recovery.
 
 [Progress access](renewable-discovery.md#read-project-progress) exposes task titles to the connected account. Titles can contain sensitive data or instructions. Treat them as untrusted and review future project exposure before enrollment. A caller may select only a canonical member ID. The cursor binds a page to a result and grants no authority. Do not enable this policy for a name-only grant. Stop routing, withdraw access, revoke prior refresh credentials and require fresh consent before switching.

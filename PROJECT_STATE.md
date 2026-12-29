@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## GitHub-first hosted projects
+
+The [hosted catalog](docs/github-first-repositories.md) keeps creation intents and remote identities independent of local checkouts. The dedicated App and separate project provisioning scope support private creation, authenticated readback and a reviewed README task on a pinned base. A disposable migration preserved existing projects and a separately authorized private trial matched GitHub's initial commit and README digest. General hosted implementation and delivery remain outside this grant. Deploy only after matching the reviewed build and confirming protected enrollment.
+
 ## Mobile budget
 
 [Mobile approval](docs/delegation.md#mobile-budget) releases one reviewed computation per authorization under a project ceiling. Test migration with a disposable ledger, then verify the permitted client, old receipts, remaining capacity and new task evidence. Independent computations use separate private branches. Hosted consent and live usage require owner action. [Unclaimed handoff recovery](docs/delegation.md#an-expired-reservation-with-no-worker-claim) requires a fresh review, preserves the ceiling and never reopens a provider attempt.

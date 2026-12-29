@@ -476,6 +476,7 @@ pub(super) fn review(
     anchor: &str,
     receipt: String,
     decision: String,
+    repository: Option<String>,
 ) -> Result<Value> {
     check(work::enabled(db, anchor)?)?;
     let (project,name,generation,text,state,num):(Option<String>,Option<String>,Option<i64>,String,String,i64)=db.query_row(
@@ -497,6 +498,16 @@ pub(super) fn review(
         return Ok(json!({"live":false,"state":status}));
     }
     check(decision == "accept" && state != "question")?;
+    if project.is_none() && crate::hosted::enabled(db)? {
+        crate::hosted::confirm(
+            db,
+            anchor,
+            name.as_deref().ok_or("name")?,
+            repository.as_deref(),
+        )?;
+    } else {
+        check(repository.is_none())?;
+    }
     if let Some(id) = &project {
         destination(db, anchor, id)?;
         check(
@@ -522,6 +533,22 @@ pub(super) fn review(
     }
     let id = match project {
         Some(id) => id,
+        None if crate::hosted::enabled(db)? => {
+            let name = name.ok_or("name")?;
+            let r = crate::hosted::request(
+                db,
+                anchor,
+                &receipt[..32],
+                &name,
+                &crate::hosted::slug(&name)?,
+                "inbox",
+                None,
+            )?;
+            if r["state"] != "verified" {
+                return Ok(json!({"live":false,"state":r["state"]}));
+            }
+            r["id"].as_str().ok_or("id")?.to_owned()
+        }
         None => create(
             db,
             root,

@@ -92,6 +92,13 @@ enum Operation {
         position: i64,
         review: String,
     },
+    CreateGithubProject {
+        project_name: String,
+        repository_slug: String,
+        owner_login: String,
+        confirmed: bool,
+    },
+    GetRepositoryStatus {},
     CreateProject {
         project_name: String,
     },
@@ -122,7 +129,12 @@ fn current(path: &Path, env: &Envelope, selection: &str) -> Result<(String, Stri
     file.take(16385).read_to_end(&mut raw)?;
     check(raw.len() as u64 == meta.len() && digest(&raw) == env.policy_sha256)?;
     let p: Value = serde_json::from_slice(&raw)?;
-    if !matches!(
+    if matches!(
+        env.operation,
+        Operation::CreateGithubProject { .. } | Operation::GetRepositoryStatus {}
+    ) {
+        check(p["provision"].as_str().is_some())?;
+    } else if !matches!(
         env.operation,
         Operation::CreateProject { .. } | Operation::SubmitTask { .. }
     ) {
@@ -255,6 +267,21 @@ pub(super) fn serve() -> Result<Value> {
             |r| r.get(0),
         )
         .optional()?;
+    let hosted = hosted::receipt(&db, &token)?;
+    if matches!(env.operation, Operation::GetRepositoryStatus {}) {
+        let saved = hosted.ok_or("no receipt")?;
+        check(db.query_row(
+            "SELECT channel='mcp' FROM hosted_request WHERE token=?",
+            [&token],
+            |r| r.get(0),
+        )?)?;
+        if saved["state"] == "verified" {
+            check(workspace::trash_revision(&db, saved["id"].as_str().ok_or("id")?)? == 0)?;
+        }
+        permit()?;
+        return Ok(remote_response(&saved, &env.request_id));
+    }
+    check(hosted.is_none() || matches!(env.operation, Operation::CreateGithubProject { .. }))?;
     let submitted: Option<(String, i64)> = db
         .query_row(
             "SELECT project,position FROM message_event WHERE token=?",
@@ -358,6 +385,7 @@ pub(super) fn serve() -> Result<Value> {
                 token: &token,
                 sender: &sender,
                 policy: &env.policy_sha256,
+                expires: env.expires,
                 intent: digest(&serde_json::to_vec(&env.operation)?),
             };
             let mut out = request.apply(&mut db, &root, || permit().map(|_| ()))?;
@@ -366,7 +394,37 @@ pub(super) fn serve() -> Result<Value> {
             out["position"] = json!(position);
             out
         }
+        Operation::GetRepositoryStatus {} => unreachable!(),
+        Operation::CreateGithubProject {
+            project_name,
+            repository_slug,
+            owner_login,
+            confirmed,
+        } => {
+            check(*confirmed && !prior && submitted.is_none() && hosted::enabled(&db)?)?;
+            let current: Value = serde_json::from_slice(&fs::read(policy)?)?;
+            check(
+                current["provision"] == *owner_login
+                    && db.query_row(
+                        "SELECT owner=? FROM hosted_policy WHERE anchor=?",
+                        params![owner_login, anchor],
+                        |r| r.get(0),
+                    )?,
+            )?;
+            permit()?;
+            let saved = hosted::request(
+                &mut db,
+                &anchor,
+                &token,
+                project_name,
+                repository_slug,
+                "mcp",
+                Some((&env.policy_sha256, env.expires)),
+            )?;
+            remote_response(&saved, &env.request_id)
+        }
         Operation::CreateProject { project_name } => {
+            check(!hosted::enabled(&db)?)?;
             check(!prior && submitted.is_none())?;
             if let Some(id) = created {
                 check(workspace::trash_revision(&db, &id)? == 0)?;
@@ -454,4 +512,14 @@ pub(super) fn serve() -> Result<Value> {
     };
     permit()?;
     Ok(receipt)
+}
+
+fn remote_response(saved: &Value, key: &str) -> Value {
+    let mut result = json!({"request_id":key,"state":saved["state"],"owner_login":saved["owner"],"repository_slug":saved["slug"]});
+    if saved["state"] == "verified" {
+        result["project_id"] = saved["id"].clone();
+        result["repository_id"] = saved["repository_id"].clone();
+        result["main"] = saved["tip"].clone();
+    }
+    result
 }

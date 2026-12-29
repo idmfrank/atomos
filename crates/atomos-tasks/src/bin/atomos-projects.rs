@@ -31,6 +31,9 @@ mod execution;
 #[path = "atomos-projects/history.rs"]
 mod history;
 #[cfg(feature = "workspace-work")]
+#[path = "atomos-projects/hosted.rs"]
+mod hosted;
+#[cfg(feature = "workspace-work")]
 #[path = "atomos-projects/inbox.rs"]
 mod inbox;
 #[path = "shared/input.rs"]
@@ -248,6 +251,10 @@ fn catalog(root: &Path, init: bool, read_only: bool) -> Result<Connection> {
 
 fn open(db: &Connection, id: &str) -> Result<Value> {
     key(id)?;
+    #[cfg(feature = "workspace-work")]
+    if let Some(info) = hosted::identity(db, id)? {
+        return Ok(info);
+    }
     let (name, revision, checkout, origin, pin): (String, i64, String, Option<String>, String) = db
         .query_row(
             "SELECT name,revision,checkout,origin,binding FROM project
@@ -355,6 +362,10 @@ fn create_checked(
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
+    #[cfg(feature = "workspace-work")]
+    if hosted::enabled(db)? {
+        check(prior.as_ref().is_some_and(|v| v.2))?;
+    }
     let id = if let Some((id, saved, active)) = prior {
         check(intent == saved)?;
         #[cfg(feature = "chat-session")]
@@ -686,6 +697,13 @@ fn discovery(flag: &str, anchor: &str, args: &[String]) -> Result<Value> {
 }
 
 fn run() -> Result<(Value, usize)> {
+    #[cfg(feature = "workspace-work")]
+    if matches!(
+        env::args().nth(1).as_deref(),
+        Some("--enable-hosted" | "--hosted-broker")
+    ) {
+        return Ok((hosted::run(&env::args().skip(1).collect::<Vec<_>>())?, 4096));
+    }
     #[cfg(all(feature = "workspace-work", feature = "private-discovery"))]
     if env::args().nth(1).as_deref() == Some("--mcp-intake") {
         return Ok((intake::serve()?, 8192));
@@ -1055,6 +1073,10 @@ fn locked(request: Request, conversation: bool) -> Result<(Value, usize)> {
         Request::Create { .. } | Request::Bind { .. } => create(&mut db, &root, &request, None),
         Request::Status { key: token } => {
             key(&token)?;
+            #[cfg(feature = "workspace-work")]
+            if let Some(info) = hosted::receipt(&db, &token)? {
+                return Ok((info, 4096));
+            }
             let row: Option<(String, bool)> = db
                 .query_row(
                     "SELECT id,binding IS NOT NULL FROM project WHERE request_key=?",

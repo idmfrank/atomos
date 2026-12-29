@@ -367,7 +367,17 @@ pub(super) fn apply(
         };
         return execution::apply(db, root, id, task, operation);
     }
-    open(db, id)?;
+    if open(db, id)?["hosted"] == true {
+        return match action {
+            Action::Note { key, text } => post_turn(db, root, id, key, text),
+            Action::PlanReply { review, key, text } => {
+                assisted::clarification::answer(db, root, id, &review, key, text)
+            }
+            Action::SaveTasks { review } => assisted::clarification::save(db, root, id, &review),
+            Action::TaskQueue { offset } => queue::read(db, id, offset),
+            _ => Err("requires reviewed hosted task".into()),
+        };
+    }
     let checkout = PathBuf::from(db.query_row(
         "SELECT checkout FROM project WHERE id=?",
         [id],

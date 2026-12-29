@@ -1,5 +1,7 @@
 # Hybrid architecture
 
+With [hosted enrollment](github-first-repositories.md), the network-isolated catalog persists a request before granting a single external effect. A dedicated sender records its own durable claim. The catalog imports only a verified identity. The first worker reads a pinned README on demand and keeps evidence without retaining source.
+
 The [intake path](project-intake.md) joins authenticated HTTP to a dedicated catalog writer over an operator-selected socket. Creation uses the existing local Git provisioner. Task messages, sender attribution and planning markers share one guarded transaction. The queue derives pending titles from the original live message.
 
 For [progress](renewable-discovery.md#read-project-progress), the probe sends only the canonical project ID over the existing reader socket and closes its write half. An empty selector requests ordinary discovery. The reader resolves membership and projects the same queue pages as the workspace under one catalog lock. The probe validates the typed projection, computes counts across the snapshot and returns one task page. No second task store or background synchronization is needed.
