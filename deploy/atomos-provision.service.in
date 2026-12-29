@@ -1,0 +1,32 @@
+[Unit]
+Description=Process one owner-approved hosted repository action
+Requires=atomos-hosted.socket
+After=atomos-hosted.socket
+
+[Service]
+Type=oneshot
+User=@BROKER_USER@
+ExecStart=/usr/bin/python3 -I -B @LIB@/hosted_broker.py --policy @HOSTED_POLICY@ --state @LEDGER@ --socket @HOSTED_SOCKET@
+LoadCredentialEncrypted=registration:@REGISTRATION@
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=@LEDGER@
+InaccessiblePaths=@CATALOG@
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+SystemCallFilter=~@mount @privileged @reboot @swap @debug
+SystemCallErrorNumber=EPERM
+UMask=0077
+LimitCORE=0
+MemoryMax=96M
+TasksMax=8
+TimeoutStartSec=150s

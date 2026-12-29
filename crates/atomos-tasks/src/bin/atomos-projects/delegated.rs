@@ -54,10 +54,14 @@ pub(crate) fn step(db: &mut Connection, root: &Path, anchor: &str) -> Result<boo
         return Ok(false);
     }
     let tx = db.transaction()?;
+    let exclusion = if crate::hosted::enabled(&tx)? {
+        "AND NOT EXISTS(SELECT 1 FROM hosted_check c WHERE c.project=mcp_approval.project AND c.source=mcp_approval.source)"
+    } else {
+        ""
+    };
     let Some((id, pos, effect, proof, saved)) = tx
         .query_row(
-            "SELECT project,source,effect,proof,saved
- FROM mcp_approval WHERE state='queued' ORDER BY rowid LIMIT 1",
+            &format!("SELECT project,source,effect,proof,saved FROM mcp_approval WHERE state='queued' {exclusion} ORDER BY rowid LIMIT 1"),
             [],
             |r| {
                 Ok((
@@ -136,6 +140,7 @@ CREATE TABLE IF NOT EXISTS mcp_approval(
         pub id: &'a str,
         pub source: i64,
         pub sender: &'a str,
+        pub expires: i64,
         pub policy: &'a str,
         pub token: &'a str,
         pub intent: String,
@@ -159,6 +164,24 @@ CREATE TABLE IF NOT EXISTS mcp_approval(
         }
     }
 
+    fn scope(db: &Connection, id: &str, title: &str) -> Result<Option<(&'static str, String)>> {
+        let Some((effect, action)) = choice(title) else {
+            return Ok(None);
+        };
+        if let Some(info) = crate::hosted::identity(db, id)? {
+            if effect != "repository" {
+                return Ok(None);
+            }
+            let slug = info["slug"].as_str().ok_or("slug")?;
+            let owner = info["owner"].as_str().ok_or("owner")?;
+            let tip = info["tip"].as_str().ok_or("tip")?;
+            return Ok(Some((
+                effect,
+                format!("Verify README.md on {owner}/{slug} main at {tip} in a disposable copy."),
+            )));
+        }
+        Ok(Some((effect, action.to_owned())))
+    }
     impl Request<'_> {
         fn prepare(&self, tx: &Connection, body: &str) -> Result<()> {
             let (id, pos) = (self.id, self.source);
@@ -178,7 +201,8 @@ CREATE TABLE IF NOT EXISTS mcp_approval(
                 |r| r.get(0),
             )?)?;
             let title = body.lines().next().ok_or("title")?;
-            let question = match choice(title) {
+            let question = match scope(tx,id,title)? {
+                Some(("repository",action)) if action!=REPOSITORY=>format!("{action} Reply repository for this read-only fetch or specify a backlog criterion."),
                 Some((kind, scope)) => format!("{scope} Reply with {kind} for only this local check, or describe a different acceptance criterion for the backlog."),
                 None => "What observable result should count as success for this task? Approval saves a local plan only.".into()
             };
@@ -207,7 +231,7 @@ CREATE TABLE IF NOT EXISTS mcp_approval(
  params![self.id,self.source,pos,self.sender],|r|r.get(0))?)?;
             }
             let effect = if t.input == 0 && t.output == 0 && t.replies.len() == 1 {
-                choice(&t.plan.objective)
+                scope(db, self.id, &t.plan.objective)?
                     .filter(|(k, _)| *k == t.replies[0].1)
                     .map(|p| p.0)
                     .unwrap_or("plan_only")
@@ -340,14 +364,14 @@ CREATE TABLE IF NOT EXISTS mcp_approval(
                         },
                         |tx, next| {
                             if t.input == 0 && t.output == 0 {
-                                let mut action = t.plan.objective.as_str();
+                                let mut action = t.plan.objective.clone();
                                 let criterion = if let Some((_, effect)) =
-                                    choice(&t.plan.objective).filter(|(k, _)| *k == answer)
+                                    scope(tx, id, &t.plan.objective)?.filter(|(k, _)| *k == answer)
                                 {
-                                    action = effect;
+                                    action = effect.clone();
                                     effect
                                 } else {
-                                    answer
+                                    answer.to_owned()
                                 };
                                 t.plan.tasks[0].action = action.to_owned();
                                 t.plan.tasks[0].check = criterion.to_owned();
@@ -385,6 +409,14 @@ CREATE TABLE IF NOT EXISTS mcp_approval(
                         "INSERT INTO mcp_approval VALUES(?,?,?,?,?,?,?,NULL)",
                         params![id, pos, self.sender, t.review.target, effect, proof, state],
                     )?;
+                    if info["hosted"] == true && effect == "repository" {
+                        check(
+                            scope(&tx, id, &t.plan.objective)?.ok_or("effect")?.1
+                                == t.plan.tasks[0].action,
+                        )?;
+                        tx.execute("INSERT INTO hosted_check(project,source,proof,grant_hash,deadline) VALUES(?,?,?,?,min(?,unixepoch()+600))",
+                            params![id,pos,proof,self.policy,self.expires])?;
+                    }
                     let out = self.record(&tx, None)?;
                     permit()?;
                     history::commit(tx)?;

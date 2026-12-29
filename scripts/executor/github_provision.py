@@ -79,7 +79,7 @@ class Policy:
 class GitHub:
     """Fixed HTTPS origin, bounded responses, no redirects or retry."""
     def __init__(self, token):
-        require(type(token) is str and 1 <= len(token) <= 4096
+        require(type(token) is str and 1 <= len(token) <= 8192
                 and all(33 <= ord(c) <= 126 for c in token), "invalid credential")
         self._token = token
 
@@ -105,7 +105,7 @@ class GitHub:
             if response.status not in (200, 201):
                 return response.status, None
             data = json.loads(raw, object_pairs_hook=duplicate_free)
-            require(type(data) is dict, "invalid response")
+            require(type(data) is (list if path == "/app/installations" else dict), "invalid response")
             return response.status, data
         finally:
             connection.close()
@@ -242,6 +242,7 @@ class Provisioner:
         require(expected_id is None or repo["id"] == expected_id, "repository ID mismatch")
         require(repo.get("full_name") == row["owner_login"] + "/" + row["slug"]
                 and type(repo.get("owner")) is dict
+                and type(repo["owner"].get("id")) is int
                 and repo["owner"].get("id") == row["owner_id"]
                 and repo["owner"].get("login") == row["owner_login"]
                 and repo.get("private") is True and repo.get("visibility") == "private"
@@ -269,7 +270,7 @@ class Provisioner:
         self.ledger.settle(row["request_id"], "verified", repository_id=repo_id,
                            tip=ref["object"]["sha"])
 
-    def create(self, request_id, slug):
+    def create(self, request_id, slug, *, permit=None):
         require(self.policy.enabled, "creation disabled")
         if not self.ledger.reserve(self.policy, request_id, slug):
             return self.ledger.receipt(request_id)
@@ -288,6 +289,8 @@ class Provisioner:
             return self.ledger.receipt(request_id)
         self.ledger.claim(request_id)
         try:
+            if permit is not None:
+                permit()
             status, response = self.api.request("POST", "/user/repos", {
                 "name": slug, "private": True, "auto_init": True,
                 "description": row["marker"]})
@@ -296,8 +299,8 @@ class Provisioner:
                                    "creation refused")
             else:
                 require(status == 201, "creation outcome uncertain")
+                self.ledger.pin_response(request_id, response["id"])
                 repo_id = self._verify_repo(row, response)
-                self.ledger.pin_response(request_id, repo_id)
                 self._readback(row, repo_id)
         except Exception:
             self.ledger.settle(request_id, "unknown", "readback required; do not resend")

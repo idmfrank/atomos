@@ -35,7 +35,7 @@ when creating a new hosted project.
 
 ## Impact
 
-The current Rust catalog requires locally verified checkout identity in
+The legacy Rust catalog requires locally verified checkout identity in
 `open`, and numerous work paths assume it. Remote provisioning needs an
 isolated outbound adapter; the catalog writer must remain network-isolated.
 The existing limited publication credential must not be broadened to create

@@ -1,5 +1,7 @@
 # Optional private issue inbox
 
+In a [GitHub-first workspace](github-first-repositories.md), the owner must confirm the private repository destination for new project drafts. Resume the draft after verified creation to attach the original message. The inbox app receives no provisioning permission.
+
 For a project enrolled in [automatic merging](github-publication.md#automatic-merging), publishing a task branch is an intermediate step. A delivery needed for issue completion must reach a verified default branch. A conflict, rejected update or missing confirmation keeps the issue open. Existing lookups, dismissals, local checks and enrollment cutoffs retain their separate rules.
 
 An operator can enroll one dedicated private GitHub repository. With no enrollment the workspace has no inbox button and needs no GitHub access. The sender label and portrait identify the configured channel. They cannot distinguish people or assistants using the same account. The numeric GitHub author stays on the draft.

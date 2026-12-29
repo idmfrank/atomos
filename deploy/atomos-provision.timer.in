@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for approved GitHub project work
+
+[Timer]
+OnActiveSec=5s
+OnUnitInactiveSec=30s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

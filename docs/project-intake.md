@@ -1,5 +1,7 @@
 # Receive a project or task through MCP
 
+In a [GitHub-first workspace](github-first-repositories.md), replace the local creation step below with `create_github_project` and `get_repository_status` under the separate `projects:provision` permission. Confirm the account and slug and wait for a verified receipt before submitting tasks.
+
 Start with [renewable project progress](renewable-discovery.md#read-project-progress). Leave that connection read-only unless the owner explicitly authorizes intake. Anyone who can use the enrolled account can exercise the same rights.
 
 ## What a receipt means

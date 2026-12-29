@@ -12,11 +12,12 @@ and the generated initial README. No content from the local project or task
 history is sent.
 
 Use the GitHub REST endpoint POST /user/repos and explicit private/auto_init
-parameters. Verify the credential's owner with GET /user, require the separate
-repository-creation entitlement and read permissions needed for identity and
-the initial ref. Use a scoped, expiring GitHub App user-access token supported
-by the endpoint, enrolled separately from the publisher. Do not assume the
-current per-repository installation token can provision. Store credentials
+parameters. The dedicated App broker verifies the app owner and selected
+personal installation before requesting a short-lived installation token
+with repository creation write and contents read. For a task request only
+contents read on the specific numeric repository ID. The standalone adapter
+checks its user token with GET /user. Keep both separate from the publisher.
+Store credentials
 only in protected local/systemd credential storage, never in the catalog,
 project, worktree, command arguments, MCP output, or logs. If the token lacks
 a required permission, fail closed rather than broadening existing grants.
@@ -33,11 +34,8 @@ for safe recovery; don't alter it or recreate a name while reconciliation
 is pending. Do not send the raw request ID, project brief or other private
 content. A known 201 repository ID is pinned across subsequent reads.
 No automatic delete, rename, retry, publish or reassignment.
-The first stage implements this local operator-invoked adapter and tests it
-with an offline fake; it does not change existing MCP intake or grant authority
-to run the adapter remotely.
 
-## Catalog integration (next stage)
+## Catalog integration
 
 1. Add remote-backed creation state/version with durable request intent, pending
    provision and remote identity records. Keep the old schema and ID unchanged
@@ -60,13 +58,13 @@ to run the adapter remotely.
    private disposable worktree only after the task review permits it. Protect
    filesystem and process isolation, never expose provider or creation tokens
    to that checkout, and validate repo ID, visibility, exact base and policy
-   independently. Any remote drift requires a fresh review. Delete only
-   worker-owned disposable artifacts after terminal evidence has been retained.
+   independently. Any remote drift requires a fresh review. Record the file digest in memory, clean the worker-owned temporary
+   directory and require final readback before accepting evidence.
    No permanent bare origin, implicit git init, shared credential/helper,
    unreviewed push or merge.
 5. Keep branch delivery and merge evidence in the existing separate publication
-   pipeline; extend it for hosted starting points rather than weakening its
-   base/lease, approval or scope checks. Treat a failed or stale remote access
+   pipeline. The read-only hosted task cannot publish. A later hosted
+   delivery path must preserve base, lease, approval and scope checks. Treat a failed or stale remote access
    as blocked. Don't change existing local projects or link automatically.
 
 ## Rollout and recovery

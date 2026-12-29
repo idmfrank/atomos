@@ -38,6 +38,7 @@ fn eligible(
  JOIN planning_turn USING(project,position) WHERE m.project=? AND m.position=? AND m.sender=? AND e.body IS NOT NULL AND e.revision=1)",
  params![id,pos,sender],|r|r.get::<_,bool>(0))?{return Ok(None);}
     if state == "queued" {
+        if crate::hosted::enabled(db)? && db.query_row("SELECT EXISTS(SELECT 1 FROM hosted_check WHERE project=? AND source=? AND started IS NOT NULL)",params![id,pos],|r|r.get::<_,bool>(0))?{return Ok(None)}
         if workspace::exists(db,"mcp_approval")? && db.query_row(
     "SELECT EXISTS(SELECT 1 FROM mcp_approval WHERE project=? AND source=? AND sender=? AND effect IN ('overview','repository') AND state='queued' AND finished IS NULL)",
     params![id,pos,sender],|r|r.get::<_,bool>(0))? {return Ok(Some("queue"));}
@@ -87,6 +88,9 @@ fn evidence(db: &Connection, id: &str, pos: i64, n: u32, state: &str) -> Result<
         {
             return Ok(json!({"kind":"cancellation","stage":stage,"finished_s":time}));
         }
+    }
+    if n == 1 && state == "checked" && crate::hosted::enabled(db)? {
+        if let Some(fact)=db.query_row("SELECT c.evidence,a.finished FROM hosted_check c JOIN mcp_approval a USING(project,source) WHERE c.project=? AND c.source=? AND a.state='checked' AND c.evidence IS NOT NULL",params![id,pos],|r|Ok(json!({"kind":"repository","finished_s":r.get::<_,i64>(1)?,"matched":true,"sha256":r.get::<_,String>(0)?}))).optional()?{return Ok(fact)}
     }
     if n == 1 && workspace::exists(db, "mcp_approval")? {
         if let Some((effect,proof,time))=db.query_row("SELECT effect,proof,finished FROM mcp_approval WHERE project=? AND source=? AND state=? AND effect IN ('overview','repository') AND state IN ('checked','failed')",params![id,pos,state],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,i64>(2)?))).optional()? {

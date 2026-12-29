@@ -136,6 +136,7 @@ enum Web {
     ReviewIssue {
         receipt: String,
         decision: String,
+        repository: Option<String>,
     },
     #[cfg(feature = "workspace-work")]
     DeleteProject {
@@ -158,6 +159,8 @@ enum Web {
     Create {
         key: String,
         name: String,
+        #[cfg(feature = "workspace-work")]
+        repository: Option<String>,
     },
     Conversation {
         project: String,
@@ -168,9 +171,11 @@ enum Web {
 fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Value> {
     match action {
         #[cfg(feature = "workspace-work")]
-        Web::ReviewIssue { receipt, decision } => {
-            crate::inbox::review(db, root, anchor, receipt, decision)
-        }
+        Web::ReviewIssue {
+            receipt,
+            decision,
+            repository,
+        } => crate::inbox::review(db, root, anchor, receipt, decision, repository),
         #[cfg(feature = "workspace-work")]
         Web::DeleteProject {
             project,
@@ -223,6 +228,14 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
                     )?;
                     item["created_s"] = json!(created);
                     item["revision"] = json!(revision);
+                    #[cfg(feature = "workspace-work")]
+                    if let Some(info) = crate::hosted::identity(db, &id)? {
+                        item["repository"] = json!(format!(
+                            "{}/{}",
+                            info["owner"].as_str().ok_or("owner")?,
+                            info["slug"].as_str().ok_or("slug")?
+                        ));
+                    }
                 }
                 if revision % 2 == 0 {
                     projects.push(item);
@@ -237,13 +250,40 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
             if changes {
                 result["trash"] = json!(trash);
                 #[cfg(feature = "workspace-work")]
+                if crate::hosted::enabled(db)? {
+                    result["hosting"] = crate::hosted::index(db, anchor)?;
+                }
+                #[cfg(feature = "workspace-work")]
                 if let Some(data) = crate::inbox::list(db, anchor)? {
                     result["inbox"] = data;
                 }
             }
             Ok(result)
         }
-        Web::Create { key, name } => {
+        Web::Create {
+            key,
+            name,
+            #[cfg(feature = "workspace-work")]
+            repository,
+        } => {
+            #[cfg(feature = "workspace-work")]
+            if crate::hosted::enabled(db)? {
+                crate::hosted::confirm(db, anchor, &name, repository.as_deref())?;
+                let r = crate::hosted::request(
+                    db,
+                    anchor,
+                    &key,
+                    &name,
+                    &crate::hosted::slug(&name)?,
+                    "workspace",
+                    None,
+                )?;
+                return Ok(
+                    json!({"live":false,"state":r["state"],"id":if r["state"]=="verified"{r["id"].clone()}else{Value::Null}}),
+                );
+            }
+            #[cfg(feature = "workspace-work")]
+            check(repository.is_none())?;
             let created = create(db, root, &Request::Create { key, name }, Some(anchor))?;
             Ok(json!({"live":false,"id":created["id"]}))
         }
@@ -270,12 +310,13 @@ fn web(db: &mut Connection, root: &Path, anchor: &str, action: Web) -> Result<Va
                     #[cfg(feature = "workspace-work")]
                     if enabled {
                         #[cfg(feature = "conversation-build")]
-                        if before.is_none() {
+                        if before.is_none() && verified["hosted"] != true {
                             super::work::implementation::commit::program::conversation::utility::annotate(db,root,anchor,&project,&mut page)?;
                         }
                         crate::inbox::annotate(db, anchor, &project, &mut page)?;
                         page["work_enabled"] = json!(true);
-                        if exists(&db, "commit_job")? {
+                        page["hosted"] = json!(verified["hosted"] == true);
+                        if verified["hosted"] != true && exists(&db, "commit_job")? {
                             page["commit_enabled"] = json!(true);
                             page["commit_pending"]=json!(db.query_row("SELECT EXISTS(SELECT 1 FROM commit_job WHERE project=? AND state IN ('queued','candidate','publishing','claimed','sending','rehearsing','collection_pending','revision_pending','checking'))",[&project],|r|r.get::<_,bool>(0))?);
                         }
