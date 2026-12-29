@@ -1,0 +1,39 @@
+[Unit]
+Description=One separately confirmed GitHub proposal
+Requires=atomos-work-model.socket atomos-access-map.service atomos-planner.socket
+After=atomos-work-model.socket atomos-access-map.service atomos-planner.socket
+
+[Service]
+User=@ACCOUNT_USER@
+Group=@ACCOUNT_USER@
+SupplementaryGroups=@PLANNER_GROUP@ @POLICY_GROUP@
+RuntimeDirectory=atomos-work-model
+RuntimeDirectoryMode=0700
+WorkingDirectory=/run/atomos-work-model/code/scripts/auth
+ExecStart=/usr/bin/node /run/atomos-work-model/code/scripts/auth/github-work.mjs @POLICY@
+BindReadOnlyPaths=@RELEASE@:/run/atomos-work-model/code
+BindPaths=@MAPPED_ACCOUNT@:/run/atomos-work-model/account
+ReadWritePaths=/run/atomos-work-model/account
+LoadCredentialEncrypted=atomos-vault:@SEALED@
+StandardInput=null
+StandardOutput=null
+StandardError=null
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=tmpfs
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LimitCORE=0
+MemoryMax=512M
+TasksMax=48
+RuntimeMaxSec=300
+TimeoutStopSec=45
+Restart=no

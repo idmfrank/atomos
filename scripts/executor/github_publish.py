@@ -99,20 +99,42 @@ def narrow(permissions):
     require(set(permissions) <= {"contents", "metadata"})
 
 
-def issue(config, request, signing_key):
+def issue(config, request, signing_key, *, shared=False):
     """Trusted issuer only. The client cannot select a URL, repository or permissions."""
-    from datetime import datetime, timezone
     require(request == {"policy": policy(config)})
+    return installation_token(config, signing_key, shared, {"contents":"write"})
+
+
+def issue_work(rule, request, signing_key):
+    """Separate work socket. The caller chooses neither installation nor repository."""
+    require(request == {"intent": "read"} or (request == {"intent": "draft"} and rule["drafts"] is True))
+    require(type(rule["owner_id"]) is int and rule["owner_id"] > 0)
+    config = {k: rule[k] for k in ("app_id", "installation_id", "repository_id", "repository")}
+    config["visibility"] = "private"
+    require(all(type(config[k]) is int and config[k] > 0 for k in ("installation_id", "repository_id", "app_id")))
+    write = request["intent"] == "draft"
+    return installation_token(config, signing_key, True, dict(contents="write" if write else "read",
+                              pull_requests="write" if write else "read", issues="read"), rule["owner_id"])
+
+
+def installation_token(config, signing_key, shared, permissions, owner_id=None):
+    from datetime import datetime, timezone
     jwt = app_jwt(config, signing_key)
     endpoint = "/app/installations/" + str(config["installation_id"])
     installation = api(endpoint, jwt)
     require(installation["id"] == config["installation_id"] and installation["app_id"] == config["app_id"])
     require(installation["repository_selection"] == "selected" and installation["suspended_at"] is None)
     require(installation["account"]["login"].lower() == config["repository"].split("/")[0].lower())
-    narrow(installation["permissions"])
+    actual = {"metadata":"read"} | installation["permissions"]
+    expanded = dict(contents="write", metadata="read", pull_requests="write", issues="read")
+    if owner_id is not None:
+        require(installation["account"]["id"] == owner_id and installation["target_type"] == "User")
+        require(shared and actual == expanded)
+    elif not shared or actual != expanded:
+        narrow(actual)
     grant = api(endpoint + "/access_tokens", jwt, {
-        "repository_ids": [config["repository_id"]], "permissions": {"contents": "write"}})
-    narrow(grant["permissions"])
+        "repository_ids": [config["repository_id"]], "permissions": permissions})
+    require(({"metadata":"read"} | grant["permissions"]) == ({"metadata":"read"} | permissions))
     token = grant["token"]
     require(re.fullmatch(r"[A-Za-z0-9_=.\-]{20,8192}", token))
     ttl = datetime.fromisoformat(grant["expires_at"]) - datetime.now(timezone.utc)
@@ -455,12 +477,12 @@ def main():
         args = {"repository": config["repository"]} if mode == "link" else {}
         print(json.dumps(frame(config, mode, **args)))
         return
-    if mode == "issue":
+    if mode in ("issue", "issue-shared"):
         require(stat.S_ISSOCK(os.fstat(0).st_mode) and stat.S_ISSOCK(os.fstat(1).st_mode))
         request = sys.stdin.buffer.read(257)
         require(len(request) <= 256)
         key = Path(os.environ["CREDENTIALS_DIRECTORY"]) / "signing-key"
-        print(json.dumps(issue(config, json.loads(request), key)))
+        print(json.dumps(issue(config, json.loads(request), key, shared=mode == "issue-shared")))
         return
     require(mode == "once")
     endpoint = Path("/run") / ("atomos-github-" + config["project"])

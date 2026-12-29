@@ -1,0 +1,38 @@
+[Unit]
+Description=Accept a private GitHub work operation
+CollectMode=inactive-or-failed
+
+[Service]
+User=@WORK_USER@
+Group=@WORK_USER@
+SupplementaryGroups=@POLICY_GROUP@
+StateDirectory=atomos-github-work
+StateDirectoryMode=0700
+RuntimeDirectory=atomos-github-work
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+InaccessiblePaths=@CATALOG@
+LimitCORE=0
+MemoryMax=320M
+TasksMax=12
+StandardError=null
+ExecStart=/usr/bin/python3 -I -B @LIB@/github_work.py intake /var/lib/atomos-github-work @POLICY@ /run/atomos-github-work @PROBE_UID@
+StandardInput=socket
+StandardOutput=socket
+RestrictAddressFamilies=AF_UNIX
+PrivateNetwork=yes
+SystemCallFilter=~connect bind listen
+RuntimeMaxSec=12s

@@ -16,6 +16,9 @@ use std::{
 #[cfg(feature = "project-changes")]
 #[path = "atomos-projects/artifacts.rs"]
 mod artifacts;
+#[cfg(feature = "workspace-work")]
+#[path = "atomos-projects/association.rs"]
+mod association;
 #[cfg(feature = "browser-plan")]
 #[path = "atomos-projects/browser.rs"]
 mod browser;
@@ -697,6 +700,13 @@ fn discovery(flag: &str, anchor: &str, args: &[String]) -> Result<Value> {
 }
 
 fn run() -> Result<(Value, usize)> {
+    #[cfg(feature = "workspace-work")]
+    if let Some(flag @ ("--association-status" | "--review-association" | "--associate-legacy")) =
+        env::args().nth(1).as_deref()
+    {
+        check(env::args().count() == 2)?;
+        return Ok((association::run(flag)?, 4096));
+    }
     #[cfg(feature = "workspace-work")]
     if matches!(
         env::args().nth(1).as_deref(),

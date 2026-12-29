@@ -33,9 +33,9 @@ async function* lines(socket) {
 
 // Test doubles are supplied in process only, never from the listener.
 export async function planOnce({dir,catalog,anchor,project,task,pass,confirm,stopped,writing=false,utility=false,delegated=null},
-  {connect=client,turn=ownerProjectTurn,bin=fileURLToPath(new URL('./atomos-projects',import.meta.url))}={}) {
+  {connect=client,turn=ownerProjectTurn,githubControl,bin=fileURLToPath(new URL('./atomos-projects',import.meta.url))}={}) {
   require(!utility || !writing,'invalid_scope');
-  const control=(kind,more={})=>{
+  const control=githubControl ?? ((kind,more={})=>{
     // The service manager supplies this fixed, read-only helper separately
     // from the replaceable catalog binary. Never take a path from the caller.
     const bridge=delegated ? '/run/credentials/atomos-delegate.service/catalog-bridge' : null;
@@ -45,7 +45,7 @@ export async function planOnce({dir,catalog,anchor,project,task,pass,confirm,sto
       stdio:['pipe','pipe','ignore']});
     require(result.status===0,'selection_changed');
     return JSON.parse(result.stdout);
-  };
+  });
   const permit=delegated ? control('take_delegation',{policy:delegated}) : null;
   if(delegated) {
     require(utility && permit?.project===project && permit.task===task && Number.isSafeInteger(permit.deadline),'not_reserved');
@@ -68,7 +68,7 @@ export async function planOnce({dir,catalog,anchor,project,task,pass,confirm,sto
   if(permit) require(scope.prompt===permit.prompt && scope.serial===permit.serial,'stale');
   require(scope.project===project && scope.task===task && !stopped(),'stale');
   const {prompt,serial}=scope;
-  if(utility) require(prompt.startsWith('Build one small offline command-line application.'),'selection_changed');
+  if(utility && !githubControl) require(prompt.startsWith('Build one small offline command-line application.'),'selection_changed');
   if(writing) require(prompt.startsWith('Write the requested documents.'),'selection_changed');
   const bound={serial,simulated:false};
   const same=r=>r.project===project && r.task===task && r.serial===serial && r.prompt===prompt;

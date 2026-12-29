@@ -214,6 +214,7 @@ pub(crate) fn connect(
         params![id, ticket, rev],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
+    crate::association::available(&tx, id, &repo)?;
     check_base(path, &base)?;
     check(tx.execute("INSERT INTO github_binding SELECT project,repository,policy,revision FROM github_offer WHERE project=? AND ticket=? AND revision=?",
         params![id,ticket,rev])?==1)?;
@@ -275,6 +276,7 @@ pub(crate) fn control(anchor: &str, assigned: Option<&String>) -> Result<Value> 
     }
     check(revision % 2 == 0)?;
     if let Action::Offer { repository, .. } | Action::Link { repository, .. } = &action {
+        crate::association::available(&db, &id, repository)?;
         if workspace::exists(&db, "inbox_source")? {
             check(!db.query_row(
                 "SELECT EXISTS(SELECT 1 FROM inbox_source WHERE repository=?)",
