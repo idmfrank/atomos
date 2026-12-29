@@ -230,3 +230,7 @@ Under the catalog lock, a poll from a registered project with the matching [pre-
 In a work-enabled project the same composer submits a local note or a source-bound answer. An explicit provider action has its own grant check. The first local turn adds a small planning index to the catalog in the message transaction. It stores only project and position, with at most one row per original message. Existing catalogs need no backfill. The workspace rebuilds questions from unchanged indexed messages, under the existing page size limit. These are current local suggestions, not stored provider replies. The latest applicable turn can restore the composer across recognized status checks. Other notes require deliberate selection. Corrections and withdrawal invalidate automatic continuation. The original message and each accepted answer remain separate records.
 
 The browser presents the plan as behavior and tests. The server retains the internal document format, checks the selected version and repository target, and keeps preparation separate from assigning verified branch work. A read or reload cannot dispatch work. The browser checks pending local work for a bounded period and suspends refresh during editing. The owner can return with **Latest**.
+
+## Optional GitHub work
+
+The optional [GitHub work queue](github-work.md) has its own journal and token issuer. [Association snapshots](github-first-repositories.md#associate-an-existing-private-project) keep existing project identity independent of publisher authority.

@@ -110,6 +110,8 @@ class Hosted(tasks["api"]["intake"]["Intake"]):
                          capture_output=True, env={})
         assert enabled.returncode == 0, enabled.stderr
         assert ok(call("list_projects")) == before and legacy() == saved
+        if not self.restricted:
+            self.associate(ok, reject, old, db)
         reject(create, old)
         reject(call("create_project", request_id="2"*32, project_name=name))
         for changes in [dict(confirmed=False), dict(repository_slug="../git"), dict(owner_login="another"),
@@ -196,6 +198,40 @@ class Hosted(tasks["api"]["intake"]["Intake"]):
         assert self.chat(choose)["state"] == "accepted"
         assert git() == original
         print("PASS stale browser refused, collision blocked, approved inbox resume and no Git fallback")
+
+    def associate(self, ok, reject, old, db):
+        with sqlite3.connect(db) as c:
+            name = c.execute("SELECT name FROM project WHERE id=?", (self.child,)).fetchone()[0]
+        snap = dict(project_id=self.child, project_name=name, owner_login=self.account.owner_login,
+                    owner_id=self.account.owner_id, repository_slug="-".join(name.lower().split()),
+                    repository_id=912345, private=True, default_branch="main", main="c"*40)
+
+        def cli(op, data, success=True):
+            p = sp.run([self.projects_binary(), "--"+op], cwd=self.root, input=json.dumps(data).encode(),
+                       capture_output=True, env={}, timeout=8)
+            assert (p.returncode == 0) == success, (op, p.stderr, data if success else "")
+            if success:
+                return json.loads(p.stdout)
+
+        msg = call("get_repository_status", project_id=self.child)
+        reject(msg)
+        for delta in (dict(default_branch="dev"), dict(private=False), dict(repository_id=0),
+                      dict(repository_slug="other"), dict(owner_id=0), dict(owner_login="wrong"),
+                      dict(project_name="wrong"), dict(main="0"*40), dict(project_id=self.other)):
+            cli("review-association", dict(snapshot=snap | delta), False)
+        review = cli("review-association", dict(snapshot=snap))["review"]
+        cli("associate-legacy", dict(snapshot=snap), False)
+        cli("associate-legacy", dict(snapshot=snap | dict(main="d"*40), review=review), False)
+        receipt = cli("associate-legacy", dict(snapshot=snap, review=review))
+        cli("associate-legacy", dict(snapshot=snap, review=review), False)
+        assert receipt == cli("association-status", self.child) == ok(msg)
+        assert receipt["state"] == "associated" and not receipt["delivery_granted"]
+        reject(msg, old)
+        reject(call("get_repository_status", request_id="1"*32, project_id=self.child))
+        reject(call("get_repository_status"))
+        reject(call("create_github_project", request_id="e"*32, project_name="Duplicate",
+                    confirmed=True, owner_login=self.account.owner_login, repository_slug=snap["repository_slug"]))
+        print("PASS private association, immutable review, scoped snapshot and reserved destination", flush=True)
 
     def create_remote(self, ok, status, db):
         self.remote.lose = True

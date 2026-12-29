@@ -1,0 +1,27 @@
+[Unit]
+Description=Issue a single repository GitHub App token
+
+[Service]
+User=@ISSUER@
+SupplementaryGroups=@POLICY_GROUP@
+ExecStart=/usr/bin/python3 -I -B @LIB@/github_work.py issue /var/lib/atomos-github-work @POLICY@ /run/atomos-github-work @WORK_UID@
+LoadCredential=signing-key:@KEY@
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+UMask=0077
+PrivateTmp=yes
+ProtectSystem=strict
+InaccessiblePaths=@CATALOG@
+ProtectHome=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictSUIDSGID=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+LimitCORE=0
+RuntimeMaxSec=40
+TasksMax=12
+MemoryMax=128M

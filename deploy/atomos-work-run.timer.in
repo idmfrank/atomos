@@ -1,0 +1,10 @@
+[Unit]
+Description=Poll the GitHub work queue
+
+[Timer]
+OnActiveSec=10s
+OnUnitInactiveSec=10s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

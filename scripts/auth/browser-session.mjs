@@ -44,7 +44,7 @@ function privateCredential(fd,meta) {
 
 // Only the disposable account worker reads the supervisor-provided plaintext.
 // Never accept a credential name, file location or key from the web service.
-function serverPass() {
+export function serverPass() {
   const dir=process.env.CREDENTIALS_DIRECTORY;
   require(/^\/run\/credentials\/[a-zA-Z0-9_-]+\.service$/.test(dir??''),'no_credential');
   const fd=fs.openSync(dir+'/atomos-vault',fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);

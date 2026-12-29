@@ -58,7 +58,7 @@ fn protected(path: &Path) -> Result<Vec<u8>> {
     Ok(b)
 }
 
-fn valid_slug(s: &str) -> bool {
+pub(super) fn valid_slug(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 64
         && !s.starts_with('-')
@@ -77,7 +77,7 @@ fn load(path: &Path) -> Result<(Policy, String)> {
         p.owner_id > 0
             && p.owner_login.len() <= 39
             && valid_slug(&p.owner_login.to_ascii_lowercase())
-            && p.only_slug.as_deref().is_none_or(valid_slug),
+            && p.only_slug.as_deref().map_or(true, valid_slug),
     )?;
     Ok((p, digest(&b)))
 }
@@ -181,7 +181,7 @@ pub(super) fn request(
         [anchor],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    check(only.is_none_or(|s| s == slug))?;
+    check(only.map_or(true, |s| s == slug))?;
     if let Some(r) = receipt(db, token)? {
         check(
             r["name"] == name

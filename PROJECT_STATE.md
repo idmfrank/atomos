@@ -1,5 +1,9 @@
 # AtomOS current engineering state
 
+## Repository associations and delegated work
+
+[Existing project associations](docs/github-first-repositories.md#associate-an-existing-private-project) preserve local evidence and delivery policy. The separate [GitHub worker](docs/github-work.md) supports one selected file, local checks or edits, one optional owner-confirmed proposal, draft readback and a durable event cursor. Offline coverage includes identity conflicts, private catalog preservation, stale approvals, account replay, draft drift, interrupted execution and scoped App tokens. Live deployment, consent and independent phone verification require separate evidence.
+
 ## GitHub-first hosted projects
 
 The [hosted catalog](docs/github-first-repositories.md) keeps creation intents and remote identities independent of local checkouts. The dedicated App and separate project provisioning scope support private creation, authenticated readback and a reviewed README task on a pinned base. A disposable migration preserved existing projects and a separately authorized private trial matched GitHub's initial commit and README digest. General hosted implementation and delivery remain outside this grant. Deploy only after matching the reviewed build and confirming protected enrollment.

@@ -1,0 +1,12 @@
+[Unit]
+Description=Private one-shot inference channel
+
+[Socket]
+ListenStream=/run/atomos-work-model.sock
+SocketUser=@WORK_USER@
+SocketMode=0600
+Accept=no
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

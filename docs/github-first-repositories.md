@@ -97,3 +97,15 @@ Discovery test environment with the workspace-work and private-discovery
 features, the browser test binary and a disposable catalog. Include the old
 intake, planning, task control, delegation, inbox and publication suites.
 Run a separately authorized live private trial before enabling a workspace.
+
+## Associate an existing private project
+
+Keep the original project and its local history. Do not create another project or use publisher enrollment for this purpose. A metadata association records a GitHub identity and a snapshot of main. It grants no content transfer, sync, execution or publication. Existing stores remain private and unchanged.
+
+1. Review project ID, title, local binding, commits, remotes, active membership, outstanding work and deliveries. Only original active legacy projects with a local origin and no conflicting destination are eligible. The slug must match the lowercased title with whitespace joined by hyphens. A separate explicit decision is required to initialize a missing private repository remotely. Do not reuse a provisioning trial.
+2. Verify the canonical name and numeric ID independently with authenticated GitHub reads of `repos/{owner}/{slug}` and `repositories/{id}`. Require the same private, active repository and owner IDs and the default branch main. Compare `git/ref/heads/main` with `commits/main`. Stop on redirect, rename, drift, scope loss or unexpected content. Review any content movement separately.
+3. Rehearse on a disposable catalog. Stop writers and verify a recovery copy before applying. The operator supplies trusted readback to the offline catalog CLI on stdin. The CLI cannot authenticate GitHub. Run `atomos-projects --review-association` in the catalog directory with a JSON object containing only `snapshot`. Its fields are project_id, project_name, owner_login, owner_id, repository_slug, repository_id, private, default_branch and main (the full lowercase commit ID). Verify the displayed snapshot, obtain exact owner approval, then repeat the remote checks immediately before recording.
+4. Supply the identical snapshot and review fields to `--associate-legacy`. Catalog changes invalidate the review. One transaction records the reference and reserves its name and identity. On an uncertain result use `--association-status` with the JSON project ID string on stdin. Do not replay. Independently compare all previous application records, files and Git refs, then verify both GitHub routes again. Preserve the stopped backup and stop on mismatch.
+5. A client with the existing provisioning permission can call `get_repository_status` with just project_id for this recorded association, or just request_id for a creation receipt. The recorded timestamp and main commit describe the operator's readback at enrollment. Neither is a fresh network check. Restored projects require separate review.
+
+Run the offline hosted catalog suite with `scripts/test-hosted.py` to check admission, duplicate and stale decisions, scoped lookup and the original creation flow.

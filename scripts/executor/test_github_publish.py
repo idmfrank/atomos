@@ -635,6 +635,34 @@ class Publication(Work):
             self.assertEqual(second.args, ("/app/installations/20/access_tokens", first.args[1],
                              {"repository_ids":[30], "permissions":{"contents":"write"}}))
             self.assertEqual(third.args, ("/installation/repositories?per_page=2", token))
+        expanded = dict(perms, issues="read", pull_requests="write")
+        shared = dict(installation, permissions=expanded, target_type="User", account=dict(login="example", id=9))
+        work = dict(self.config, owner_id=9, drafts=True)
+        with patch.object(pub, "app_jwt", return_value="fixture"), patch.object(pub, "api") as api:
+            api.side_effect = [shared]
+            with self.assertRaises(ValueError):
+                pub.issue(self.config, request, secret)
+            api.side_effect = [shared, grant, listing]
+            self.assertEqual(pub.issue(self.config, request, secret, shared=True), dict(token=token))
+            self.assertEqual(api.call_args_list[-2].args[2], {"repository_ids":[30], "permissions":{"contents":"write"}})
+            api.side_effect = [shared, dict(grant, permissions=expanded)]
+            with self.assertRaises(ValueError):
+                pub.issue(self.config, request, secret, shared=True)
+            for intent, level in (("read","read"), ("draft","write")):
+                requested = dict(contents=level, pull_requests=level, issues="read")
+                api.side_effect = [shared, dict(grant,permissions=requested), listing]
+                self.assertEqual(pub.issue_work(work, dict(intent=intent), secret), dict(token=token))
+                self.assertEqual(api.call_args_list[-2].args[2], dict(repository_ids=[30], permissions=requested))
+            for change in [dict(permissions=dict(expanded,administration="read")),
+                           dict(permissions=dict(expanded,issues="write")),dict(account=dict(login="example",id=4))]:
+                api.side_effect = [dict(shared,**change)]
+                with self.assertRaises(ValueError):
+                    pub.issue_work(work, dict(intent="read"), secret)
+            for bad in (dict(intent="merge"),dict(intent="draft",repository_id=30)):
+                with self.assertRaises(ValueError):
+                    pub.issue_work(work, bad, secret)
+            with self.assertRaises(ValueError):
+                pub.issue_work(dict(work,drafts=False), dict(intent="draft"), secret)
         with patch.object(pub, "app_jwt", return_value="fixture"), patch.object(pub, "api") as api:
             with self.assertRaises(ValueError):
                 pub.issue(self.config, dict(request, repository_id=31), secret)

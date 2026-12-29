@@ -98,7 +98,9 @@ enum Operation {
         owner_login: String,
         confirmed: bool,
     },
-    GetRepositoryStatus {},
+    GetRepositoryStatus {
+        project_id: Option<String>,
+    },
     CreateProject {
         project_name: String,
     },
@@ -131,7 +133,7 @@ fn current(path: &Path, env: &Envelope, selection: &str) -> Result<(String, Stri
     let p: Value = serde_json::from_slice(&raw)?;
     if matches!(
         env.operation,
-        Operation::CreateGithubProject { .. } | Operation::GetRepositoryStatus {}
+        Operation::CreateGithubProject { .. } | Operation::GetRepositoryStatus { .. }
     ) {
         check(p["provision"].as_str().is_some())?;
     } else if !matches!(
@@ -256,6 +258,14 @@ pub(super) fn serve() -> Result<Value> {
         permit()?;
         return Ok(result);
     }
+    if let Operation::GetRepositoryStatus {
+        project_id: Some(id),
+    } = &env.operation
+    {
+        let receipt = association::status(&db, &anchor, id)?;
+        permit()?;
+        return Ok(receipt);
+    }
     // Stable across access-token rotation. Bind a retry to its original
     // operation, destination and exact content, including after a lost reply.
     let token =
@@ -268,7 +278,7 @@ pub(super) fn serve() -> Result<Value> {
         )
         .optional()?;
     let hosted = hosted::receipt(&db, &token)?;
-    if matches!(env.operation, Operation::GetRepositoryStatus {}) {
+    if matches!(env.operation, Operation::GetRepositoryStatus { .. }) {
         let saved = hosted.ok_or("no receipt")?;
         check(db.query_row(
             "SELECT channel='mcp' FROM hosted_request WHERE token=?",
@@ -394,7 +404,7 @@ pub(super) fn serve() -> Result<Value> {
             out["position"] = json!(position);
             out
         }
-        Operation::GetRepositoryStatus {} => unreachable!(),
+        Operation::GetRepositoryStatus { .. } => unreachable!(),
         Operation::CreateGithubProject {
             project_name,
             repository_slug,

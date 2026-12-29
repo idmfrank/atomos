@@ -100,3 +100,7 @@ The bounded service loop is implemented. The [workspace command](ssh-workspace.m
 ## Real tool integration boundary
 
 The [opt-in durable local worker](durable-local-tasks.md) uses a distinct store policy and immutable scoped requests, durable intent/receipts, pinned isolated processes, independent file/recovery verification and conservative interruption. The [report policy](durable-local-tasks.md#report-identity-and-policy) records an agent identity and decision in the existing plan transaction. The worker includes a redacted summary on report task responses. Synthetic mode is preserved. Local mode requires explicit setup and never resets or silently migrates the existing store. The runtime cannot plan from natural language, administer the host, call a model or change its own policies.
+
+## Optional GitHub work
+
+[GitHub delegation](github-work.md#phone-protocol) uses a separate queue with pinned issue and PR state, approval, local checks and optional draft verification. Repository association alone grants no execution.

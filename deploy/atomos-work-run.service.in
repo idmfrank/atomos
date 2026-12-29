@@ -1,0 +1,35 @@
+[Unit]
+Description=Check one approved issue or pull request
+
+[Service]
+Type=oneshot
+User=@WORK_USER@
+Group=@WORK_USER@
+SupplementaryGroups=@POLICY_GROUP@
+StateDirectory=atomos-github-work
+StateDirectoryMode=0700
+RuntimeDirectory=atomos-github-work
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+InaccessiblePaths=@CATALOG@
+LimitCORE=0
+MemoryMax=320M
+TasksMax=12
+StandardError=null
+ExecStart=/usr/bin/python3 -I -B @LIB@/github_work.py work /var/lib/atomos-github-work @POLICY@ /run/atomos-github-work @PROBE_UID@
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TimeoutStartSec=600
+StandardOutput=null
